@@ -419,10 +419,9 @@ h2 { font-size: 18px; }
 .card-title-wrap { margin: 0; font-size: 17px; line-height: 1.3; }
 /* Ganze Karte antippbar: der Titel-Button spannt sich über die Karte. */
 .card-title { display: inline-flex; align-items: center; justify-content: center; min-height: 0; min-width: 44px; margin: -12px 0; padding: 12px 0; line-height: 1.3; border: 0; background: transparent; color: var(--ink); font: inherit; font-weight: 700; text-align: left; }
-.card-title::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
-.pending, .history-card, .meal { cursor: pointer; }
+[data-card-action] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .meal .card-title { font-size: 16px; }
-.pending:has(.card-title:active), .history-card:has(.card-title:active) { background: #f7f6f0; }
+[data-card-action]:active:not(:has(button:active, a:active)) { background: #f3f2eb; }
 .status, .score-badge, .pending-actions, .pending-top .status { position: relative; z-index: 1; }
 .pending-top > .status { margin-top: 2px; }
 .start-btn .icon, .rate-btn .icon, .primary .icon { width: 18px; height: 18px; flex-basis: 18px; }

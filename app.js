@@ -605,7 +605,7 @@
     const place = meal.place ? escapeHtml(meal.place) : 'Ort nicht angegeben';
     const note = meal.note ? `<p class="pending-note">${escapeHtml(meal.note)}</p>` : '';
     const needsMe = mealNeedsMe(meal);
-    return `<article class="pending ${meal.status === 'running' ? 'started' : 'waiting'}${needsMe ? ' needs-me' : ''}">
+    return `<article class="pending ${meal.status === 'running' ? 'started' : 'waiting'}${needsMe ? ' needs-me' : ''}" data-card-action="details" data-id="${escapeHtml(meal.id)}">
       <div class="pending-top"><div>${cardTitle(meal)}<p class="meta">${place} · ${neutral ? 'neutrale Fressung' : `von ${escapeHtml(creator.display_name)}`}</p></div>${mealStatus(meal)}</div>
       ${note}
       ${meal.status === 'running' ? `<div class="pending-progress">${avatarStack(selectedParticipants.map(participant => participant.member_id))}<div class="progress-line" aria-hidden="true"><i style="width:${percent}%"></i></div></div>` : ''}
@@ -622,7 +622,7 @@
   function renderLatestMeal(meal) {
     const creator = isNeutralMeal(meal) ? null : memberById(meal.creator_member_id);
     const score = mealScore(meal);
-    return `<article class="meal">
+    return `<article class="meal" data-card-action="details" data-id="${escapeHtml(meal.id)}">
       <div>${cardTitle(meal)}<p class="meta">${escapeHtml(meal.place || 'Ort nicht angegeben')} · ${creator ? `von ${escapeHtml(creator.display_name)}` : 'neutral'} · ${escapeHtml(relativeTime(meal.completed_at || meal.created_at))}</p></div>
       ${scoreBadge(score)}
     </article>`;
@@ -633,7 +633,7 @@
     const score = mealScore(meal);
     const count = mealRatings(meal.id).length;
     const photoCount = mealRatings(meal.id).filter(review => review.photo_path).length;
-    return `<article class="card history-card">
+    return `<article class="card history-card" data-card-action="details" data-id="${escapeHtml(meal.id)}">
       <div class="history-card-top"><div>${cardTitle(meal, 'h2')}<p class="meta">${escapeHtml(formatDate(meal.completed_at || meal.created_at))} · ${escapeHtml(meal.place || 'Ort nicht angegeben')}</p></div>${scoreBadge(score)}</div>
       ${meal.note ? `<p class="history-note">${escapeHtml(meal.note)}</p>` : ''}
       <div class="history-card-foot">${avatarStack(mealParticipants(meal.id).map(participant => participant.member_id))}<span class="small">${count} ${count === 1 ? 'Bewertung' : 'Bewertungen'}${photoCount ? ` · ${photoCount} ${photoCount === 1 ? 'Foto' : 'Fotos'}` : ''} · ${creator ? `von ${escapeHtml(creator.display_name)}` : 'neutral'}</span>${score === null ? '<span class="small">Kein Restaurant-Score</span>' : ''}</div>
@@ -754,7 +754,7 @@
         : item.member_id === currentMember.id
           ? `<button class="ghost subtle" data-action="unpropose-saved" data-id="${escapeHtml(item.id)}">Zurückziehen</button>`
           : '';
-      return `<article class="pending decision-item${mine ? ' is-voted' : ''}">
+      return `<article class="pending decision-item${mine ? ' is-voted' : ''}" data-card-action="proposal-details" data-id="${escapeHtml(item.id)}">
         <div class="pending-top"><div><h3 class="card-title-wrap"><button type="button" class="card-title" data-action="proposal-details" data-id="${escapeHtml(item.id)}">${escapeHtml(item.restaurant_name)}</button></h3><p class="meta">${escapeHtml(item.place || 'Ort nicht angegeben')}</p></div>${mine ? `<span class="status complete">${icon('check')}Deine Stimme</span>` : item.member_id === currentMember.id ? '<span class="status">Dein Vorschlag</span>' : ''}</div>
         ${item.note ? `<p class="pending-note">${escapeHtml(item.note)}</p>` : ''}
         ${action ? `<div class="pending-actions">${action}</div>` : ''}
@@ -1610,9 +1610,15 @@
   }
 
   function handleAction(event) {
-    const target = event.target.closest('[data-action]');
+    // Ganze Karten sind antippbar: Ein Tipp auf eine freie Stelle wirkt wie ein Tipp auf den Titel.
+    // (Ein gestrecktes ::after im Titel-Button wird von iOS Safari auf den Button beschnitten.)
+    let target = event.target.closest('[data-action]');
+    if (!target && !event.target.closest('a, input, textarea, select, label')) {
+      const card = event.target.closest('[data-card-action]');
+      target = card?.querySelector(`.card-title[data-action="${card.dataset.cardAction}"]`) || card;
+    }
     if (!target) return;
-    const action = target.dataset.action;
+    const action = target.dataset.action || target.dataset.cardAction;
     const meal = mealById(target.dataset.id);
     if ((action === 'start' || action === 'detail-start') && meal) openStart(meal, target);
     if (action === 'cancel-meal' && meal) void cancelMeal(meal);

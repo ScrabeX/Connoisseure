@@ -1147,6 +1147,33 @@ async function rateAll(page, value) {
     } finally { await standalone.context.close(); }
   });
 
+  await check('whole cards open the meal when tapped outside the title', async () => {
+    const {page, context} = await open();
+    try {
+      const expectDetails = async (id, view) => {
+        await page.locator('#details.active').waitFor();
+        assert.ok(page.url().endsWith(`#details/${id}`), `${page.url()} should show ${id}`);
+        await page.click('#detailBack');
+        await page.locator(`#${view}.active`).waitFor();
+      };
+      await page.locator('#pendingList [data-card-action][data-id="running"] .pending-note').tap();
+      await expectDetails('running', 'dashboard');
+      await page.locator('#latestMeals [data-card-action][data-id="completed"] .meta').click();
+      await expectDetails('completed', 'dashboard');
+      await navigate(page, 'history');
+      const card = page.locator('#history [data-card-action][data-id="tied"]');
+      const box = await card.boundingBox();
+      await page.touchscreen.tap(box.x + box.width - 12, box.y + box.height - 10);
+      await expectDetails('tied', 'history');
+      await navigate(page, 'dashboard');
+      await page.locator('#pendingList [data-card-action][data-id="running"] [data-action="rate"]').click();
+      await page.locator('#ratingModal[open]').waitFor();
+      assert.ok(await page.locator('#dashboard.active').count(), 'buttons inside a card keep their own action');
+      await closeDialog(page);
+      assert.deepEqual(pageErrors, []);
+    } finally { await context.close(); }
+  });
+
   await check('HTML selectors, unique IDs, labels and Pages relative assets', async () => {
     const {page, context} = await open();
     try {
