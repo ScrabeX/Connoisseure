@@ -105,7 +105,7 @@ Einmalige Einrichtung in Supabase:
    select vault.create_secret('https://lgqglihtxpexuhndeimo.supabase.co/functions/v1/push', 'push_function_url');
    select vault.create_secret('<derselbe Text wie PUSH_WEBHOOK_SECRET>', 'push_webhook_secret');
    ```
-5. **SQL Editor**: `supabase/migrations/20261210120000_push_notifications.sql` ausführen (aktiviert auch `pg_net` und `pg_cron`).
+5. **SQL Editor**: `supabase/migrations/20261210130000_push_notifications.sql` ausführen (aktiviert auch `pg_net` und `pg_cron`).
 6. In der App **Benachrichtigungen → aktivieren → Testnachricht senden**. Fehler stehen unter **Edge Functions → push → Logs**.
 
 ## Restaurant-Suche mit OpenStreetMap

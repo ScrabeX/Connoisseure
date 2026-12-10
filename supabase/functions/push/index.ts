@@ -1,7 +1,7 @@
 // Edge Function "push": verschickt Web-Push-Benachrichtigungen an die Gruppe.
 //
 // Wird von Datenbank-Triggern (pg_net) mit {type, id} aufgerufen, siehe
-// supabase/migrations/20261210120000_push_notifications.sql.
+// supabase/migrations/20261210130000_push_notifications.sql.
 // GET liefert den öffentlichen VAPID-Schlüssel, den die App zum Abonnieren braucht.
 //
 // Secrets (Supabase → Edge Functions → Secrets):
