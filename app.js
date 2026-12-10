@@ -23,6 +23,10 @@
     {key: 'ambience', label: 'Ambiente'},
     {key: 'value_for_money', label: 'Preis-Leistung'}
   ];
+  const PHOTO_BUCKET = 'rating-photos';
+  const PHOTO_MAX_SIDE = 1600;
+  const PHOTO_TARGET_BYTES = 450 * 1024;
+  const PHOTO_SIGNED_URL_SECONDS = 60 * 60;
   const AVATAR_COLORS = ['#e1ae60', '#f0d49c', '#e4beb2', '#bfd1ca', '#b8c6df', '#d8c3df'];
   const $ = selector => document.querySelector(selector);
   const $$ = selector => [...document.querySelectorAll(selector)];
@@ -51,6 +55,9 @@
   let ratings = [];
   let selectedMealId = null;
   let ratingValues = {};
+  let ratingPhoto = null;
+  let photoFeatureAvailable = true;
+  const signedPhotoUrls = new Map();
   let toastTimer;
   let modalOpener = null;
   let modalOpenerAction = null;
@@ -197,6 +204,17 @@
     members = data || [];
   }
 
+  async function fetchRatings() {
+    const columns = 'meal_id,member_id,food,service,ambience,value_for_money,comment,rated_at';
+    if (photoFeatureAvailable) {
+      const result = await supabase.from('ratings').select(`${columns},photo_path`);
+      // Solange die Foto-Migration noch nicht eingespielt ist, läuft die App ohne Fotos weiter.
+      if (!result.error || !(result.error.code === '42703' || /photo_path/.test(result.error.message || ''))) return result;
+      photoFeatureAvailable = false;
+    }
+    return supabase.from('ratings').select(columns);
+  }
+
   async function fetchWorkspaceData(memberId = currentMember?.id) {
     const [mealsResult, participantsResult, ratingsResult, savedRestaurantsResult, proposalsResult, roundsResult, votesResult] = await Promise.all([
       supabase.from('meals')
@@ -204,8 +222,7 @@
         .order('created_at', {ascending: false}),
       supabase.from('meal_participants')
         .select('meal_id,member_id,selected_at'),
-      supabase.from('ratings')
-        .select('meal_id,member_id,food,service,ambience,value_for_money,comment,rated_at'),
+      fetchRatings(),
       supabase.from('saved_restaurants')
         .select('id,member_id,restaurant_name,place,maps_url,note,created_at,shared_at,proposed_at')
         .eq('member_id', memberId)
@@ -335,7 +352,8 @@
     modalOpenerAction = modalOpener.dataset.action
       ? {action: modalOpener.dataset.action, id: modalOpener.dataset.id}
       : null;
-    setMessage(dialog.querySelector('.modal-message'), '');
+    const message = dialog.querySelector('.modal-message');
+    if (message) setMessage(message, '');
     $('#toast').hidden = true;
     dialog.showModal();
     document.body.classList.add('modal-open');
@@ -756,9 +774,180 @@
     draw();
   }
 
+  function loadImageSource(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const image = new Image();
+      image.onload = () => resolve({source: image, width: image.naturalWidth, height: image.naturalHeight, release: () => URL.revokeObjectURL(url)});
+      image.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error('Dieses Bild kann dein Browser nicht öffnen. Bitte wähle ein JPEG- oder PNG-Foto.'));
+      };
+      image.src = url;
+    });
+  }
+
+  async function decodeImage(file) {
+    if (typeof createImageBitmap === 'function') {
+      try {
+        const bitmap = await createImageBitmap(file, {imageOrientation: 'from-image'});
+        return {source: bitmap, width: bitmap.width, height: bitmap.height, release: () => bitmap.close?.()};
+      } catch {
+        // Fallback über <img>, z. B. für ältere Safari-Versionen.
+      }
+    }
+    return loadImageSource(file);
+  }
+
+  function canvasToBlob(canvas, quality) {
+    return new Promise((resolve, reject) => {
+      canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Das Foto konnte nicht verkleinert werden.')), 'image/jpeg', quality);
+    });
+  }
+
+  // Verkleinert das Foto auf höchstens 1600 px an der längsten Seite und speichert es als JPEG.
+  // Dadurch werden auch HEIC-Fotos vom iPhone zu JPEG. Ziel sind einige hundert KB.
+  async function prepareRatingPhoto(file) {
+    if (!file.type.startsWith('image/') && !/\.(heic|heif|jpe?g|png|webp)$/i.test(file.name || '')) {
+      throw new Error('Bitte wähle eine Bilddatei aus.');
+    }
+    const image = await decodeImage(file);
+    try {
+      let longest = Math.max(image.width, image.height);
+      if (!longest) throw new Error('Das Foto ist leer oder beschädigt.');
+      const attempts = [[PHOTO_MAX_SIDE, 0.82], [PHOTO_MAX_SIDE, 0.72], [1280, 0.72]];
+      let blob;
+      let size;
+      for (const [maxSide, quality] of attempts) {
+        const scale = Math.min(1, maxSide / longest);
+        size = {width: Math.round(image.width * scale), height: Math.round(image.height * scale)};
+        const canvas = document.createElement('canvas');
+        canvas.width = size.width;
+        canvas.height = size.height;
+        const context = canvas.getContext('2d');
+        context.fillStyle = '#ffffff';
+        context.fillRect(0, 0, size.width, size.height);
+        context.imageSmoothingQuality = 'high';
+        context.drawImage(image.source, 0, 0, size.width, size.height);
+        blob = await canvasToBlob(canvas, quality);
+        canvas.width = 0;
+        canvas.height = 0;
+        if (blob.size <= PHOTO_TARGET_BYTES) break;
+      }
+      return {blob, ...size};
+    } finally {
+      image.release();
+    }
+  }
+
+  function formatBytes(bytes) {
+    return bytes >= 1024 * 1024
+      ? `${(bytes / 1024 / 1024).toLocaleString('de-DE', {maximumFractionDigits: 1})} MB`
+      : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
+
+  function clearRatingPhoto() {
+    if (ratingPhoto?.previewUrl) URL.revokeObjectURL(ratingPhoto.previewUrl);
+    ratingPhoto = null;
+    $('#ratingPhoto').value = '';
+    $('#ratingPhotoPreview').hidden = true;
+    $('#ratingPhotoPreviewImage').removeAttribute('src');
+    $('#pickRatingPhoto').hidden = false;
+  }
+
+  async function selectRatingPhoto(file) {
+    if (!file) return;
+    const button = $('#pickRatingPhoto');
+    button.disabled = true;
+    setMessage($('#ratingModal .modal-message'), 'Foto wird verkleinert …', {status: true});
+    try {
+      const prepared = await prepareRatingPhoto(file);
+      clearRatingPhoto();
+      ratingPhoto = {...prepared, previewUrl: URL.createObjectURL(prepared.blob)};
+      $('#ratingPhotoPreviewImage').src = ratingPhoto.previewUrl;
+      $('#ratingPhotoInfo').textContent = `${prepared.width} × ${prepared.height} px · ${formatBytes(prepared.blob.size)}`;
+      $('#ratingPhotoPreview').hidden = false;
+      button.hidden = true;
+      setMessage($('#ratingModal .modal-message'), '');
+    } catch (error) {
+      $('#ratingPhoto').value = '';
+      setMessage($('#ratingModal .modal-message'), error.message || 'Das Foto konnte nicht gelesen werden.');
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function uploadRatingPhoto(meal, blob) {
+    const path = `${meal.id}/${currentMember.id}-${Date.now()}.jpg`;
+    const {error} = await supabase.storage.from(PHOTO_BUCKET).upload(path, blob, {contentType: 'image/jpeg', cacheControl: '31536000', upsert: false});
+    if (error) throw new Error(databaseErrorMessage('Foto-Upload', error));
+    return path;
+  }
+
+  async function removeUploadedPhoto(path) {
+    try { await supabase.storage.from(PHOTO_BUCKET).remove([path]); } catch { /* best effort */ }
+  }
+
+  async function attachRatingPhoto(meal, path) {
+    const {error} = await supabase.rpc('set_meal_rating_photo', {p_meal_id: meal.id, p_member_id: currentMember.id, p_photo_path: path});
+    if (error) {
+      await removeUploadedPhoto(path);
+      throw new Error(databaseErrorMessage('Foto konnte nicht an die Bewertung gehängt werden', error));
+    }
+  }
+
+  async function addPhotoToOwnReview(meal, file) {
+    if (!file || !meal) return;
+    try {
+      toast('Foto wird verkleinert und hochgeladen …');
+      const prepared = await prepareRatingPhoto(file);
+      const path = await uploadRatingPhoto(meal, prepared.blob);
+      await attachRatingPhoto(meal, path);
+      await refreshAndRender();
+      toast('Foto hinzugefügt.');
+    } catch (error) {
+      toast(error.message, {error: true});
+    }
+  }
+
+  async function hydratePhotos(container) {
+    const images = [...container.querySelectorAll('img[data-photo-path]')];
+    if (!images.length) return;
+    const now = Date.now();
+    const missing = [...new Set(images.map(image => image.dataset.photoPath))]
+      .filter(path => !(signedPhotoUrls.get(path)?.expiresAt > now));
+    if (missing.length) {
+      const {data, error} = await supabase.storage.from(PHOTO_BUCKET).createSignedUrls(missing, PHOTO_SIGNED_URL_SECONDS);
+      if (error) {
+        images.forEach(image => image.closest('.review-photo')?.classList.add('is-missing'));
+        return;
+      }
+      (data || []).forEach(entry => {
+        if (entry.signedUrl) signedPhotoUrls.set(entry.path, {url: entry.signedUrl, expiresAt: now + (PHOTO_SIGNED_URL_SECONDS - 300) * 1000});
+      });
+    }
+    images.forEach(image => {
+      const entry = signedPhotoUrls.get(image.dataset.photoPath);
+      if (!image.isConnected) return;
+      if (entry) image.src = entry.url;
+      else image.closest('.review-photo')?.classList.add('is-missing');
+    });
+  }
+
+  function openPhoto(button) {
+    const image = button.querySelector('img');
+    if (!image?.src) return;
+    $('#photoTitle').textContent = button.dataset.photoTitle || 'Foto';
+    $('#photoModalImage').src = image.src;
+    $('#photoModalImage').alt = image.alt;
+    openModal('photoModal', button);
+  }
+
   function openRating(meal, opener) {
     selectedMealId = meal.id;
     ratingValues = {};
+    clearRatingPhoto();
+    $('#ratingPhotoField').hidden = !photoFeatureAvailable;
     $('#ratingTitle').textContent = `${meal.restaurant_name} bewerten`;
     $('#ratingModal .rating-list').innerHTML = CATEGORY_DEFS.map(renderRatingRow).join('');
     $$('#ratingModal .rating-stars').forEach(setupRatingStars);
@@ -776,6 +965,17 @@
     }).join('')}</div>`;
   }
 
+  function renderReviewPhoto(review, meal, member) {
+    if (review.photo_path) {
+      const label = `Foto von ${member.display_name}`;
+      return `<button type="button" class="review-photo" data-action="open-photo" data-photo-title="${escapeHtml(`${label} · ${meal.restaurant_name}`)}" aria-label="${escapeHtml(label)} vergrößern"><img data-photo-path="${escapeHtml(review.photo_path)}" alt="${escapeHtml(label)}" loading="lazy" decoding="async"></button>`;
+    }
+    if (photoFeatureAvailable && review.member_id === currentMember?.id) {
+      return `<button type="button" class="secondary review-photo-add" data-action="add-photo" data-id="${escapeHtml(meal.id)}">${icon('camera')}Foto hinzufügen</button>`;
+    }
+    return '';
+  }
+
   function renderReview(review, meal) {
     const member = memberById(review.member_id);
     const isCreator = review.member_id === meal.creator_member_id;
@@ -789,6 +989,7 @@
         </div>`).join('')}
       </div>
       ${review.comment ? `<p class="history-result-comment">„${escapeHtml(review.comment)}“</p>` : ''}
+      ${renderReviewPhoto(review, meal, member)}
     </article>`;
   }
 
@@ -837,6 +1038,7 @@
         <div class="detail-meta"><div class="meta-box"><b>Ort</b>${location}</div><div class="meta-box"><b>${isNeutralMeal(meal) ? 'Angelegt' : 'Vorgeschlagen'}</b>${escapeHtml(formatDate(meal.created_at))}</div><div class="meta-box"><b>Notiz</b>${escapeHtml(meal.note || 'Keine Notiz hinterlegt.')}</div><div class="meta-box"><b>Status</b>${mealStatus(meal)}</div></div>
         ${waitingInfo}
       </div></div>`;
+    void hydratePhotos($('#detailContent'));
     if (navigate) setView('details');
   }
 
@@ -1047,7 +1249,14 @@
     const button = $('#saveRating');
     setMessage($('#ratingModal .modal-message'), '');
     button.disabled = true;
+    let photoPath = null;
+    let photoWarning = '';
     try {
+      if (ratingPhoto) {
+        setMessage($('#ratingModal .modal-message'), 'Foto wird hochgeladen …', {status: true});
+        photoPath = await uploadRatingPhoto(meal, ratingPhoto.blob);
+        setMessage($('#ratingModal .modal-message'), '');
+      }
       const {error} = await supabase.rpc('submit_meal_rating', {
         p_meal_id: meal.id,
         p_member_id: currentMember.id,
@@ -1057,13 +1266,24 @@
         p_value_for_money: ratingValues.value_for_money,
         p_comment: comment
       });
-      if (error) throw new Error(databaseErrorMessage('Bewertung konnte nicht gespeichert werden', error));
+      if (error) {
+        if (photoPath) await removeUploadedPhoto(photoPath);
+        throw new Error(databaseErrorMessage('Bewertung konnte nicht gespeichert werden', error));
+      }
+      if (photoPath) {
+        try {
+          await attachRatingPhoto(meal, photoPath);
+        } catch {
+          photoWarning = ' Das Foto konnte nicht angehängt werden; du kannst es in den Details erneut hinzufügen.';
+        }
+      }
+      clearRatingPhoto();
       closeModal('ratingModal');
       const waitingFor = mealParticipants(meal.id).filter(participant => participant.member_id !== currentMember.id && !memberRating(meal.id, participant.member_id)).length;
       await refreshAndRender();
-      toast(waitingFor === 0
+      toast((waitingFor === 0
         ? 'Bewertung gespeichert. Die Fressung ist abgeschlossen!'
-        : `Bewertung gespeichert. Noch ${waitingFor} ${waitingFor === 1 ? 'Bewertung steht' : 'Bewertungen stehen'} aus.`);
+        : `Bewertung gespeichert. Noch ${waitingFor} ${waitingFor === 1 ? 'Bewertung steht' : 'Bewertungen stehen'} aus.`) + photoWarning);
     } catch (error) {
       toast(error.message, {error: true});
     } finally {
@@ -1208,6 +1428,12 @@
     if (action === 'cancel-meal' && meal) void cancelMeal(meal);
     if (action === 'rate' && meal) openRating(meal, target);
     if (action === 'details' && meal) renderDetails(meal);
+    if (action === 'open-photo') openPhoto(target);
+    if (action === 'add-photo' && meal) {
+      selectedMealId = meal.id;
+      $('#reviewPhotoInput').value = '';
+      $('#reviewPhotoInput').click();
+    }
     if (action === 'delete-saved') void deleteSavedRestaurant(target.dataset.id);
     if (action === 'propose-saved') void setProposed(target.dataset.id, true);
     if (action === 'unpropose-saved') void setProposed(target.dataset.id, false);
@@ -1286,6 +1512,13 @@
     $('#failedLogout').addEventListener('click', () => void signOut());
     $('#confirmStart').addEventListener('click', () => void startMeal());
     $('#saveRating').addEventListener('click', () => void submitRating());
+    $('#pickRatingPhoto').addEventListener('click', () => $('#ratingPhoto').click());
+    $('#ratingPhoto').addEventListener('change', event => void selectRatingPhoto(event.target.files?.[0]));
+    $('#removeRatingPhoto').addEventListener('click', () => {
+      clearRatingPhoto();
+      $('#pickRatingPhoto').focus();
+    });
+    $('#reviewPhotoInput').addEventListener('change', event => void addPhotoToOwnReview(mealById(selectedMealId), event.target.files?.[0]));
     $('#saveCreate').addEventListener('click', () => void createMeal());
     $('#createMode').addEventListener('change', updateCreateMode);
     $('#restaurantSearchButton').addEventListener('click', () => void searchOsmRestaurants());

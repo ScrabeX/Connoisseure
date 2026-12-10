@@ -72,7 +72,7 @@ async function open({width = 390, db = data(), options = {}, member = 'm1', stor
   const page = await context.newPage();
   const searches = [];
   const photonRequests = [];
-  page.on('pageerror', error => pageErrors.push(error.message));
+  page.on('pageerror', error => { pageErrors.push(error.message); if (process.env.DEBUG_ERRORS) console.error(error.stack); });
   await page.addInitScript(({db, options, member, storage, standalone}) => {
     if (standalone) Object.defineProperty(navigator, 'standalone', {value: true, configurable: true});
     window.__fixtureData = db;
@@ -616,6 +616,95 @@ async function rateAll(page, value) {
       await page.locator(`#savedRestaurantsList [data-action="propose-saved"][data-id="${newId}"]`).waitFor();
       await page.locator(`#savedRestaurantsList [data-action="delete-saved"][data-id="${newId}"]`).click();
       await page.locator('#savedRestaurantsList').getByText('Neuer Merklisteintrag').waitFor({state: 'detached'});
+    } finally { await context.close(); }
+  });
+
+  for (const width of [390, 1440]) {
+    await check(`rating photos are resized, uploaded and shown after own rating at ${width}px`, async () => {
+      const db = data();
+      db.meal_participants = db.meal_participants.filter(entry => entry.meal_id !== 'running');
+      db.meal_participants.push(...['m1', 'm2', 'm3'].map(member_id => ({meal_id: 'running', member_id})));
+      db.ratings.push({...makeReview('running', 'm2', [4, 4, 4, 4], 'Mit Foto'), photo_path: 'running/m2-1.jpg'});
+      const {page, context} = await open({width, db, options: {storagePaths: ['running/m2-1.jpg']}});
+      const details = page.locator('#detailContent');
+      try {
+        await page.locator('[data-action="details"][data-id="running"]:visible').first().click();
+        assert.equal(await details.locator('.review-photo').count(), 0, 'photos stay hidden before own rating');
+        await navigate(page, 'dashboard');
+        await page.locator('[data-action="rate"][data-id="running"]:visible').first().click();
+        await page.locator('#ratingModal[open]').waitFor();
+        assert.ok(await page.locator('#pickRatingPhoto').isVisible());
+        const base64 = await page.evaluate(async () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 4032;
+          canvas.height = 3024;
+          const context = canvas.getContext('2d');
+          const gradient = context.createLinearGradient(0, 0, 4032, 3024);
+          gradient.addColorStop(0, '#b23a48');
+          gradient.addColorStop(1, '#f2c14e');
+          context.fillStyle = gradient;
+          context.fillRect(0, 0, 4032, 3024);
+          context.fillStyle = '#1f3b2d';
+          for (let i = 0; i < 40; i += 1) context.fillRect(i * 100, (i * 73) % 3000, 60, 60);
+          const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+          const bytes = new Uint8Array(await blob.arrayBuffer());
+          let binary = '';
+          for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+          return btoa(binary);
+        });
+        await page.setInputFiles('#ratingPhoto', {name: 'IMG_0001.png', mimeType: 'image/png', buffer: Buffer.from(base64, 'base64')});
+        await page.locator('#ratingPhotoPreview:not([hidden])').waitFor();
+        assert.match(await page.locator('#ratingPhotoInfo').textContent(), /^1600 × 1200 px · \d+ KB$/);
+        assert.ok(await page.locator('#pickRatingPhoto').isHidden(), 'only one photo per rating');
+        await geometry(page, `rating photo preview ${width}`, {dialog: true});
+        await screenshot(page, `${width}-rating-photo-preview`);
+        await rateAll(page, 4);
+        await page.click('#saveRating');
+        await page.locator('#ratingModal').waitFor({state: 'hidden'});
+        const upload = await page.evaluate(() => window.__fixture.calls.find(call => call.storage === 'upload'));
+        assert.equal(upload.bucket, 'rating-photos');
+        assert.equal(upload.type, 'image/jpeg');
+        assert.match(upload.path, /^running\/m1-\d+\.jpg$/);
+        assert.ok(upload.size > 20 * 1024 && upload.size < 700 * 1024, `upload size ${upload.size}`);
+        const own = await page.evaluate(() => window.__fixture.db.ratings.find(entry => entry.meal_id === 'running' && entry.member_id === 'm1'));
+        assert.equal(own.photo_path, upload.path);
+        await page.locator('[data-action="details"][data-id="running"]:visible').first().click();
+        await details.locator('.review-photo img[src]').nth(1).waitFor();
+        assert.equal(await details.locator('.review-photo').count(), 2);
+        assert.equal(await details.locator('[data-action="add-photo"]').count(), 0);
+        await geometry(page, `review photos ${width}`);
+        await screenshot(page, `${width}-review-photos`);
+        await details.locator('.review-photo').first().click();
+        await page.locator('#photoModal[open]').waitFor();
+        assert.ok((await page.locator('#photoModalImage').getAttribute('src')));
+        await page.keyboard.press('Escape');
+        await page.locator('#photoModal').waitFor({state: 'hidden'});
+        assert.deepEqual(pageErrors, []);
+      } finally { await context.close(); }
+    });
+  }
+
+  await check('own review without photo can add one later; app works before the photo migration', async () => {
+    const db = data();
+    db.meal_participants = db.meal_participants.filter(entry => entry.meal_id !== 'running');
+    db.meal_participants.push(...['m1', 'm2'].map(member_id => ({meal_id: 'running', member_id})));
+    db.ratings.push(makeReview('running', 'm1', [4, 4, 4, 4], 'Ohne Foto'));
+    let {page, context} = await open({db});
+    const details = page.locator('#detailContent');
+    try {
+      await page.locator('[data-action="details"][data-id="running"]:visible').first().click();
+      await details.locator('[data-action="add-photo"]').waitFor();
+      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64');
+      await page.setInputFiles('#reviewPhotoInput', {name: 'later.png', mimeType: 'image/png', buffer: png});
+      await page.locator('#toastMessage', {hasText: 'Foto hinzugefügt.'}).waitFor();
+      await details.locator('.review-photo img[src]').waitFor();
+      assert.equal(await details.locator('[data-action="add-photo"]').count(), 0);
+      await context.close();
+      ({page, context} = await open({db: data(), options: {noPhotoColumn: true}}));
+      await page.locator('[data-action="rate"][data-id="running"]:visible').first().click();
+      await page.locator('#ratingModal[open]').waitFor();
+      assert.ok(await page.locator('#ratingPhotoField').isHidden(), 'photo field hidden until migration is applied');
+      assert.deepEqual(pageErrors, []);
     } finally { await context.close(); }
   });
 
