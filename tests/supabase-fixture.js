@@ -2,8 +2,8 @@
   'use strict';
   const options = window.__fixtureOptions || {};
   const db = structuredClone(window.__fixtureData);
-  for (const table of ['decision_rounds', 'decision_votes', 'restaurant_contacts', 'rule_polls', 'rule_poll_questions', 'rule_poll_options', 'rule_poll_votes', 'rule_poll_comments']) db[table] ||= [];
-  db.saved_restaurants.forEach(entry => { entry.proposed_at ??= null; });
+  for (const table of ['rotation_entries', 'rotation_draws', 'rotation_reports', 'restaurant_contacts']) db[table] ||= [];
+  db.rotations ||= [{id: 'rot-1', number: 1, status: 'collecting', paused: false, next_draw_on: null, submit_until: null}];
   const calls = [];
   let authListener;
   let session = options.signedOut ? null : {access_token: 'local-fixture-token'};
@@ -35,7 +35,6 @@
           if (errors[table]) return result(null, {message: errors[table]});
           if (options.noPhotoColumn && columns.includes('photo_path')) return result(null, {code: '42703', message: 'column ratings.photo_path does not exist'});
           if (options.noContactsTable && table === 'restaurant_contacts') return result(null, {code: '42P01', message: 'relation "public.restaurant_contacts" does not exist'});
-          if (options.noRulePolls && table.startsWith('rule_poll')) return result(null, {code: 'PGRST205', message: `Could not find the table 'public.${table}' in the schema cache`});
           if (options.noLocationColumns && columns.includes('latitude')) return result(null, {code: '42703', message: 'column meals.latitude does not exist'});
           if (inserted) {
             const entry = {id: `fixture-${db[table].length + 1}`, created_at: new Date().toISOString(), ...inserted};
@@ -116,23 +115,10 @@
       calls.push({rpc: name, args});
       if (errors[name]) return result(null, {message: errors[name]});
       const meal = db.meals.find(entry => entry.id === args.p_meal_id);
-      const openProposals = () => db.saved_restaurants.filter(entry => entry.proposed_at && !entry.shared_at);
-      const createFromProposal = saved => {
-        const created = {
-          id: `meal-${saved.id}`, restaurant_name: saved.restaurant_name, place: saved.place,
-          maps_url: saved.maps_url, note: saved.note, creator_member_id: saved.member_id,
-          is_neutral: false, status: 'waiting', created_at: new Date().toISOString(), started_at: null, completed_at: null
-        };
-        db.meals.unshift(created);
-        saved.shared_at = new Date().toISOString();
-        db.saved_restaurants.forEach(entry => { entry.proposed_at = null; });
-        return created.id;
-      };
-      const running = () => db.decision_rounds.find(round => round.status === 'voting');
       if (name === 'save_push_subscription') {
         db.push_subscriptions = db.push_subscriptions || [];
         const existing = db.push_subscriptions.find(entry => entry.endpoint === args.p_endpoint);
-        const events = args.p_events || existing?.events || ['meal_created', 'vote_started', 'rating_needed', 'meal_completed'];
+        const events = args.p_events || existing?.events || ['meal_created', 'rotation', 'rating_needed', 'meal_completed'];
         db.push_subscriptions = db.push_subscriptions.filter(entry => entry.endpoint !== args.p_endpoint);
         db.push_subscriptions.push({endpoint: args.p_endpoint, member_id: args.p_member_id, events});
         return result(events);
@@ -172,89 +158,187 @@
         if (!meal.is_neutral) {
           const saved = db.saved_restaurants.find(entry => entry.member_id === meal.creator_member_id
             && entry.restaurant_name === meal.restaurant_name && entry.place === meal.place);
-          if (saved) { saved.shared_at = null; saved.proposed_at = null; }
-          else db.saved_restaurants.unshift({id: `restored-${meal.id}`, member_id: meal.creator_member_id, restaurant_name: meal.restaurant_name, place: meal.place, maps_url: meal.maps_url, note: meal.note, created_at: new Date().toISOString(), shared_at: null, proposed_at: null});
+          if (saved) { saved.shared_at = null; }
+          else db.saved_restaurants.unshift({id: `restored-${meal.id}`, member_id: meal.creator_member_id, restaurant_name: meal.restaurant_name, place: meal.place, maps_url: meal.maps_url, note: meal.note, created_at: new Date().toISOString(), shared_at: null});
         }
         db.meals = db.meals.filter(entry => entry.id !== meal.id);
         return result(null);
       }
-      if (name === 'propose_saved_restaurant') {
-        const saved = db.saved_restaurants.find(entry => entry.id === args.p_saved_restaurant_id
-          && entry.member_id === args.p_member_id && !entry.shared_at);
-        if (running()) return result(null, {message: 'A vote is running. Proposals cannot be changed now.'});
-        if (!saved) return result(null, {message: 'Saved restaurant was not found or was already used.'});
-        db.saved_restaurants.filter(entry => entry.member_id === args.p_member_id).forEach(entry => { entry.proposed_at = null; });
-        saved.proposed_at = new Date().toISOString();
-        return result(null);
-      }
-      if (name === 'start_decision_vote') {
-        if (openProposals().length < 2 || running()) return result(null, {message: 'Cannot start a vote.'});
-        db.decision_rounds.push({id: 'round-1', status: 'voting', started_by_member_id: args.p_member_id});
-        return result('round-1');
-      }
-      if (name === 'cast_decision_vote') {
-        if (!running() || !openProposals().some(entry => entry.id === args.p_saved_restaurant_id)) return result(null, {message: 'Cannot vote.'});
-        db.decision_votes = db.decision_votes.filter(vote => vote.member_id !== args.p_member_id);
-        db.decision_votes.push({round_id: args.p_round_id, member_id: args.p_member_id, saved_restaurant_id: args.p_saved_restaurant_id});
-        return result(null);
-      }
-      if (name === 'finish_decision_vote') {
-        const counts = {};
-        db.decision_votes.forEach(vote => { counts[vote.saved_restaurant_id] = (counts[vote.saved_restaurant_id] || 0) + 1; });
-        const winnerId = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0];
-        const winner = openProposals().find(entry => entry.id === winnerId);
-        if (!running() || !winner) return result(null, {message: 'No votes have been cast yet.'});
-        running().status = 'closed';
-        return result(createFromProposal(winner));
-      }
-      if (name === 'cancel_decision_vote') {
-        if (!running()) return result(null, {message: 'This vote is not running.'});
-        running().status = 'cancelled';
-        return result(null);
-      }
-      if (name === 'decide_randomly') {
-        const last = db.meals.find(entry => !entry.is_neutral && entry.creator_member_id)?.creator_member_id;
-        const winner = openProposals().find(entry => entry.member_id !== last);
-        if (running() || !winner) return result(null, {message: 'No eligible proposals.'});
-        return result(createFromProposal(winner));
-      }
-      const ruleQuestionOpen = questionId => {
-        const question = db.rule_poll_questions.find(entry => entry.id === questionId);
-        return question && db.rule_polls.find(poll => poll.id === question.poll_id)?.status === 'open';
-      };
-      if (name === 'cast_rule_poll_vote') {
-        if (!ruleQuestionOpen(args.p_question_id) || !db.rule_poll_options.some(entry => entry.id === args.p_option_id && entry.question_id === args.p_question_id)) {
-          return result(null, {message: 'This poll is closed or the option does not belong to the question.'});
+      // ---- Rotation (bildet die Regeln aus 20261210170000_rotation_draw.sql nach) ----
+      const rotationNames = ['get_rotation', 'submit_rotation_entry', 'set_rotation_away', 'set_rotation_paused', 'set_rotation_draw_date',
+        'open_rotation_draw', 'join_rotation_draw', 'cancel_rotation_draw', 'perform_rotation_draw', 'report_rotation_entry',
+        'vote_rotation_report', 'withdraw_rotation_report', 'skip_rotation_turn', 'start_rotation', 'set_rotation_submit_until'];
+      if (rotationNames.includes(name)) {
+        if (options.noRotation) return result(null, {code: 'PGRST202', message: `Could not find the function public.${name}`});
+        const fail = message => result(null, {message});
+        const now = () => new Date().toISOString();
+        const key = value => String(value || '').trim().replace(/\s+/g, ' ').toLowerCase();
+        const activeIds = () => db.members.filter(member => member.is_active).map(member => member.id);
+        const minAttendance = () => Math.min(4, Math.max(1, activeIds().length));
+        const sync = () => {
+          const rotation = db.rotations.find(entry => entry.status !== 'finished');
+          if (!rotation) return null;
+          const entries = db.rotation_entries.filter(entry => entry.rotation_id === rotation.id);
+          entries.forEach(entry => {
+            if (entry.state === 'drawn' && db.meals.find(item => item.id === entry.meal_id)?.status === 'completed') entry.state = 'done';
+          });
+          if (rotation.status === 'collecting' && activeIds().every(id => entries.some(entry => entry.member_id === id))) {
+            rotation.status = 'running';
+            rotation.started_at = now();
+          } else if (rotation.status === 'running' && !entries.some(entry => ['pot', 'drawn', 'replace'].includes(entry.state))) {
+            rotation.status = 'finished';
+            return null;
+          }
+          return rotation;
+        };
+        const active = sync();
+        const me = args.p_member_id;
+        if (name === 'start_rotation') {
+          if (active) return fail('Es läuft schon eine Rotation.');
+          if (!args.p_submit_until) return fail('Die Frist muss heute oder später sein.');
+          db.rotations.push({id: `rot-${db.rotations.length + 1}`, number: db.rotations.length + 1, status: 'collecting', paused: false, next_draw_on: null, submit_until: args.p_submit_until});
+          return result(null);
         }
-        db.rule_poll_votes = db.rule_poll_votes.filter(vote => !(vote.question_id === args.p_question_id && vote.member_id === args.p_member_id));
-        db.rule_poll_votes.push({question_id: args.p_question_id, member_id: args.p_member_id, option_id: args.p_option_id, voted_at: new Date().toISOString()});
-        return result(null);
-      }
-      if (name === 'clear_rule_poll_vote') {
-        if (!ruleQuestionOpen(args.p_question_id)) return result(null, {message: 'This poll is closed.'});
-        db.rule_poll_votes = db.rule_poll_votes.filter(vote => !(vote.question_id === args.p_question_id && vote.member_id === args.p_member_id));
-        return result(null);
-      }
-      if (name === 'add_rule_poll_comment') {
-        const body = String(args.p_body || '').trim();
-        if (!ruleQuestionOpen(args.p_question_id) || !body) return result(null, {message: 'Cannot comment.'});
-        const id = `comment-${db.rule_poll_comments.length + 1}`;
-        db.rule_poll_comments.push({id, question_id: args.p_question_id, member_id: args.p_member_id, body, created_at: new Date().toISOString()});
-        return result(id);
-      }
-      if (name === 'delete_rule_poll_comment') {
-        const comment = db.rule_poll_comments.find(entry => entry.id === args.p_comment_id && entry.member_id === args.p_member_id);
-        if (!comment) return result(null, {message: 'Only your own comments can be deleted.'});
-        db.rule_poll_comments = db.rule_poll_comments.filter(entry => entry !== comment);
-        return result(null);
-      }
-      if (name === 'set_rule_poll_status') {
-        const poll = db.rule_polls.find(entry => entry.id === args.p_poll_id);
-        if (!poll) return result(null, {message: 'Poll was not found.'});
-        Object.assign(poll, args.p_open
-          ? {status: 'open', closed_at: null, closed_by_member_id: null}
-          : {status: 'closed', closed_at: new Date().toISOString(), closed_by_member_id: args.p_member_id});
-        return result(null);
+        const rotation = active || db.rotations.slice().sort((a, b) => b.number - a.number)[0] || null;
+        if (name === 'get_rotation' && !rotation) return result({rotation: null, min_attendance: minAttendance(), entries: [], draw: null, reports: []});
+        if (name !== 'get_rotation' && !active) return fail('Gerade läuft keine Rotation. Startet zuerst eine neue.');
+        const entries = () => db.rotation_entries.filter(entry => entry.rotation_id === rotation.id);
+        const createMeal = entry => {
+          const meal = {id: `meal-${entry.id}-${db.meals.length}`, restaurant_name: entry.restaurant_name, place: entry.place, maps_url: entry.maps_url,
+            note: entry.note, creator_member_id: entry.member_id, is_neutral: false, status: 'waiting', created_at: now(), started_at: null, completed_at: null};
+          db.meals.unshift(meal);
+          Object.assign(entry, {state: 'drawn', meal_id: meal.id, drawn_at: entry.drawn_at || now()});
+        };
+        const release = (entry, state) => {
+          db.meals = db.meals.filter(meal => !(meal.id === entry.meal_id && meal.status === 'waiting'));
+          Object.assign(entry, {state, meal_id: null});
+          if (state === 'pot') entry.drawn_at = null;
+          db.rotation_reports.filter(report => report.entry_id === entry.id && report.status === 'open').forEach(report => { report.status = 'withdrawn'; });
+        };
+        const resolve = report => {
+          const needed = Math.floor(activeIds().length / 2) + 1;
+          const yes = report.votes.filter(vote => vote.agree).length;
+          const no = report.votes.filter(vote => !vote.agree).length;
+          if (yes >= needed) {
+            report.status = 'accepted';
+            release(db.rotation_entries.find(entry => entry.id === report.entry_id), report.kind === 'no_table' ? 'pot' : 'replace');
+            return 'accepted';
+          }
+          if (no > activeIds().length - needed) { report.status = 'rejected'; return 'rejected'; }
+          return 'open';
+        };
+        if (name === 'get_rotation') {
+          const hidden = rotation.status === 'collecting';
+          const draw = db.rotation_draws.filter(entry => entry.rotation_id === rotation.id && (entry.status === 'open' || entry.status === 'done')).sort((a, b) => (b.status === 'open') - (a.status === 'open') || String(b.opened_at).localeCompare(String(a.opened_at)))[0] || null;
+          return result({
+            rotation: {id: rotation.id, number: rotation.number, status: rotation.status, paused: rotation.paused, next_draw_on: rotation.next_draw_on, submit_until: rotation.submit_until || null},
+            min_attendance: minAttendance(),
+            entries: entries().filter(entry => entry.state !== 'dropped').map(entry => hidden && entry.member_id !== me && entry.state !== 'done'
+              ? {...entry, restaurant_name: null, place: null, maps_url: null, note: null}
+              : {...entry}),
+            draw: draw && {...draw, present: [...draw.present], skipped_entry_ids: [...(draw.skipped_entry_ids || [])]},
+            reports: db.rotation_reports.filter(report => report.status === 'open' && entries().some(entry => entry.id === report.entry_id))
+          });
+        }
+        if (name === 'submit_rotation_entry') {
+          const own = entries().find(entry => entry.member_id === me);
+          const newKey = key(args.p_restaurant_name);
+          if (own?.state === 'done') return fail('Du warst in dieser Rotation schon dran.');
+          if (own?.state === 'drawn') return fail('Du bist schon gezogen. Dein Vorschlag steht bei den ausstehenden Fressungen.');
+          if (own?.state === 'pot' && own.ticket_used) return fail('Dein goldenes Ticket ist schon eingelöst. Dein Vorschlag bleibt fix, bis du dran bist.');
+          if (own?.state === 'pot' && db.rotation_draws.some(draw => draw.rotation_id === rotation.id && draw.status === 'open')) return fail('Gerade wird gezogen. Ändern geht erst danach wieder.');
+          if (db.meals.some(meal => key(meal.restaurant_name) === newKey)) return fail('Dort wart ihr schon. In die Rotation kommen nur Restaurants, die die Gruppe noch nicht kennt.');
+          if (entries().some(entry => entry.member_id !== me && key(entry.restaurant_name) === newKey)) return fail('Dieses Restaurant hat schon jemand vorgeschlagen. Such dir bitte ein anderes aus.');
+          const fields = {restaurant_name: args.p_restaurant_name, place: args.p_place, maps_url: args.p_maps_url, note: args.p_note};
+          if (!own) {
+            db.rotation_entries.push({id: `entry-${me}-${db.rotation_entries.length + 1}`, rotation_id: rotation.id, member_id: me, state: 'pot', away: false, ticket_used: false, meal_id: null, drawn_at: null, submitted_at: now(), ...fields});
+          } else {
+            if (own.state === 'pot') own.ticket_used = true;
+            Object.assign(own, fields);
+            if (own.state === 'replace') createMeal(own);
+          }
+          sync();
+          return result(null);
+        }
+        if (name === 'set_rotation_away') {
+          const own = entries().find(entry => entry.member_id === me);
+          if (!own) return fail('Du hast in dieser Rotation noch keinen Vorschlag.');
+          own.away = Boolean(args.p_away);
+          return result(null);
+        }
+        if (name === 'set_rotation_paused') {
+          rotation.paused = Boolean(args.p_paused);
+          if (rotation.paused) db.rotation_draws.filter(draw => draw.status === 'open').forEach(draw => { draw.status = 'cancelled'; });
+          return result(null);
+        }
+        if (name === 'set_rotation_draw_date') { rotation.next_draw_on = args.p_date; return result(null); }
+        if (name === 'set_rotation_submit_until') {
+          if (rotation.status !== 'collecting') return fail('Die Frist lässt sich nur ändern, solange Vorschläge gesammelt werden.');
+          rotation.submit_until = args.p_submit_until;
+          return result(null);
+        }
+        if (name === 'open_rotation_draw') {
+          if (rotation.status !== 'running') return fail('Gezogen wird erst, wenn alle ihren Vorschlag abgegeben haben.');
+          if (rotation.paused) return fail('Der Topf ist gerade eingefroren.');
+          if (entries().some(entry => ['drawn', 'replace'].includes(entry.state))) return fail('Die aktuelle Fressung steht noch aus.');
+          if (activeIds().some(id => !entries().some(entry => entry.member_id === id))) return fail('Erst müssen alle einen Vorschlag im Topf haben.');
+          let draw = db.rotation_draws.find(entry => entry.status === 'open');
+          if (!draw) {
+            draw = {id: `draw-${db.rotation_draws.length + 1}`, rotation_id: rotation.id, status: 'open', opened_by: me, opened_at: now(), present: [], skipped_entry_ids: [], drawn_entry_id: null};
+            db.rotation_draws.push(draw);
+          }
+          if (!draw.present.includes(me)) draw.present.push(me);
+          return result(draw.id);
+        }
+        const draw = db.rotation_draws.find(entry => entry.id === args.p_draw_id);
+        if (name === 'join_rotation_draw') {
+          if (draw?.status !== 'open') return fail('Diese Ziehung ist schon vorbei.');
+          draw.present = draw.present.filter(id => id !== me);
+          if (args.p_present !== false) draw.present.push(me);
+          return result(null);
+        }
+        if (name === 'cancel_rotation_draw') { if (draw?.status === 'open') draw.status = 'cancelled'; return result(null); }
+        if (name === 'perform_rotation_draw') {
+          if (draw?.status !== 'open') return fail('Diese Ziehung ist schon vorbei.');
+          if (!draw.present.includes(me)) return fail('Ziehen darf nur, wer bei der Ziehung dabei ist.');
+          if (draw.present.length < minAttendance()) return fail(`Für die Ziehung müssen mindestens ${minAttendance()} dabei sein.`);
+          // Deterministisch: options.drawOrder legt die Reihenfolge fest, sonst der erste im Topf.
+          const pot = entries().filter(entry => entry.state === 'pot');
+          const order = (options.drawOrder || []).map(id => pot.find(entry => entry.member_id === id)).filter(Boolean).concat(pot);
+          const skipped = [];
+          const picked = order.find(entry => { if (entry.away) { if (!skipped.includes(entry.id)) skipped.push(entry.id); return false; } return true; });
+          if (!picked) return fail('Alle im Topf sind gerade länger weg.');
+          createMeal(picked);
+          Object.assign(draw, {status: 'done', drawn_by: me, drawn_entry_id: picked.id, skipped_entry_ids: skipped, closed_at: now()});
+          return result(picked.id);
+        }
+        if (name === 'report_rotation_entry') {
+          const entry = entries().find(item => item.id === args.p_entry_id);
+          const meal = db.meals.find(item => item.id === entry?.meal_id);
+          if (entry?.state !== 'drawn' || meal?.status !== 'waiting') return fail('Melden geht nur, solange die gezogene Fressung noch nicht gestartet ist.');
+          if (db.rotation_reports.some(report => report.entry_id === entry.id && report.status === 'open')) return fail('Dazu läuft schon eine Meldung.');
+          const report = {id: `report-${db.rotation_reports.length + 1}`, entry_id: entry.id, kind: args.p_kind, reported_by: me, status: 'open', created_at: now(), votes: [{member_id: me, agree: true}]};
+          db.rotation_reports.push(report);
+          resolve(report);
+          return result(report.id);
+        }
+        const report = db.rotation_reports.find(entry => entry.id === args.p_report_id);
+        if (name === 'vote_rotation_report') {
+          if (report?.status !== 'open') return fail('Über diese Meldung ist schon entschieden.');
+          report.votes = report.votes.filter(vote => vote.member_id !== me).concat({member_id: me, agree: Boolean(args.p_agree)});
+          return result(resolve(report));
+        }
+        if (name === 'withdraw_rotation_report') {
+          if (report?.status !== 'open' || report.reported_by !== me) return fail('Nur wer gemeldet hat, kann die Meldung zurückziehen.');
+          report.status = 'withdrawn';
+          return result(null);
+        }
+        if (name === 'skip_rotation_turn') {
+          const entry = entries().find(item => item.member_id === me && item.state === 'drawn');
+          if (!entry || db.meals.find(item => item.id === entry.meal_id)?.status !== 'waiting') return fail('Du bist gerade nicht dran.');
+          release(entry, 'pot');
+          return result(null);
+        }
       }
       if (name === 'start_meal') {
         if (!meal || meal.creator_member_id !== args.p_actor_member_id || meal.status !== 'waiting') {
@@ -266,6 +350,10 @@
           || !args.p_participant_ids.length) {
           return result(null, {message: 'Only an active member may start a neutral waiting meal.'});
         }
+      }
+      if (name === 'start_meal' && db.rotation_entries.some(entry => entry.meal_id === meal.id)) {
+        if (!args.p_participant_ids.includes(meal.creator_member_id)) return result(null, {message: 'Ohne die gezogene Person gibt es keine Fressung.'});
+        if (args.p_participant_ids.length < Math.min(4, db.members.filter(member => member.is_active).length)) return result(null, {message: 'Mindestens 4 müssen dabei sein.'});
       }
       if (name === 'start_meal' || name === 'start_neutral_meal') {
         meal.status = 'running';
