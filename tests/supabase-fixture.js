@@ -2,7 +2,7 @@
   'use strict';
   const options = window.__fixtureOptions || {};
   const db = structuredClone(window.__fixtureData);
-  for (const table of ['rotations', 'rotation_entries', 'rotation_draws', 'rotation_reports']) db[table] ||= [];
+  for (const table of ['rotations', 'rotation_entries', 'rotation_draws', 'rotation_reports', 'restaurant_contacts']) db[table] ||= [];
   const calls = [];
   let authListener;
   let session = options.signedOut ? null : {access_token: 'local-fixture-token'};
@@ -33,6 +33,7 @@
           if (table === 'members' && !inserted) await wait(options.membersDelay || 0);
           if (errors[table]) return result(null, {message: errors[table]});
           if (options.noPhotoColumn && columns.includes('photo_path')) return result(null, {code: '42703', message: 'column ratings.photo_path does not exist'});
+          if (options.noContactsTable && table === 'restaurant_contacts') return result(null, {code: '42P01', message: 'relation "public.restaurant_contacts" does not exist'});
           if (options.noLocationColumns && columns.includes('latitude')) return result(null, {code: '42703', message: 'column meals.latitude does not exist'});
           if (inserted) {
             const entry = {id: `fixture-${db[table].length + 1}`, created_at: new Date().toISOString(), ...inserted};
@@ -126,6 +127,16 @@
         return result(null);
       }
       if (name === 'send_push_test') return result(null);
+      if (name === 'set_restaurant_contact') {
+        if (options.noContactsTable) return result(null, {code: 'PGRST202', message: 'Could not find the function public.set_restaurant_contact'});
+        const existing = db.restaurant_contacts.find(entry => entry.place_key === args.p_place_key);
+        const entry = {place_key: args.p_place_key, phone: args.p_phone || null, website: args.p_website || null,
+          opening_hours: args.p_opening_hours || null, osm_ref: args.p_osm_ref || existing?.osm_ref || null,
+          updated_at: new Date().toISOString()};
+        db.restaurant_contacts = db.restaurant_contacts.filter(item => item !== existing);
+        db.restaurant_contacts.push(entry);
+        return result(null);
+      }
       if (name === 'set_meal_location') {
         if (options.noLocationColumns) return result(null, {code: 'PGRST202', message: 'Could not find the function public.set_meal_location'});
         if (!meal || meal.status !== 'completed') return result(null, {message: 'Meal was not found.'});
