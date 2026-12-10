@@ -86,11 +86,18 @@
         <div class="grid"></div>
       </section>
       <section id="history" class="view" aria-labelledby="historyTitle">
-        <div class="topbar"><div><h1 class="headline" id="historyTitle" tabindex="-1">Historie</h1><p class="intro" id="historyIntro">Eure kulinarische Zeitreise. Hier landen alle fertig bewerteten Fressungen.</p></div><div class="view-switch" role="group" aria-label="Darstellung"><button type="button" data-view-link="history" aria-pressed="true">Liste</button><button type="button" data-view-link="map" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-pin"/></svg>Karte</button></div></div>
+        <div class="topbar"><div><h1 class="headline" id="historyTitle" tabindex="-1">Historie</h1><p class="intro" id="historyIntro">Eure kulinarische Zeitreise. Hier landen alle fertig bewerteten Fressungen.</p></div></div>
+        <div id="historyTabs"></div>
         <div class="history-grid"></div>
       </section>
+      <section id="photos" class="view" aria-labelledby="photosTitle">
+        <div class="topbar"><div><h1 class="headline" id="photosTitle" tabindex="-1">Fotos</h1><p class="intro">Alle Fotos aus euren Fressungen. Tipp auf ein Foto, um es groß zu sehen.</p></div></div>
+        <div id="photosTabs"></div>
+        <div id="photoGallery"></div>
+      </section>
       <section id="map" class="view" aria-labelledby="mapTitle">
-        <div class="topbar"><div><h1 class="headline" id="mapTitle" tabindex="-1">Karte</h1><p class="intro">Alle Restaurants, in denen ihr schon gefressen habt. Die Farbe zeigt den Restaurant-Score.</p></div><div class="view-switch" role="group" aria-label="Darstellung"><button type="button" data-view-link="history" aria-pressed="true">Liste</button><button type="button" data-view-link="map" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-pin"/></svg>Karte</button></div></div>
+        <div class="topbar"><div><h1 class="headline" id="mapTitle" tabindex="-1">Karte</h1><p class="intro">Alle Restaurants, in denen ihr schon gefressen habt. Die Farbe zeigt den Restaurant-Score.</p></div></div>
+        <div id="mapTabs"></div>
         <div class="map-card">
           <div class="map-card-head"><p class="small" id="mapStatus" role="status" aria-live="polite"></p><span class="count" id="mapSummary" hidden></span></div>
           <div id="restaurantMap" class="restaurant-map" role="region" aria-label="Karte der besuchten Restaurants"></div>
@@ -161,10 +168,19 @@
     </div>
   </dialog>
   <input class="visually-hidden" type="file" id="reviewPhotoInput" accept="image/*" tabindex="-1" aria-label="Foto zur eigenen Bewertung hinzufügen">
-  <dialog class="modal-backdrop photo-modal" id="photoModal" aria-labelledby="photoTitle">
-    <div class="modal">
-      <div class="modal-head"><div><h2 id="photoTitle">Foto</h2></div><button class="close" data-close="photoModal" aria-label="Dialog schließen" data-modal-initial-focus><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
-      <div class="modal-body photo-modal-body"><img id="photoModalImage" alt=""></div>
+  <dialog class="photo-viewer" id="photoModal" aria-labelledby="photoTitle" aria-describedby="photoMeta">
+    <div class="photo-viewer-inner">
+      <div class="photo-viewer-head"><span class="photo-counter" id="photoCounter" aria-live="polite"></span><button class="close photo-viewer-close" data-close="photoModal" aria-label="Foto schließen" data-modal-initial-focus><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+      <div class="photo-stage">
+        <div class="photo-track" id="photoTrack"></div>
+        <button class="photo-nav photo-prev" id="photoPrev" type="button" aria-label="Vorheriges Foto"><svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg></button>
+        <button class="photo-nav photo-next" id="photoNext" type="button" aria-label="Nächstes Foto"><svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></button>
+      </div>
+      <div class="photo-caption">
+        <div class="photo-caption-who"><span id="photoAvatar"></span><div><h2 id="photoTitle">Foto</h2><p class="photo-meta" id="photoMeta"></p></div></div>
+        <p class="photo-comment" id="photoComment" hidden></p>
+        <button class="secondary photo-open-meal" id="photoOpenMeal" type="button">Zur Fressung<svg class="icon" aria-hidden="true"><use href="#icon-chevron"/></svg></button>
+      </div>
     </div>
   </dialog>
   <div class="toast" id="toast" hidden><svg class="icon toast-icon" aria-hidden="true"><use href="#icon-check"/></svg><span id="toastMessage" role="status" aria-live="polite" aria-atomic="true"></span><button class="toast-close" id="dismissToast" type="button" aria-label="Meldung schließen" hidden><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>

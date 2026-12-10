@@ -16,8 +16,8 @@
   const APP_VERSION = new URL(document.currentScript?.src || window.location.href).searchParams.get('v');
   const PULL_REFRESH_THRESHOLD = 70;
   const PULL_REFRESH_MAX = 110;
-  const VIEW_IDS = new Set(['dashboard', 'history', 'map', 'saved', 'stats', 'details']);
-  const VIEW_LABELS = {dashboard: 'Dashboard', history: 'Historie', map: 'Karte', saved: 'Merkliste', stats: 'Statistik'};
+  const VIEW_IDS = new Set(['dashboard', 'history', 'map', 'photos', 'saved', 'stats', 'details']);
+  const VIEW_LABELS = {dashboard: 'Dashboard', history: 'Historie', map: 'Karte', photos: 'Fotos', saved: 'Merkliste', stats: 'Statistik'};
   // Karte: Leaflet wird erst geladen, wenn jemand die Karte öffnet (SRI-gesichert vom CDN).
   const LEAFLET_JS = {url: 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js', integrity: 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo='};
   const LEAFLET_CSS = {url: 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css', integrity: 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY='};
@@ -48,7 +48,11 @@
   const PHOTO_BUCKET = 'rating-photos';
   const PHOTO_MAX_SIDE = 1600;
   const PHOTO_TARGET_BYTES = 450 * 1024;
-  const PHOTO_SIGNED_URL_SECONDS = 60 * 60;
+  const PHOTO_THUMB_SIDE = 480;
+  // Signierte URLs bleiben einen Tag gültig und werden lokal gemerkt: Gleiche URL = Treffer im Browser-Cache.
+  const PHOTO_SIGNED_URL_SECONDS = 24 * 60 * 60;
+  const PHOTO_URL_CACHE_KEY = 'connoisseure.photoUrls.v1';
+  const PHOTO_URL_CACHE_LIMIT = 400;
   const AVATAR_COLORS = ['#e1ae60', '#f0d49c', '#e4beb2', '#bfd1ca', '#b8c6df', '#d8c3df'];
   const $ = selector => document.querySelector(selector);
   const $$ = selector => [...document.querySelectorAll(selector)];
@@ -92,6 +96,12 @@
   let mealLocationCache = null;
   const persistedLocationIds = new Set();
   const signedPhotoUrls = new Map();
+  const missingPhotoPaths = new Set();
+  const photoQueue = new Set();
+  let photoObserver = null;
+  let photoFlushTimer = null;
+  let photoViewerItems = [];
+  let photoViewerIndex = 0;
   let toastTimer;
   let modalOpener = null;
   let modalOpenerAction = null;
@@ -397,7 +407,7 @@
   }
 
   function navOwner(viewId) {
-    if (viewId === 'map') return 'history';
+    if (viewId === 'map' || viewId === 'photos') return 'history';
     if (viewId !== 'details') return viewId;
     return mealById(selectedMealId)?.status === 'completed' ? 'history' : 'dashboard';
   }
@@ -421,7 +431,6 @@
       if (active) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
     });
-    $$('.view-switch [data-view-link]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.viewLink === viewId)));
     if (viewId === 'details') {
       const origin = window.history.state?.origin;
       $('#detailBackLabel').textContent = VIEW_LABELS[origin || owner];
@@ -1329,11 +1338,9 @@
       let longest = Math.max(image.width, image.height);
       if (!longest) throw new Error('Das Foto ist leer oder beschädigt.');
       const attempts = [[PHOTO_MAX_SIDE, 0.82], [PHOTO_MAX_SIDE, 0.72], [1280, 0.72]];
-      let blob;
-      let size;
-      for (const [maxSide, quality] of attempts) {
+      const render = async (maxSide, quality) => {
         const scale = Math.min(1, maxSide / longest);
-        size = {width: Math.round(image.width * scale), height: Math.round(image.height * scale)};
+        const size = {width: Math.round(image.width * scale), height: Math.round(image.height * scale)};
         const canvas = document.createElement('canvas');
         canvas.width = size.width;
         canvas.height = size.height;
@@ -1342,12 +1349,19 @@
         context.fillRect(0, 0, size.width, size.height);
         context.imageSmoothingQuality = 'high';
         context.drawImage(image.source, 0, 0, size.width, size.height);
-        blob = await canvasToBlob(canvas, quality);
+        const blob = await canvasToBlob(canvas, quality);
         canvas.width = 0;
         canvas.height = 0;
-        if (blob.size <= PHOTO_TARGET_BYTES) break;
+        return {blob, ...size};
+      };
+      let result;
+      for (const [maxSide, quality] of attempts) {
+        result = await render(maxSide, quality);
+        if (result.blob.size <= PHOTO_TARGET_BYTES) break;
       }
-      return {blob, ...size};
+      // Kleines Vorschaubild (ca. 30–60 KB) für Galerie-Raster und Bewertungen.
+      const thumb = await render(PHOTO_THUMB_SIDE, 0.74).then(entry => entry.blob).catch(() => null);
+      return {...result, thumb};
     } finally {
       image.release();
     }
@@ -1390,15 +1404,25 @@
     }
   }
 
-  async function uploadRatingPhoto(meal, blob) {
+  // Vorschaubild liegt neben dem Foto: <meal_id>/<member_id>-<zeit>-thumb.jpg
+  function photoThumbPath(path) {
+    return /\.jpg$/i.test(path || '') ? path.replace(/\.jpg$/i, '-thumb.jpg') : null;
+  }
+
+  async function uploadRatingPhoto(meal, prepared) {
     const path = `${meal.id}/${currentMember.id}-${Date.now()}.jpg`;
-    const {error} = await supabase.storage.from(PHOTO_BUCKET).upload(path, blob, {contentType: 'image/jpeg', cacheControl: '31536000', upsert: false});
+    const options = {contentType: 'image/jpeg', cacheControl: '31536000', upsert: false};
+    const {error} = await supabase.storage.from(PHOTO_BUCKET).upload(path, prepared.blob, options);
     if (error) throw new Error(databaseErrorMessage('Foto-Upload', error));
+    if (prepared.thumb) {
+      // Ohne Vorschaubild zeigt die Galerie einfach das große Foto.
+      try { await supabase.storage.from(PHOTO_BUCKET).upload(photoThumbPath(path), prepared.thumb, options); } catch { /* best effort */ }
+    }
     return path;
   }
 
   async function removeUploadedPhoto(path) {
-    try { await supabase.storage.from(PHOTO_BUCKET).remove([path]); } catch { /* best effort */ }
+    try { await supabase.storage.from(PHOTO_BUCKET).remove([path, photoThumbPath(path)].filter(Boolean)); } catch { /* best effort */ }
   }
 
   async function attachRatingPhoto(meal, path) {
@@ -1414,7 +1438,7 @@
     try {
       toast('Foto wird verkleinert und hochgeladen …');
       const prepared = await prepareRatingPhoto(file);
-      const path = await uploadRatingPhoto(meal, prepared.blob);
+      const path = await uploadRatingPhoto(meal, prepared);
       await attachRatingPhoto(meal, path);
       await refreshAndRender();
       toast('Foto hinzugefügt.');
@@ -1423,37 +1447,280 @@
     }
   }
 
-  async function hydratePhotos(container) {
-    const images = [...container.querySelectorAll('img[data-photo-path]')];
-    if (!images.length) return;
-    const now = Date.now();
-    const missing = [...new Set(images.map(image => image.dataset.photoPath))]
-      .filter(path => !(signedPhotoUrls.get(path)?.expiresAt > now));
-    if (missing.length) {
-      const {data, error} = await supabase.storage.from(PHOTO_BUCKET).createSignedUrls(missing, PHOTO_SIGNED_URL_SECONDS);
-      if (error) {
-        images.forEach(image => image.closest('.review-photo')?.classList.add('is-missing'));
-        return;
-      }
+  function loadSignedPhotoUrls() {
+    try {
+      const now = Date.now();
+      JSON.parse(localStorage.getItem(PHOTO_URL_CACHE_KEY) || '[]').forEach(([path, entry]) => {
+        if (typeof path === 'string' && entry?.url && entry.expiresAt > now) signedPhotoUrls.set(path, entry);
+      });
+    } catch { /* Cache ist optional */ }
+  }
+
+  function storeSignedPhotoUrls() {
+    try {
+      const now = Date.now();
+      const entries = [...signedPhotoUrls].filter(([, entry]) => entry.expiresAt > now).slice(-PHOTO_URL_CACHE_LIMIT);
+      localStorage.setItem(PHOTO_URL_CACHE_KEY, JSON.stringify(entries));
+    } catch { /* Cache ist optional */ }
+  }
+
+  function signedPhotoUrl(path) {
+    const entry = path ? signedPhotoUrls.get(path) : null;
+    return entry && entry.expiresAt > Date.now() ? entry.url : null;
+  }
+
+  // Signiert nur Pfade, für die noch keine gültige URL vorliegt (ein Request für bis zu 100 Fotos).
+  async function signPhotoPaths(paths) {
+    const missing = [...new Set(paths.filter(Boolean))].filter(path => !signedPhotoUrl(path) && !missingPhotoPaths.has(path));
+    for (let start = 0; start < missing.length; start += 100) {
+      const chunk = missing.slice(start, start + 100);
+      const now = Date.now();
+      const {data, error} = await supabase.storage.from(PHOTO_BUCKET).createSignedUrls(chunk, PHOTO_SIGNED_URL_SECONDS);
+      if (error) continue;
       (data || []).forEach(entry => {
-        if (entry.signedUrl) signedPhotoUrls.set(entry.path, {url: entry.signedUrl, expiresAt: now + (PHOTO_SIGNED_URL_SECONDS - 300) * 1000});
+        const url = entry.signedUrl || entry.signedURL;
+        if (url) signedPhotoUrls.set(entry.path, {url, expiresAt: now + (PHOTO_SIGNED_URL_SECONDS - 600) * 1000});
+        else if (entry.error && entry.path) missingPhotoPaths.add(entry.path);
       });
     }
+    if (missing.length) storeSignedPhotoUrls();
+  }
+
+  function markPhotoMissing(image) {
+    image.closest('.review-photo, .photo-tile')?.classList.add('is-missing');
+  }
+
+  // Lädt Bilder erst, wenn sie in die Nähe des sichtbaren Bereichs kommen. Bevorzugt das Vorschaubild.
+  async function flushPhotoQueue() {
+    photoFlushTimer = null;
+    const images = [...photoQueue].filter(image => image.isConnected);
+    photoQueue.clear();
+    if (!images.length) return;
+    try {
+      await signPhotoPaths(images.map(image => image.dataset.thumbPath || image.dataset.photoPath));
+      await signPhotoPaths(images.filter(image => !signedPhotoUrl(image.dataset.thumbPath)).map(image => image.dataset.photoPath));
+    } catch { /* fehlende URLs werden unten als fehlend markiert */ }
     images.forEach(image => {
-      const entry = signedPhotoUrls.get(image.dataset.photoPath);
       if (!image.isConnected) return;
-      if (entry) image.src = entry.url;
-      else image.closest('.review-photo')?.classList.add('is-missing');
+      const url = signedPhotoUrl(image.dataset.thumbPath) || signedPhotoUrl(image.dataset.photoPath);
+      if (!url) {
+        markPhotoMissing(image);
+        return;
+      }
+      if (image.getAttribute('src') !== url) image.src = url;
+      if (image.dataset.thumbPath && url === signedPhotoUrl(image.dataset.photoPath) && !signedPhotoUrl(image.dataset.thumbPath)) {
+        image.dataset.thumbFallback = 'true';
+      }
     });
   }
 
+  function queuePhoto(image) {
+    photoQueue.add(image);
+    if (!photoFlushTimer) photoFlushTimer = window.setTimeout(() => void flushPhotoQueue(), 30);
+  }
+
+  function hydratePhotos(container) {
+    const images = [...container.querySelectorAll('img[data-photo-path]:not([data-photo-bound])')];
+    images.forEach(image => {
+      image.dataset.photoBound = 'true';
+      image.addEventListener('error', () => markPhotoMissing(image), {once: true});
+    });
+    if (!('IntersectionObserver' in window)) {
+      images.forEach(queuePhoto);
+      return;
+    }
+    photoObserver ||= new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (!entry.target.isConnected) photoObserver.unobserve(entry.target);
+        else if (entry.isIntersecting) {
+          photoObserver.unobserve(entry.target);
+          queuePhoto(entry.target);
+        }
+      });
+    }, {rootMargin: '600px 0px'});
+    images.forEach(image => photoObserver.observe(image));
+  }
+
+  function canSeeMealReviews(meal) {
+    return meal.status === 'completed' || Boolean(memberRating(meal.id, currentMember.id));
+  }
+
+  function mealPhotoDate(meal) {
+    return meal.completed_at || meal.started_at || meal.created_at;
+  }
+
+  function mealPhotos(meal) {
+    return mealRatings(meal.id)
+      .filter(review => review.photo_path)
+      .sort((left, right) => new Date(left.rated_at) - new Date(right.rated_at))
+      .map(review => ({review, meal, member: memberById(review.member_id)}));
+  }
+
+  // Nur Fotos von Fressungen, deren Bewertungen man sehen darf: abgeschlossen oder selbst bewertet.
+  function photoGroups() {
+    return meals
+      .filter(meal => meal.status !== 'waiting' && canSeeMealReviews(meal))
+      .map(meal => ({meal, photos: mealPhotos(meal)}))
+      .filter(group => group.photos.length)
+      .sort((left, right) => new Date(mealPhotoDate(right.meal)) - new Date(mealPhotoDate(left.meal)));
+  }
+
+  function hiddenPhotoCount() {
+    return meals.filter(meal => !canSeeMealReviews(meal))
+      .reduce((sum, meal) => sum + mealRatings(meal.id).filter(review => review.photo_path).length, 0);
+  }
+
+  function photoList(key) {
+    if (key === 'all') return photoGroups().flatMap(group => group.photos);
+    const meal = mealById(String(key || '').replace(/^meal:/, ''));
+    return meal && canSeeMealReviews(meal) ? mealPhotos(meal) : [];
+  }
+
+  function photoLabel(item) {
+    return `Foto von ${item.member.display_name} · ${item.meal.restaurant_name}`;
+  }
+
+  function renderPhotoTile(item, listKey) {
+    const path = item.review.photo_path;
+    const thumb = photoThumbPath(path);
+    return `<button type="button" class="photo-tile" data-action="open-photo" data-id="${escapeHtml(path)}" data-photo-list="${escapeHtml(listKey)}" aria-label="${escapeHtml(`${photoLabel(item)} vergrößern`)}"><img data-photo-path="${escapeHtml(path)}"${thumb ? ` data-thumb-path="${escapeHtml(thumb)}"` : ''} alt="" loading="lazy" decoding="async">${memberAvatar(item.member, 'avatar avatar-sm photo-tile-who')}</button>`;
+  }
+
+  function renderPhotoGrid(items, listKey) {
+    return `<div class="photo-grid">${items.map(item => renderPhotoTile(item, listKey)).join('')}</div>`;
+  }
+
+  function renderPhotoTabs(active) {
+    const count = photoFeatureAvailable ? photoGroups().reduce((sum, group) => sum + group.photos.length, 0) : 0;
+    return `<nav class="view-tabs" aria-label="Fressungen, Karte oder Fotos">
+      <button type="button" class="view-tab${active === 'history' ? ' active' : ''}" data-view-link="history"${active === 'history' ? ' aria-current="page"' : ''}>Fressungen</button>
+      <button type="button" class="view-tab${active === 'map' ? ' active' : ''}" data-view-link="map"${active === 'map' ? ' aria-current="page"' : ''}>${icon('pin')}Karte</button>
+      <button type="button" class="view-tab${active === 'photos' ? ' active' : ''}" data-view-link="photos"${active === 'photos' ? ' aria-current="page"' : ''}>${icon('camera')}Fotos${count ? `<span class="view-tab-count">${count}</span>` : ''}</button>
+    </nav>`;
+  }
+
+  function renderPhotoGallery() {
+    $('#historyTabs').innerHTML = renderPhotoTabs('history');
+    $('#photosTabs').innerHTML = renderPhotoTabs('photos');
+    $('#mapTabs').innerHTML = renderPhotoTabs('map');
+    const groups = photoGroups();
+    const hidden = hiddenPhotoCount();
+    const hiddenNote = hidden
+      ? `<p class="small photo-hidden-note">${hidden} ${hidden === 1 ? 'weiteres Foto wird' : 'weitere Fotos werden'} sichtbar, sobald du selbst bewertet hast oder die Fressung abgeschlossen ist.</p>`
+      : '';
+    $('#photoGallery').innerHTML = groups.length
+      ? groups.map(group => `<section class="photo-group">
+          <div class="photo-group-head"><h2 class="card-title-wrap"><button type="button" class="card-title photo-group-title" data-action="details" data-id="${escapeHtml(group.meal.id)}">${escapeHtml(group.meal.restaurant_name)}${icon('chevron')}</button></h2><span class="small">${escapeHtml(formatDate(mealPhotoDate(group.meal)))} · ${group.photos.length} ${group.photos.length === 1 ? 'Foto' : 'Fotos'}</span></div>
+          ${renderPhotoGrid(group.photos, 'all')}
+        </section>`).join('') + hiddenNote
+      : `<div class="empty-state">${photoFeatureAvailable ? 'Noch keine Fotos. Beim Bewerten kannst du ein Foto anhängen.' : 'Fotos sind noch nicht eingerichtet.'}</div>${hiddenNote}`;
+    hydratePhotos($('#photoGallery'));
+  }
+
+  function photoSlide(item) {
+    const path = item.review.photo_path;
+    const thumb = photoThumbPath(path);
+    return `<div class="photo-slide" role="group" aria-roledescription="Foto"><img class="photo-slide-image" data-full-path="${escapeHtml(path)}"${thumb ? ` data-thumb-path="${escapeHtml(thumb)}"` : ''} alt="${escapeHtml(photoLabel(item))}" decoding="async"></div>`;
+  }
+
+  // Lädt das aktuelle und die benachbarten Fotos in voller Größe; bis dahin steht das Vorschaubild da.
+  async function loadViewerSlides(index) {
+    const slides = [...$('#photoTrack').children];
+    const wanted = [index, index + 1, index - 1].filter(position => slides[position]);
+    const images = wanted.map(position => slides[position].querySelector('img')).filter(image => !image.dataset.loaded);
+    if (!images.length) return;
+    images.forEach(image => {
+      const thumbUrl = signedPhotoUrl(image.dataset.thumbPath);
+      if (thumbUrl && !image.getAttribute('src')) image.src = thumbUrl;
+    });
+    try { await signPhotoPaths(images.map(image => image.dataset.fullPath)); } catch { /* unten behandelt */ }
+    images.forEach(image => {
+      const url = signedPhotoUrl(image.dataset.fullPath);
+      if (!url || !image.isConnected) return;
+      image.dataset.loaded = 'true';
+      if (image.getAttribute('src') === url) return;
+      const loader = new Image();
+      loader.decoding = 'async';
+      loader.onload = () => { if (image.isConnected) image.src = url; };
+      loader.onerror = () => image.closest('.photo-slide')?.classList.add('is-missing');
+      loader.src = url;
+    });
+  }
+
+  function updatePhotoViewer(index, {scroll = false} = {}) {
+    if (!photoViewerItems.length) return;
+    photoViewerIndex = Math.max(0, Math.min(photoViewerItems.length - 1, index));
+    const item = photoViewerItems[photoViewerIndex];
+    const track = $('#photoTrack');
+    if (scroll) track.scrollTo({left: photoViewerIndex * track.clientWidth, behavior: 'instant'});
+    $('#photoCounter').textContent = photoViewerItems.length > 1 ? `${photoViewerIndex + 1} / ${photoViewerItems.length}` : '';
+    $('#photoTitle').textContent = item.member.display_name;
+    $('#photoAvatar').innerHTML = memberAvatar(item.member);
+    $('#photoMeta').textContent = `${item.meal.restaurant_name} · ${formatDate(item.review.rated_at || mealPhotoDate(item.meal))}`;
+    $('#photoComment').textContent = item.review.comment ? `„${item.review.comment}“` : '';
+    $('#photoComment').hidden = !item.review.comment;
+    const onMeal = currentViewId === 'details' && selectedMealId === item.meal.id;
+    $('#photoOpenMeal').hidden = onMeal;
+    $('#photoOpenMeal').dataset.id = item.meal.id;
+    $('#photoPrev').disabled = photoViewerIndex === 0;
+    $('#photoNext').disabled = photoViewerIndex === photoViewerItems.length - 1;
+    $('#photoPrev').hidden = $('#photoNext').hidden = photoViewerItems.length < 2;
+    void loadViewerSlides(photoViewerIndex);
+  }
+
   function openPhoto(button) {
-    const image = button.querySelector('img');
-    if (!image?.src) return;
-    $('#photoTitle').textContent = button.dataset.photoTitle || 'Foto';
-    $('#photoModalImage').src = image.src;
-    $('#photoModalImage').alt = image.alt;
+    const items = photoList(button.dataset.photoList);
+    const index = items.findIndex(item => item.review.photo_path === button.dataset.id);
+    if (index < 0) return;
+    photoViewerItems = items;
+    $('#photoTrack').innerHTML = items.map(photoSlide).join('');
+    // Vorschaubild sofort zeigen, wenn es schon geladen ist.
+    const tileImage = button.querySelector('img[src]');
+    const slideImage = $('#photoTrack').children[index].querySelector('img');
+    if (tileImage) slideImage.src = tileImage.currentSrc || tileImage.src;
     openModal('photoModal', button);
+    updatePhotoViewer(index, {scroll: true});
+  }
+
+  function stepPhoto(delta) {
+    const track = $('#photoTrack');
+    const next = Math.max(0, Math.min(photoViewerItems.length - 1, photoViewerIndex + delta));
+    if (next === photoViewerIndex) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    track.scrollTo({left: next * track.clientWidth, behavior: reduce ? 'instant' : 'smooth'});
+    updatePhotoViewer(next);
+  }
+
+  function bindPhotoViewer() {
+    const track = $('#photoTrack');
+    let frame = 0;
+    track.addEventListener('scroll', () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const index = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+        if (index !== photoViewerIndex) updatePhotoViewer(index);
+      });
+    }, {passive: true});
+    $('#photoPrev').addEventListener('click', () => stepPhoto(-1));
+    $('#photoNext').addEventListener('click', () => stepPhoto(1));
+    $('#photoModal').addEventListener('keydown', event => {
+      if (event.key === 'ArrowLeft') { event.preventDefault(); stepPhoto(-1); }
+      if (event.key === 'ArrowRight') { event.preventDefault(); stepPhoto(1); }
+    });
+    window.addEventListener('resize', () => {
+      if ($('#photoModal').open) track.scrollTo({left: photoViewerIndex * track.clientWidth, behavior: 'instant'});
+    });
+    $('#photoOpenMeal').addEventListener('click', event => {
+      const meal = mealById(event.currentTarget.dataset.id);
+      modalOpener = null;
+      modalOpenerAction = null;
+      closeModal('photoModal');
+      if (meal) renderDetails(meal);
+    });
+    $('#photoModal').addEventListener('close', () => {
+      $('#photoTrack').innerHTML = '';
+      photoViewerItems = [];
+    });
   }
 
   function openRating(meal, opener) {
@@ -1483,7 +1750,8 @@
   function renderReviewPhoto(review, meal, member) {
     if (review.photo_path) {
       const label = `Foto von ${member.display_name}`;
-      return `<button type="button" class="review-photo" data-action="open-photo" data-photo-title="${escapeHtml(`${label} · ${meal.restaurant_name}`)}" aria-label="${escapeHtml(label)} vergrößern"><img data-photo-path="${escapeHtml(review.photo_path)}" alt="${escapeHtml(label)}" loading="lazy" decoding="async"></button>`;
+      const thumb = photoThumbPath(review.photo_path);
+      return `<button type="button" class="review-photo" data-action="open-photo" data-id="${escapeHtml(review.photo_path)}" data-photo-list="meal:${escapeHtml(meal.id)}" aria-label="${escapeHtml(label)} vergrößern"><img data-photo-path="${escapeHtml(review.photo_path)}"${thumb ? ` data-thumb-path="${escapeHtml(thumb)}"` : ''} alt="${escapeHtml(label)}" loading="lazy" decoding="async"></button>`;
     }
     if (photoFeatureAvailable && review.member_id === currentMember?.id) {
       return `<button type="button" class="secondary review-photo-add" data-action="add-photo" data-id="${escapeHtml(meal.id)}">${icon('camera')}Foto hinzufügen</button>`;
@@ -1513,7 +1781,7 @@
     const creator = memberById(meal.creator_member_id);
     const hasRated = Boolean(memberRating(meal.id, currentMember.id));
     const isParticipant = mealParticipants(meal.id).some(participant => participant.member_id === currentMember.id);
-    const canSeeReviews = meal.status === 'completed' || hasRated;
+    const canSeeReviews = canSeeMealReviews(meal);
     const reviews = canSeeReviews
       ? mealRatings(meal.id).slice().sort((a, b) => new Date(a.rated_at) - new Date(b.rated_at))
       : [];
@@ -1554,6 +1822,10 @@
     const hero = meal.status === 'completed' && score !== null
       ? `<div class="detail-score"><span class="detail-score-value">${formatScore(score)}</span><span class="stars" aria-hidden="true">${renderStars(score)}</span><span class="small">Restaurant-Score</span></div>`
       : '';
+    const photos = canSeeReviews ? mealPhotos(meal) : [];
+    const photoCard = photos.length > 1
+      ? `<div class="card detail-photos"><div class="card-head"><h2>Fotos</h2><span class="count">${photos.length}</span></div>${renderPhotoGrid(photos, `meal:${meal.id}`)}</div>`
+      : '';
     $('#detailContent').innerHTML = `<header class="detail-head">
         <div class="detail-head-main"><div class="detail-status">${mealStatus(meal)}<span class="small">${escapeHtml(meal.status === 'completed' ? formatDate(meal.completed_at || meal.created_at) : `${isNeutralMeal(meal) ? 'Angelegt' : 'Vorgeschlagen'} ${relativeTime(meal.created_at)}`)}</span></div>
           <h1 class="headline" id="detailsTitle" tabindex="-1">${escapeHtml(meal.restaurant_name)}</h1>
@@ -1561,7 +1833,7 @@
           ${meal.note ? `<p class="detail-note">${escapeHtml(meal.note)}</p>` : ''}
           ${primaryAction ? `<div class="detail-actions">${primaryAction}</div>` : ''}
         </div>${hero}
-      </header>
+      </header>${photoCard}
       <div class="detail-layout${meal.status === 'completed' ? ' is-completed' : ''}"><div class="card detail-reviews"><h2>${reviewTitle}</h2>${summaries}${reviewContent}</div><div class="card detail-secondary">
         ${waitingInfo}
       </div></div>`;
@@ -1670,6 +1942,7 @@
     renderDashboard();
     renderDecision();
     renderHistory();
+    renderPhotoGallery();
     renderMapView();
     renderSavedRestaurants();
     if (mealById(selectedMealId)) renderDetails(mealById(selectedMealId), {navigate: false});
@@ -1791,7 +2064,7 @@
     try {
       if (ratingPhoto) {
         setMessage($('#ratingModal .modal-message'), 'Foto wird hochgeladen …', {status: true});
-        photoPath = await uploadRatingPhoto(meal, ratingPhoto.blob);
+        photoPath = await uploadRatingPhoto(meal, ratingPhoto);
         setMessage($('#ratingModal .modal-message'), '');
       }
       const {error} = await supabase.rpc('submit_meal_rating', {
@@ -2061,6 +2334,8 @@
       clearRatingPhoto();
       $('#pickRatingPhoto').focus();
     });
+    loadSignedPhotoUrls();
+    bindPhotoViewer();
     $('#reviewPhotoInput').addEventListener('change', event => void addPhotoToOwnReview(mealById(selectedMealId), event.target.files?.[0]));
     $('#saveCreate').addEventListener('click', () => void createMeal());
     $('#createModeGroup').addEventListener('change', updateCreateMode);

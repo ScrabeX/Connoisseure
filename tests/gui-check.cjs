@@ -147,7 +147,8 @@ async function geometry(page, label, {dialog = false} = {}) {
     const visible = element => Boolean(element.getClientRects().length);
     const viewport = document.documentElement.clientWidth;
     const overflowing = [...scope.querySelectorAll('*')].filter(element => {
-      if (!visible(element) || element.matches('svg, svg *, .star-fill, .leaflet-container, .leaflet-container *')) return false;
+      // Die Foto-Leiste im Vollbild scrollt absichtlich seitlich (Wischen).
+      if (!visible(element) || element.matches('svg, svg *, .star-fill, .photo-track, .photo-track *, .leaflet-container, .leaflet-container *')) return false;
       const box = element.getBoundingClientRect();
       const textControl = element.matches('input, textarea, select');
       const inline = getComputedStyle(element).display === 'inline';
@@ -675,7 +676,11 @@ async function rateAll(page, value) {
         await rateAll(page, 4);
         await page.click('#saveRating');
         await page.locator('#ratingModal').waitFor({state: 'hidden'});
-        const upload = await page.evaluate(() => window.__fixture.calls.find(call => call.storage === 'upload'));
+        const uploads = await page.evaluate(() => window.__fixture.calls.filter(call => call.storage === 'upload'));
+        const [upload, thumbUpload] = uploads;
+        assert.equal(uploads.length, 2, 'photo and thumbnail are uploaded');
+        assert.equal(thumbUpload.path, upload.path.replace(/\.jpg$/, '-thumb.jpg'));
+        assert.ok(thumbUpload.size < upload.size / 3 && thumbUpload.size < 120 * 1024, `thumbnail size ${thumbUpload.size}`);
         assert.equal(upload.bucket, 'rating-photos');
         assert.equal(upload.type, 'image/jpeg');
         assert.match(upload.path, /^running\/m1-\d+\.jpg$/);
@@ -683,6 +688,8 @@ async function rateAll(page, value) {
         const own = await page.evaluate(() => window.__fixture.db.ratings.find(entry => entry.meal_id === 'running' && entry.member_id === 'm1'));
         assert.equal(own.photo_path, upload.path);
         await page.locator('[data-action="details"][data-id="running"]:visible').first().click();
+        // Fotos laden erst in der Nähe des sichtbaren Bereichs.
+        await details.locator('.review-photo').nth(1).scrollIntoViewIfNeeded();
         await details.locator('.review-photo img[src]').nth(1).waitFor();
         assert.equal(await details.locator('.review-photo').count(), 2);
         assert.equal(await details.locator('[data-action="add-photo"]').count(), 0);
@@ -690,7 +697,9 @@ async function rateAll(page, value) {
         await screenshot(page, `${width}-review-photos`);
         await details.locator('.review-photo').first().click();
         await page.locator('#photoModal[open]').waitFor();
-        assert.ok((await page.locator('#photoModalImage').getAttribute('src')));
+        await page.locator('#photoTrack img[src]').first().waitFor();
+        assert.equal(await page.locator('#photoTrack .photo-slide').count(), 2, 'viewer holds all photos of this Fressung');
+        assert.ok(await page.locator('#photoOpenMeal').isHidden(), 'no jump to the Fressung that is already open');
         await page.keyboard.press('Escape');
         await page.locator('#photoModal').waitFor({state: 'hidden'});
         assert.deepEqual(pageErrors, []);
@@ -718,6 +727,100 @@ async function rateAll(page, value) {
       await page.locator('[data-action="rate"][data-id="running"]:visible').first().click();
       await page.locator('#ratingModal[open]').waitFor();
       assert.ok(await page.locator('#ratingPhotoField').isHidden(), 'photo field hidden until migration is applied');
+      assert.deepEqual(pageErrors, []);
+    } finally { await context.close(); }
+  });
+
+  for (const width of [390, 1440]) {
+    await check(`photo gallery lists visible photos, loads thumbnails and opens a swipeable viewer at ${width}px`, async () => {
+      const db = data();
+      const withPhoto = (meal, member, photo_path, rated_at) => {
+        const review = db.ratings.find(entry => entry.meal_id === meal && entry.member_id === member);
+        Object.assign(review, {photo_path}, rated_at ? {rated_at} : {});
+      };
+      withPhoto('completed', 'm1', 'completed/m1-1.jpg', '2026-10-04T17:00:00Z');
+      withPhoto('completed', 'm2', 'completed/m2-portrait.jpg', '2026-10-04T17:30:00Z');
+      withPhoto('tied', 'm1', 'tied/m1-3.jpg');
+      db.meals.find(meal => meal.id === 'tied').completed_at = '2026-09-20T18:00:00Z';
+      db.ratings.push({...makeReview('running', 'm2', [4, 4, 4, 4], 'Noch geheim'), photo_path: 'running/m2-1.jpg'});
+      const storagePaths = ['completed/m1-1.jpg', 'completed/m1-1-thumb.jpg', 'completed/m2-portrait.jpg', 'tied/m1-3.jpg', 'tied/m1-3-thumb.jpg', 'running/m2-1.jpg'];
+      const {page, context} = await open({width, db, options: {storagePaths}});
+      try {
+        await navigate(page, 'history');
+        const photosTab = page.locator('#historyTabs [data-view-link="photos"]');
+        assert.match(await photosTab.textContent(), /Fotos\s*3/);
+        await photosTab.click();
+        await page.locator('#photos.active').waitFor();
+        assert.equal(await page.locator('[data-view="history"].active:visible').count(), 1, 'Historie stays highlighted in the nav');
+        const gallery = page.locator('#photoGallery');
+        await gallery.locator('.photo-tile img[src]').nth(2).waitFor();
+        assert.equal(await gallery.locator('.photo-tile').count(), 3, 'photo of the unrated running Fressung stays hidden');
+        assert.deepEqual(await gallery.locator('.photo-group-title').allTextContents(), [longRestaurant, 'Andere Empfehlung']);
+        assert.match(await gallery.locator('.photo-hidden-note').textContent(), /1 weiteres Foto/);
+        const signed = (await page.evaluate(() => window.__fixture.calls.filter(call => call.storage === 'sign'))).flatMap(call => call.paths);
+        assert.ok(signed.includes('completed/m1-1-thumb.jpg'), 'grid asks for thumbnails');
+        assert.ok(!signed.includes('completed/m1-1.jpg'), 'grid does not load the full photo when a thumbnail exists');
+        assert.ok(signed.includes('completed/m2-portrait.jpg'), 'falls back to the full photo without thumbnail');
+        assert.ok(!signed.some(entry => entry.startsWith('running/')), 'hidden photos are never requested');
+        await geometry(page, `photo gallery ${width}`);
+        await screenshot(page, `${width}-photo-gallery`);
+
+        await gallery.locator('.photo-tile').first().click();
+        await page.locator('#photoModal[open]').waitFor();
+        await page.locator('#photoTrack .photo-slide').first().locator('img[src]').waitFor();
+        assert.equal(await page.locator('#photoCounter').textContent(), '1 / 3');
+        assert.equal(await page.locator('#photoTitle').textContent(), longName);
+        assert.match(await page.locator('#photoMeta').textContent(), /4\. Oktober 2026/);
+        await geometry(page, `photo viewer ${width}`, {dialog: true});
+        await screenshot(page, `${width}-photo-viewer`);
+        if (width < 1024) {
+          assert.ok(await page.locator('#photoNext').isHidden(), 'touch devices swipe instead of arrow buttons');
+          await page.locator('#photoTrack').evaluate(track => { track.scrollLeft = track.clientWidth; });
+        } else {
+          await page.locator('#photoNext').click();
+        }
+        await page.waitForFunction(() => document.querySelector('#photoCounter').textContent === '2 / 3');
+        assert.equal(await page.locator('#photoTitle').textContent(), 'Bea');
+        await page.keyboard.press('ArrowRight');
+        await page.waitForFunction(() => document.querySelector('#photoCounter').textContent === '3 / 3');
+        assert.match(await page.locator('#photoMeta').textContent(), /^Andere Empfehlung · /);
+        await page.locator('#photoOpenMeal').click();
+        await page.locator('#photoModal').waitFor({state: 'hidden'});
+        await page.locator('#details.active').waitFor();
+        assert.equal(await page.locator('#detailsTitle').textContent(), 'Andere Empfehlung');
+
+        await page.goBack();
+        await page.locator('#photos.active').waitFor();
+        await gallery.locator('.photo-group-title').first().click();
+        await page.locator('#details.active').waitFor();
+        const detailPhotos = page.locator('#detailContent .detail-photos .photo-tile');
+        assert.equal(await detailPhotos.count(), 2, 'Fressung with two photos shows its own gallery');
+        await detailPhotos.nth(1).click();
+        await page.locator('#photoModal[open]').waitFor();
+        assert.equal(await page.locator('#photoCounter').textContent(), '2 / 2');
+        assert.ok(await page.locator('#photoOpenMeal').isHidden());
+        await closeDialog(page);
+        assert.deepEqual(pageErrors, []);
+      } finally { await context.close(); }
+    });
+  }
+
+  await check('photo gallery empty state and running Fressung photos after own rating', async () => {
+    const db = data();
+    db.meal_participants.push({meal_id: 'running', member_id: 'm1'});
+    db.ratings.push({...makeReview('running', 'm2', [4, 4, 4, 4], 'Geheim'), photo_path: 'running/m2-1.jpg'});
+    let {page, context} = await open({db: data()});
+    try {
+      await navigate(page, 'history');
+      await page.locator('#historyTabs [data-view-link="photos"]').click();
+      await page.locator('#photoGallery .empty-state').waitFor();
+      await context.close();
+      db.ratings.push(makeReview('running', 'm1', [3, 3, 3, 3], 'Gut'));
+      ({page, context} = await open({db, options: {storagePaths: ['running/m2-1.jpg']}}));
+      await navigate(page, 'history');
+      await page.locator('#historyTabs [data-view-link="photos"]').click();
+      await page.locator('#photoGallery .photo-tile img[src]').waitFor();
+      assert.equal(await page.locator('#photoGallery .photo-hidden-note').count(), 0);
       assert.deepEqual(pageErrors, []);
     } finally { await context.close(); }
   });
@@ -1200,11 +1303,11 @@ async function rateAll(page, value) {
       const {page, context, searches, leafletRequests, tileRequests} = await open({width, db});
       try {
         await navigate(page, 'history');
-        await page.locator('#history .view-switch [data-view-link="map"]').click();
+        await page.locator('#history .view-tabs [data-view-link="map"]').click();
         await page.locator('#map.active').waitFor();
         assert.equal(await page.evaluate(() => location.hash), '#map');
         assert.equal(await page.locator('[data-view="history"][aria-current="page"]:visible').count(), 1, 'map belongs to the history tab');
-        assert.equal(await page.locator('#map .view-switch [data-view-link="map"]').getAttribute('aria-pressed'), 'true');
+        assert.equal(await page.locator('#map .view-tabs [data-view-link="map"]').getAttribute('aria-current'), 'page');
         await page.locator('.map-pin').nth(2).waitFor();
         await page.waitForFunction(() => !document.querySelector('#mapStatus').textContent.includes('Suche'));
         assert.equal(await page.locator('.map-pin').count(), 3, 'two visits at one place share a pin, the rest get one each');
@@ -1233,7 +1336,7 @@ async function rateAll(page, value) {
         assert.equal(await page.locator('#detailBackLabel').textContent(), 'Karte');
         await page.click('#detailBack');
         await page.locator('#map.active').waitFor();
-        await page.locator('#map .view-switch [data-view-link="history"]').click();
+        await page.locator('#map .view-tabs [data-view-link="history"]').click();
         await page.locator('#history.active').waitFor();
       } finally { await context.close(); }
     });
