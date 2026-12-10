@@ -21,8 +21,9 @@
   // Karte: Leaflet wird erst geladen, wenn jemand die Karte öffnet (SRI-gesichert vom CDN).
   const LEAFLET_JS = {url: 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js', integrity: 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo='};
   const LEAFLET_CSS = {url: 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css', integrity: 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY='};
-  const MAP_TILE_URL = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-  const MAP_ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>-Mitwirkende · © <a href="https://carto.com/attributions" target="_blank" rel="noopener noreferrer">CARTO</a>';
+  // Standard-Kacheln der OpenStreetMap Foundation: ohne Key, Nutzung laut Tile Usage Policy mit Attribution.
+  const MAP_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  const MAP_ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>-Mitwirkende';
   const MEAL_LOCATION_STORAGE_KEY = 'connoisseure.meal-locations';
   const GEOCODE_RETRY_AFTER = 7 * 24 * 60 * 60 * 1000;
   const GEOCODE_SESSION_LIMIT = 20;
@@ -1089,7 +1090,7 @@
       restaurantMap.on('dragstart', () => { mapMovedByUser = true; });
       restaurantMap.on('zoomstart', () => { if (!mapFitting) mapMovedByUser = true; });
       restaurantMap.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener noreferrer">Leaflet</a>');
-      L.tileLayer(MAP_TILE_URL, {maxZoom: 19, subdomains: 'abcd', detectRetina: false, attribution: MAP_ATTRIBUTION}).addTo(restaurantMap);
+      L.tileLayer(MAP_TILE_URL, {maxZoom: 19, attribution: MAP_ATTRIBUTION}).addTo(restaurantMap);
       mapMarkerLayer = L.layerGroup().addTo(restaurantMap);
     }
     restaurantMap.invalidateSize({pan: false});
