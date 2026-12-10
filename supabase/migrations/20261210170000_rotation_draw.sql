@@ -52,6 +52,8 @@ CREATE TABLE public.rotations (
   next_draw_on date,
   -- Bewerbungsfrist: bis zu diesem Tag sollen alle ihren Vorschlag abgeben (gestartet wird trotzdem erst, wenn alle da sind).
   submit_until date,
+  -- Schon verschickte Frist-Erinnerungen ('2d', '1d', '2h'); wird beim Ändern der Frist neu gesetzt.
+  deadline_reminders text[] NOT NULL DEFAULT '{}',
   created_at timestamptz NOT NULL DEFAULT now(),
   started_at timestamptz,
   finished_at timestamptz
@@ -522,6 +524,56 @@ BEGIN
 END;
 $$;
 
+-- Frist-Erinnerungen: Die Frist endet am gewählten Tag um 20 Uhr (Berlin).
+-- Erinnert wird 2 Tage, 1 Tag und 2 Stunden vorher, nur wer noch keinen Vorschlag hat.
+CREATE FUNCTION private.rotation_deadline(p_submit_until date)
+RETURNS timestamptz
+LANGUAGE sql
+IMMUTABLE
+SET search_path = ''
+AS $$
+  SELECT (p_submit_until + time '20:00') AT TIME ZONE 'Europe/Berlin';
+$$;
+
+CREATE FUNCTION private.rotation_due_reminders(p_submit_until date)
+RETURNS text[]
+LANGUAGE sql
+STABLE
+SET search_path = ''
+AS $$
+  SELECT coalesce(array_agg(stage.name), '{}')
+  FROM (VALUES ('2d', interval '2 days'), ('1d', interval '1 day'), ('2h', interval '2 hours')) AS stage(name, lead_time)
+  WHERE p_submit_until IS NOT NULL AND now() >= private.rotation_deadline(p_submit_until) - stage.lead_time;
+$$;
+
+-- Läuft alle 15 Minuten per pg_cron. Pro Lauf höchstens eine Erinnerung (die knappste fällige).
+CREATE FUNCTION private.send_rotation_deadline_reminders()
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  current_rotation public.rotations%ROWTYPE;
+  due text[];
+  stage text;
+BEGIN
+  SELECT * INTO current_rotation FROM public.rotations WHERE status = 'collecting' AND submit_until IS NOT NULL FOR UPDATE;
+  IF NOT FOUND OR now() >= private.rotation_deadline(current_rotation.submit_until) THEN
+    RETURN;
+  END IF;
+  due := private.rotation_due_reminders(current_rotation.submit_until);
+  stage := (SELECT name FROM unnest(ARRAY['2h', '1d', '2d']) AS name
+            WHERE name = ANY(due) AND NOT name = ANY(current_rotation.deadline_reminders) LIMIT 1);
+  IF stage IS NULL THEN
+    RETURN;
+  END IF;
+  UPDATE public.rotations SET deadline_reminders = due WHERE id = current_rotation.id;
+  PERFORM private.notify_push('rotation_deadline', current_rotation.id::text || ':' || stage);
+END;
+$$;
+REVOKE ALL ON FUNCTION private.send_rotation_deadline_reminders() FROM PUBLIC;
+
 -- 7e: Nächste Rotation starten, mit Bewerbungsfrist.
 CREATE FUNCTION public.start_rotation(p_member_id uuid, p_submit_until date)
 RETURNS uuid
@@ -539,8 +591,9 @@ BEGIN
   IF p_submit_until IS NULL OR p_submit_until < (now() AT TIME ZONE 'Europe/Berlin')::date THEN
     RAISE EXCEPTION 'Die Frist muss heute oder später sein.';
   END IF;
-  INSERT INTO public.rotations (number, submit_until)
-    VALUES ((SELECT coalesce(max(number), 0) + 1 FROM public.rotations), p_submit_until)
+  -- Was beim Start schon fällig wäre, wird nicht nachgeholt; die Start-Benachrichtigung reicht.
+  INSERT INTO public.rotations (number, submit_until, deadline_reminders)
+    VALUES ((SELECT coalesce(max(number), 0) + 1 FROM public.rotations), p_submit_until, private.rotation_due_reminders(p_submit_until))
     RETURNING id INTO new_rotation_id;
   PERFORM private.notify_push('rotation_collecting', new_rotation_id::text);
   RETURN new_rotation_id;
@@ -556,7 +609,10 @@ SET search_path = ''
 AS $$
 BEGIN
   PERFORM private.assert_active_group_member(p_member_id);
-  UPDATE public.rotations SET submit_until = p_submit_until
+  IF p_submit_until < (now() AT TIME ZONE 'Europe/Berlin')::date THEN
+    RAISE EXCEPTION 'Die Frist muss heute oder später sein.';
+  END IF;
+  UPDATE public.rotations SET submit_until = p_submit_until, deadline_reminders = private.rotation_due_reminders(p_submit_until)
     WHERE id = private.require_rotation() AND status = 'collecting';
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Die Frist lässt sich nur ändern, solange Vorschläge gesammelt werden.';
@@ -928,3 +984,6 @@ FROM public.meals AS meal
 JOIN public.members AS member ON member.id = meal.creator_member_id AND member.is_active
 WHERE NOT meal.is_neutral AND meal.creator_member_id IS NOT NULL
 ORDER BY meal.creator_member_id, meal.created_at DESC;
+
+-- Frist-Erinnerungen alle 15 Minuten prüfen.
+SELECT cron.schedule('push-rotation-deadline', '*/15 * * * *', $$SELECT private.send_rotation_deadline_reminders()$$);

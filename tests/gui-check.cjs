@@ -1746,10 +1746,11 @@ async function rateAll(page, value) {
       await content.locator('[data-action="rotation-deadline"]').click();
       await page.locator('#drawDateModal[open]').waitFor();
       assert.equal(await page.locator('#drawDateTitle').innerText(), 'Frist für Vorschläge');
+      assert.match(await page.locator('#drawDateDescription').innerText(), /2 Tage, 1 Tag und 2 Stunden vorher erinnert/);
       await page.fill('#drawDate', '2099-12-20');
       await page.click('#saveDrawDate');
       await content.getByText('Vorschläge bis').waitFor();
-      assert.match(await content.innerText(), /Vorschläge bis .*20\. Dezember/);
+      assert.match(await content.innerText(), /Vorschläge bis .*20\. Dezember, 20 Uhr/);
       await rotationShot(page, 'rotation-1-deadline');
       await page.evaluate(() => { window.__fixture.db.rotations[0].submit_until = '2020-01-01'; });
       await changeMember(page, 'm2');

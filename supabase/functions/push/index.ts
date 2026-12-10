@@ -131,6 +131,27 @@ async function handle(type: string, id: string | null) {
         tag: `rotation-${rotation.id}`,
       }));
     }
+    case 'rotation_deadline': {
+      // id = "<rotation>:<2d|1d|2h>"; erinnert nur, wer noch keinen Vorschlag abgegeben hat.
+      const [rotationId, stage] = (id ?? '').split(':');
+      const { data: rotation } = await supabase.from('rotations').select('id,number,status,submit_until').eq('id', rotationId).maybeSingle();
+      if (!rotation || rotation.status !== 'collecting' || !rotation.submit_until) return { sent: 0 };
+      const [{ data: active }, { data: entries }] = await Promise.all([
+        supabase.from('members').select('id').eq('is_active', true),
+        supabase.from('rotation_entries').select('member_id').eq('rotation_id', rotation.id),
+      ]);
+      const submitted = new Set((entries ?? []).map((entry) => entry.member_id));
+      const missing = (active ?? []).map((member) => member.id).filter((memberId) => !submitted.has(memberId));
+      if (!missing.length) return { sent: 0 };
+      const left = stage === '2h' ? 'Noch 2 Stunden' : stage === '1d' ? 'Noch 1 Tag' : 'Noch 2 Tage';
+      const day = new Date(`${rotation.submit_until}T12:00:00Z`).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long', timeZone: 'UTC' });
+      return send(await subscriptionsFor('rotation', { only: missing }), () => ({
+        title: `${left} für deinen Vorschlag`,
+        body: `Rotation ${rotation.number}: Vorschläge bis ${day}, 20 Uhr. Du hast noch keinen abgegeben.`,
+        url: './#dashboard',
+        tag: `rotation-deadline-${rotation.id}`,
+      }));
+    }
     case 'rotation_started': {
       const { data: rotation } = await supabase.from('rotations').select('id,number').eq('id', id ?? '').maybeSingle();
       if (!rotation) return { sent: 0 };

@@ -1528,11 +1528,11 @@
     const submitted = new Set(rotationEntries().map(entry => entry.member_id));
     const mine = myRotationEntry();
     const missing = active.filter(member => !submitted.has(member.id));
-    const overdue = rotation.submit_until && rotation.submit_until < todayIso();
+    const overdue = rotation.submit_until && Date.now() >= deadlineTime(rotation.submit_until);
     const deadline = `<div class="rotation-deadline${overdue ? ' is-overdue' : ''}"><p>${rotation.submit_until
       ? overdue
         ? `<b>Frist abgelaufen</b> (${escapeHtml(formatDrawDate(rotation.submit_until))}). Es fehlen noch: ${missing.map(member => escapeHtml(member.display_name)).join(', ')}.`
-        : `<b>Vorschläge bis ${escapeHtml(formatDrawDate(rotation.submit_until))}</b>`
+        : `<b>Vorschläge bis ${escapeHtml(formatDrawDate(rotation.submit_until))}, 20 Uhr</b>`
       : 'Noch keine Frist für die Vorschläge.'}</p><button class="link" data-action="rotation-deadline">${rotation.submit_until ? 'Frist ändern' : 'Frist festlegen'}</button></div>`;
     const own = mine?.state === 'done'
       ? `<div class="rotation-cta"><p>Du warst in dieser Rotation schon dran: <b>${escapeHtml(mine.restaurant_name)}</b>.</p></div>`
@@ -1596,6 +1596,11 @@
 
   function formatDrawDate(value) {
     return new Date(`${value}T12:00:00`).toLocaleDateString('de-DE', {weekday: 'short', day: 'numeric', month: 'long'});
+  }
+
+  // Die Frist endet am gewählten Tag um 20 Uhr (wie die Erinnerungen in der Datenbank).
+  function deadlineTime(value) {
+    return new Date(`${value}T20:00:00`).getTime();
   }
 
   function todayIso() {
@@ -1793,8 +1798,8 @@
   // Ein Datums-Dialog für drei Zwecke: Ziehungstermin, Frist einer neuen Rotation, Frist ändern.
   const DATE_MODES = {
     draw: {title: 'Ziehungstermin', label: 'Gezogen wird am', description: 'Z. B. zwei Wochen vor der nächsten Fressung. Vorher kann nicht gezogen werden.', save: 'Speichern', clear: 'Termin entfernen'},
-    start: {title: 'Neue Rotation starten', label: 'Vorschläge bis', description: 'Bis dahin gibt jede Person einen Vorschlag ab. Die Vorschläge bleiben verdeckt, bis alle abgegeben haben.', save: 'Rotation starten', clear: ''},
-    deadline: {title: 'Frist für Vorschläge', label: 'Vorschläge bis', description: 'Bis dahin soll jede Person einen Vorschlag abgeben. Gezogen wird, sobald alle abgegeben haben.', save: 'Speichern', clear: 'Frist entfernen'}
+    start: {title: 'Neue Rotation starten', label: 'Vorschläge bis', description: 'Bis 20 Uhr an diesem Tag gibt jede Person einen Vorschlag ab. Wer noch fehlt, wird 2 Tage, 1 Tag und 2 Stunden vorher erinnert.', save: 'Rotation starten', clear: ''},
+    deadline: {title: 'Frist für Vorschläge', label: 'Vorschläge bis', description: 'Bis 20 Uhr an diesem Tag soll jede Person einen Vorschlag abgeben. Wer noch fehlt, wird 2 Tage, 1 Tag und 2 Stunden vorher erinnert.', save: 'Speichern', clear: 'Frist entfernen'}
   };
   let dateModalMode = 'draw';
 
