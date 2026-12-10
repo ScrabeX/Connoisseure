@@ -17,6 +17,14 @@
   const PULL_REFRESH_THRESHOLD = 70;
   const PULL_REFRESH_MAX = 110;
   const VIEW_IDS = new Set(['dashboard', 'history', 'saved', 'stats', 'details']);
+  const VIEW_LABELS = {dashboard: 'Dashboard', history: 'Historie', saved: 'Merkliste', stats: 'Statistik'};
+  const CREATE_MODES = [
+    {value: 'proposal', label: 'Vorschlagen', hint: 'Für die nächste Fressung, landet auch auf deiner Merkliste'},
+    {value: 'saved', label: 'Nur merken', hint: 'Privat auf deiner Merkliste, niemand sonst sieht es'},
+    {value: 'direct', label: 'Direkt anlegen', hint: 'Ihr habt euch schon geeinigt, ohne Abstimmung'},
+    {value: 'neutral', label: 'Neutral', hint: 'Ohne persönlichen Vorschlag und ohne Statistik'}
+  ];
+  const SEARCH_HINT = 'Ab drei Buchstaben erscheinen Vorschläge. „Suchen“ sucht zusätzlich gründlicher.';
   const CATEGORY_DEFS = [
     {key: 'food', label: 'Essen', weight: 3},
     {key: 'service', label: 'Service'},
@@ -70,6 +78,8 @@
   let photonAutocompleteRequestId = 0;
   let photonSuggestionCenter = {lat: 52.52, lon: 13.405};
   let currentViewId = 'dashboard';
+  let currentRouteKey = 'dashboard';
+  let initialRouteRestored = false;
   const nominatimSearchCache = new Map();
 
   function setMessage(element, message, {status = false} = {}) {
@@ -79,7 +89,7 @@
     element.setAttribute('role', status ? 'status' : 'alert');
   }
 
-  function toast(message, {error = false} = {}) {
+  function toast(message, {error = false, brief = false} = {}) {
     const dialogMessage = $('dialog[open] .modal-message');
     if (error && dialogMessage) {
       setMessage(dialogMessage, message);
@@ -90,9 +100,23 @@
     $('#toastMessage').setAttribute('role', error ? 'alert' : 'status');
     $('#toastMessage').setAttribute('aria-live', error ? 'assertive' : 'polite');
     element.classList.toggle('error', error);
+    // Erfolgsmeldungen verschwinden von selbst; nur Fehler bekommen einen Schließen-Knopf.
+    $('#dismissToast').hidden = !error;
     element.hidden = false;
+    element.classList.remove('is-visible');
+    void element.offsetWidth;
+    element.classList.add('is-visible');
     clearTimeout(toastTimer);
-    if (!error) toastTimer = setTimeout(() => { element.hidden = true; }, 8000);
+    if (!error) {
+      const duration = brief ? 1600 : Math.min(4500, 1800 + message.length * 30);
+      toastTimer = setTimeout(hideToast, duration);
+    }
+  }
+
+  function hideToast() {
+    clearTimeout(toastTimer);
+    $('#toast').hidden = true;
+    $('#toast').classList.remove('is-visible');
   }
 
   function authErrorMessage(error) {
@@ -262,8 +286,8 @@
       currentMember = member;
       storeMemberId(member.id);
       showApplication();
-      setView('dashboard', {historyMode: 'replace'});
       render();
+      restoreRoute();
     } catch (error) {
       showMemberGate(error.message);
     } finally {
@@ -311,36 +335,94 @@
     }
   }
 
-  function setView(viewId, {historyMode = 'push'} = {}) {
+  function parseRoute(hash = window.location.hash) {
+    const [view, id] = hash.replace(/^#/, '').split('/');
+    return {viewId: VIEW_IDS.has(view) ? view : null, mealId: id ? decodeURIComponent(id) : null};
+  }
+
+  function routeKey(viewId, mealId) {
+    return viewId === 'details' && mealId ? `details/${encodeURIComponent(mealId)}` : viewId;
+  }
+
+  // Beim ersten Laden (z. B. Link auf eine Fressung) die angefragte Ansicht wiederherstellen.
+  function restoreRoute() {
+    if (initialRouteRestored) {
+      setView('dashboard', {historyMode: 'replace'});
+      return;
+    }
+    initialRouteRestored = true;
+    const {viewId, mealId} = parseRoute();
+    const meal = mealById(mealId);
+    if (viewId === 'details' && meal) {
+      renderDetails(meal, {navigate: false});
+      setView('details', {historyMode: 'replace', mealId: meal.id});
+    } else {
+      setView(viewId && viewId !== 'details' ? viewId : 'dashboard', {historyMode: 'replace'});
+    }
+  }
+
+  function navOwner(viewId) {
+    if (viewId !== 'details') return viewId;
+    return mealById(selectedMealId)?.status === 'completed' ? 'history' : 'dashboard';
+  }
+
+  function setView(viewId, {historyMode = 'push', mealId = null} = {}) {
     if (!VIEW_IDS.has(viewId)) return;
-    if (historyMode === 'push' && viewId !== currentViewId) {
-      window.history.pushState({viewId}, '', `#${viewId}`);
+    const key = routeKey(viewId, mealId);
+    if (historyMode === 'push' && key !== currentRouteKey) {
+      const origin = viewId === 'details' ? (currentViewId === 'details' ? window.history.state?.origin : currentViewId) : null;
+      window.history.pushState({viewId, mealId, origin}, '', `#${key}`);
     } else if (historyMode === 'replace') {
-      window.history.replaceState({viewId}, '', `#${viewId}`);
+      window.history.replaceState({viewId, mealId}, '', `#${key}`);
     }
     currentViewId = viewId;
+    currentRouteKey = key;
     $$('.view').forEach(view => view.classList.toggle('active', view.id === viewId));
+    const owner = navOwner(viewId);
     $$('[data-view]').forEach(button => {
-      const active = button.dataset.view === viewId;
+      const active = button.dataset.view === owner;
       button.classList.toggle('active', active);
       if (active) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
     });
+    if (viewId === 'details') {
+      const origin = window.history.state?.origin;
+      $('#detailBackLabel').textContent = VIEW_LABELS[origin || owner];
+    }
     if (document.body.classList.contains('is-authenticated')) {
       $(`#${viewId} h1`)?.focus({preventScroll: true});
     }
-    window.scrollTo({top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+    window.scrollTo({top: 0, behavior: 'instant'});
+  }
+
+  function leaveDetails() {
+    const origin = window.history.state?.origin;
+    if (origin) window.history.back();
+    else setView(navOwner('details'));
   }
 
   function initializeNavigation() {
-    const requestedView = window.location.hash.slice(1);
-    const initialView = VIEW_IDS.has(requestedView) ? requestedView : 'dashboard';
+    const {viewId: requestedView} = parseRoute();
+    const initialView = requestedView && requestedView !== 'details' ? requestedView : 'dashboard';
     currentViewId = initialView;
-    window.history.replaceState({viewId: initialView}, '', `${window.location.pathname}${window.location.search}#${initialView}`);
+    currentRouteKey = initialView;
+    if (requestedView !== 'details') {
+      window.history.replaceState({viewId: initialView}, '', `${window.location.pathname}${window.location.search}#${initialView}`);
+    }
     window.addEventListener('popstate', event => {
-      const stateView = event.state?.viewId;
-      const hashView = window.location.hash.slice(1);
-      const viewId = VIEW_IDS.has(stateView) ? stateView : (VIEW_IDS.has(hashView) ? hashView : 'dashboard');
+      const route = parseRoute();
+      const viewId = VIEW_IDS.has(event.state?.viewId) ? event.state.viewId : (route.viewId || 'dashboard');
+      const mealId = event.state?.mealId || route.mealId;
+      if (viewId === 'details') {
+        const meal = mealById(mealId);
+        if (!meal) {
+          setView('dashboard', {historyMode: 'replace'});
+          return;
+        }
+        renderDetails(meal, {navigate: false});
+        setView('details', {historyMode: 'none', mealId: meal.id});
+        return;
+      }
       setView(viewId, {historyMode: 'none'});
     });
     setView(initialView, {historyMode: 'none'});
@@ -410,6 +492,28 @@
     return Number.isNaN(date.getTime()) ? 'Datum unbekannt' : date.toLocaleDateString('de-DE', options);
   }
 
+  function relativeTime(value) {
+    const date = new Date(value);
+    if (!value || Number.isNaN(date.getTime())) return '';
+    const startOfDay = day => new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
+    const days = Math.round((startOfDay(new Date()) - startOfDay(date)) / 86400000);
+    if (days <= 0) return 'heute';
+    if (days === 1) return 'gestern';
+    if (days < 7) return `vor ${days} Tagen`;
+    if (days < 14) return 'letzte Woche';
+    return formatDate(value, {day: 'numeric', month: 'short', year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric'});
+  }
+
+  function avatarStack(memberIds, limit = 5) {
+    const shown = memberIds.slice(0, limit).map(id => memberAvatar(memberById(id), 'avatar avatar-sm')).join('');
+    const more = memberIds.length > limit ? `<span class="avatar avatar-sm avatar-more" aria-hidden="true">+${memberIds.length - limit}</span>` : '';
+    return memberIds.length ? `<span class="avatar-stack" aria-hidden="true">${shown}${more}</span>` : '';
+  }
+
+  function cardTitle(meal, tag = 'h3') {
+    return `<${tag} class="card-title-wrap"><button type="button" class="card-title" data-action="details" data-id="${escapeHtml(meal.id)}">${escapeHtml(meal.restaurant_name)}</button></${tag}>`;
+  }
+
   function mealStatus(meal) {
     if (meal.status === 'waiting') return '<span class="status waiting">Wartet auf Start</span>';
     if (meal.status === 'running') return '<span class="status running">Bewertung läuft</span>';
@@ -464,49 +568,63 @@
     }).join('');
   }
 
+  // Was muss ich bei dieser Fressung tun? Grundlage für Sortierung und Nav-Badge.
+  function mealNeedsMe(meal) {
+    if (meal.status === 'waiting') return isNeutralMeal(meal) || meal.creator_member_id === currentMember.id;
+    if (meal.status === 'running') {
+      return mealParticipants(meal.id).some(participant => participant.member_id === currentMember.id)
+        && !memberRating(meal.id, currentMember.id);
+    }
+    return false;
+  }
+
   function renderPendingCard(meal) {
     const neutral = isNeutralMeal(meal);
     const creator = neutral ? null : memberById(meal.creator_member_id);
     const canStart = neutral || meal.creator_member_id === currentMember.id;
-    const selected = mealParticipants(meal.id).some(participant => participant.member_id === currentMember.id);
-    const hasRated = Boolean(memberRating(meal.id, currentMember.id));
     const selectedParticipants = mealParticipants(meal.id);
+    const selected = selectedParticipants.some(participant => participant.member_id === currentMember.id);
+    const hasRated = Boolean(memberRating(meal.id, currentMember.id));
     const ratedCount = selectedParticipants.filter(participant => memberRating(meal.id, participant.member_id)).length;
     let action = '';
+    let state = '';
     if (meal.status === 'waiting') {
       action = canStart
-        ? `<button class="start-btn" data-action="start" data-id="${escapeHtml(meal.id)}">${icon('arrow')}Fressung starten</button><button class="secondary" data-action="cancel-meal" data-id="${escapeHtml(meal.id)}">Fressung abbrechen</button>`
-        : '<span class="status">Wartet auf den Ersteller</span>';
+        ? `<button class="start-btn" data-action="start" data-id="${escapeHtml(meal.id)}">${icon('arrow')}Fressung starten</button><button class="ghost subtle" data-action="cancel-meal" data-id="${escapeHtml(meal.id)}">Abbrechen</button>`
+        : '';
+      state = canStart ? 'Du startest, sobald ihr da seid' : `${neutral ? 'Jemand' : escapeHtml(creator.display_name)} startet die Fressung`;
     } else if (selected && !hasRated) {
-      action = `<button class="rate-btn" data-action="rate" data-id="${escapeHtml(meal.id)}">Bewerten</button>`;
-    } else if (selected) {
-      action = `<span class="status complete">${icon('check')}Du hast bewertet</span>`;
+      action = `<button class="rate-btn" data-action="rate" data-id="${escapeHtml(meal.id)}">${icon('star')}Jetzt bewerten</button>`;
+      state = `${ratedCount} von ${selectedParticipants.length} Bewertungen`;
     } else {
-      action = '<span class="status">Nicht dabei</span>';
+      state = selected
+        ? `${icon('check')}Du hast bewertet · ${ratedCount} von ${selectedParticipants.length} Bewertungen`
+        : `Du warst nicht dabei · ${ratedCount} von ${selectedParticipants.length} bewertet`;
     }
-    const progress = meal.status === 'waiting'
-      ? 'Noch keine Teilnehmenden ausgewählt'
-      : `${ratedCount} von ${selectedParticipants.length} Bewertungen`;
     const percent = selectedParticipants.length ? Math.round(ratedCount / selectedParticipants.length * 100) : 0;
     const place = meal.place ? escapeHtml(meal.place) : 'Ort nicht angegeben';
     const note = meal.note ? `<p class="pending-note">${escapeHtml(meal.note)}</p>` : '';
-    return `<article class="pending ${meal.status === 'running' ? 'started' : ''}">
-      <div class="pending-top"><div><h3>${escapeHtml(meal.restaurant_name)}</h3><p>${place} · ${neutral ? 'neutrale Fressung · ohne Vorschlag' : `vorgeschlagen von ${escapeHtml(creator.display_name)}`}</p>${note}</div>${mealStatus(meal)}</div>
-      <div class="small pending-progress">${progress}</div>
-      ${meal.status === 'running' ? `<div class="progress-line"><i style="width:${percent}%"></i></div>` : ''}
-      <div class="pending-actions">${action}<button class="details-btn" data-action="details" data-id="${escapeHtml(meal.id)}">Details ansehen</button></div>
+    const needsMe = mealNeedsMe(meal);
+    return `<article class="pending ${meal.status === 'running' ? 'started' : 'waiting'}${needsMe ? ' needs-me' : ''}">
+      <div class="pending-top"><div>${cardTitle(meal)}<p class="meta">${place} · ${neutral ? 'neutrale Fressung' : `von ${escapeHtml(creator.display_name)}`}</p></div>${mealStatus(meal)}</div>
+      ${note}
+      ${meal.status === 'running' ? `<div class="pending-progress">${avatarStack(selectedParticipants.map(participant => participant.member_id))}<div class="progress-line" aria-hidden="true"><i style="width:${percent}%"></i></div></div>` : ''}
+      <div class="pending-foot"><span class="small pending-state-text">${state}</span>${action ? `<div class="pending-actions">${action}</div>` : ''}</div>
     </article>`;
+  }
+
+  function scoreBadge(score) {
+    return score === null
+      ? '<span class="score-badge is-empty" title="Kein Restaurant-Score">—</span>'
+      : `<span class="score-badge" role="img" aria-label="${formatScore(score)} von 5 Sternen">${icon('star')}${formatScore(score)}</span>`;
   }
 
   function renderLatestMeal(meal) {
     const creator = isNeutralMeal(meal) ? null : memberById(meal.creator_member_id);
     const score = mealScore(meal);
-    const reviewCount = mealRatings(meal.id).filter(review => review.member_id !== meal.creator_member_id).length;
     return `<article class="meal">
-      <div><h3>${escapeHtml(meal.restaurant_name)}</h3><p>${escapeHtml(meal.place || 'Ort nicht angegeben')} · ${creator ? `vorgeschlagen von ${escapeHtml(creator.display_name)}` : 'neutrale Fressung · ohne Vorschlag'}</p><span class="pill">${escapeHtml(formatDate(meal.completed_at || meal.created_at))}</span></div>
-      <div class="score">${score === null ? '<span class="small">Kein Restaurant-Score</span>' : `<div class="stars" role="img" aria-label="${formatScore(score)} von 5 Sternen">${renderStars(score)}</div><small>${formatScore(score)} aus ${reviewCount} Bewertungen</small>`}
-        <button class="link" data-action="details" data-id="${escapeHtml(meal.id)}">Details ${icon('arrow')}</button>
-      </div>
+      <div>${cardTitle(meal)}<p class="meta">${escapeHtml(meal.place || 'Ort nicht angegeben')} · ${creator ? `von ${escapeHtml(creator.display_name)}` : 'neutral'} · ${escapeHtml(relativeTime(meal.completed_at || meal.created_at))}</p></div>
+      ${scoreBadge(score)}
     </article>`;
   }
 
@@ -514,47 +632,92 @@
     const creator = isNeutralMeal(meal) ? null : memberById(meal.creator_member_id);
     const score = mealScore(meal);
     const count = mealRatings(meal.id).length;
+    const photoCount = mealRatings(meal.id).filter(review => review.photo_path).length;
     return `<article class="card history-card">
-      <div class="eyebrow">${escapeHtml(formatDate(meal.completed_at || meal.created_at))}</div>
-      <h2>${escapeHtml(meal.restaurant_name)}</h2>
-      <p class="intro">${escapeHtml(meal.note || meal.place || 'Keine Notiz hinterlegt.')}</p>
-      ${score === null ? '<p class="small">Kein Restaurant-Score: keine Bewertung anderer Teilnehmender.</p>' : `<div class="history-score"><span class="stars" role="img" aria-label="${formatScore(score)} von 5 Sternen">${renderStars(score)}</span><strong>${formatScore(score)}</strong></div>`}
-      <span class="pill">${count} ${count === 1 ? 'Bewertung' : 'Bewertungen'} · ${creator ? escapeHtml(creator.display_name) : 'neutral'}</span>
-      <button class="details-btn" data-action="details" data-id="${escapeHtml(meal.id)}">Ergebnisse ansehen ${icon('arrow')}</button>
+      <div class="history-card-top"><div>${cardTitle(meal, 'h2')}<p class="meta">${escapeHtml(formatDate(meal.completed_at || meal.created_at))} · ${escapeHtml(meal.place || 'Ort nicht angegeben')}</p></div>${scoreBadge(score)}</div>
+      ${meal.note ? `<p class="history-note">${escapeHtml(meal.note)}</p>` : ''}
+      <div class="history-card-foot">${avatarStack(mealParticipants(meal.id).map(participant => participant.member_id))}<span class="small">${count} ${count === 1 ? 'Bewertung' : 'Bewertungen'}${photoCount ? ` · ${photoCount} ${photoCount === 1 ? 'Foto' : 'Fotos'}` : ''} · ${creator ? `von ${escapeHtml(creator.display_name)}` : 'neutral'}</span>${score === null ? '<span class="small">Kein Restaurant-Score</span>' : ''}</div>
     </article>`;
   }
 
-  function renderActivity(meal) {
-    const creator = isNeutralMeal(meal) ? null : memberById(meal.creator_member_id);
-    const label = meal.status === 'running' ? 'Bewertung läuft' : meal.status === 'waiting' ? 'Wartet auf den Start' : 'Abgeschlossen';
-    return `<div class="notification">${creator ? memberAvatar(creator) : '<span class="neutral-mark" aria-label="Neutral">N</span>'}<div><b>${creator ? `${escapeHtml(creator.display_name)} · ` : 'Neutrale Fressung · '}${escapeHtml(meal.restaurant_name)}</b><span>${label}</span></div></div>`;
+  // Aktivität als Ereignisse (vorgeschlagen, gestartet, bewertet, abgeschlossen), neueste zuerst.
+  function activityEvents() {
+    const events = [];
+    meals.forEach(meal => {
+      const creator = isNeutralMeal(meal) ? null : memberById(meal.creator_member_id);
+      const name = `<b>${escapeHtml(meal.restaurant_name)}</b>`;
+      events.push({meal, at: meal.created_at, member: creator, text: creator ? `<b>${escapeHtml(creator.display_name)}</b> hat ${name} vorgeschlagen` : `${name} wurde als neutrale Fressung angelegt`});
+      if (meal.started_at && meal.status !== 'waiting') events.push({meal, at: meal.started_at, member: null, mark: 'start', text: `${name} ist gestartet. Bewertung läuft`});
+      if (meal.status === 'completed' && meal.completed_at) {
+        const score = mealScore(meal);
+        events.push({meal, at: meal.completed_at, member: null, mark: 'done', text: `${name} ist abgeschlossen${score === null ? '' : ` · ${formatScore(score)} ★`}`});
+      }
+    });
+    ratings.forEach(rating => {
+      const meal = mealById(rating.meal_id);
+      if (!meal || !rating.rated_at) return;
+      const member = memberById(rating.member_id);
+      events.push({meal, at: rating.rated_at, member, text: `<b>${escapeHtml(member.display_name)}</b> hat ${escapeHtml(meal.restaurant_name)} bewertet`});
+    });
+    return events
+      .filter(event => !Number.isNaN(new Date(event.at).getTime()))
+      .sort((left, right) => new Date(right.at) - new Date(left.at));
+  }
+
+  function renderActivity(event) {
+    const mark = event.member
+      ? memberAvatar(event.member, 'avatar avatar-sm')
+      : `<span class="neutral-mark ${event.mark ? `is-${event.mark}` : ''}" aria-hidden="true">${icon(event.mark === 'done' ? 'check' : event.mark === 'start' ? 'arrow' : 'plus')}</span>`;
+    const target = event.meal.status === 'completed' ? 'Ergebnisse' : 'Details';
+    return `<button type="button" class="activity-item" data-action="open-meal" data-id="${escapeHtml(event.meal.id)}" aria-label="${escapeHtml(`${event.text.replace(/<[^>]+>/g, '')}, ${relativeTime(event.at)}. ${target} öffnen`)}">${mark}<span class="activity-text">${event.text}<span class="activity-time">${escapeHtml(relativeTime(event.at))}</span></span>${icon('chevron')}</button>`;
+  }
+
+  function updateNavBadges() {
+    const round = activeRound();
+    const mine = meals.filter(mealNeedsMe).length
+      + (round && !decisionVotes.some(vote => vote.round_id === round.id && vote.member_id === currentMember.id) ? 1 : 0);
+    $$('[data-view="dashboard"]').forEach(button => {
+      let badge = button.querySelector('.nav-badge');
+      if (!mine) {
+        badge?.remove();
+        button.removeAttribute('aria-description');
+        return;
+      }
+      if (!badge) {
+        badge = document.createElement('span');
+        badge.className = 'nav-badge';
+        badge.setAttribute('aria-hidden', 'true');
+        button.append(badge);
+      }
+      badge.textContent = String(mine);
+      button.setAttribute('aria-description', `${mine} ${mine === 1 ? 'Sache wartet' : 'Sachen warten'} auf dich`);
+    });
   }
 
   function renderDashboard() {
-    const pending = meals.filter(meal => meal.status !== 'completed');
+    const order = meal => (mealNeedsMe(meal) ? 0 : 2) + (meal.status === 'running' ? 0 : 1);
+    const pending = meals.filter(meal => meal.status !== 'completed')
+      .sort((left, right) => order(left) - order(right) || new Date(right.created_at) - new Date(left.created_at));
     const completed = meals.filter(meal => meal.status === 'completed');
     $('#pendingList').innerHTML = pending.length
       ? pending.map(renderPendingCard).join('')
-      : '<div class="empty-state">Keine offenen Fressungen. Zeit für einen neuen Vorschlag!</div>';
-    $('#pendingCount').textContent = String(pending.length);
+      : '<div class="empty-state">Gerade ist nichts offen. Zeit für einen neuen Vorschlag!</div>';
+    $('#completedCount').textContent = String(completed.length);
+    $('#completedCountLabel').textContent = completed.length === 1 ? 'Fressung bisher' : 'Fressungen bisher';
     $('#pendingSummary').textContent = `${pending.length} offen`;
-    const completedScores = completed.map(mealScore).filter(score => score !== null);
-    const groupAverage = completedScores.length
-      ? completedScores.reduce((sum, score) => sum + score, 0) / completedScores.length
-      : null;
-    $('#dashboardGroupAverage').textContent = groupAverage === null ? '—' : `${formatScore(groupAverage)} ★`;
+    $('#pendingSummary').hidden = !pending.length;
 
     const grid = $('#dashboard .grid');
     grid.innerHTML = `<div class="card">
-      <div class="card-head"><div><h2>Letzte Fressungen</h2><span class="small">Abgeschlossene gemeinsame Erlebnisse</span></div><button class="link" data-view-link="history">Alle ansehen ${icon('arrow')}</button></div>
+      <div class="card-head"><h2>Letzte Fressungen</h2><button class="link" data-view-link="history">Alle ${icon('chevron')}</button></div>
       <div id="latestMeals"></div>
-    </div><div>
-      <div class="card"><div class="card-head"><div><h2>Leaderboard</h2><span class="small">Ø-Restaurant-Score abgeschlossener Empfehlungen</span></div></div><div id="leaderboardList"></div></div>
-      <div class="card activity"><h2>Aktivität</h2><div class="activity-list" id="activityList"></div></div>
+    </div><div class="side-stack">
+      <div class="card activity"><div class="card-head"><h2>Aktivität</h2></div><div class="activity-list" id="activityList"></div></div>
+      <div class="card"><div class="card-head"><div><h2>Leaderboard</h2><span class="small">Ø-Score eurer Empfehlungen</span></div></div><div id="leaderboardList"></div></div>
     </div>`;
     const latest = completed.slice().sort((a, b) => new Date(b.completed_at || b.created_at) - new Date(a.completed_at || a.created_at)).slice(0, 3);
     $('#latestMeals').innerHTML = latest.length ? latest.map(renderLatestMeal).join('') : '<div class="empty-state">Noch keine abgeschlossenen Fressungen.</div>';
-    const activity = meals.slice(0, 4);
+    const activity = activityEvents().slice(0, 6);
     $('#activityList').innerHTML = activity.length ? activity.map(renderActivity).join('') : '<div class="empty-state">Noch keine Aktivität vorhanden.</div>';
     renderStatistics();
   }
@@ -565,7 +728,7 @@
       .sort((a, b) => new Date(b.completed_at || b.created_at) - new Date(a.completed_at || a.created_at));
     $('#history .history-grid').innerHTML = completed.length
       ? completed.map(renderHistoryCard).join('')
-      : '<div class="empty-state">Es gibt noch keine abgeschlossenen Fressungen. Sobald alle ausgewählten Personen bewertet haben, erscheinen sie hier.</div>';
+      : '<div class="empty-state">Noch keine abgeschlossenen Fressungen. Sobald alle Teilnehmenden bewertet haben, erscheint die Fressung hier.</div>';
   }
 
   function activeRound() {
@@ -586,27 +749,32 @@
     const activeCount = members.filter(member => member.is_active).length;
     const items = proposals.map(item => {
       const mine = myVote?.saved_restaurant_id === item.id;
-      return `<article class="pending decision-item">
-        <div class="pending-top"><div><h3>${escapeHtml(item.restaurant_name)}</h3><p>${escapeHtml(item.place || 'Ort nicht angegeben')}</p></div>${mine ? '<span class="status complete">Deine Stimme</span>' : item.member_id === currentMember.id ? '<span class="status">Dein Vorschlag</span>' : ''}</div>
-        <div class="pending-actions">${round
-          ? `<button class="${mine ? 'secondary' : 'primary'}" data-action="vote" data-id="${escapeHtml(item.id)}">${mine ? 'Deine Stimme' : 'Dafür stimmen'}</button>`
-          : item.member_id === currentMember.id
-            ? `<button class="secondary" data-action="unpropose-saved" data-id="${escapeHtml(item.id)}">Vorschlag zurückziehen</button>`
-            : ''}<button class="details-btn" data-action="proposal-details" data-id="${escapeHtml(item.id)}">Details ansehen</button></div>
+      const action = round
+        ? `<button class="${mine ? 'secondary' : 'primary'}" data-action="vote" data-id="${escapeHtml(item.id)}">${mine ? 'Gewählt' : 'Dafür stimmen'}</button>`
+        : item.member_id === currentMember.id
+          ? `<button class="ghost subtle" data-action="unpropose-saved" data-id="${escapeHtml(item.id)}">Zurückziehen</button>`
+          : '';
+      return `<article class="pending decision-item${mine ? ' is-voted' : ''}">
+        <div class="pending-top"><div><h3 class="card-title-wrap"><button type="button" class="card-title" data-action="proposal-details" data-id="${escapeHtml(item.id)}">${escapeHtml(item.restaurant_name)}</button></h3><p class="meta">${escapeHtml(item.place || 'Ort nicht angegeben')}</p></div>${mine ? `<span class="status complete">${icon('check')}Deine Stimme</span>` : item.member_id === currentMember.id ? '<span class="status">Dein Vorschlag</span>' : ''}</div>
+        ${item.note ? `<p class="pending-note">${escapeHtml(item.note)}</p>` : ''}
+        ${action ? `<div class="pending-actions">${action}</div>` : ''}
       </article>`;
     }).join('');
     let actions = '';
     if (round) {
       actions = `<button class="primary" data-action="finish-vote" data-id="${escapeHtml(round.id)}">Abstimmung beenden</button><button class="secondary" data-action="cancel-vote" data-id="${escapeHtml(round.id)}">Abstimmung abbrechen</button>`;
     } else if (proposals.length) {
-      actions = '<button class="primary" id="openDecide" data-action="open-decide">Für Fressung entscheiden</button>';
+      actions = `<button class="primary" id="openDecide" data-action="open-decide">${icon('check')}Für Fressung entscheiden</button>`;
     }
     $('#decisionSummary').textContent = round
-      ? `Abstimmung läuft · ${roundVotes.length} von ${activeCount} Stimmen`
+      ? `${roundVotes.length} von ${activeCount} Stimmen`
       : `${proposals.length} ${proposals.length === 1 ? 'Vorschlag' : 'Vorschläge'}`;
     $('#decisionList').innerHTML = proposals.length
       ? items
-      : '<div class="empty-state">Noch keine Vorschläge. Schlage auf deiner Merkliste ein Restaurant für die nächste Fressung vor.</div>';
+      : '<div class="empty-state">Noch keine Vorschläge. Schlag ein Restaurant vor oder nimm eins von deiner Merkliste.</div>';
+    $('#decisionHint').textContent = round
+      ? (myVote ? 'Du hast abgestimmt. Du kannst deine Stimme noch ändern.' : 'Abstimmung läuft. Tipp auf deinen Favoriten.')
+      : 'Vorschläge aus den Merklisten der Gruppe';
     $('#decisionActions').innerHTML = actions;
     const lastMember = memberById(lastId);
     $('#decideRandomHint').textContent = lastMember
@@ -695,19 +863,18 @@
   function renderSavedRestaurants() {
     const saved = savedRestaurants.filter(item => item.member_id === currentMember.id);
     $('#savedRestaurantsList').innerHTML = saved.length
-      ? saved.map(item => `<article class="card saved-card">
-          <div><h2>${escapeHtml(item.restaurant_name)}</h2><p>${escapeHtml(item.place || 'Ort nicht angegeben')}</p>
-            ${item.note ? `<p class="small">${escapeHtml(item.note)}</p>` : ''}
-            ${item.shared_at ? '<span class="pill">Mit der Gruppe geteilt</span>' : item.proposed_at ? '<span class="pill">Für die nächste Fressung vorgeschlagen</span>' : ''}
-            ${validMapsUrl(item.maps_url) ? `<a class="maps-link" href="${escapeHtml(validMapsUrl(item.maps_url))}" target="_blank" rel="noopener noreferrer">Kartenlink öffnen ↗</a>` : ''}
+      ? saved.map(item => `<article class="card saved-card${item.proposed_at && !item.shared_at ? ' is-proposed' : ''}">
+          <div><div class="saved-title"><h2>${escapeHtml(item.restaurant_name)}</h2>${item.shared_at ? `<span class="status complete">${icon('check')}Geteilt</span>` : item.proposed_at ? '<span class="status running">Vorgeschlagen</span>' : ''}</div>
+            <p class="meta">${escapeHtml(item.place || 'Ort nicht angegeben')}${validMapsUrl(item.maps_url) ? ` · <a class="maps-link" href="${escapeHtml(validMapsUrl(item.maps_url))}" target="_blank" rel="noopener noreferrer">Karte ↗</a>` : ''}</p>
+            ${item.note ? `<p class="saved-note">${escapeHtml(item.note)}</p>` : ''}
           </div>
           <div class="saved-actions">${item.shared_at
-            ? '<span class="status complete">Bereits geteilt</span>'
-            : `<button class="primary" data-action="${item.proposed_at ? 'unpropose-saved' : 'propose-saved'}" data-id="${escapeHtml(item.id)}" ${activeRound() ? 'disabled' : ''}>${item.proposed_at ? 'Vorschlag zurückziehen' : 'Vorschlagen'}</button>`}
-            <button class="secondary" data-action="delete-saved" data-id="${escapeHtml(item.id)}">Aus Merkliste löschen</button>
+            ? ''
+            : `<button class="${item.proposed_at ? 'secondary' : 'primary'}" data-action="${item.proposed_at ? 'unpropose-saved' : 'propose-saved'}" data-id="${escapeHtml(item.id)}" ${activeRound() ? 'disabled' : ''}>${item.proposed_at ? 'Vorschlag zurückziehen' : 'Vorschlagen'}</button>`}
+            <button class="ghost subtle" data-action="delete-saved" data-id="${escapeHtml(item.id)}">Löschen</button>
           </div>
         </article>`).join('')
-      : '<div class="empty-state">Deine Merkliste ist noch leer. Speichere Restaurants nur für dich und teile sie später mit der Gruppe.</div>';
+      : '<div class="empty-state">Deine Merkliste ist noch leer. Merk dir Restaurants, die du irgendwann ausprobieren willst.</div>';
   }
 
   function renderRatingRow(category) {
@@ -952,16 +1119,18 @@
     $('#ratingModal .rating-list').innerHTML = CATEGORY_DEFS.map(renderRatingRow).join('');
     $$('#ratingModal .rating-stars').forEach(setupRatingStars);
     $('#ratingComment').value = '';
+    $('#ratingCreatorNote').hidden = isNeutralMeal(meal) || meal.creator_member_id !== currentMember.id;
     openModal('ratingModal', opener);
   }
 
   function renderParticipantList(meal) {
     const selected = mealParticipants(meal.id);
     if (!selected.length) return '<p class="small">Noch keine Teilnehmenden eingetragen.</p>';
-    return `<h2>Teilnehmende</h2><div class="member-list">${selected.map(participant => {
+    const done = selected.filter(participant => memberRating(meal.id, participant.member_id)).length;
+    return `<div class="card-head"><h2>Teilnehmende</h2><span class="count">${done} von ${selected.length} fertig</span></div><div class="member-list">${selected.map(participant => {
       const member = memberById(participant.member_id);
       const review = memberRating(meal.id, participant.member_id);
-      return `<div class="member">${memberAvatar(member)}<span class="member-info"><b>${escapeHtml(member.display_name)}</b><span class="member-state">${review ? 'Bewertung abgegeben' : 'Bewertung ausstehend'}</span></span><span class="${review ? 'check' : 'pending-state'}">${review ? '✓ Fertig' : '● Offen'}</span></div>`;
+      return `<div class="member">${memberAvatar(member)}<span class="member-info"><b>${escapeHtml(member.display_name)}${member.id === currentMember.id ? ' <span class="small">(du)</span>' : ''}</b></span><span class="${review ? 'check' : 'pending-state'}">${review ? `${icon('check')}Fertig` : 'Offen'}</span></div>`;
     }).join('')}</div>`;
   }
 
@@ -981,7 +1150,7 @@
     const isCreator = review.member_id === meal.creator_member_id;
     const values = CATEGORY_DEFS.map(category => Number(review[category.key]));
     return `<article class="history-result-person">
-      <div class="history-result-person-head">${memberAvatar(member)}<div class="history-result-person-title"><b>${escapeHtml(member.display_name)}</b>${isCreator ? '<span class="creator-badge">Ersteller · nicht im Durchschnitt</span>' : '<span class="small">Teilnehmerbewertung</span>'}</div></div>
+      <div class="history-result-person-head">${memberAvatar(member)}<div class="history-result-person-title"><b>${escapeHtml(member.display_name)}</b>${isCreator ? '<span class="creator-badge">Ersteller · nicht im Durchschnitt</span>' : ''}</div><span class="review-total">${icon('star')}${formatScore(weightedScore(values))}</span></div>
       <div class="history-result-categories">${CATEGORY_DEFS.map((category, index) => `
         <div class="history-result-category"><small>${renderCategoryLabel(category)}</small>
           <span class="history-result-stars" role="img" aria-label="${formatScore(values[index])} von 5 Sternen">${renderStars(values[index])}</span>
@@ -1018,28 +1187,40 @@
             ? `<p class="small">Bewertungen anderer Teilnehmender werden sichtbar, sobald du selbst bewertet hast. Restaurant-Durchschnitte erscheinen nach Abschluss; ${isNeutralMeal(meal) ? 'alle Teilnehmendenbewertungen zählen in die Durchschnitte.' : 'Erstellerbewertungen zählen nicht in die Durchschnitte.'}</p>`
             : '<p class="small">Als Nichtteilnehmer siehst du die Bewertungen erst nach Abschluss. Restaurant-Durchschnitte erscheinen ebenfalls nach Abschluss.</p>';
     const mapUrl = validMapsUrl(meal.maps_url);
-    const location = mapUrl
-      ? `<a class="maps-link" href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer">Kartenlink öffnen ↗</a>`
-      : escapeHtml(meal.place || 'Kein Ort hinterlegt');
+    const location = `${escapeHtml(meal.place || 'Kein Ort hinterlegt')}${mapUrl ? ` · <a class="maps-link" href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer">Karte öffnen ↗</a>` : ''}`;
     const reviewContent = reviews.length
       ? `<div class="history-result-list">${reviews.map(review => renderReview(review, meal)).join('')}</div>`
       : `<div class="empty-state">${meal.status === 'running'
         ? isParticipant
           ? 'Bewertungen werden sichtbar, sobald du selbst bewertet hast.'
           : 'Du nimmst an dieser Fressung nicht teil.'
-        : 'Noch keine Bewertungen eingetragen.'}</div>`;
+        : meal.status === 'waiting' ? 'Bewertet wird, sobald die Fressung gestartet ist.' : 'Noch keine Bewertungen eingetragen.'}</div>`;
     const waitingInfo = meal.status === 'waiting'
-      ? `<div class="confirm-box">Die Teilnehmenden werden beim Start festgelegt. ${isNeutralMeal(meal) ? 'Jedes aktive Mitglied kann die neutrale Fressung starten.' : 'Nur der Ersteller kann die Fressung starten.'}</div>`
+      ? `<p class="small">Die Teilnehmenden werden beim Start festgelegt. ${isNeutralMeal(meal) ? 'Jedes aktive Mitglied kann die neutrale Fressung starten.' : 'Nur der Ersteller kann die Fressung starten.'}</p>`
       : renderParticipantList(meal);
+    const canStart = meal.status === 'waiting' && (isNeutralMeal(meal) || meal.creator_member_id === currentMember.id);
+    const primaryAction = canStart
+      ? `<button class="start-btn" data-action="detail-start" data-id="${escapeHtml(meal.id)}">${icon('arrow')}Fressung starten</button>`
+      : meal.status === 'running' && isParticipant && !hasRated
+        ? `<button class="rate-btn" data-action="detail-rate" data-id="${escapeHtml(meal.id)}">${icon('star')}Jetzt bewerten</button>`
+        : '';
     const reviewTitle = meal.status === 'running' && isParticipant && !hasRated ? 'Deine Bewertung' : 'Bewertungen';
-    $('#detailContent').innerHTML = `<div class="eyebrow">Fressung im Überblick</div>
-      <div class="topbar"><div><h1 class="headline" id="detailsTitle" tabindex="-1">${escapeHtml(meal.restaurant_name)}</h1><p class="intro">${escapeHtml(meal.place || 'Ort nicht angegeben')} · ${isNeutralMeal(meal) ? 'neutrale Fressung · ohne Vorschlag' : `vorgeschlagen von ${escapeHtml(creator.display_name)}`}</p></div>${mealStatus(meal)}</div>
-      <div class="detail-layout"><div class="card detail-reviews"><h2>${reviewTitle}</h2>${summaries}${reviewContent}</div><div class="card detail-secondary">
-        <div class="detail-meta"><div class="meta-box"><b>Ort</b>${location}</div><div class="meta-box"><b>${isNeutralMeal(meal) ? 'Angelegt' : 'Vorgeschlagen'}</b>${escapeHtml(formatDate(meal.created_at))}</div><div class="meta-box"><b>Notiz</b>${escapeHtml(meal.note || 'Keine Notiz hinterlegt.')}</div><div class="meta-box"><b>Status</b>${mealStatus(meal)}</div></div>
+    const hero = meal.status === 'completed' && score !== null
+      ? `<div class="detail-score"><span class="detail-score-value">${formatScore(score)}</span><span class="stars" aria-hidden="true">${renderStars(score)}</span><span class="small">Restaurant-Score</span></div>`
+      : '';
+    $('#detailContent').innerHTML = `<header class="detail-head">
+        <div class="detail-head-main"><div class="detail-status">${mealStatus(meal)}<span class="small">${escapeHtml(meal.status === 'completed' ? formatDate(meal.completed_at || meal.created_at) : `${isNeutralMeal(meal) ? 'Angelegt' : 'Vorgeschlagen'} ${relativeTime(meal.created_at)}`)}</span></div>
+          <h1 class="headline" id="detailsTitle" tabindex="-1">${escapeHtml(meal.restaurant_name)}</h1>
+          <p class="meta">${location} · ${isNeutralMeal(meal) ? 'neutrale Fressung' : `vorgeschlagen von ${escapeHtml(creator.display_name)}`}</p>
+          ${meal.note ? `<p class="detail-note">${escapeHtml(meal.note)}</p>` : ''}
+          ${primaryAction ? `<div class="detail-actions">${primaryAction}</div>` : ''}
+        </div>${hero}
+      </header>
+      <div class="detail-layout${meal.status === 'completed' ? ' is-completed' : ''}"><div class="card detail-reviews"><h2>${reviewTitle}</h2>${summaries}${reviewContent}</div><div class="card detail-secondary">
         ${waitingInfo}
       </div></div>`;
     void hydratePhotos($('#detailContent'));
-    if (navigate) setView('details');
+    if (navigate) setView('details', {mealId: meal.id});
   }
 
   function renderStatistics() {
@@ -1106,16 +1287,17 @@
       person.rank = roundedScore === null ? null : rank;
       priorRoundedScore = roundedScore;
     });
+    const unranked = ranking.filter(person => person.average === null);
     $('#leaderboardList').innerHTML = ranking.some(person => person.average !== null)
-      ? ranking.map(person => {
+      ? ranking.filter(person => person.average !== null).map(person => {
         const label = person.average === null ? '—' : `${formatScore(person.average)} ★`;
         const barWidth = person.average === null ? 0 : Math.round(person.average / 5 * 100);
-        return `<div class="rank"><div class="rank-num">${person.rank ?? '—'}</div>${memberAvatar(person.member)}<div class="rank-info"><strong>${escapeHtml(person.member.display_name)}${person.member.id === currentMember.id ? ' · du' : ''}</strong><span class="small">${person.recommendations} ${person.recommendations === 1 ? 'Empfehlung' : 'Empfehlungen'} · ${person.receivedRatings} Bewertungen anderer</span><div class="progress"><i style="width:${barWidth}%"></i></div></div><strong class="rank-score">${label}</strong></div>`;
-      }).join('')
+        return `<div class="rank"><div class="rank-num">${person.rank ?? '—'}</div>${memberAvatar(person.member)}<div class="rank-info"><strong>${escapeHtml(person.member.display_name)}${person.member.id === currentMember.id ? ' · du' : ''}</strong><span class="small">${person.recommendations} ${person.recommendations === 1 ? 'Empfehlung' : 'Empfehlungen'} · ${person.receivedRatings} Bewertungen</span><div class="progress"><i style="width:${barWidth}%"></i></div></div><strong class="rank-score">${label}</strong></div>`;
+      }).join('') + (unranked.length ? `<p class="small unranked">Noch ohne bewertete Empfehlung: ${unranked.map(person => escapeHtml(person.member.display_name)).join(', ')}</p>` : '')
       : '<div class="empty-state">Noch keine bewerteten Empfehlungen für das Leaderboard.</div>';
     const myStats = ranking.find(person => person.member.id === currentMember.id);
     $('#dashboardPersonalRank').textContent = myStats?.rank ? `#${myStats.rank}` : '—';
-    $('#dashboardPersonalAverage').textContent = `dein Platz · Ø ${myStats?.average === null || !myStats ? '—' : `${formatScore(myStats.average)} ★`} für deine Empfehlungen`;
+    $('#dashboardPersonalAverage').textContent = myStats?.rank ? `dein Platz · Ø ${formatScore(myStats.average)} ★` : 'dein Platz · Ø —';
 
     $('#categoryStats').innerHTML = completedMeals.length
       ? categoryTotals.map((category, index) => {
@@ -1128,9 +1310,9 @@
     $('#memberStats').innerHTML = completedMeals.length
       ? ranking.map(person => {
         const average = person.average === null ? '—' : `${formatScore(person.average)} ★`;
-        return `<article class="member-stat-card"><div class="member-stat-head">${memberAvatar(person.member)}<div><strong>${escapeHtml(person.member.display_name)}</strong><span class="small">Abgeschlossene Empfehlungen</span></div></div>
-          <div class="member-stat-metrics"><div class="member-stat-metric"><b>${person.recommendations}</b><span>Empfehlungen</span></div><div class="member-stat-metric"><b>${average}</b><span>Ø Restaurant-Score</span></div><div class="member-stat-metric"><b>${person.receivedRatings}</b><span>Bewertungen anderer Mitglieder</span></div></div>
-          <p class="member-stat-note">Ø der Restaurant-Scores deiner abgeschlossenen Empfehlungen; jede Fressung zählt gleich.</p></article>`;
+        return `<article class="member-stat-card"><div class="member-stat-head">${memberAvatar(person.member)}<div><strong>${escapeHtml(person.member.display_name)}${person.member.id === currentMember.id ? ' · du' : ''}</strong>${person.rank ? `<span class="small">Platz ${person.rank}</span>` : ''}</div></div>
+          <div class="member-stat-metrics"><div class="member-stat-metric"><b>${person.recommendations}</b><span>Empfehlungen</span></div><div class="member-stat-metric"><b>${average}</b><span>Ø Restaurant-Score</span></div><div class="member-stat-metric"><b>${person.receivedRatings}</b><span>Bewertungen erhalten</span></div></div>
+</article>`;
       }).join('')
       : '<div class="empty-state">Mitgliederstatistiken erscheinen nach der ersten abgeschlossenen Fressung.</div>';
   }
@@ -1138,13 +1320,14 @@
   function render() {
     const date = new Date().toLocaleDateString('de-DE', {weekday: 'long', day: '2-digit', month: 'long'});
     $('#dashboard > .topbar .eyebrow').textContent = date;
-    $('#dashboard .headline').textContent = `Schön, dich zu sehen, ${currentMember.display_name.split(/\s+/)[0]}.`;
+    $('#dashboard .headline').textContent = `Hallo, ${currentMember.display_name.split(/\s+/)[0]}.`;
     renderDashboard();
     renderDecision();
     renderHistory();
     renderSavedRestaurants();
     if (mealById(selectedMealId)) renderDetails(mealById(selectedMealId), {navigate: false});
     updateProfile();
+    updateNavBadges();
     bindNavigation();
   }
 
@@ -1152,9 +1335,7 @@
     $$('[data-view], [data-view-link]').forEach(button => {
       if (button.dataset.navBound) return;
       button.dataset.navBound = 'true';
-      button.addEventListener('click', () => setView(button.dataset.view || button.dataset.viewLink, {
-        historyMode: button.dataset.viewLink ? 'replace' : 'push'
-      }));
+      button.addEventListener('click', () => setView(button.dataset.view || button.dataset.viewLink));
     });
   }
 
@@ -1170,29 +1351,39 @@
   }
 
   function openCreateModal(event, mode = 'proposal') {
-    $('#createMode').value = mode;
-    updateCreateMode();
+    setCreateMode(mode);
     openModal('createModal', event?.currentTarget);
   }
 
   // Für alles, was die Gruppe sieht, ist die Notiz Pflicht; nur die private Merkliste nicht.
   function createNoteRequired() {
-    return $('#createMode').value !== 'saved';
+    return createMode() !== 'saved';
+  }
+
+  function createMode() {
+    return $('input[name="createMode"]:checked')?.value || 'proposal';
+  }
+
+  function setCreateMode(mode) {
+    const input = $(`input[name="createMode"][value="${mode}"]`);
+    if (input) input.checked = true;
+    updateCreateMode();
   }
 
   function updateCreateMode() {
-    const mode = $('#createMode').value;
+    const mode = createMode();
+    $('#createTitle').textContent = mode === 'saved' ? 'Restaurant merken' : mode === 'proposal' ? 'Fressung vorschlagen' : 'Fressung anlegen';
     const noteRequired = createNoteRequired();
     $('#noteLabel').textContent = noteRequired ? 'Notiz für die Gruppe' : 'Notiz (optional)';
     $('#note').required = noteRequired;
     $('#saveCreate').textContent = mode === 'saved' ? 'Auf Merkliste speichern' : mode === 'neutral' ? 'Neutrale Fressung anlegen' : mode === 'direct' ? 'Fressung anlegen' : 'Vorschlagen';
     $('#createDescription').textContent = mode === 'saved'
-      ? 'Nur du siehst diesen Eintrag in deiner Merkliste. Die Gruppe sieht ihn erst, wenn du ihn vorschlägst.'
+      ? 'Nur du siehst den Eintrag, bis du ihn vorschlägst.'
       : mode === 'neutral'
-        ? 'Ohne Vorschlag und ohne persönliche Statistik. Jede aktive Person kann die Fressung starten.'
+        ? 'Jede aktive Person kann die Fressung starten.'
         : mode === 'direct'
-        ? 'Ohne Abstimmung: Die Fressung steht sofort bei den ausstehenden Fressungen und du startest sie. Nur nutzen, wenn ihr euch schon geeinigt habt.'
-        : 'Das Restaurant landet auf deiner Merkliste und ist dein Vorschlag für die nächste Fressung. Pro Person gibt es einen Vorschlag, ein bisheriger wird ersetzt.';
+        ? 'Die Fressung steht sofort bei den ausstehenden Fressungen und du startest sie.'
+        : 'Pro Person gibt es einen Vorschlag. Ein bisheriger wird ersetzt.';
   }
 
   function clearCreateForm() {
@@ -1200,8 +1391,7 @@
     $('#mealPlace').value = '';
     $('#mapsUrl').value = '';
     $('#note').value = '';
-    $('#createMode').value = 'proposal';
-    updateCreateMode();
+    setCreateMode('proposal');
     resetRestaurantSearch();
   }
 
@@ -1312,7 +1502,7 @@
     setMessage($('#createModal .modal-message'), '');
     button.disabled = true;
     try {
-      const mode = $('#createMode').value;
+      const mode = createMode();
       if (mode === 'proposal' || mode === 'saved') {
         const {data: created, error} = await supabase.from('saved_restaurants').insert({
           member_id: currentMember.id,
@@ -1424,10 +1614,10 @@
     if (!target) return;
     const action = target.dataset.action;
     const meal = mealById(target.dataset.id);
-    if (action === 'start' && meal) openStart(meal, target);
+    if ((action === 'start' || action === 'detail-start') && meal) openStart(meal, target);
     if (action === 'cancel-meal' && meal) void cancelMeal(meal);
-    if (action === 'rate' && meal) openRating(meal, target);
-    if (action === 'details' && meal) renderDetails(meal);
+    if ((action === 'rate' || action === 'detail-rate') && meal) openRating(meal, target);
+    if ((action === 'details' || action === 'open-meal') && meal) renderDetails(meal);
     if (action === 'open-photo') openPhoto(target);
     if (action === 'add-photo' && meal) {
       selectedMealId = meal.id;
@@ -1520,7 +1710,7 @@
     });
     $('#reviewPhotoInput').addEventListener('change', event => void addPhotoToOwnReview(mealById(selectedMealId), event.target.files?.[0]));
     $('#saveCreate').addEventListener('click', () => void createMeal());
-    $('#createMode').addEventListener('change', updateCreateMode);
+    $('#createModeGroup').addEventListener('change', updateCreateMode);
     $('#restaurantSearchButton').addEventListener('click', () => void searchOsmRestaurants());
     $('#restaurantSearchQuery').addEventListener('input', schedulePhotonAutocomplete);
     $('#restaurantSearchQuery').addEventListener('keydown', event => {
@@ -1532,12 +1722,12 @@
       }
     });
     $('#openCreate').addEventListener('click', openCreateModal);
-    $('#openCreateHistory').addEventListener('click', openCreateModal);
     $('#startVote').addEventListener('click', () => void startVote());
     $('#decideRandom').addEventListener('click', () => void decideRandomly());
     $('#openSaveRestaurant').addEventListener('click', event => openCreateModal(event, 'saved'));
     $$('[data-close]').forEach(button => button.addEventListener('click', () => closeModal(button.dataset.close)));
-    $('#dismissToast').addEventListener('click', () => { $('#toast').hidden = true; });
+    $('#toast').addEventListener('click', hideToast);
+    $('#detailBack').addEventListener('click', leaveDetails);
     $$('dialog').forEach(dialog => {
       dialog.addEventListener('focusin', keepModalInputVisible);
       dialog.addEventListener('close', () => {
@@ -1591,21 +1781,20 @@
 
   function configureCreateForm() {
     $('#createModal .form-grid').innerHTML = `
-      <div class="field full"><label for="createMode">Was möchtest du anlegen?</label><select id="createMode"><option value="proposal">Als Vorschlag für die nächste Fressung (landet auch auf meiner Merkliste)</option><option value="saved">Nur privat auf meiner Merkliste speichern</option><option value="neutral">Neutrale Fressung ohne persönlichen Vorschlag</option><option value="direct">Ohne Abstimmung: Fressung direkt anlegen (wir haben uns schon geeinigt)</option></select></div>
+      <fieldset class="field full mode-picker" id="createModeGroup"><legend>Was möchtest du anlegen?</legend>${CREATE_MODES.map((mode, index) => `<label class="mode-option" data-create-mode="${mode.value}"><input type="radio" name="createMode" id="createMode-${mode.value}" value="${mode.value}"${index === 0 ? ' checked' : ''}><b>${mode.label}</b><span class="small">${mode.hint}</span></label>`).join('')}</fieldset>
       <section class="field full restaurant-search" aria-labelledby="restaurantSearchTitle">
         <div class="restaurant-search-header">
-          <div><span class="eyebrow">Restaurant finden</span><h3 id="restaurantSearchTitle">Wo soll es hingehen?</h3><p class="small">Suche einen Ort aus und wir übernehmen Name, Adresse und Kartenlink.</p></div>
+          <div><h3 id="restaurantSearchTitle">Wo soll es hingehen?</h3><p class="small">Such das Restaurant, Name, Ort und Kartenlink werden übernommen.</p></div>
         </div>
         <div class="restaurant-finder">
           <div class="restaurant-finder-results">
             <label for="restaurantSearchQuery">Restaurant oder Adresse suchen</label>
             <div class="osm-search-form"><input id="restaurantSearchQuery" type="search" maxlength="160" autocomplete="off" aria-describedby="restaurantSearchStatus" data-modal-initial-focus placeholder="z. B. Ramen Jun, Berlin"><button class="secondary" id="restaurantSearchButton" type="button">${icon('search')}Suchen</button></div>
-            <div id="restaurantSearchStatus" class="small osm-status" role="status" aria-live="polite">Photon zeigt ab drei Zeichen automatisch OSM-Restaurants; Suchen startet zusätzlich die Nominatim-Suche.</div>
+            <div id="restaurantSearchStatus" class="small osm-status" role="status" aria-live="polite">${SEARCH_HINT}</div>
             <div id="restaurantSearchResults" class="osm-results" aria-label="Suchergebnisse"></div>
           </div>
           <div class="restaurant-map-card">
-            <div class="map-card-header"><div><strong>OpenStreetMap</strong><span class="map-live-badge"><i></i> KARTENANSICHT</span></div></div>
-            <iframe id="osmMapFrame" class="restaurant-map-frame" title="OpenStreetMap-Karte, zunächst Berlin" src="${OSM_INITIAL_MAP_URL}" loading="lazy" referrerpolicy="no-referrer"></iframe>
+                        <iframe id="osmMapFrame" class="restaurant-map-frame" title="OpenStreetMap-Karte, zunächst Berlin" src="${OSM_INITIAL_MAP_URL}" loading="lazy" referrerpolicy="no-referrer"></iframe>
             <div class="map-attribution small">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap-Mitwirkende</a></div>
           </div>
         </div>
@@ -1849,7 +2038,7 @@
     const status = $('#restaurantSearchStatus');
     if (query.length < 3) {
       resultList.replaceChildren();
-      status.textContent = 'Gib mindestens drei Zeichen ein, um OSM-Restaurants vorzuschlagen.';
+      status.textContent = 'Gib mindestens drei Buchstaben ein.';
       return;
     }
     resultList.replaceChildren();
@@ -1951,7 +2140,7 @@
     photonAutocompleteRequestId += 1;
     $('#restaurantSearchQuery').value = '';
     $('#restaurantSearchResults').replaceChildren();
-    $('#restaurantSearchStatus').textContent = 'Photon zeigt ab drei Zeichen automatisch OSM-Restaurants; Suchen startet zusätzlich die Nominatim-Suche.';
+    $('#restaurantSearchStatus').textContent = SEARCH_HINT;
   }
 
   // --- Pull-to-refresh & Versionsprüfung -----------------------------------
@@ -1993,7 +2182,7 @@
         return;
       }
       await refreshAndRender();
-      toast('Aktualisiert.');
+      toast('Aktualisiert.', {brief: true});
     } catch (error) {
       toast(`Aktualisieren fehlgeschlagen: ${error.message || error}`, {error: true});
     } finally {

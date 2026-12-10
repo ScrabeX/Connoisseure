@@ -503,7 +503,7 @@ async function rateAll(page, value) {
     const {page, context} = await open();
     try {
       await page.click('#openCreate');
-      await page.selectOption('#createMode', 'neutral');
+      await page.locator('[data-create-mode="neutral"]').click();
       await page.fill('#restaurant', 'Neutrale Fixture-Fressung');
       await page.fill('#mealPlace', 'Berlin');
       await page.fill('#note', 'Fixture-Notiz');
@@ -512,8 +512,8 @@ async function rateAll(page, value) {
       const neutral = await page.evaluate(() => window.__fixture.db.meals.find(meal => meal.restaurant_name === 'Neutrale Fixture-Fressung'));
       assert.equal(neutral.is_neutral, true);
       assert.equal(neutral.creator_member_id, null);
-      const card = page.locator(`[data-action="start"][data-id="${neutral.id}"]`).locator('..').locator('..');
-      assert.match(await card.textContent(), /neutrale Fressung · ohne Vorschlag/);
+      const card = page.locator(`[data-action="start"][data-id="${neutral.id}"]`).locator('xpath=ancestor::article');
+      assert.match(await card.textContent(), /neutrale Fressung/);
       await changeMember(page, 'm2');
       await page.locator(`[data-action="start"][data-id="${neutral.id}"]`).click();
       await page.locator(`#memberPicker input[value="m2"]`).waitFor();
@@ -547,7 +547,7 @@ async function rateAll(page, value) {
     const {page, context} = await open();
     try {
       await page.click('#openCreate');
-      await page.selectOption('#createMode', 'direct');
+      await page.locator('[data-create-mode="direct"]').click();
       assert.equal(await page.locator('#saveCreate').textContent(), 'Fressung anlegen');
       await page.fill('#restaurant', 'Direkt geeinigt');
       await page.fill('#mealPlace', 'Berlin');
@@ -582,7 +582,7 @@ async function rateAll(page, value) {
       assert.match(await page.locator('#savedRestaurantsList').textContent(), /Nur für m1 sichtbar/);
       assert.doesNotMatch(await page.locator('#savedRestaurantsList').textContent(), /Nur für m2 sichtbar/);
       await page.click('#openSaveRestaurant');
-      assert.equal(await page.locator('#createMode').inputValue(), 'saved');
+      assert.ok(await page.locator('#createMode-saved').isChecked());
       await page.fill('#restaurant', 'Neuer Merklisteintrag');
       await page.fill('#mealPlace', 'Berlin');
       assert.equal(await page.locator('#noteLabel').textContent(), 'Notiz (optional)', 'private Merkliste needs no note');
@@ -803,7 +803,8 @@ async function rateAll(page, value) {
     try {
       assert.equal(await page.locator('#dashboardGroupAverage').textContent(), '1,3 ★');
       assert.equal(await page.locator('#dashboardPersonalRank').textContent(), '#1');
-      assert.deepEqual(await page.locator('.rank-num').allTextContents(), ['1', '1', ...Array(10).fill('—')]);
+      assert.deepEqual(await page.locator('.rank-num').allTextContents(), ['1', '1']);
+      assert.match(await page.locator('.unranked').textContent(), /Noch ohne bewertete Empfehlung/);
       await navigate(page, 'stats');
       assert.equal(await page.locator('#statsMeals').textContent(), '3');
       assert.equal(await page.locator('#statsRatings').textContent(), '4');
@@ -848,7 +849,7 @@ async function rateAll(page, value) {
     try {
       assert.equal(await page.locator('#dashboardGroupAverage').textContent(), '3,3 ★');
       assert.match(await page.locator('#dashboardPersonalAverage').textContent(), /Ø 3,0/);
-      assert.deepEqual(await page.locator('.rank-num').allTextContents(), ['1', '2', ...Array(10).fill('—')]);
+      assert.deepEqual(await page.locator('.rank-num').allTextContents(), ['1', '2']);
       await navigate(page, 'stats');
       assert.deepEqual(await page.locator('.stats-category-value').allTextContents(), Array(4).fill('2,4 ★'));
     } finally { await context.close(); }
@@ -901,7 +902,7 @@ async function rateAll(page, value) {
       await first.page.fill('#newMemberName', 'Erste Fixture-Person');
       await first.page.click('#createMember');
       await first.page.locator('body.is-authenticated').waitFor();
-      assert.equal(await first.page.locator('#pendingCount').textContent(), '0');
+      assert.equal(await first.page.locator('#completedCount').textContent(), '0');
     } finally { await first.context.close(); }
   });
 
@@ -964,7 +965,7 @@ async function rateAll(page, value) {
     empty.meals = []; empty.ratings = []; empty.meal_participants = [];
     const {page, context} = await open({db: empty});
     try {
-      assert.match(await page.locator('#pendingList').textContent(), /Keine offenen/);
+      assert.match(await page.locator('#pendingList').textContent(), /nichts offen/);
       await page.click('#openCreate');
       await page.fill('#restaurant', 'Fehler-Fixture');
       await page.fill('#mealPlace', 'Berlin');
@@ -1105,6 +1106,45 @@ async function rateAll(page, value) {
       assert.equal(await pull(page, 220), false, 'no pull when page is scrolled');
       assert.deepEqual(pageErrors, []);
     } finally { await context.close(); }
+  });
+
+  await check('activity items open the meal, details back button and deep links, subtle short toast', async () => {
+    const {page, context} = await open();
+    try {
+      const item = page.locator('#activityList [data-action="open-meal"][data-id="completed"]').first();
+      await item.click();
+      await page.locator('#details.active').waitFor();
+      assert.match(await page.locator('#detailsTitle').textContent(), new RegExp(longRestaurant.slice(0, 20)));
+      assert.equal(await page.locator('.bottom-nav [data-view="history"]').getAttribute('aria-current'), 'page', 'completed meals belong to the history');
+      assert.ok(page.url().endsWith('#details/completed'));
+      assert.equal(await page.locator('#detailBackLabel').textContent(), 'Dashboard');
+      await page.click('#detailBack');
+      await page.locator('#dashboard.active').waitFor();
+      assert.ok(await page.locator('.bottom-nav [data-view="dashboard"] .nav-badge').count(), 'dashboard shows open to-dos');
+      await page.goto(page.url().replace(/#.*$/, '#details/running'));
+      await page.locator('#details.active').waitFor();
+      assert.match(await page.locator('#detailsTitle').textContent(), new RegExp(longRestaurant.slice(0, 20)));
+      assert.equal(await page.locator('.bottom-nav [data-view="dashboard"]').getAttribute('aria-current'), 'page');
+      await page.click('#detailBack');
+      await page.locator('#dashboard.active').waitFor();
+    } finally { await context.close(); }
+    const standalone = await open({standalone: true});
+    try {
+      const {page} = standalone;
+      await page.locator('.pull-refresh').waitFor({state: 'attached'});
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.evaluate(() => {
+        const target = document.querySelector('#dashboardTitle');
+        const touch = y => new Touch({identifier: 1, target, clientX: 150, clientY: y});
+        const fire = (type, y) => target.dispatchEvent(new TouchEvent(type, {bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [touch(y)], changedTouches: [touch(y)]}));
+        fire('touchstart', 100);
+        for (let step = 1; step <= 10; step += 1) fire('touchmove', 100 + 22 * step);
+        fire('touchend', 320);
+      });
+      await page.locator('#toastMessage', {hasText: 'Aktualisiert.'}).waitFor();
+      assert.ok(await page.locator('#dismissToast').isHidden(), 'success toast has no close button');
+      await page.locator('#toast').waitFor({state: 'hidden', timeout: 2500});
+    } finally { await standalone.context.close(); }
   });
 
   await check('HTML selectors, unique IDs, labels and Pages relative assets', async () => {
