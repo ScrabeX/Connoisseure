@@ -639,6 +639,16 @@
     if (!item || item.shared_at) return;
     const replaced = proposed ? proposals.find(entry => entry.member_id === currentMember.id && entry.id !== item.id) : null;
     try {
+      if (proposed && !item.note?.trim()) {
+        // Vorschläge brauchen eine Notiz für die Gruppe; ältere Merkliste-Einträge haben evtl. keine.
+        const note = window.prompt(`Notiz für die Gruppe zu „${item.restaurant_name}“: Warum müssen wir genau dort hin?`, '')?.trim();
+        if (!note) {
+          toast('Ein Vorschlag braucht eine Notiz für die Gruppe.', {error: true});
+          return;
+        }
+        const {error: noteError} = await supabase.from('saved_restaurants').update({note: note.slice(0, 2000)}).eq('id', item.id).eq('member_id', currentMember.id);
+        if (noteError) throw new Error(databaseErrorMessage('Notiz konnte nicht gespeichert werden', noteError));
+      }
       const {error} = proposed
         ? await supabase.rpc('propose_saved_restaurant', {p_saved_restaurant_id: item.id, p_member_id: currentMember.id})
         : await supabase.from('saved_restaurants').update({proposed_at: null}).eq('id', item.id).eq('member_id', currentMember.id);
@@ -963,8 +973,16 @@
     openModal('createModal', event?.currentTarget);
   }
 
+  // Für alles, was die Gruppe sieht, ist die Notiz Pflicht; nur die private Merkliste nicht.
+  function createNoteRequired() {
+    return $('#createMode').value !== 'saved';
+  }
+
   function updateCreateMode() {
     const mode = $('#createMode').value;
+    const noteRequired = createNoteRequired();
+    $('#noteLabel').textContent = noteRequired ? 'Notiz für die Gruppe' : 'Notiz (optional)';
+    $('#note').required = noteRequired;
     $('#saveCreate').textContent = mode === 'saved' ? 'Auf Merkliste speichern' : mode === 'neutral' ? 'Neutrale Fressung anlegen' : mode === 'direct' ? 'Fressung anlegen' : 'Vorschlagen';
     $('#createDescription').textContent = mode === 'saved'
       ? 'Nur du siehst diesen Eintrag in deiner Merkliste. Die Gruppe sieht ihn erst, wenn du ihn vorschlägst.'
@@ -1020,6 +1038,12 @@
       toast('Bitte bewerte alle vier Kategorien.', {error: true});
       return;
     }
+    const comment = $('#ratingComment').value.trim();
+    if (!comment) {
+      toast('Bitte schreib noch einen Kommentar zu deiner Bewertung.', {error: true});
+      $('#ratingComment').focus();
+      return;
+    }
     const button = $('#saveRating');
     setMessage($('#ratingModal .modal-message'), '');
     button.disabled = true;
@@ -1031,7 +1055,7 @@
         p_service: ratingValues.service,
         p_ambience: ratingValues.ambience,
         p_value_for_money: ratingValues.value_for_money,
-        p_comment: $('#ratingComment').value.trim() || null
+        p_comment: comment
       });
       if (error) throw new Error(databaseErrorMessage('Bewertung konnte nicht gespeichert werden', error));
       closeModal('ratingModal');
@@ -1057,6 +1081,11 @@
     }
     if (mapsUrl && !validMapsUrl(mapsUrl)) {
       toast('Der Maps-Link muss eine gültige HTTP- oder HTTPS-Adresse sein.', {error: true});
+      return;
+    }
+    if (createNoteRequired() && !$('#note').value.trim()) {
+      toast('Bitte schreib eine Notiz für die Gruppe: Warum müssen wir genau dort hin?', {error: true});
+      $('#note').focus();
       return;
     }
     const button = $('#saveCreate');
@@ -1352,7 +1381,7 @@
       <div class="field"><label for="restaurant">Restaurant</label><input id="restaurant" maxlength="160" placeholder="z. B. Ramen Jun" required></div>
       <div class="field"><label for="mealPlace">Ort</label><input id="mealPlace" maxlength="200" placeholder="z. B. Berlin-Kreuzberg" required></div>
       <div class="field full"><label for="mapsUrl" id="mapsUrlLabel">OpenStreetMap-Link (optional)</label><input id="mapsUrl" type="url" placeholder="https://www.openstreetmap.org/..."></div>
-      <div class="field full"><label for="note">Notiz für die Gruppe (optional)</label><textarea id="note" maxlength="2000" placeholder="Warum müssen wir genau dort hin?"></textarea></div>`;
+      <div class="field full"><label for="note" id="noteLabel">Notiz für die Gruppe</label><textarea id="note" required maxlength="2000" placeholder="Warum müssen wir genau dort hin?"></textarea></div>`;
   }
 
   function normalizedSearchQuery(query) {

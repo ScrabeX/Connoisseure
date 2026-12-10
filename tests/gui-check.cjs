@@ -182,6 +182,7 @@ async function rateAll(page, value) {
     await page.keyboard.press('Home');
     for (let i = 0; i < value * 2; i += 1) await page.keyboard.press('ArrowRight');
   }
+  if (!(await page.locator('#ratingComment').inputValue())) await page.fill('#ratingComment', 'Fixture-Kommentar');
 }
 
 (async () => {
@@ -427,6 +428,10 @@ async function rateAll(page, value) {
       await page.fill('#restaurant', 'Neue lokale Empfehlung');
       await page.fill('#mealPlace', 'Berlin');
       await page.click('#saveCreate');
+      assert.match(await page.locator('#createModal .modal-message').textContent(), /Notiz für die Gruppe/, 'a proposal needs a note');
+      assert.equal(await page.locator('#noteLabel').textContent(), 'Notiz für die Gruppe');
+      await page.fill('#note', 'Beste Ramen der Stadt');
+      await page.click('#saveCreate');
       await page.locator('dialog[open]').waitFor({state: 'hidden'});
       assert.equal(await page.evaluate(() => window.__fixture.db.meals.some(meal => meal.restaurant_name === 'Neue lokale Empfehlung')), false, 'a proposal is not a meal yet');
       const proposal = await page.evaluate(() => window.__fixture.db.saved_restaurants.find(entry => entry.restaurant_name === 'Neue lokale Empfehlung'));
@@ -434,6 +439,7 @@ async function rateAll(page, value) {
       assert.ok(proposal.proposed_at, 'the new proposal is also on the own Merkliste');
       await changeMember(page, 'm2');
       await navigate(page, 'saved');
+      page.once('dialog', dialog => dialog.accept('Notiz von Bea'));
       await page.locator('#savedRestaurantsList [data-action="propose-saved"][data-id="saved-m2"]').click();
       await page.locator('#savedRestaurantsList [data-action="unpropose-saved"][data-id="saved-m2"]').waitFor();
       await navigate(page, 'dashboard');
@@ -500,6 +506,7 @@ async function rateAll(page, value) {
       await page.selectOption('#createMode', 'neutral');
       await page.fill('#restaurant', 'Neutrale Fixture-Fressung');
       await page.fill('#mealPlace', 'Berlin');
+      await page.fill('#note', 'Fixture-Notiz');
       await page.click('#saveCreate');
       await page.locator('dialog[open]').waitFor({state: 'hidden'});
       const neutral = await page.evaluate(() => window.__fixture.db.meals.find(meal => meal.restaurant_name === 'Neutrale Fixture-Fressung'));
@@ -544,6 +551,7 @@ async function rateAll(page, value) {
       assert.equal(await page.locator('#saveCreate').textContent(), 'Fressung anlegen');
       await page.fill('#restaurant', 'Direkt geeinigt');
       await page.fill('#mealPlace', 'Berlin');
+      await page.fill('#note', 'Fixture-Notiz');
       await page.click('#saveCreate');
       await page.locator('dialog[open]').waitFor({state: 'hidden'});
       const direct = await page.evaluate(() => window.__fixture.db.meals.find(meal => meal.restaurant_name === 'Direkt geeinigt'));
@@ -577,7 +585,7 @@ async function rateAll(page, value) {
       assert.equal(await page.locator('#createMode').inputValue(), 'saved');
       await page.fill('#restaurant', 'Neuer Merklisteintrag');
       await page.fill('#mealPlace', 'Berlin');
-      await page.fill('#note', 'Nur für mich');
+      assert.equal(await page.locator('#noteLabel').textContent(), 'Notiz (optional)', 'private Merkliste needs no note');
       await page.click('#saveCreate');
       await page.locator('dialog[open]').waitFor({state: 'hidden'});
       await page.locator('#savedRestaurantsList').getByText('Neuer Merklisteintrag').waitFor();
@@ -594,8 +602,14 @@ async function rateAll(page, value) {
       assert.match(await page.locator('#decisionList').textContent(), /Nur für m1 sichtbar/);
       const newId = await page.evaluate(() => window.__fixture.db.saved_restaurants.find(entry => entry.restaurant_name === 'Neuer Merklisteintrag').id);
       await navigate(page, 'saved');
+      page.once('dialog', dialog => dialog.dismiss());
+      await page.locator(`#savedRestaurantsList [data-action="propose-saved"][data-id="${newId}"]`).click();
+      await page.locator('#toastMessage', {hasText: 'braucht eine Notiz'}).waitFor();
+      assert.equal(await page.locator('#savedRestaurantsList [data-action="unpropose-saved"]').count(), 1, 'no proposal without note');
+      page.once('dialog', dialog => dialog.accept('Nachgereichte Notiz'));
       await page.locator(`#savedRestaurantsList [data-action="propose-saved"][data-id="${newId}"]`).click();
       await page.locator(`#savedRestaurantsList [data-action="unpropose-saved"][data-id="${newId}"]`).waitFor();
+      assert.equal(await page.evaluate(id => window.__fixture.db.saved_restaurants.find(entry => entry.id === id).note, newId), 'Nachgereichte Notiz');
       assert.equal(await page.locator('#savedRestaurantsList [data-action="unpropose-saved"]').count(), 1, 'only one proposal per person');
       assert.equal(await page.evaluate(() => window.__fixture.db.saved_restaurants.find(entry => entry.id === 'saved-m1').proposed_at), null);
       await page.locator(`#savedRestaurantsList [data-action="unpropose-saved"][data-id="${newId}"]`).click();
@@ -837,6 +851,10 @@ async function rateAll(page, value) {
       await page.click('#saveRating');
       assert.match(await page.locator('#ratingModal .modal-message').textContent(), /alle vier/);
       await rateAll(page, 0.5);
+      await page.fill('#ratingComment', '   ');
+      await page.click('#saveRating');
+      assert.match(await page.locator('#ratingModal .modal-message').textContent(), /Kommentar/, 'a rating needs a comment');
+      await page.fill('#ratingComment', 'Fixture-Kommentar');
       await page.evaluate(() => { window.__fixture.errors.submit_meal_rating = 'Rating fixture offline'; });
       await page.click('#saveRating');
       await page.locator('#saveRating:not([disabled])').waitFor();
@@ -861,6 +879,7 @@ async function rateAll(page, value) {
       await page.click('#openCreate');
       await page.fill('#restaurant', 'Fehler-Fixture');
       await page.fill('#mealPlace', 'Berlin');
+      await page.fill('#note', 'Fixture-Notiz');
       await page.evaluate(() => { window.__fixture.errors.saved_restaurants = 'Fixture offline'; });
       await page.click('#saveCreate');
       await page.locator('.modal-message:not([hidden])').waitFor();
