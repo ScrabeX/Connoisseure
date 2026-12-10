@@ -17,8 +17,9 @@
     let operation = 'select';
     const filters = [];
     let single = false;
+    let columns = '';
     const builder = {
-      select() { return builder; },
+      select(value = '') { columns = value; return builder; },
       order() { return builder; },
       insert(value) { inserted = value; operation = 'insert'; return builder; },
       update(value) { changed = value; operation = 'update'; return builder; },
@@ -32,6 +33,7 @@
           calls.push({table, operation, value: inserted || changed, filters});
           if (table === 'members' && !inserted) await wait(options.membersDelay || 0);
           if (errors[table]) return result(null, {message: errors[table]});
+          if (options.noPhotoColumn && columns.includes('photo_path')) return result(null, {code: '42703', message: 'column ratings.photo_path does not exist'});
           if (inserted) {
             const entry = {id: `fixture-${db[table].length + 1}`, created_at: new Date().toISOString(), ...inserted};
             db[table].unshift(entry);
@@ -52,7 +54,34 @@
     };
     return builder;
   };
+  // Storage: hochgeladene Blobs bleiben im Speicher, vorhandene Pfade liefern ein kleines SVG.
+  const storageObjects = fixture.storage = new Map((options.storagePaths || []).map(entry => [entry, null]));
+  const placeholderPhoto = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#c9a96e"/></svg>')}`;
+  const storage = {
+    from(bucket) {
+      return {
+        async upload(path, blob, uploadOptions) {
+          calls.push({storage: 'upload', bucket, path, size: blob.size, type: blob.type, options: uploadOptions});
+          if (errors.upload) return result(null, {message: errors.upload});
+          if (storageObjects.has(path)) return result(null, {message: 'The resource already exists'});
+          storageObjects.set(path, blob);
+          return result({path});
+        },
+        async remove(paths) {
+          calls.push({storage: 'remove', bucket, paths});
+          paths.forEach(entry => storageObjects.delete(entry));
+          return result(null);
+        },
+        async createSignedUrls(paths) {
+          calls.push({storage: 'sign', bucket, paths});
+          return {data: paths.map(entry => ({path: entry, error: storageObjects.has(entry) ? null : 'Object not found',
+            signedUrl: storageObjects.has(entry) ? (storageObjects.get(entry) ? URL.createObjectURL(storageObjects.get(entry)) : placeholderPhoto) : null})), error: null};
+        }
+      };
+    }
+  };
   const client = {
+    storage,
     from: query,
     auth: {
       async getSession() { return result({session}); },
@@ -92,6 +121,13 @@
         return created.id;
       };
       const running = () => db.decision_rounds.find(round => round.status === 'voting');
+      if (name === 'set_meal_rating_photo') {
+        const rating = db.ratings.find(entry => entry.meal_id === args.p_meal_id && entry.member_id === args.p_member_id);
+        if (!storageObjects.has(args.p_photo_path) || !args.p_photo_path.startsWith(`${args.p_meal_id}/${args.p_member_id}-`)) return result(null, {message: 'Invalid photo path.'});
+        if (!rating || rating.photo_path) return result(null, {message: 'Rating was not found or already has a photo.'});
+        rating.photo_path = args.p_photo_path;
+        return result(null);
+      }
       if (name === 'cancel_waiting_meal') {
         if (!meal || meal.status !== 'waiting' || (!meal.is_neutral && meal.creator_member_id !== args.p_actor_member_id)) {
           return result(null, {message: 'Only the creator may cancel a waiting meal.'});

@@ -352,3 +352,20 @@ html.standalone, html.standalone body { overscroll-behavior-y: none; }
 .decide-options { display: grid; gap: 10px; }
 .decide-options .small { margin-bottom: 8px; }
 @media (max-width: 720px) { .decision-actions button { flex: 1 1 100%; } }
+
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+.photo-field { position: relative; margin-top: 20px; }
+.photo-field .field-label { font-size: 13px; font-weight: 650; }
+.photo-field .field-label .small { font-weight: 400; }
+.photo-pick, .review-photo-add { display: inline-flex; align-items: center; justify-content: center; gap: 8px; justify-self: start; }
+.photo-field[hidden], .photo-pick[hidden], .photo-preview[hidden] { display: none; }
+.photo-preview { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.photo-preview img { width: 96px; height: 96px; flex: 0 0 96px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); background: #efeee7; }
+.photo-preview-info { display: grid; justify-items: start; gap: 2px; min-width: 0; }
+.review-photo { display: block; width: 100%; max-width: 420px; margin-top: 16px; padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #efeee7; cursor: zoom-in; }
+.review-photo img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.review-photo.is-missing { display: none; }
+.review-photo-add { margin-top: 14px; }
+.photo-modal { width: min(1000px, calc(100% - 16px)); }
+.photo-modal-body { padding: 12px; display: flex; justify-content: center; }
+.photo-modal-body img { display: block; max-width: 100%; max-height: calc(100dvh - 140px); object-fit: contain; border-radius: 6px; }

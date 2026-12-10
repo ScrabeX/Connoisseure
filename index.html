@@ -20,6 +20,7 @@
     <symbol id="icon-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></symbol>
     <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
     <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></symbol>
+    <symbol id="icon-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4Z"/><circle cx="12" cy="13" r="3.5"/></symbol>
     <symbol id="icon-star" viewBox="0 0 24 24"><path d="m12 2.5 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5L2.6 9.3l6.5-.9Z"/></symbol>
   </svg>
   <section class="auth-screen" id="authScreen" aria-labelledby="authTitle">
@@ -142,8 +143,15 @@
   <dialog class="modal-backdrop" id="ratingModal" aria-labelledby="ratingTitle" aria-describedby="ratingDescription">
     <div class="modal">
       <div class="modal-head"><div><div class="eyebrow">Deine Perspektive</div><h2 id="ratingTitle">Fressung bewerten</h2><p class="small" id="ratingDescription">Links am Stern: halber Wert. Rechts: ganzer Wert. Mit Pfeiltasten in 0,5er-Schritten, Pos1 für 0 und Ende für 5.</p></div><button class="close" data-close="ratingModal" aria-label="Dialog schließen"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
-      <div class="modal-body"><div class="rating-list"></div><div class="field comment-field"><label for="ratingComment">Dein Kommentar</label><textarea id="ratingComment" required placeholder="Was ist dir im Gedächtnis geblieben?"></textarea></div><div class="confirm-box">Als Ersteller darfst du bewerten. Deine Bewertung wird angezeigt, zählt aber nicht in den Restaurant-Durchschnitt.</div></div>
+      <div class="modal-body"><div class="rating-list"></div><div class="field comment-field"><label for="ratingComment">Dein Kommentar</label><textarea id="ratingComment" required placeholder="Was ist dir im Gedächtnis geblieben?"></textarea></div><div class="field photo-field" id="ratingPhotoField"><span class="field-label" id="ratingPhotoLabel">Foto <span class="small">(optional, eins pro Bewertung)</span></span><input class="visually-hidden" type="file" id="ratingPhoto" accept="image/*" tabindex="-1" aria-labelledby="ratingPhotoLabel"><button type="button" class="secondary photo-pick" id="pickRatingPhoto"><svg class="icon" aria-hidden="true"><use href="#icon-camera"/></svg>Foto auswählen</button><div class="photo-preview" id="ratingPhotoPreview" hidden><img id="ratingPhotoPreviewImage" alt="Vorschau deines Fotos"><div class="photo-preview-info"><span class="small" id="ratingPhotoInfo"></span><button type="button" class="link" id="removeRatingPhoto">Foto entfernen</button></div></div></div><div class="confirm-box">Als Ersteller darfst du bewerten. Deine Bewertung wird angezeigt, zählt aber nicht in den Restaurant-Durchschnitt.</div></div>
       <div class="modal-footer"><p class="auth-message modal-message" role="alert" hidden></p><div class="modal-actions"><button class="secondary" data-close="ratingModal">Abbrechen</button><button class="primary" id="saveRating">Bewertung speichern</button></div></div>
+    </div>
+  </dialog>
+  <input class="visually-hidden" type="file" id="reviewPhotoInput" accept="image/*" tabindex="-1" aria-label="Foto zur eigenen Bewertung hinzufügen">
+  <dialog class="modal-backdrop photo-modal" id="photoModal" aria-labelledby="photoTitle">
+    <div class="modal">
+      <div class="modal-head"><div><div class="eyebrow">Foto</div><h2 id="photoTitle">Foto</h2></div><button class="close" data-close="photoModal" aria-label="Dialog schließen" data-modal-initial-focus><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+      <div class="modal-body photo-modal-body"><img id="photoModalImage" alt=""></div>
     </div>
   </dialog>
   <div class="toast" id="toast" hidden><span id="toastMessage" role="status" aria-live="polite" aria-atomic="true"></span><button class="close" id="dismissToast" aria-label="Meldung schließen"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
