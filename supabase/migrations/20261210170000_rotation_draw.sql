@@ -1,0 +1,830 @@
+-- Fressungs-Rotation statt Restaurant-Abstimmung.
+--
+-- Umgesetzt wird das Ergebnis der Regel-Umfrage „Fressungs-Rotation: Ausnahmefälle“:
+--   * Jede Person gibt pro Rotation einen Vorschlag ab. Die Vorschläge bleiben verdeckt,
+--     bis alle abgegeben haben; erst dann startet die Rotation (4b, 5).
+--   * Nur Restaurants, die die Gruppe noch nicht kennt (4c). Doppelt vorgeschlagen:
+--     wer zuerst eingereicht hat, behält es (4a).
+--   * Gezogen wird nur gemeinsam: Jemand öffnet eine Live-Ziehung, die Anwesenden tippen
+--     „Bin dabei“, ab 4 Personen wird gezogen und alle sehen dasselbe Ergebnis (7b).
+--     Optional legt die Gruppe einen festen Ziehungstermin fest, vorher wird nicht gezogen (7a).
+--   * Die gezogene Person organisiert und reserviert; ohne sie keine Fressung (7c, 2c).
+--     Gestartet wird nur mit mindestens 4 Teilnehmenden, sonst verschieben (6a, 6b).
+--   * Kein Tisch / Ruhetag: zurück in den Topf, neu ziehen (1a). Gibt es nicht mehr: Ersatz
+--     nennen, bleibt dran (1b). Ungeeignet: Veto per Mehrheit, neuer Vorschlag, bleibt dran (1c).
+--     Melden darf jede Person, die Gruppe bestätigt per Mehrheit (1d).
+--   * Kurzfristig verhindert: zurück in den Topf, neu ziehen (2a). Länger weg: wird die Person
+--     gezogen, wird neu gezogen, sie bleibt im Topf (2b).
+--   * Neue Mitglieder kommen sofort in den aktuellen Topf (3a); wer aussteigt, fällt raus (3b).
+--   * Sonder-Fressungen laufen außerhalb der Rotation (6c). Pausen frieren den Topf ein (6d).
+--   * Nach der letzten Fressung beginnt automatisch die nächste Rotation (7e); gleiche Person
+--     zweimal hintereinander ist erlaubt (7d).
+--
+-- Die Tabellen sind für die App nicht direkt lesbar (sonst wären verdeckte Vorschläge sichtbar);
+-- gelesen wird nur über get_rotation, geschrieben nur über die RPCs unten.
+
+-- ---------------------------------------------------------------------------
+-- 1. Restaurant-Abstimmung entfernen
+-- ---------------------------------------------------------------------------
+DROP TRIGGER IF EXISTS push_on_vote_started ON public.decision_rounds;
+DROP FUNCTION IF EXISTS private.push_on_vote_started();
+DROP FUNCTION IF EXISTS public.start_decision_vote(uuid);
+DROP FUNCTION IF EXISTS public.cast_decision_vote(uuid, uuid, uuid);
+DROP FUNCTION IF EXISTS public.finish_decision_vote(uuid, uuid);
+DROP FUNCTION IF EXISTS public.cancel_decision_vote(uuid, uuid);
+DROP FUNCTION IF EXISTS public.decide_randomly(uuid);
+DROP FUNCTION IF EXISTS public.propose_saved_restaurant(uuid, uuid);
+DROP FUNCTION IF EXISTS private.create_meal_from_proposal(uuid);
+DROP TABLE IF EXISTS public.decision_votes;
+DROP TABLE IF EXISTS public.decision_rounds;
+ALTER TABLE public.saved_restaurants DROP COLUMN IF EXISTS proposed_at;
+
+-- ---------------------------------------------------------------------------
+-- 2. Tabellen
+-- ---------------------------------------------------------------------------
+CREATE TABLE public.rotations (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  number integer NOT NULL UNIQUE,
+  status text NOT NULL DEFAULT 'collecting' CHECK (status IN ('collecting', 'running', 'finished')),
+  paused boolean NOT NULL DEFAULT false,
+  next_draw_on date,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  started_at timestamptz,
+  finished_at timestamptz
+);
+CREATE UNIQUE INDEX rotations_single_active_idx ON public.rotations ((true)) WHERE status <> 'finished';
+
+CREATE TABLE public.rotation_entries (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  rotation_id uuid NOT NULL REFERENCES public.rotations(id) ON DELETE CASCADE,
+  member_id uuid NOT NULL REFERENCES public.members(id) ON DELETE CASCADE,
+  restaurant_name text NOT NULL CHECK (char_length(btrim(restaurant_name)) BETWEEN 1 AND 160),
+  place text NOT NULL CHECK (char_length(btrim(place)) BETWEEN 1 AND 200),
+  maps_url text,
+  note text NOT NULL CHECK (char_length(btrim(note)) BETWEEN 1 AND 2000),
+  restaurant_key text NOT NULL,
+  submitted_at timestamptz NOT NULL DEFAULT now(),
+  -- pot: im Topf · drawn: gezogen, Fressung steht an · replace: muss Ersatz nennen (1b/1c)
+  -- done: Fressung erledigt · dropped: Person ist ausgestiegen (3b)
+  state text NOT NULL DEFAULT 'pot' CHECK (state IN ('pot', 'drawn', 'replace', 'done', 'dropped')),
+  away boolean NOT NULL DEFAULT false,
+  meal_id uuid REFERENCES public.meals(id) ON DELETE SET NULL,
+  drawn_at timestamptz,
+  UNIQUE (rotation_id, member_id)
+);
+CREATE UNIQUE INDEX rotation_entries_unique_restaurant_idx
+  ON public.rotation_entries (rotation_id, restaurant_key) WHERE state <> 'dropped';
+CREATE INDEX rotation_entries_meal_idx ON public.rotation_entries (meal_id);
+
+CREATE TABLE public.rotation_draws (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  rotation_id uuid NOT NULL REFERENCES public.rotations(id) ON DELETE CASCADE,
+  status text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'done', 'cancelled')),
+  opened_by_member_id uuid NOT NULL REFERENCES public.members(id),
+  opened_at timestamptz NOT NULL DEFAULT now(),
+  drawn_by_member_id uuid REFERENCES public.members(id),
+  drawn_entry_id uuid REFERENCES public.rotation_entries(id) ON DELETE SET NULL,
+  skipped_entry_ids uuid[] NOT NULL DEFAULT '{}',
+  closed_at timestamptz
+);
+CREATE UNIQUE INDEX rotation_draws_single_open_idx ON public.rotation_draws ((true)) WHERE status = 'open';
+
+CREATE TABLE public.rotation_draw_presence (
+  draw_id uuid NOT NULL REFERENCES public.rotation_draws(id) ON DELETE CASCADE,
+  member_id uuid NOT NULL REFERENCES public.members(id) ON DELETE CASCADE,
+  joined_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (draw_id, member_id)
+);
+
+CREATE TABLE public.rotation_reports (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  entry_id uuid NOT NULL REFERENCES public.rotation_entries(id) ON DELETE CASCADE,
+  -- no_table: kein Tisch / Ruhetag (1a) · closed: gibt es nicht mehr (1b) · veto: ungeeignet (1c)
+  kind text NOT NULL CHECK (kind IN ('no_table', 'closed', 'veto')),
+  reported_by_member_id uuid NOT NULL REFERENCES public.members(id),
+  status text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'accepted', 'rejected', 'withdrawn')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  resolved_at timestamptz
+);
+CREATE UNIQUE INDEX rotation_reports_single_open_idx ON public.rotation_reports (entry_id) WHERE status = 'open';
+
+CREATE TABLE public.rotation_report_votes (
+  report_id uuid NOT NULL REFERENCES public.rotation_reports(id) ON DELETE CASCADE,
+  member_id uuid NOT NULL REFERENCES public.members(id) ON DELETE CASCADE,
+  agree boolean NOT NULL,
+  voted_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (report_id, member_id)
+);
+
+-- Kein direkter Zugriff: RLS an, keine Policies, keine Grants.
+ALTER TABLE public.rotations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.rotation_entries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.rotation_draws ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.rotation_draw_presence ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.rotation_reports ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.rotation_report_votes ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.rotations, public.rotation_entries, public.rotation_draws,
+  public.rotation_draw_presence, public.rotation_reports, public.rotation_report_votes FROM anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 3. Hilfsfunktionen
+-- ---------------------------------------------------------------------------
+
+-- Mindestanzahl für Ziehung und Start (6b: 4 von 7; bei kleiner Gruppe alle).
+CREATE FUNCTION private.rotation_min_attendance()
+RETURNS integer
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT LEAST(4, GREATEST(1, (SELECT count(*)::integer FROM public.members WHERE is_active)));
+$$;
+
+CREATE FUNCTION private.restaurant_key(p_name text)
+RETURNS text
+LANGUAGE sql
+IMMUTABLE
+SET search_path = ''
+AS $$
+  SELECT lower(regexp_replace(btrim(coalesce(p_name, '')), '\s+', ' ', 'g'));
+$$;
+
+-- Hält die aktuelle Rotation konsistent und liefert ihre id:
+-- legt bei Bedarf eine an, startet sie, wenn alle abgegeben haben, hakt erledigte
+-- Fressungen ab und beginnt nach der letzten Fressung die nächste Rotation.
+CREATE FUNCTION private.sync_rotation()
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  current_rotation public.rotations%ROWTYPE;
+  next_number integer;
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtext('connoisseure.rotation'));
+
+  SELECT * INTO current_rotation FROM public.rotations WHERE status <> 'finished' FOR UPDATE;
+  IF NOT FOUND THEN
+    SELECT coalesce(max(number), 0) + 1 INTO next_number FROM public.rotations;
+    INSERT INTO public.rotations (number) VALUES (next_number) RETURNING * INTO current_rotation;
+    PERFORM private.notify_push('rotation_collecting', current_rotation.id::text);
+  END IF;
+
+  -- 3b: Wer nicht mehr aktiv ist, fällt aus dem Topf.
+  UPDATE public.rotation_entries AS entry SET state = 'dropped'
+    WHERE entry.rotation_id = current_rotation.id AND entry.state IN ('pot', 'replace')
+      AND NOT EXISTS (SELECT 1 FROM public.members WHERE id = entry.member_id AND is_active);
+
+  -- Erledigte Fressungen abhaken; gelöschte Fressung ohne Meldung: zurück in den Topf.
+  UPDATE public.rotation_entries AS entry SET state = 'done'
+    FROM public.meals AS meal
+    WHERE entry.rotation_id = current_rotation.id AND entry.state = 'drawn'
+      AND meal.id = entry.meal_id AND meal.status = 'completed';
+  UPDATE public.rotation_entries SET state = 'pot', drawn_at = NULL
+    WHERE rotation_id = current_rotation.id AND state = 'drawn' AND meal_id IS NULL;
+
+  IF current_rotation.status = 'collecting' THEN
+    -- 5: Die Rotation startet erst, wenn alle aktiven Mitglieder abgegeben haben.
+    IF EXISTS (SELECT 1 FROM public.members WHERE is_active)
+       AND NOT EXISTS (
+         SELECT 1 FROM public.members AS member
+         WHERE member.is_active AND NOT EXISTS (
+           SELECT 1 FROM public.rotation_entries
+           WHERE rotation_id = current_rotation.id AND member_id = member.id AND state <> 'dropped'))
+    THEN
+      UPDATE public.rotations SET status = 'running', started_at = now() WHERE id = current_rotation.id;
+      PERFORM private.notify_push('rotation_started', current_rotation.id::text);
+    END IF;
+  ELSIF current_rotation.status = 'running'
+    AND NOT EXISTS (SELECT 1 FROM public.rotation_entries
+                    WHERE rotation_id = current_rotation.id AND state IN ('pot', 'drawn', 'replace')) THEN
+    -- 7e: Nach der letzten Fressung beginnt die neue Bewerbungsphase.
+    UPDATE public.rotations SET status = 'finished', finished_at = now() WHERE id = current_rotation.id;
+    UPDATE public.rotation_draws SET status = 'cancelled', closed_at = now()
+      WHERE rotation_id = current_rotation.id AND status = 'open';
+    INSERT INTO public.rotations (number, paused) VALUES (current_rotation.number + 1, current_rotation.paused)
+      RETURNING * INTO current_rotation;
+    PERFORM private.notify_push('rotation_collecting', current_rotation.id::text);
+  END IF;
+
+  RETURN current_rotation.id;
+END;
+$$;
+
+CREATE FUNCTION private.create_rotation_meal(p_entry_id uuid)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  entry public.rotation_entries%ROWTYPE;
+  created_meal_id uuid;
+BEGIN
+  SELECT * INTO entry FROM public.rotation_entries WHERE id = p_entry_id FOR UPDATE;
+  INSERT INTO public.meals (restaurant_name, place, maps_url, note, creator_member_id, is_neutral, status)
+    VALUES (entry.restaurant_name, entry.place, entry.maps_url, entry.note, entry.member_id, false, 'waiting')
+    RETURNING id INTO created_meal_id;
+  UPDATE public.rotation_entries
+    SET state = 'drawn', meal_id = created_meal_id, drawn_at = coalesce(drawn_at, now())
+    WHERE id = p_entry_id;
+  RETURN created_meal_id;
+END;
+$$;
+
+-- Gibt die gezogene Fressung frei: Fressung löschen, Eintrag in den neuen Zustand.
+CREATE FUNCTION private.release_drawn_entry(p_entry_id uuid, p_state text)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  entry public.rotation_entries%ROWTYPE;
+BEGIN
+  SELECT * INTO entry FROM public.rotation_entries WHERE id = p_entry_id FOR UPDATE;
+  IF entry.meal_id IS NOT NULL THEN
+    DELETE FROM public.meals WHERE id = entry.meal_id AND status = 'waiting';
+  END IF;
+  UPDATE public.rotation_entries
+    SET state = p_state, meal_id = NULL, drawn_at = CASE WHEN p_state = 'pot' THEN NULL ELSE drawn_at END
+    WHERE id = p_entry_id;
+  UPDATE public.rotation_reports SET status = 'withdrawn', resolved_at = now()
+    WHERE entry_id = p_entry_id AND status = 'open';
+END;
+$$;
+
+-- Prüft, ob über eine Meldung entschieden ist (Mehrheit aller aktiven Mitglieder).
+CREATE FUNCTION private.resolve_rotation_report(p_report_id uuid)
+RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  report public.rotation_reports%ROWTYPE;
+  active_count integer;
+  needed integer;
+  yes_count integer;
+  no_count integer;
+BEGIN
+  SELECT * INTO report FROM public.rotation_reports WHERE id = p_report_id AND status = 'open' FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN NULL;
+  END IF;
+  SELECT count(*) INTO active_count FROM public.members WHERE is_active;
+  needed := active_count / 2 + 1;
+  SELECT count(*) FILTER (WHERE vote.agree), count(*) FILTER (WHERE NOT vote.agree)
+    INTO yes_count, no_count
+    FROM public.rotation_report_votes AS vote
+    JOIN public.members AS member ON member.id = vote.member_id AND member.is_active
+    WHERE vote.report_id = p_report_id;
+
+  IF yes_count >= needed THEN
+    UPDATE public.rotation_reports SET status = 'accepted', resolved_at = now() WHERE id = p_report_id;
+    PERFORM private.release_drawn_entry(report.entry_id, CASE WHEN report.kind = 'no_table' THEN 'pot' ELSE 'replace' END);
+    RETURN 'accepted';
+  ELSIF no_count > active_count - needed THEN
+    UPDATE public.rotation_reports SET status = 'rejected', resolved_at = now() WHERE id = p_report_id;
+    RETURN 'rejected';
+  END IF;
+  RETURN 'open';
+END;
+$$;
+
+REVOKE ALL ON FUNCTION private.rotation_min_attendance() FROM PUBLIC;
+REVOKE ALL ON FUNCTION private.sync_rotation() FROM PUBLIC;
+REVOKE ALL ON FUNCTION private.create_rotation_meal(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION private.release_drawn_entry(uuid, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION private.resolve_rotation_report(uuid) FROM PUBLIC;
+
+-- ---------------------------------------------------------------------------
+-- 4. Lesen
+-- ---------------------------------------------------------------------------
+CREATE FUNCTION public.get_rotation(p_member_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_rotation_id uuid;
+  current_rotation public.rotations%ROWTYPE;
+  hidden boolean;
+  result jsonb;
+BEGIN
+  PERFORM private.assert_active_group_member(p_member_id);
+  v_rotation_id := private.sync_rotation();
+  SELECT * INTO current_rotation FROM public.rotations WHERE id = v_rotation_id;
+  hidden := current_rotation.status = 'collecting';
+
+  SELECT jsonb_build_object(
+    'rotation', jsonb_build_object(
+      'id', current_rotation.id, 'number', current_rotation.number, 'status', current_rotation.status,
+      'paused', current_rotation.paused, 'next_draw_on', current_rotation.next_draw_on,
+      'started_at', current_rotation.started_at, 'created_at', current_rotation.created_at),
+    'min_attendance', private.rotation_min_attendance(),
+    -- 4b: Während der Bewerbungsphase sieht man nur, DASS jemand abgegeben hat.
+    'entries', coalesce((
+      SELECT jsonb_agg(jsonb_build_object(
+        'id', entry.id, 'member_id', entry.member_id, 'state', entry.state, 'away', entry.away,
+        'submitted_at', entry.submitted_at, 'drawn_at', entry.drawn_at, 'meal_id', entry.meal_id,
+        'restaurant_name', CASE WHEN hidden AND entry.member_id <> p_member_id THEN NULL ELSE entry.restaurant_name END,
+        'place', CASE WHEN hidden AND entry.member_id <> p_member_id THEN NULL ELSE entry.place END,
+        'maps_url', CASE WHEN hidden AND entry.member_id <> p_member_id THEN NULL ELSE entry.maps_url END,
+        'note', CASE WHEN hidden AND entry.member_id <> p_member_id THEN NULL ELSE entry.note END
+      ) ORDER BY entry.submitted_at)
+      FROM public.rotation_entries AS entry
+      WHERE entry.rotation_id = current_rotation.id AND entry.state <> 'dropped'), '[]'::jsonb),
+    -- Offene Ziehung oder die letzte Ziehung der letzten 24 Stunden (für die Auflösung bei allen).
+    'draw', (
+      SELECT jsonb_build_object(
+        'id', draw.id, 'status', draw.status, 'opened_by', draw.opened_by_member_id, 'opened_at', draw.opened_at,
+        'drawn_by', draw.drawn_by_member_id, 'drawn_entry_id', draw.drawn_entry_id,
+        'skipped_entry_ids', to_jsonb(draw.skipped_entry_ids), 'closed_at', draw.closed_at,
+        'present', coalesce((SELECT jsonb_agg(presence.member_id ORDER BY presence.joined_at)
+                             FROM public.rotation_draw_presence AS presence WHERE presence.draw_id = draw.id), '[]'::jsonb))
+      FROM public.rotation_draws AS draw
+      WHERE draw.status = 'open' OR (draw.status = 'done' AND draw.closed_at > now() - interval '24 hours')
+      ORDER BY (draw.status = 'open') DESC, draw.opened_at DESC
+      LIMIT 1),
+    'reports', coalesce((
+      SELECT jsonb_agg(jsonb_build_object(
+        'id', report.id, 'entry_id', report.entry_id, 'kind', report.kind,
+        'reported_by', report.reported_by_member_id, 'created_at', report.created_at,
+        'votes', coalesce((SELECT jsonb_agg(jsonb_build_object('member_id', vote.member_id, 'agree', vote.agree))
+                           FROM public.rotation_report_votes AS vote WHERE vote.report_id = report.id), '[]'::jsonb)
+      ) ORDER BY report.created_at)
+      FROM public.rotation_reports AS report
+      JOIN public.rotation_entries AS entry ON entry.id = report.entry_id
+      WHERE entry.rotation_id = current_rotation.id AND report.status = 'open'), '[]'::jsonb)
+  ) INTO result;
+  RETURN result;
+END;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 5. Vorschlag abgeben, ändern, Ersatz nennen
+-- ---------------------------------------------------------------------------
+CREATE FUNCTION public.submit_rotation_entry(
+  p_member_id uuid,
+  p_restaurant_name text,
+  p_place text,
+  p_maps_url text,
+  p_note text
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_rotation_id uuid;
+  rotation_status text;
+  own public.rotation_entries%ROWTYPE;
+  new_key text := private.restaurant_key(p_restaurant_name);
+BEGIN
+  PERFORM private.assert_active_group_member(p_member_id);
+  v_rotation_id := private.sync_rotation();
+  SELECT status INTO rotation_status FROM public.rotations WHERE id = v_rotation_id;
+  SELECT * INTO own FROM public.rotation_entries WHERE rotation_id = v_rotation_id AND member_id = p_member_id FOR UPDATE;
+
+  IF new_key = '' OR btrim(coalesce(p_place, '')) = '' OR btrim(coalesce(p_note, '')) = '' THEN
+    RAISE EXCEPTION 'Restaurant, Ort und Notiz sind nötig.';
+  END IF;
+  -- 3a: Wer neu ist, kommt sofort in den laufenden Topf; sonst nur ändern, solange gesammelt
+  -- wird, oder als Ersatz, wenn der eigene Vorschlag nicht geht (1b/1c).
+  IF rotation_status = 'running' AND own.id IS NOT NULL AND own.state NOT IN ('replace', 'dropped') THEN
+    RAISE EXCEPTION 'Die Rotation läuft schon. Dein Vorschlag ist im Topf und kann nicht mehr geändert werden.';
+  END IF;
+  -- 4c: Nur Restaurants, die die Gruppe noch nicht kennt.
+  IF EXISTS (SELECT 1 FROM public.meals WHERE private.restaurant_key(restaurant_name) = new_key) THEN
+    RAISE EXCEPTION 'Dort wart ihr schon. In die Rotation kommen nur Restaurants, die die Gruppe noch nicht kennt.';
+  END IF;
+  -- 4a: Wer zuerst eingereicht hat, behält es.
+  IF EXISTS (SELECT 1 FROM public.rotation_entries
+             WHERE rotation_entries.rotation_id = v_rotation_id AND restaurant_key = new_key
+               AND state <> 'dropped' AND member_id <> p_member_id) THEN
+    RAISE EXCEPTION 'Dieses Restaurant hat schon jemand vorgeschlagen. Such dir bitte ein anderes aus.';
+  END IF;
+
+  IF own.id IS NULL THEN
+    INSERT INTO public.rotation_entries (rotation_id, member_id, restaurant_name, place, maps_url, note, restaurant_key)
+      VALUES (v_rotation_id, p_member_id, btrim(p_restaurant_name), btrim(p_place), nullif(btrim(p_maps_url), ''), btrim(p_note), new_key);
+  ELSE
+    UPDATE public.rotation_entries
+      SET restaurant_name = btrim(p_restaurant_name), place = btrim(p_place), maps_url = nullif(btrim(p_maps_url), ''),
+          note = btrim(p_note), restaurant_key = new_key, submitted_at = CASE WHEN state = 'replace' THEN submitted_at ELSE now() END,
+          state = CASE WHEN state = 'dropped' THEN 'pot' ELSE state END
+      WHERE id = own.id;
+    IF own.state = 'replace' THEN
+      PERFORM private.create_rotation_meal(own.id);
+    END IF;
+  END IF;
+  PERFORM private.sync_rotation();
+END;
+$$;
+
+-- 2b: „Ich bin länger weg“ – bleibt im Topf, wird beim Ziehen aber übersprungen.
+CREATE FUNCTION public.set_rotation_away(p_member_id uuid, p_away boolean)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_rotation_id uuid;
+BEGIN
+  PERFORM private.assert_active_group_member(p_member_id);
+  v_rotation_id := private.sync_rotation();
+  UPDATE public.rotation_entries SET away = coalesce(p_away, false)
+    WHERE rotation_entries.rotation_id = v_rotation_id AND member_id = p_member_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Du hast in dieser Rotation noch keinen Vorschlag.';
+  END IF;
+END;
+$$;
+
+-- 6d: Pause, der Topf bleibt eingefroren.
+CREATE FUNCTION public.set_rotation_paused(p_member_id uuid, p_paused boolean)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_rotation_id uuid;
+BEGIN
+  PERFORM private.assert_active_group_member(p_member_id);
+  v_rotation_id := private.sync_rotation();
+  UPDATE public.rotations SET paused = coalesce(p_paused, false) WHERE id = v_rotation_id;
+  IF p_paused THEN
+    UPDATE public.rotation_draws SET status = 'cancelled', closed_at = now()
+      WHERE rotation_draws.rotation_id = v_rotation_id AND status = 'open';
+  END IF;
+END;
+$$;
+
+-- 7a: Fester Ziehungstermin (NULL = jederzeit gemeinsam).
+CREATE FUNCTION public.set_rotation_draw_date(p_member_id uuid, p_date date)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_rotation_id uuid;
+BEGIN
+  PERFORM private.assert_active_group_member(p_member_id);
+  v_rotation_id := private.sync_rotation();
+  UPDATE public.rotations SET next_draw_on = p_date WHERE id = v_rotation_id;
+END;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 6. Live-Ziehung (7b)
+-- ---------------------------------------------------------------------------
+CREATE FUNCTION public.open_rotation_draw(p_member_id uuid)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  current_rotation public.rotations%ROWTYPE;
+  draw_id uuid;
+BEGIN
+  PERFORM private.assert_active_group_member(p_member_id);
+  SELECT * INTO current_rotation FROM public.rotations WHERE id = private.sync_rotation();
+  IF current_rotation.status <> 'running' THEN
+    RAISE EXCEPTION 'Gezogen wird erst, wenn alle ihren Vorschlag abgegeben haben.';
+  END IF;
+  IF current_rotation.paused THEN
+    RAISE EXCEPTION 'Der Topf ist gerade eingefroren.';
+  END IF;
+  IF current_rotation.next_draw_on IS NOT NULL AND current_rotation.next_draw_on > (now() AT TIME ZONE 'Europe/Berlin')::date THEN
+    RAISE EXCEPTION 'Die Ziehung ist erst am %.', to_char(current_rotation.next_draw_on, 'DD.MM.YYYY');
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.rotation_entries WHERE rotation_id = current_rotation.id AND state IN ('drawn', 'replace')) THEN
+    RAISE EXCEPTION 'Die aktuelle Fressung steht noch aus. Gezogen wird danach.';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.rotation_entries WHERE rotation_id = current_rotation.id AND state = 'pot') THEN
+    RAISE EXCEPTION 'Der Topf ist leer.';
+  END IF;
+  SELECT id INTO draw_id FROM public.rotation_draws WHERE status = 'open';
+  IF draw_id IS NULL THEN
+    INSERT INTO public.rotation_draws (rotation_id, opened_by_member_id) VALUES (current_rotation.id, p_member_id)
+      RETURNING id INTO draw_id;
+    PERFORM private.notify_push('rotation_draw_open', draw_id::text);
+  END IF;
+  INSERT INTO public.rotation_draw_presence (draw_id, member_id) VALUES (draw_id, p_member_id) ON CONFLICT DO NOTHING;
+  RETURN draw_id;
+END;
+$$;
+
+CREATE FUNCTION public.join_rotation_draw(p_member_id uuid, p_draw_id uuid, p_present boolean DEFAULT true)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  PERFORM private.assert_active_group_member(p_member_id);
+  IF NOT EXISTS (SELECT 1 FROM public.rotation_draws WHERE id = p_draw_id AND status = 'open') THEN
+    RAISE EXCEPTION 'Diese Ziehung ist schon vorbei.';
+  END IF;
+  IF coalesce(p_present, true) THEN
+    INSERT INTO public.rotation_draw_presence (draw_id, member_id) VALUES (p_draw_id, p_member_id) ON CONFLICT DO NOTHING;
+  ELSE
+    DELETE FROM public.rotation_draw_presence WHERE draw_id = p_draw_id AND member_id = p_member_id;
+  END IF;
+END;
+$$;
+
+CREATE FUNCTION public.cancel_rotation_draw(p_member_id uuid, p_draw_id uuid)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  PERFORM private.assert_active_group_member(p_member_id);
+  UPDATE public.rotation_draws SET status = 'cancelled', closed_at = now() WHERE id = p_draw_id AND status = 'open';
+END;
+$$;
+
+CREATE FUNCTION public.perform_rotation_draw(p_member_id uuid, p_draw_id uuid)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  draw public.rotation_draws%ROWTYPE;
+  present_count integer;
+  picked public.rotation_entries%ROWTYPE;
+  skipped uuid[] := '{}';
+BEGIN
+  PERFORM private.assert_active_group_member(p_member_id);
+  PERFORM private.sync_rotation();
+  SELECT * INTO draw FROM public.rotation_draws WHERE id = p_draw_id AND status = 'open' FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Diese Ziehung ist schon vorbei.';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.rotation_draw_presence WHERE draw_id = p_draw_id AND member_id = p_member_id) THEN
+    RAISE EXCEPTION 'Ziehen darf nur, wer bei der Ziehung dabei ist.';
+  END IF;
+  SELECT count(*) INTO present_count
+    FROM public.rotation_draw_presence AS presence
+    JOIN public.members AS member ON member.id = presence.member_id AND member.is_active
+    WHERE presence.draw_id = p_draw_id;
+  IF present_count < private.rotation_min_attendance() THEN
+    RAISE EXCEPTION 'Für die Ziehung müssen mindestens % dabei sein.', private.rotation_min_attendance();
+  END IF;
+
+  -- 2b: Wer länger weg ist, bleibt im Topf; wird die Person gezogen, wird neu gezogen.
+  LOOP
+    SELECT * INTO picked FROM public.rotation_entries
+      WHERE rotation_id = draw.rotation_id AND state = 'pot' AND NOT (id = ANY(skipped))
+      ORDER BY random() LIMIT 1;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Alle im Topf sind gerade länger weg. Es kann niemand gezogen werden.';
+    END IF;
+    EXIT WHEN NOT picked.away;
+    skipped := skipped || picked.id;
+  END LOOP;
+
+  PERFORM private.create_rotation_meal(picked.id);
+  UPDATE public.rotation_draws
+    SET status = 'done', closed_at = now(), drawn_by_member_id = p_member_id,
+        drawn_entry_id = picked.id, skipped_entry_ids = skipped
+    WHERE id = p_draw_id;
+  PERFORM private.notify_push('rotation_drawn', p_draw_id::text);
+  RETURN picked.id;
+END;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 7. Ausnahmen bei der gezogenen Fressung
+-- ---------------------------------------------------------------------------
+
+-- 1d: Jede Person darf melden; die meldende Person stimmt automatisch zu.
+CREATE FUNCTION public.report_rotation_entry(p_member_id uuid, p_entry_id uuid, p_kind text)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  report_id uuid;
+BEGIN
+  PERFORM private.assert_active_group_member(p_member_id);
+  PERFORM private.sync_rotation();
+  IF NOT EXISTS (
+    SELECT 1 FROM public.rotation_entries AS entry JOIN public.meals AS meal ON meal.id = entry.meal_id
+    WHERE entry.id = p_entry_id AND entry.state = 'drawn' AND meal.status = 'waiting') THEN
+    RAISE EXCEPTION 'Melden geht nur, solange die gezogene Fressung noch nicht gestartet ist.';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.rotation_reports WHERE entry_id = p_entry_id AND status = 'open') THEN
+    RAISE EXCEPTION 'Dazu läuft schon eine Meldung.';
+  END IF;
+  INSERT INTO public.rotation_reports (entry_id, kind, reported_by_member_id)
+    VALUES (p_entry_id, p_kind, p_member_id) RETURNING id INTO report_id;
+  INSERT INTO public.rotation_report_votes (report_id, member_id, agree) VALUES (report_id, p_member_id, true);
+  IF private.resolve_rotation_report(report_id) = 'open' THEN
+    PERFORM private.notify_push('rotation_report', report_id::text);
+  END IF;
+  RETURN report_id;
+END;
+$$;
+
+CREATE FUNCTION public.vote_rotation_report(p_member_id uuid, p_report_id uuid, p_agree boolean)
+RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  PERFORM private.assert_active_group_member(p_member_id);
+  IF NOT EXISTS (SELECT 1 FROM public.rotation_reports WHERE id = p_report_id AND status = 'open') THEN
+    RAISE EXCEPTION 'Über diese Meldung ist schon entschieden.';
+  END IF;
+  INSERT INTO public.rotation_report_votes (report_id, member_id, agree)
+    VALUES (p_report_id, p_member_id, coalesce(p_agree, false))
+    ON CONFLICT (report_id, member_id) DO UPDATE SET agree = EXCLUDED.agree, voted_at = now();
+  RETURN private.resolve_rotation_report(p_report_id);
+END;
+$$;
+
+CREATE FUNCTION public.withdraw_rotation_report(p_member_id uuid, p_report_id uuid)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  PERFORM private.assert_active_group_member(p_member_id);
+  UPDATE public.rotation_reports SET status = 'withdrawn', resolved_at = now()
+    WHERE id = p_report_id AND status = 'open' AND reported_by_member_id = p_member_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Nur wer gemeldet hat, kann die Meldung zurückziehen.';
+  END IF;
+END;
+$$;
+
+-- 2a: Die gezogene Person ist kurzfristig verhindert: zurück in den Topf, neu ziehen.
+CREATE FUNCTION public.skip_rotation_turn(p_member_id uuid)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  entry_id uuid;
+BEGIN
+  PERFORM private.assert_active_group_member(p_member_id);
+  SELECT entry.id INTO entry_id
+    FROM public.rotation_entries AS entry
+    JOIN public.meals AS meal ON meal.id = entry.meal_id
+    WHERE entry.rotation_id = private.sync_rotation() AND entry.member_id = p_member_id
+      AND entry.state = 'drawn' AND meal.status = 'waiting';
+  IF entry_id IS NULL THEN
+    RAISE EXCEPTION 'Du bist gerade nicht dran, oder die Fressung läuft schon.';
+  END IF;
+  PERFORM private.release_drawn_entry(entry_id, 'pot');
+END;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 8. Bestehende Abläufe anpassen
+-- ---------------------------------------------------------------------------
+
+-- Rotations-Fressungen werden nicht abgebrochen, sondern über die Ausnahmen oben behandelt
+-- (6a: Absage = neuer Termin, die Person bleibt dran).
+CREATE OR REPLACE FUNCTION public.cancel_waiting_meal(p_meal_id uuid, p_actor_member_id uuid)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  meal public.meals%ROWTYPE;
+  target_id uuid;
+BEGIN
+  PERFORM private.assert_active_group_member(p_actor_member_id);
+
+  SELECT * INTO meal FROM public.meals WHERE id = p_meal_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Meal was not found.';
+  END IF;
+  IF meal.status <> 'waiting' THEN
+    RAISE EXCEPTION 'Only a waiting meal may be cancelled.';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.rotation_entries WHERE meal_id = p_meal_id) THEN
+    RAISE EXCEPTION 'Diese Fressung kommt aus der Rotation. Nutz dort „Geht nicht“ oder „Ich kann nicht“.';
+  END IF;
+  IF NOT meal.is_neutral AND meal.creator_member_id <> p_actor_member_id THEN
+    RAISE EXCEPTION 'Only the creator may cancel this meal.';
+  END IF;
+
+  IF NOT meal.is_neutral THEN
+    SELECT id INTO target_id
+      FROM public.saved_restaurants
+      WHERE member_id = meal.creator_member_id
+        AND restaurant_name = meal.restaurant_name
+        AND place = meal.place
+      ORDER BY created_at DESC
+      LIMIT 1;
+
+    IF target_id IS NULL THEN
+      INSERT INTO public.saved_restaurants (member_id, restaurant_name, place, maps_url, note)
+      VALUES (meal.creator_member_id, meal.restaurant_name, meal.place, meal.maps_url, meal.note);
+    ELSE
+      UPDATE public.saved_restaurants SET shared_at = NULL WHERE id = target_id;
+    END IF;
+  END IF;
+
+  DELETE FROM public.meals WHERE id = p_meal_id;
+END;
+$$;
+
+-- 2c + 6b: Eine Rotations-Fressung startet nur mit der gezogenen Person und mindestens
+-- der Mindestanzahl Teilnehmender (start_meal trägt die Teilnehmenden vorher ein).
+CREATE FUNCTION private.check_rotation_meal_start()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  participant_count integer;
+BEGIN
+  IF NEW.status = 'running' AND OLD.status = 'waiting'
+     AND EXISTS (SELECT 1 FROM public.rotation_entries WHERE meal_id = NEW.id) THEN
+    IF NOT EXISTS (SELECT 1 FROM public.meal_participants WHERE meal_id = NEW.id AND member_id = NEW.creator_member_id) THEN
+      RAISE EXCEPTION 'Ohne die gezogene Person gibt es keine Fressung.';
+    END IF;
+    SELECT count(*) INTO participant_count FROM public.meal_participants WHERE meal_id = NEW.id;
+    IF participant_count < private.rotation_min_attendance() THEN
+      RAISE EXCEPTION 'Mindestens % müssen dabei sein. Sonst verschiebt die Fressung.', private.rotation_min_attendance();
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION private.check_rotation_meal_start() FROM PUBLIC;
+CREATE TRIGGER check_rotation_meal_start
+  BEFORE UPDATE OF status ON public.meals
+  FOR EACH ROW EXECUTE FUNCTION private.check_rotation_meal_start();
+
+-- Push: „Abstimmung gestartet“ wird zu „Rotation & Ziehung“.
+CREATE OR REPLACE FUNCTION private.valid_push_events(p_events text[])
+RETURNS text[]
+LANGUAGE sql
+IMMUTABLE
+SET search_path = ''
+AS $$
+  SELECT coalesce(array_agg(DISTINCT e), ARRAY[]::text[])
+    FROM unnest(p_events) AS e
+   WHERE e IN ('meal_created', 'rotation', 'rating_needed', 'meal_completed');
+$$;
+ALTER TABLE public.push_subscriptions
+  ALTER COLUMN events SET DEFAULT ARRAY['meal_created', 'rotation', 'rating_needed', 'meal_completed'];
+UPDATE public.push_subscriptions
+  SET events = array_replace(events, 'vote_started', 'rotation')
+  WHERE 'vote_started' = ANY(events);
+
+-- ---------------------------------------------------------------------------
+-- 9. Rechte
+-- ---------------------------------------------------------------------------
+REVOKE ALL ON FUNCTION public.get_rotation(uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.submit_rotation_entry(uuid, text, text, text, text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.set_rotation_away(uuid, boolean) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.set_rotation_paused(uuid, boolean) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.set_rotation_draw_date(uuid, date) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.open_rotation_draw(uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.join_rotation_draw(uuid, uuid, boolean) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.cancel_rotation_draw(uuid, uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.perform_rotation_draw(uuid, uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.report_rotation_entry(uuid, uuid, text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.vote_rotation_report(uuid, uuid, boolean) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.withdraw_rotation_report(uuid, uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.skip_rotation_turn(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_rotation(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.submit_rotation_entry(uuid, text, text, text, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.set_rotation_away(uuid, boolean) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.set_rotation_paused(uuid, boolean) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.set_rotation_draw_date(uuid, date) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.open_rotation_draw(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.join_rotation_draw(uuid, uuid, boolean) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.cancel_rotation_draw(uuid, uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.perform_rotation_draw(uuid, uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.report_rotation_entry(uuid, uuid, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.vote_rotation_report(uuid, uuid, boolean) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.withdraw_rotation_report(uuid, uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.skip_rotation_turn(uuid) TO authenticated;
+
+-- Erste Rotation: Bewerbungsphase beginnt sofort.
+INSERT INTO public.rotations (number) VALUES (1);

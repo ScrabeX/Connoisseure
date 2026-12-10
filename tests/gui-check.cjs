@@ -144,6 +144,18 @@ async function screenshot(page, name) {
   await page.screenshot({path: path.join(screenshots, `${name}.png`), fullPage: !(await page.locator('dialog[open]').count())});
   screenshotCount += 1;
 }
+// Ausschnitt rund um die Rotation (ohne Toast), für Review-Screenshots.
+async function rotationShot(page, name) {
+  await page.evaluate(() => {
+    document.querySelector('#toast')?.setAttribute('hidden', '');
+    if (!document.querySelector('dialog[open]')) {
+      const target = document.querySelector('#pendingList .pending') ? document.querySelector('#dashboard .pending-wrap') : document.querySelector('#rotationWrap');
+      window.scrollTo({top: target.getBoundingClientRect().top + window.scrollY - 70, behavior: 'instant'});
+    }
+  });
+  await page.screenshot({path: path.join(screenshots, `${name}.png`)});
+  screenshotCount += 1;
+}
 async function geometry(page, label, {dialog = false} = {}) {
   const result = await page.evaluate(dialog => {
     const scope = dialog ? document.querySelector('dialog[open]') : document.body;
@@ -455,34 +467,17 @@ async function rateAll(page, value) {
       await page.click('#saveCreate');
       await page.locator('dialog[open]').waitFor({state: 'hidden'});
       assert.equal(await page.evaluate(() => window.__fixture.db.meals.some(meal => meal.restaurant_name === 'Neue lokale Empfehlung')), false, 'a proposal is not a meal yet');
-      const proposal = await page.evaluate(() => window.__fixture.db.saved_restaurants.find(entry => entry.restaurant_name === 'Neue lokale Empfehlung'));
-      assert.equal(proposal.member_id, 'm1');
-      assert.ok(proposal.proposed_at, 'the new proposal is also on the own Merkliste');
-      await changeMember(page, 'm2');
-      await navigate(page, 'saved');
-      page.once('dialog', dialog => dialog.accept('Notiz von Bea'));
-      await page.locator('#savedRestaurantsList [data-action="propose-saved"][data-id="saved-m2"]').click();
-      await page.locator('#savedRestaurantsList [data-action="unpropose-saved"][data-id="saved-m2"]').waitFor();
-      await navigate(page, 'dashboard');
-      await page.locator(`#decisionList [data-action="proposal-details"][data-id="${proposal.id}"]`).click();
-      assert.match(await page.locator('#proposalModal').textContent(), /Neue lokale Empfehlung/);
-      await page.locator('#proposalModal .modal-actions [data-close]').click();
-      assert.doesNotMatch(await page.locator('#decisionList').textContent(), /vorgeschlagen von|zuletzt dran/, 'proposer is never shown before the decision');
-      assert.match(await page.locator('#decisionList').textContent(), /Neue lokale Empfehlung/);
-      await page.click('#openDecide');
-      await page.click('#startVote');
-      await page.locator(`[data-action="vote"][data-id="${proposal.id}"]`).waitFor();
-      assert.doesNotMatch(await page.locator('#decisionList').textContent(), /vorgeschlagen von|zuletzt dran|\d+ Stimmen?/, 'proposer and vote counts stay hidden while voting');
-      await page.locator(`[data-action="vote"][data-id="${proposal.id}"]`).click();
-      await page.locator('#decisionList .status.complete').waitFor();
-      assert.match(await page.locator('#decisionList').textContent(), /Deine Stimme/);
-      await page.locator(`#decisionList [data-action="proposal-details"][data-id="${proposal.id}"]`).click();
-      assert.doesNotMatch(await page.locator('#proposalBody').textContent(), /Vorgeschlagen von/);
-      await page.locator('#proposalModal .modal-actions [data-close]').click();
-      await page.locator('[data-action="finish-vote"]').click();
-      await page.locator('#decisionList .empty-state').waitFor();
-      await changeMember(page, 'm1');
-      const created = await page.evaluate(() => window.__fixture.db.meals.find(meal => meal.restaurant_name === 'Neue lokale Empfehlung'));
+      const entry = await page.evaluate(() => window.__fixture.db.rotation_entries.find(item => item.restaurant_name === 'Neue lokale Empfehlung'));
+      assert.equal(entry.member_id, 'm1', 'the proposal goes into the rotation pot');
+      // Sonder-Fressung außerhalb der Rotation: sofort ausstehend, die anlegende Person startet sie.
+      await page.click('#openCreate');
+      await page.locator('#createModal input[name="createMode"][value="direct"]').check({force: true});
+      await page.fill('#restaurant', 'Geburtstagsessen');
+      await page.fill('#mealPlace', 'Berlin');
+      await page.fill('#note', 'Weil Bea Geburtstag hat');
+      await page.click('#saveCreate');
+      await page.locator('dialog[open]').waitFor({state: 'hidden'});
+      const created = await page.evaluate(() => window.__fixture.db.meals.find(meal => meal.restaurant_name === 'Geburtstagsessen'));
       assert.equal(created.status, 'waiting');
       assert.equal(created.creator_member_id, 'm1');
       await page.locator(`[data-action="start"][data-id="${created.id}"]`).click();
@@ -564,12 +559,12 @@ async function rateAll(page, value) {
     } finally { await context.close(); }
   });
 
-  await check('direct meal without a vote is created for the creator, started or cancelled by them only', async () => {
+  await check('special meal outside the rotation is created for the creator, started or cancelled by them only', async () => {
     const {page, context} = await open();
     try {
       await page.click('#openCreate');
       await page.locator('[data-create-mode="direct"]').click();
-      assert.equal(await page.locator('#saveCreate').textContent(), 'Fressung anlegen');
+      assert.equal(await page.locator('#saveCreate').textContent(), 'Sonder-Fressung anlegen');
       await page.fill('#restaurant', 'Direkt geeinigt');
       await page.fill('#mealPlace', 'Berlin');
       await page.fill('#note', 'Fixture-Notiz');
@@ -592,11 +587,11 @@ async function rateAll(page, value) {
       await page.locator(`[data-action="cancel-meal"][data-id="${direct.id}"]`).click();
       await page.locator(`[data-action="start"][data-id="${direct.id}"]`).waitFor({state: 'detached'});
       assert.equal(await page.evaluate(() => window.__fixture.db.meals.some(meal => meal.restaurant_name === 'Direkt geeinigt')), false);
-      assert.equal(await page.evaluate(() => window.__fixture.db.saved_restaurants.some(entry => entry.restaurant_name === 'Direkt geeinigt' && !entry.shared_at && !entry.proposed_at)), true, 'restaurant returns to the Merkliste');
+      assert.equal(await page.evaluate(() => window.__fixture.db.saved_restaurants.some(entry => entry.restaurant_name === 'Direkt geeinigt' && !entry.shared_at)), true, 'restaurant returns to the Merkliste');
     } finally { await context.close(); }
   });
 
-  await check('saved restaurants stay profile-specific; one proposal per person can be set, replaced, withdrawn and deleted', async () => {
+  await check('saved restaurants stay profile-specific; one rotation proposal per person can be set from them, replaced and deleted', async () => {
     const {page, context} = await open();
     try {
       await navigate(page, 'saved');
@@ -618,23 +613,29 @@ async function rateAll(page, value) {
       await navigate(page, 'saved');
       assert.equal(await page.locator('[data-action="share-saved"]').count(), 0, 'no direct sharing any more');
       await page.locator('#savedRestaurantsList [data-action="propose-saved"][data-id="saved-m1"]').click();
-      await page.locator('#savedRestaurantsList [data-action="unpropose-saved"][data-id="saved-m1"]').waitFor();
+      await page.locator('#savedRestaurantsList .status', {hasText: 'In der Rotation'}).waitFor();
+      assert.equal(await page.evaluate(() => window.__fixture.db.rotation_entries.find(entry => entry.member_id === 'm1').restaurant_name), 'Nur für m1 sichtbar');
       await navigate(page, 'dashboard');
-      assert.match(await page.locator('#decisionList').textContent(), /Nur für m1 sichtbar/);
+      assert.match(await page.locator('#rotationContent').textContent(), /Nur für m1 sichtbar/, 'own proposal is shown to oneself');
       const newId = await page.evaluate(() => window.__fixture.db.saved_restaurants.find(entry => entry.restaurant_name === 'Neuer Merklisteintrag').id);
       await navigate(page, 'saved');
       page.once('dialog', dialog => dialog.dismiss());
       await page.locator(`#savedRestaurantsList [data-action="propose-saved"][data-id="${newId}"]`).click();
       await page.locator('#toastMessage', {hasText: 'braucht eine Notiz'}).waitFor();
-      assert.equal(await page.locator('#savedRestaurantsList [data-action="unpropose-saved"]').count(), 1, 'no proposal without note');
-      page.once('dialog', dialog => dialog.accept('Nachgereichte Notiz'));
+      const answers = ['Nachgereichte Notiz', ''];
+      const answer = dialog => {
+        const value = answers.shift();
+        if (!answers.length) page.off('dialog', answer);
+        return value ? dialog.accept(value) : dialog.accept();
+      };
+      page.on('dialog', answer);
       await page.locator(`#savedRestaurantsList [data-action="propose-saved"][data-id="${newId}"]`).click();
-      await page.locator(`#savedRestaurantsList [data-action="unpropose-saved"][data-id="${newId}"]`).waitFor();
-      assert.equal(await page.evaluate(id => window.__fixture.db.saved_restaurants.find(entry => entry.id === id).note, newId), 'Nachgereichte Notiz');
-      assert.equal(await page.locator('#savedRestaurantsList [data-action="unpropose-saved"]').count(), 1, 'only one proposal per person');
-      assert.equal(await page.evaluate(() => window.__fixture.db.saved_restaurants.find(entry => entry.id === 'saved-m1').proposed_at), null);
-      await page.locator(`#savedRestaurantsList [data-action="unpropose-saved"][data-id="${newId}"]`).click();
-      await page.locator(`#savedRestaurantsList [data-action="propose-saved"][data-id="${newId}"]`).waitFor();
+      await page.locator('#toastMessage', {hasText: 'Vorschlag geändert'}).waitFor();
+      const own = await page.evaluate(() => window.__fixture.db.rotation_entries.filter(entry => entry.member_id === 'm1'));
+      assert.equal(own.length, 1, 'only one proposal per person and rotation');
+      assert.equal(own[0].restaurant_name, 'Neuer Merklisteintrag');
+      assert.equal(own[0].note, 'Nachgereichte Notiz');
+      await page.locator('#savedRestaurantsList [data-action="propose-saved"][data-id="saved-m1"]').waitFor();
       await page.locator(`#savedRestaurantsList [data-action="delete-saved"][data-id="${newId}"]`).click();
       await page.locator('#savedRestaurantsList').getByText('Neuer Merklisteintrag').waitFor({state: 'detached'});
     } finally { await context.close(); }
@@ -1337,7 +1338,7 @@ async function rateAll(page, value) {
       assert.equal(await page.textContent('#toastMessage'), 'Benachrichtigungen sind an.');
       assert.equal(await page.evaluate(() => window.__subscribeKeyLength), 65);
       const save = await page.evaluate(() => window.__fixture.calls.find(call => call.rpc === 'save_push_subscription'));
-      assert.deepEqual(save.args.p_events, ['meal_created', 'vote_started', 'rating_needed']);
+      assert.deepEqual(save.args.p_events, ['meal_created', 'rotation', 'rating_needed']);
       assert.equal(save.args.p_member_id, 'm1');
       assert.equal(save.args.p_endpoint, 'https://push.example/device-1');
 
@@ -1470,96 +1471,213 @@ async function rateAll(page, value) {
     } finally { await context.close(); }
   });
 
-  const rulePollData = () => {
+  // ---- Rotation: verdeckte Vorschläge, Live-Ziehung, Ausnahmen ----
+  const rotationData = ({status = 'collecting', submitted = ['m2', 'm3', 'm4', 'm5', 'm6'], drawn = null} = {}) => {
     const db = data();
-    db.rule_polls = [{id: 'poll-1', title: 'Fressungs-Rotation: Ausnahmefälle', description: 'Stimmt ab, wie wir mit Ausnahmefällen umgehen.', status: 'open', created_at: '2026-12-10T12:00:00Z', closed_at: null, closed_by_member_id: null}];
-    db.rule_poll_questions = [
-      {id: 'q-1a', poll_id: 'poll-1', position: 1, section: '1. Vorschlag ist nicht machbar', code: '1a', title: 'Kein Tisch frei oder Ruhetag am Wunschtermin', description: 'Ein vorübergehendes Problem.'},
-      {id: 'q-1b', poll_id: 'poll-1', position: 2, section: '1. Vorschlag ist nicht machbar', code: '1b', title: 'Restaurant gibt es nicht mehr', description: null},
-      {id: 'q-5', poll_id: 'poll-1', position: 3, section: '5. Kein Vorschlag abgegeben', code: '5', title: 'Jemand verpasst die Frist', description: null}
-    ];
-    db.rule_poll_options = db.rule_poll_questions.flatMap(question => ['A', 'B', 'C'].map((label, index) => ({
-      id: `${question.id}-${label}`, question_id: question.id, position: index + 1, label,
-      body: `Option ${label}: ${'Eine ausführliche Regel mit WortOhneTrennzeichenDasSehrLangIst '.repeat(index + 1)}`
-    })));
-    db.rule_poll_votes = [{question_id: 'q-1a', member_id: 'm2', option_id: 'q-1a-B', voted_at: '2026-12-10T12:00:00Z'},
-      {question_id: 'q-1a', member_id: 'm3', option_id: 'q-1a-B', voted_at: '2026-12-10T12:00:00Z'}];
-    db.rule_poll_comments = [{id: 'c-1', question_id: 'q-1a', member_id: 'm2', body: 'Ich finde, der Vorschlag sollte bleiben.', created_at: '2026-12-10T12:00:00Z'}];
+    const names = ['Cerell', 'Tom', 'Lucas', 'Peer', 'Rune', 'Sophie', 'Daniel'];
+    db.members = names.map((display_name, index) => ({id: `m${index + 1}`, display_name, is_active: true, created_at: '2026-10-01T12:00:00Z'}));
+    db.meals = [makeMeal('completed', 'completed', 'm1', 'Mamas Küche')];
+    db.meal_participants = [{meal_id: 'completed', member_id: 'm1'}, {meal_id: 'completed', member_id: 'm2'}];
+    db.ratings = [makeReview('completed', 'm2', [4, 4, 4, 4], 'Gut')];
+    db.rotations = [{id: 'rot-1', number: 1, status, paused: false, next_draw_on: null}];
+    db.rotation_entries = submitted.map(id => ({
+      id: `entry-${id}`, rotation_id: 'rot-1', member_id: id, restaurant_name: `Geheimtipp von ${names[Number(id.slice(1)) - 1]}`,
+      place: 'Berlin', maps_url: null, note: 'Unbedingt hin', state: 'pot', away: false, meal_id: null, drawn_at: null, submitted_at: '2026-12-10T12:00:00Z'
+    }));
+    if (drawn) {
+      const entry = db.rotation_entries.find(item => item.member_id === drawn);
+      Object.assign(entry, {state: 'drawn', meal_id: `meal-${drawn}`, drawn_at: '2026-12-10T12:00:00Z'});
+      db.meals.unshift({...makeMeal(`meal-${drawn}`, 'waiting', drawn, entry.restaurant_name), note: entry.note});
+    }
     return db;
   };
-  for (const width of [320, 390, 1440]) {
-    await check(`rule poll: vote, change, clear, comment, filter and close at ${width}px`, async () => {
-      const {page, context} = await open({width, db: rulePollData()});
-      page.on('dialog', dialog => dialog.accept());
+
+  for (const width of [390, 1440]) {
+    await check(`rotation: proposals stay hidden until everyone submitted, then the rotation starts at ${width}px`, async () => {
+      const {page, context} = await open({width, db: rotationData()});
       try {
-        await page.locator('#rulesWrap:not([hidden]) .rule-teaser.needs-me').waitFor();
-        assert.match(await page.locator('#rulesTeaser').innerText(), /0 von 3 Fragen beantwortet/);
-        await page.locator('#rulesTeaser [data-action="open-rules"].primary').click();
-        await page.locator('#rules.active').waitFor();
-        assert.equal(await page.evaluate(() => location.hash), '#rules');
-        const q1 = page.locator('#rule-q-q-1a');
-        assert.equal(await q1.locator('.rule-option-result').count(), 0, 'results stay hidden before own vote');
-        await geometry(page, `rules before vote ${width}`);
-        await q1.locator('[data-option="q-1a-A"]').click();
-        await q1.locator('[data-option="q-1a-A"][aria-pressed="true"]').waitFor();
-        assert.equal(await q1.locator('.rule-option-result').count(), 3, 'results visible after own vote');
-        assert.match(await q1.locator('[data-option="q-1a-B"]').innerText(), /2 Stimmen/);
-        assert.match(await q1.locator('[data-option="q-1a-B"] .rule-lead').innerText(), /Vorne/);
-        await q1.locator('[data-option="q-1a-B"]').click();
-        await q1.locator('[data-option="q-1a-B"][aria-pressed="true"]').waitFor();
-        assert.match(await q1.locator('[data-option="q-1a-B"]').innerText(), /3 Stimmen/);
-        const votes = await page.evaluate(() => window.__fixture.db.rule_poll_votes.filter(vote => vote.member_id === 'm1'));
-        assert.deepEqual(votes.map(vote => vote.option_id), ['q-1a-B']);
-        await geometry(page, `rules after vote ${width}`);
-        await screenshot(page, `rules-${width}`);
+        const content = page.locator('#rotationContent');
+        await content.locator('[data-action="rotation-submit"]').first().waitFor();
+        assert.match(await page.locator('#rotationSummary').innerText(), /5 von 7 abgegeben/);
+        assert.doesNotMatch(await content.innerText(), /Geheimtipp/, 'other proposals stay hidden (4b)');
+        assert.equal(await page.locator('.bottom-nav [data-view="dashboard"] .nav-badge, .sidebar [data-view="dashboard"] .nav-badge').first().innerText(), '1');
+        await geometry(page, `rotation collecting ${width}`);
+        await rotationShot(page, `rotation-collecting-${width}`);
+        await content.locator('[data-action="rotation-submit"]').first().click();
+        await page.locator('#createModal[open]').waitFor();
+        assert.ok(await page.locator('#createMode-proposal').isChecked());
+        assert.equal(await page.locator('#saveCreate').innerText(), 'Vorschlag abgeben');
+        await page.fill('#restaurant', 'mamas  küche');
+        await page.fill('#mealPlace', 'Berlin');
+        await page.fill('#note', 'Nochmal hin');
+        await page.click('#saveCreate');
+        await page.locator('#createModal .modal-message', {hasText: 'Dort wart ihr schon'}).waitFor();
+        await page.fill('#restaurant', 'Geheimtipp von Tom');
+        await page.click('#saveCreate');
+        await page.locator('#createModal .modal-message', {hasText: 'schon jemand vorgeschlagen'}).waitFor();
+        await page.fill('#restaurant', 'Ramen Jun');
+        await page.click('#saveCreate');
+        await page.locator('#createModal').waitFor({state: 'hidden'});
+        await content.locator('.rotation-own', {hasText: 'Ramen Jun'}).waitFor();
+        assert.match(await page.locator('#rotationSummary').innerText(), /6 von 7 abgegeben/);
+        assert.equal(await page.locator('.nav-badge').count(), 0, 'nothing left to do');
+        await rotationShot(page, `rotation-own-proposal-${width}`);
 
-        await q1.locator('[data-action="rule-clear"]').click();
-        await q1.locator('.rule-option[aria-pressed="true"]').waitFor({state: 'detached'});
-        assert.equal(await q1.locator('.rule-option-result').count(), 0);
+        await changeMember(page, 'm7');
+        await content.locator('[data-action="rotation-submit"]').first().click();
+        await page.fill('#restaurant', 'Letzter Vorschlag');
+        await page.fill('#mealPlace', 'Potsdam');
+        await page.fill('#note', 'Dann geht’s los');
+        await page.click('#saveCreate');
+        await page.locator('#toastMessage', {hasText: 'Die Rotation startet'}).waitFor();
+        await content.locator('[data-action="draw-open"]').waitFor();
+        assert.match(await content.innerText(), /Geheimtipp von Tom/, 'proposals are visible once everyone submitted');
+        assert.match(await content.innerText(), /Ramen Jun/);
+        assert.match(await page.locator('#rotationSummary').innerText(), /0 von 7 erledigt/);
+        await geometry(page, `rotation running ${width}`);
+        await rotationShot(page, `rotation-running-${width}`);
+        assert.deepEqual(pageErrors, []);
+      } finally { await context.close(); }
+    });
 
-        await q1.locator('.rule-comments summary').click();
-        await q1.locator('textarea').fill('Neue Idee: Termin verschieben, aber höchstens einmal.');
-        await q1.locator('[data-action="rule-comment"]').click();
-        await q1.locator('.rule-comment', {hasText: 'höchstens einmal'}).waitFor();
-        assert.equal(await q1.locator('.rule-comments').evaluate(element => element.open), true);
-        assert.equal(await q1.locator('.rule-comment').filter({hasText: 'Ich finde'}).locator('[data-action="rule-comment-delete"]').count(), 0, 'only own comments are deletable');
-        await geometry(page, `rules comments ${width}`);
-        await q1.locator('.rule-comment', {hasText: 'höchstens einmal'}).locator('[data-action="rule-comment-delete"]').click();
-        await q1.locator('.rule-comment', {hasText: 'höchstens einmal'}).waitFor({state: 'detached'});
+    await check(`rotation: live draw needs four people, skips who is away and shows everyone the result at ${width}px`, async () => {
+      const db = rotationData({status: 'running', submitted: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7']});
+      db.rotation_entries.find(entry => entry.member_id === 'm5').away = true;
+      const {page, context} = await open({width, db, options: {drawOrder: ['m5', 'm3']}});
+      try {
+        const content = page.locator('#rotationContent');
+        assert.match(await content.innerText(), /Geheimtipp von Rune[\s\S]*länger weg/);
+        await content.locator('[data-action="draw-open"]').click();
+        await content.locator('.rotation-draw.is-live').waitFor();
+        assert.match(await content.innerText(), /1 von mindestens 4 dabei/);
+        assert.equal(await content.locator('[data-action="draw-perform"]').count(), 0, 'no draw with fewer than four');
+        await geometry(page, `rotation lobby ${width}`);
+        await rotationShot(page, `rotation-lobby-${width}`);
+        for (const member of ['m2', 'm3']) {
+          await changeMember(page, member);
+          await content.locator('[data-action="draw-join"]').click();
+          await content.locator('[data-action="draw-leave"]').waitFor();
+        }
+        await changeMember(page, 'm4');
+        assert.equal(await content.locator('.rotation-draw.needs-me').count(), 1, 'whoever has not joined is asked to');
+        await content.locator('[data-action="draw-join"]').click();
+        await content.locator('[data-action="draw-perform"]').click();
+        await content.locator('.rotation-turn.is-fresh', {hasText: '1× neu gezogen'}).waitFor();
+        assert.match(await content.locator('.rotation-turn').innerText(), /Lucas ist dran[\s\S]*Geheimtipp von Lucas[\s\S]*1× neu gezogen/i);
+        await geometry(page, `rotation reveal ${width}`);
+        await rotationShot(page, `rotation-drawn-${width}`);
+        const meal = await page.evaluate(() => window.__fixture.db.meals.find(item => item.restaurant_name === 'Geheimtipp von Lucas'));
+        assert.equal(meal.creator_member_id, 'm3', 'the drawn person organises the meal (7c)');
+        assert.equal(await page.evaluate(() => window.__fixture.db.rotation_entries.find(entry => entry.member_id === 'm5').state), 'pot', 'who is away stays in the pot (2b)');
 
-        await page.locator('#rule-q-q-1b [data-option="q-1b-C"]').click();
-        await page.locator('#rule-q-q-1b [data-option="q-1b-C"][aria-pressed="true"]').waitFor();
-        await page.locator('.rule-filter [data-id="open"]').click();
-        assert.deepEqual(await page.locator('.rule-question').evaluateAll(list => list.map(element => element.id)), ['rule-q-q-1a', 'rule-q-q-5']);
-        await page.locator('#rule-q-q-5 [data-option="q-5-A"]').click();
-        await page.locator('#rule-q-q-5 [data-option="q-5-A"][aria-pressed="true"]').waitFor();
-        assert.equal(await page.locator('#rule-q-q-5').count(), 1, 'just answered question stays visible in the open filter');
-
-        await page.locator('[data-action="rule-poll-status"][data-open="false"]').click();
-        await page.locator('.rule-poll .status.complete').waitFor();
-        assert.equal(await page.locator('.rule-option:not(:disabled)').count(), 0, 'closed poll accepts no votes');
-        assert.equal(await page.locator('#rule-q-q-1a .rule-option-result').count(), 3, 'closed poll shows all results');
-        assert.equal(await page.locator('.rule-filter').count(), 0);
-        await page.locator('[data-action="rule-poll-status"][data-open="true"]').click();
-        await page.locator('.rule-poll .status.running').waitFor();
-
-        await page.locator('#rules .back-btn').click();
-        await page.locator('#dashboard.active').waitFor();
-        assert.match(await page.locator('#rulesTeaser').innerText(), /2 von 3 Fragen beantwortet/);
+        // Andere sehen die Auflösung einmal, die gezogene Person sieht ihre Fressung und darf starten.
+        await changeMember(page, 'm3');
+        await content.locator('.rotation-turn.is-fresh', {hasText: /Du bist dran/i}).waitFor();
+        assert.equal(await page.locator(`[data-action="cancel-meal"][data-id="${meal.id}"]`).count(), 0, 'rotation meals are not cancelled, only reported');
+        await page.locator(`#pendingList [data-action="start"][data-id="${meal.id}"]`).click();
+        await page.locator('#startModal[open]').waitFor();
+        assert.equal(await page.locator('#memberPicker input[value="m3"]').isDisabled(), true, 'the drawn person must take part (2c)');
+        await page.locator('#memberPicker input[value="m1"]').check();
+        await page.click('#confirmStart');
+        await page.locator('#startModal .modal-message', {hasText: 'Mindestens 4'}).waitFor();
+        await page.locator('#memberPicker input[value="m2"]').check();
+        await page.locator('#memberPicker input[value="m4"]').check();
+        await page.click('#confirmStart');
+        await page.locator('#startModal').waitFor({state: 'hidden'});
+        assert.equal(await page.evaluate(id => window.__fixture.db.meals.find(item => item.id === id).status, meal.id), 'running');
         assert.deepEqual(pageErrors, []);
       } finally { await context.close(); }
     });
   }
 
-  await check('rule poll is hidden without its migration and the app keeps working', async () => {
-    const {page, context} = await open({width: 390, db: rulePollData(), options: {noRulePolls: true}});
+  await check('rotation: reports need a majority; no table sends back to the pot, veto asks for a replacement', async () => {
+    const {page, context} = await open({width: 390, db: rotationData({status: 'running', submitted: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7'], drawn: 'm1'}), member: 'm2'});
+    try {
+      const content = page.locator('#rotationContent');
+      await content.locator('.rotation-turn', {hasText: 'Cerell ist dran'}).waitFor();
+      await content.locator('[data-action="rotation-report"]').click();
+      await page.locator('#reportModal[open]').waitFor();
+      assert.match(await page.locator('#reportHint').innerText(), /4 von 7/);
+      await geometry(page, 'rotation report modal', {dialog: true});
+      await rotationShot(page, 'rotation-report-modal');
+      await page.locator('[data-action="report-kind"][data-kind="veto"]').click();
+      await content.locator('.rotation-report').waitFor();
+      assert.match(await content.locator('.rotation-report').innerText(), /Tom meldet: Passt nicht \(Veto\)[\s\S]*1 von 4/);
+      await geometry(page, 'rotation report');
+      await rotationShot(page, 'rotation-report');
+      for (const member of ['m3', 'm4']) {
+        await changeMember(page, member);
+        await content.locator('[data-action="report-vote"][data-agree="true"]').click();
+        await content.locator('[data-action="report-vote"][data-agree="true"][aria-pressed="true"]').waitFor();
+      }
+      await changeMember(page, 'm5');
+      await content.locator('[data-action="report-vote"][data-agree="true"]').click();
+      await content.locator('.rotation-turn', {hasText: 'Ersatz gesucht'}).waitFor();
+      assert.equal(await page.evaluate(() => window.__fixture.db.meals.some(meal => meal.id === 'meal-m1')), false, 'the vetoed meal is gone');
+
+      await changeMember(page, 'm1');
+      await content.locator('.rotation-turn.needs-me [data-action="rotation-submit"]').click();
+      assert.equal(await page.locator('#saveCreate').innerText(), 'Ersatz eintragen');
+      await page.fill('#restaurant', 'Ersatzlokal');
+      await page.fill('#mealPlace', 'Berlin');
+      await page.fill('#note', 'Dann eben hier');
+      await page.click('#saveCreate');
+      await content.locator('.rotation-turn', {hasText: 'Ersatzlokal'}).waitFor();
+      const replacement = await page.evaluate(() => window.__fixture.db.meals.find(meal => meal.restaurant_name === 'Ersatzlokal'));
+      assert.equal(replacement.creator_member_id, 'm1', 'the person stays up with the replacement (1c)');
+
+      // Kein Tisch: zurück in den Topf, behält den Vorschlag.
+      await content.locator('[data-action="rotation-report"]').click();
+      await page.locator('[data-action="report-kind"][data-kind="no_table"]').click();
+      for (const member of ['m2', 'm3', 'm4']) {
+        await changeMember(page, member);
+        await content.locator('[data-action="report-vote"][data-agree="true"]').click();
+        await page.waitForFunction(id => !window.__fixture.db.rotation_reports.find(report => report.id === id)?.votes.every(vote => vote.member_id !== document.querySelector('#memberSelect').value), 'report-2');
+      }
+      await content.locator('[data-action="draw-open"]').waitFor();
+      const entry = await page.evaluate(() => window.__fixture.db.rotation_entries.find(item => item.member_id === 'm1'));
+      assert.equal(entry.state, 'pot');
+      assert.equal(entry.restaurant_name, 'Ersatzlokal');
+      assert.deepEqual(pageErrors, []);
+    } finally { await context.close(); }
+  });
+
+  await check('rotation: drawn person can step back, away and pause toggles, draw date blocks early draws', async () => {
+    const {page, context} = await open({width: 390, db: rotationData({status: 'running', submitted: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7'], drawn: 'm1'})});
+    try {
+      const content = page.locator('#rotationContent');
+      page.once('dialog', dialog => dialog.accept());
+      await content.locator('[data-action="rotation-skip"]').click();
+      await content.locator('[data-action="draw-open"]').waitFor();
+      assert.equal(await page.evaluate(() => window.__fixture.db.rotation_entries.find(item => item.member_id === 'm1').state), 'pot', 'short-notice absence goes back into the pot (2a)');
+      await content.locator('[data-action="rotation-away"][data-away="true"]').click();
+      await content.locator('[data-action="rotation-away"][data-away="false"]').waitFor();
+      await content.locator('[data-action="draw-date"]').click();
+      await page.locator('#drawDateModal[open]').waitFor();
+      await geometry(page, 'rotation draw date', {dialog: true});
+      await page.fill('#drawDate', '2099-01-15');
+      await page.click('#saveDrawDate');
+      await content.getByText('Nächste Ziehung').waitFor();
+      assert.equal(await content.locator('[data-action="draw-open"]').count(), 0, 'no draw before the fixed date (7a)');
+      page.once('dialog', dialog => dialog.accept());
+      await content.locator('[data-action="rotation-pause"][data-paused="true"]').click();
+      await content.locator('.rotation-draw.is-paused').waitFor();
+      await geometry(page, 'rotation paused');
+      await rotationShot(page, 'rotation-paused');
+      await content.locator('[data-action="rotation-pause"][data-paused="false"]').click();
+      await content.getByText('Nächste Ziehung').waitFor();
+      assert.deepEqual(pageErrors, []);
+    } finally { await context.close(); }
+  });
+
+  await check('rotation shows a hint without its migration and the app keeps working', async () => {
+    const {page, context} = await open({width: 390, options: {noRotation: true}});
     try {
       await page.locator('#pendingList .pending').first().waitFor();
-      assert.equal(await page.locator('#rulesWrap').isHidden(), true);
-      await page.evaluate(() => { location.hash = '#rules'; });
-      await page.reload();
-      await page.locator('body.is-authenticated').waitFor();
-      assert.match(await page.locator('#rulesContent').innerText(), /noch nicht eingerichtet/);
+      assert.match(await page.locator('#rotationContent').innerText(), /noch nicht eingerichtet/);
+      await page.click('#openCreate');
+      assert.equal(await page.locator('#createMode-proposal').isDisabled(), true);
+      assert.ok(await page.locator('#createMode-saved').isChecked());
       assert.deepEqual(pageErrors, []);
     } finally { await context.close(); }
   });

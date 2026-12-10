@@ -15,7 +15,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { buildPushHTTPRequest } from 'npm:@pushforge/builder@2';
 
-type EventType = 'meal_created' | 'vote_started' | 'rating_needed' | 'meal_completed';
+type EventType = 'meal_created' | 'rotation' | 'rating_needed' | 'meal_completed';
 type Subscription = { endpoint: string; member_id: string; p256dh: string; auth: string; events: string[] };
 type Message = { title: string; body: string; url: string; tag: string };
 
@@ -109,6 +109,8 @@ async function handle(type: string, id: string | null) {
     case 'meal_created': {
       const { data: meal } = await supabase.from('meals').select('id,restaurant_name,creator_member_id,is_neutral').eq('id', id ?? '').maybeSingle();
       if (!meal) return { sent: 0 };
+      const { data: fromRotation } = await supabase.from('rotation_entries').select('id').eq('meal_id', meal.id).limit(1);
+      if (fromRotation?.length) return { sent: 0 };
       const creator = await memberName(meal.creator_member_id);
       return send(await subscriptionsFor('meal_created', { except: meal.creator_member_id }), () => ({
         title: 'Neue Fressung',
@@ -117,15 +119,65 @@ async function handle(type: string, id: string | null) {
         tag: `meal-${meal.id}`,
       }));
     }
-    case 'vote_started': {
-      const { data: round } = await supabase.from('decision_rounds').select('id,started_by_member_id').eq('id', id ?? '').maybeSingle();
-      if (!round) return { sent: 0 };
-      const starter = await memberName(round.started_by_member_id);
-      return send(await subscriptionsFor('vote_started', { except: round.started_by_member_id }), () => ({
-        title: 'Abstimmung läuft',
-        body: `${starter ?? 'Jemand'} hat eine Abstimmung für die nächste Fressung gestartet. Stimm jetzt ab.`,
+    // Rotation: neue Bewerbungsphase, Rotation startet, Live-Ziehung offen, Ergebnis, Meldung zum Bestätigen.
+    // Die Rotations-Tabellen sind für die App gesperrt; die Function liest sie mit dem Service-Key.
+    case 'rotation_collecting': {
+      const { data: rotation } = await supabase.from('rotations').select('id,number').eq('id', id ?? '').maybeSingle();
+      if (!rotation) return { sent: 0 };
+      return send(await subscriptionsFor('rotation'), () => ({
+        title: `Rotation ${rotation.number}: Vorschläge gesucht`,
+        body: 'Gib deinen Vorschlag ab. Er bleibt verdeckt, bis alle abgegeben haben.',
         url: './#dashboard',
-        tag: `vote-${round.id}`,
+        tag: `rotation-${rotation.id}`,
+      }));
+    }
+    case 'rotation_started': {
+      const { data: rotation } = await supabase.from('rotations').select('id,number').eq('id', id ?? '').maybeSingle();
+      if (!rotation) return { sent: 0 };
+      return send(await subscriptionsFor('rotation'), () => ({
+        title: `Rotation ${rotation.number} steht`,
+        body: 'Alle haben abgegeben. Die Vorschläge sind jetzt sichtbar, beim nächsten Treffen wird gezogen.',
+        url: './#dashboard',
+        tag: `rotation-${rotation.id}`,
+      }));
+    }
+    case 'rotation_draw_open': {
+      const { data: draw } = await supabase.from('rotation_draws').select('id,opened_by_member_id').eq('id', id ?? '').maybeSingle();
+      if (!draw) return { sent: 0 };
+      const opener = await memberName(draw.opened_by_member_id);
+      return send(await subscriptionsFor('rotation', { except: draw.opened_by_member_id }), () => ({
+        title: 'Live-Ziehung',
+        body: `${opener ?? 'Jemand'} hat die Ziehung geöffnet. Seid ihr zusammen? Tipp auf „Bin dabei“.`,
+        url: './#dashboard',
+        tag: `draw-${draw.id}`,
+      }));
+    }
+    case 'rotation_drawn': {
+      const { data: draw } = await supabase.from('rotation_draws').select('id,drawn_entry_id').eq('id', id ?? '').maybeSingle();
+      if (!draw?.drawn_entry_id) return { sent: 0 };
+      const { data: entry } = await supabase.from('rotation_entries').select('member_id,restaurant_name,meal_id').eq('id', draw.drawn_entry_id).maybeSingle();
+      if (!entry) return { sent: 0 };
+      const name = await memberName(entry.member_id);
+      return send(await subscriptionsFor('rotation'), (sub) => ({
+        title: sub.member_id === entry.member_id ? 'Du bist dran!' : `${name ?? 'Jemand'} ist dran`,
+        body: sub.member_id === entry.member_id
+          ? `${entry.restaurant_name} wurde gezogen. Du organisierst und reservierst.`
+          : `Gezogen: ${entry.restaurant_name}. ${name ?? 'Die Person'} organisiert und reserviert.`,
+        url: entry.meal_id ? `./#details/${entry.meal_id}` : './#dashboard',
+        tag: `draw-${draw.id}`,
+      }));
+    }
+    case 'rotation_report': {
+      const { data: report } = await supabase.from('rotation_reports').select('id,kind,entry_id,reported_by_member_id').eq('id', id ?? '').maybeSingle();
+      if (!report) return { sent: 0 };
+      const { data: entry } = await supabase.from('rotation_entries').select('restaurant_name').eq('id', report.entry_id).maybeSingle();
+      const reporter = await memberName(report.reported_by_member_id);
+      const what = report.kind === 'no_table' ? 'kein Tisch / Ruhetag' : report.kind === 'closed' ? 'gibt es nicht mehr' : 'Veto';
+      return send(await subscriptionsFor('rotation', { except: report.reported_by_member_id }), () => ({
+        title: 'Bitte bestätigen',
+        body: `${reporter ?? 'Jemand'} meldet für ${entry?.restaurant_name ?? 'die Fressung'}: ${what}.`,
+        url: './#dashboard',
+        tag: `report-${report.id}`,
       }));
     }
     case 'rating_needed': {

@@ -83,8 +83,7 @@
       <section id="dashboard" class="view active" aria-labelledby="dashboardTitle">
         <div class="topbar dashboard-top"><div><div class="eyebrow">Deine Gruppe</div><h1 class="headline" id="dashboardTitle" tabindex="-1">Schön, dich zu sehen.</h1><p class="intro">Lasset die Fressung beginnen</p></div><button class="primary" id="openCreate"><svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg>Fressung vorschlagen</button></div>
         <div class="pending-wrap"><div class="section-head"><h2>Ausstehende Fressungen</h2><span class="count" id="pendingSummary">0 offen</span></div><div class="pending-list" id="pendingList"></div></div>
-        <div class="pending-wrap" id="decisionWrap"><div class="section-head"><div><h2>Nächste Fressung</h2><span class="small" id="decisionHint">Vorschläge aus den Merklisten der Gruppe</span></div><span class="count" id="decisionSummary">0 Vorschläge</span></div><div class="pending-list" id="decisionList"></div><div class="decision-actions" id="decisionActions"></div></div>
-        <div class="pending-wrap" id="rulesWrap" hidden><div class="section-head"><div><h2>Regel-Abstimmung</h2><span class="small">Stimmt gemeinsam ab, wie ihr die Fressungen regelt</span></div></div><div class="pending-list" id="rulesTeaser"></div></div>
+        <div class="pending-wrap rotation" id="rotationWrap"><div class="section-head"><div><h2 id="rotationTitle">Rotation</h2><span class="small" id="rotationHint"></span></div><span class="count" id="rotationSummary" hidden></span></div><div class="rotation-content" id="rotationContent"></div></div>
         <div class="summary dashboard-summary">
           <button type="button" class="stat stat-link" data-view-link="history"><strong id="completedCount">0</strong><span id="completedCountLabel">Fressungen bisher</span></button>
           <button type="button" class="stat stat-link" data-view-link="stats"><strong id="dashboardGroupAverage">—</strong><span>Ø der Gruppe</span></button>
@@ -129,11 +128,6 @@
         <div class="card stats-category-card"><div class="card-head"><div><h2>Gruppen-Ø nach Kategorie</h2><span class="small">Ohne Erstellerbewertungen · Essen x3 gewichtet im Restaurant-Score</span></div></div><div id="categoryStats" class="stats-categories"></div></div>
         <div class="card stats-members-card"><div class="card-head"><div><h2>Statistik pro Person</h2><span class="small">Ø Restaurant-Score der eigenen Empfehlungen, bewertet von den anderen. Essen zählt dreifach, jede Fressung gleich viel.</span></div></div><div id="memberStats" class="member-stats"></div></div>
       </section>
-      <section id="rules" class="view" aria-labelledby="rulesTitle">
-        <button class="ghost back-btn" type="button" data-view-link="dashboard"><svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg><span>Dashboard</span></button>
-        <div class="topbar"><div><div class="eyebrow">Regel-Abstimmung</div><h1 class="headline" id="rulesTitle" tabindex="-1">Abstimmen</h1><p class="intro">Wähl pro Frage eine Option. Du kannst jederzeit umstimmen, solange die Abstimmung läuft. Eigene Ideen und Einwände kommen in die Anmerkungen.</p></div></div>
-        <div id="rulesContent"></div>
-      </section>
       <section id="details" class="view" aria-labelledby="detailsTitle"><button class="ghost back-btn" id="detailBack" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg><span id="detailBackLabel">Dashboard</span></button><div id="detailContent"></div></section>
       <footer class="osm-footer small">Kartendaten © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap-Mitwirkende</a>.</footer>
     </main>
@@ -151,18 +145,18 @@
       <div class="modal-footer"><p class="auth-message modal-message" role="alert" hidden></p><div class="modal-actions"><button class="secondary" data-close="createModal">Abbrechen</button><button class="primary" id="saveCreate">Fressung anlegen</button></div></div>
     </div>
   </dialog>
-  <dialog class="modal-backdrop" id="decideModal" aria-labelledby="decideTitle" aria-describedby="decideRandomHint">
+  <dialog class="modal-backdrop" id="reportModal" aria-labelledby="reportTitle" aria-describedby="reportHint">
     <div class="modal">
-      <div class="modal-head"><div><h2 id="decideTitle">Für Fressung entscheiden</h2><p class="small" id="decideRandomHint"></p></div><button class="close" data-close="decideModal" aria-label="Dialog schließen"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
-      <div class="modal-body decide-options"><button class="primary" id="startVote" type="button">Abstimmung starten</button><span class="small">Alle stimmen über die Vorschläge ab (mindestens zwei nötig).</span><button class="secondary" id="decideRandom" type="button">Zufällig entscheiden</button><span class="small">Eine zufällige Fressung wird ausgelost.</span></div>
-      <div class="modal-footer"><p class="auth-message modal-message" role="alert" hidden></p><div class="modal-actions"><button class="secondary" data-close="decideModal">Abbrechen</button></div></div>
+      <div class="modal-head"><div><div class="eyebrow">Melden</div><h2 id="reportTitle">Geht nicht</h2></div><button class="close" data-close="reportModal" aria-label="Dialog schließen"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+      <div class="modal-body"><div class="report-options" id="reportOptions"></div><p class="small" id="reportHint"></p></div>
+      <div class="modal-footer"><p class="auth-message modal-message" role="alert" hidden></p><div class="modal-actions"><button class="secondary" data-close="reportModal">Abbrechen</button></div></div>
     </div>
   </dialog>
-  <dialog class="modal-backdrop" id="proposalModal" aria-labelledby="proposalTitle">
+  <dialog class="modal-backdrop" id="drawDateModal" aria-labelledby="drawDateTitle" aria-describedby="drawDateDescription">
     <div class="modal">
-      <div class="modal-head"><div><div class="eyebrow">Vorschlag</div><h2 id="proposalTitle"></h2></div><button class="close" data-close="proposalModal" aria-label="Dialog schließen"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
-      <div class="modal-body" id="proposalBody"></div>
-      <div class="modal-footer"><p class="auth-message modal-message" role="alert" hidden></p><div class="modal-actions"><button class="secondary" data-close="proposalModal">Schließen</button></div></div>
+      <div class="modal-head"><div><h2 id="drawDateTitle">Ziehungstermin</h2><p class="small" id="drawDateDescription">Z. B. zwei Wochen vor der nächsten Fressung. Vorher kann nicht gezogen werden.</p></div><button class="close" data-close="drawDateModal" aria-label="Dialog schließen"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+      <div class="modal-body"><div class="field"><label for="drawDate">Datum</label><input id="drawDate" type="date"></div><button class="link" id="clearDrawDate" type="button">Termin entfernen</button></div>
+      <div class="modal-footer"><p class="auth-message modal-message" role="alert" hidden></p><div class="modal-actions"><button class="secondary" data-close="drawDateModal">Abbrechen</button><button class="primary" id="saveDrawDate">Speichern</button></div></div>
     </div>
   </dialog>
   <dialog class="modal-backdrop" id="startModal" aria-labelledby="startTitle" aria-describedby="startDescription startWarning">
