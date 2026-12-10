@@ -86,8 +86,19 @@
         <div class="grid"></div>
       </section>
       <section id="history" class="view" aria-labelledby="historyTitle">
-        <div class="topbar"><div><h1 class="headline" id="historyTitle" tabindex="-1">Historie</h1><p class="intro" id="historyIntro">Eure kulinarische Zeitreise. Hier landen alle fertig bewerteten Fressungen.</p></div></div>
+        <div class="topbar"><div><h1 class="headline" id="historyTitle" tabindex="-1">Historie</h1><p class="intro" id="historyIntro">Eure kulinarische Zeitreise. Hier landen alle fertig bewerteten Fressungen.</p></div><div class="view-switch" role="group" aria-label="Darstellung"><button type="button" data-view-link="history" aria-pressed="true">Liste</button><button type="button" data-view-link="map" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-pin"/></svg>Karte</button></div></div>
         <div class="history-grid"></div>
+      </section>
+      <section id="map" class="view" aria-labelledby="mapTitle">
+        <div class="topbar"><div><h1 class="headline" id="mapTitle" tabindex="-1">Karte</h1><p class="intro">Alle Restaurants, in denen ihr schon gefressen habt. Die Farbe zeigt den Restaurant-Score.</p></div><div class="view-switch" role="group" aria-label="Darstellung"><button type="button" data-view-link="history" aria-pressed="true">Liste</button><button type="button" data-view-link="map" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-pin"/></svg>Karte</button></div></div>
+        <div class="map-card">
+          <div class="map-card-head"><p class="small" id="mapStatus" role="status" aria-live="polite"></p><span class="count" id="mapSummary" hidden></span></div>
+          <div id="restaurantMap" class="restaurant-map" role="region" aria-label="Karte der besuchten Restaurants"></div>
+          <ul class="map-legend" aria-label="Legende">
+            <li><span class="map-legend-dot is-top"></span>ab 4,5</li><li><span class="map-legend-dot is-good"></span>ab 3,5</li><li><span class="map-legend-dot is-ok"></span>ab 2,5</li><li><span class="map-legend-dot is-low"></span>darunter</li><li><span class="map-legend-dot is-none"></span>ohne Score</li>
+          </ul>
+        </div>
+        <div class="card map-missing" id="mapMissing" hidden><div class="card-head"><div><h2>Ohne Standort <span class="count" id="mapMissingCount">0</span></h2><span class="small">Für diese Fressungen ist (noch) kein Standort bekannt.</span></div></div><div id="mapMissingList"></div></div>
       </section>
       <section id="saved" class="view" aria-labelledby="savedTitle">
         <div class="topbar"><div><h1 class="headline" id="savedTitle" tabindex="-1">Merkliste</h1><p class="intro">Nur du siehst sie. Schlag daraus ein Restaurant für die nächste Fressung vor.</p></div><button class="primary" id="openSaveRestaurant"><svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg>Restaurant merken</button></div>

@@ -9,6 +9,8 @@ const {chromium, webkit, firefox} = require('playwright');
 const root = path.resolve(__dirname, '..');
 const screenshots = process.env.SCREENSHOT_DIR || path.join(os.tmpdir(), 'connoisseure-ui-checks');
 const widths = [320, 375, 390, 768, 1024, 1440];
+// 1x1-PNG als Kartenkachel, damit Tests ohne Netz laufen.
+const blankTile = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=', 'base64');
 const categories = ['food', 'service', 'ambience', 'value_for_money'];
 const longName = 'Alexandertheodor Maximilian von der langen Tafel';
 const longRestaurant = 'Restaurant Zum außerordentlich köstlichen Abendessen & Freunde';
@@ -72,6 +74,8 @@ async function open({width = 390, db = data(), options = {}, member = 'm1', stor
   const page = await context.newPage();
   const searches = [];
   const photonRequests = [];
+  const leafletRequests = [];
+  const tileRequests = [];
   page.on('pageerror', error => { pageErrors.push(error.message); if (process.env.DEBUG_ERRORS) console.error(error.stack); });
   await page.addInitScript(({db, options, member, storage, standalone}) => {
     if (standalone) Object.defineProperty(navigator, 'standalone', {value: true, configurable: true});
@@ -102,6 +106,16 @@ async function open({width = 390, db = data(), options = {}, member = 'm1', stor
       return route.fulfill({contentType: 'application/geo+json', body: JSON.stringify({type: 'FeatureCollection', features})});
     }
     if (url.hostname === '127.0.0.1') return route.continue();
+    if (url.hostname === 'cdn.jsdelivr.net' && url.pathname.startsWith('/npm/leaflet@1.9.4/dist/')) {
+      leafletRequests.push(url.pathname);
+      const file = path.join(__dirname, 'node_modules', 'leaflet', 'dist', path.basename(url.pathname));
+      return route.fulfill({contentType: file.endsWith('.css') ? 'text/css' : 'application/javascript',
+        headers: {'Access-Control-Allow-Origin': '*'}, body: await fs.readFile(file)});
+    }
+    if (url.hostname.endsWith('.basemaps.cartocdn.com')) {
+      tileRequests.push(url.pathname);
+      return route.fulfill({contentType: 'image/png', body: blankTile});
+    }
     if (url.hostname === 'cdn.jsdelivr.net') {
       return route.fulfill({contentType: 'application/javascript', body: await fs.readFile(path.join(__dirname, 'supabase-fixture.js'), 'utf8')});
     }
@@ -116,7 +130,7 @@ async function open({width = 390, db = data(), options = {}, member = 'm1', stor
   });
   await page.goto(`http://127.0.0.1:${server.address().port}/Connoisseure/`);
   if (!options.signedOut) await page.locator(member ? 'body.is-authenticated' : '#memberScreen:not([hidden])').waitFor();
-  return {context, page, searches, photonRequests};
+  return {context, page, searches, photonRequests, leafletRequests, tileRequests};
 }
 async function navigate(page, view) {
   const button = page.locator(`[data-view="${view}"]:visible`);
@@ -133,7 +147,7 @@ async function geometry(page, label, {dialog = false} = {}) {
     const visible = element => Boolean(element.getClientRects().length);
     const viewport = document.documentElement.clientWidth;
     const overflowing = [...scope.querySelectorAll('*')].filter(element => {
-      if (!visible(element) || element.matches('svg, svg *, .star-fill')) return false;
+      if (!visible(element) || element.matches('svg, svg *, .star-fill, .leaflet-container, .leaflet-container *')) return false;
       const box = element.getBoundingClientRect();
       const textControl = element.matches('input, textarea, select');
       const inline = getComputedStyle(element).display === 'inline';
@@ -1171,6 +1185,91 @@ async function rateAll(page, value) {
       assert.ok(await page.locator('#dashboard.active').count(), 'buttons inside a card keep their own action');
       await closeDialog(page);
       assert.deepEqual(pageErrors, []);
+    } finally { await context.close(); }
+  });
+
+  for (const width of [390, 1440]) {
+    await check(`map shows visited restaurants as score-colored pins and opens the meal at ${width}px`, async () => {
+      const db = data();
+      const byId = id => db.meals.find(meal => meal.id === id);
+      byId('completed').maps_url = 'https://www.openstreetmap.org/?mlat=52.52&mlon=13.405#map=18/52.52/13.405';
+      byId('tied').maps_url = 'https://www.google.com/maps/place/Andere/@52.531,13.39,17z';
+      byId('solo').place = 'Kastanienallee 1, Berlin';
+      db.meals.push({...makeMeal('revisit', 'completed', 'm2', longRestaurant), maps_url: byId('completed').maps_url, completed_at: '2026-11-20T18:00:00Z'});
+      db.ratings.push(makeReview('revisit', 'm1', [5, 5, 4.5, 5]));
+      const {page, context, searches, leafletRequests, tileRequests} = await open({width, db});
+      try {
+        await navigate(page, 'history');
+        await page.locator('#history .view-switch [data-view-link="map"]').click();
+        await page.locator('#map.active').waitFor();
+        assert.equal(await page.evaluate(() => location.hash), '#map');
+        assert.equal(await page.locator('[data-view="history"][aria-current="page"]:visible').count(), 1, 'map belongs to the history tab');
+        assert.equal(await page.locator('#map .view-switch [data-view-link="map"]').getAttribute('aria-pressed'), 'true');
+        await page.locator('.map-pin').nth(2).waitFor();
+        await page.waitForFunction(() => !document.querySelector('#mapStatus').textContent.includes('Suche'));
+        assert.equal(await page.locator('.map-pin').count(), 3, 'two visits at one place share a pin, the rest get one each');
+        assert.ok(leafletRequests.some(entry => entry.endsWith('leaflet.js')) && tileRequests.length > 0);
+        assert.equal(searches.length, 1, 'only the meal without map link is geocoded');
+        assert.ok(new URL(searches[0].url).searchParams.get('q').startsWith('Nur der Ersteller, Kastanienallee 1'));
+        assert.equal(await page.locator('.map-pin-count').textContent(), '2×');
+        assert.equal(await page.locator('.map-pin.is-none').count(), 1, 'meal without external rating is grey');
+        assert.equal(await page.locator('.map-pin.is-ok').count(), 1, 'shared pin averages both visits (1,3 and 4,9)');
+        assert.equal(await page.locator('#mapMissing').isHidden(), true);
+        assert.match(await page.locator('#mapStatus').textContent(), /4 Fressungen auf der Karte/);
+        const stored = await page.evaluate(() => window.__fixture.db.meals.filter(meal => meal.latitude != null).map(meal => meal.id).sort());
+        assert.deepEqual(stored, ['completed', 'revisit', 'solo', 'tied'], 'found locations are written back');
+        await geometry(page, `map ${width}`);
+        await screenshot(page, `${width}-map`);
+        await page.locator('.map-pin-wrap:has(.map-pin-count)').click();
+        await page.locator('.map-popup-visit').nth(1).waitFor();
+        await page.waitForTimeout(400);
+        const popupBox = await page.locator('.leaflet-popup-content-wrapper').boundingBox();
+        const mapBox = await page.locator('#restaurantMap').boundingBox();
+        assert.ok(popupBox.x >= mapBox.x && popupBox.x + popupBox.width <= mapBox.x + mapBox.width + 1 && popupBox.y >= mapBox.y, 'popup stays inside the map');
+        assert.equal(await page.locator('.map-popup-visit').count(), 2);
+        await screenshot(page, `${width}-map-popup`);
+        await page.locator('.map-popup-visit[data-meal-id="revisit"]').click();
+        await page.locator('#details.active').waitFor();
+        assert.equal(await page.locator('#detailBackLabel').textContent(), 'Karte');
+        await page.click('#detailBack');
+        await page.locator('#map.active').waitFor();
+        await page.locator('#map .view-switch [data-view-link="history"]').click();
+        await page.locator('#history.active').waitFor();
+      } finally { await context.close(); }
+    });
+  }
+
+  await check('map works before the location migration, caches geocoding locally and lists meals without location', async () => {
+    const db = data();
+    db.meals.find(meal => meal.id === 'completed').maps_url = 'https://www.openstreetmap.org/?mlat=52.52&mlon=13.405';
+    db.meals.find(meal => meal.id === 'tied').place = 'Nirgendwo 429';
+    const {page, context, searches} = await open({db, options: {noLocationColumns: true}});
+    try {
+      await page.evaluate(() => history.replaceState(null, '', '#map'));
+      await page.reload();
+      await page.locator('body.is-authenticated').waitFor();
+      await page.locator('#map.active').waitFor();
+      await page.locator('#mapMissing:not([hidden])').waitFor();
+      assert.equal(await page.locator('.map-pin').count(), 1);
+      assert.equal(searches.length, 1, 'rate limit stops further geocoding');
+      assert.equal(await page.locator('#mapMissingList .meal').count(), 2);
+      assert.equal(await page.evaluate(() => window.__fixture.calls.filter(call => call.rpc === 'set_meal_location').length), 0);
+      await page.locator('#mapMissingList [data-action="details"][data-id="solo"]').click();
+      await page.locator('#details.active').waitFor();
+      assert.deepEqual(pageErrors, []);
+    } finally { await context.close(); }
+  });
+
+  await check('map geocoding result is cached per meal and not requested again', async () => {
+    const {page, context, searches} = await open({storage: {'connoisseure.meal-locations': JSON.stringify({solo: {lat: 52.5, lon: 13.4}, tied: {missedAt: Date.now()}})}});
+    try {
+      await navigate(page, 'history');
+      await page.locator('#history [data-view-link="map"]').click();
+      await page.locator('.map-pin').first().waitFor();
+      await page.waitForTimeout(300);
+      assert.equal(await page.locator('.map-pin').count(), 1, 'cached location becomes a pin');
+      assert.equal(searches.length, 1, 'only the meal never searched before is geocoded');
+      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('connoisseure.meal-locations')).completed.lat), 52.5);
     } finally { await context.close(); }
   });
 

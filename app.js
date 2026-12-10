@@ -16,8 +16,22 @@
   const APP_VERSION = new URL(document.currentScript?.src || window.location.href).searchParams.get('v');
   const PULL_REFRESH_THRESHOLD = 70;
   const PULL_REFRESH_MAX = 110;
-  const VIEW_IDS = new Set(['dashboard', 'history', 'saved', 'stats', 'details']);
-  const VIEW_LABELS = {dashboard: 'Dashboard', history: 'Historie', saved: 'Merkliste', stats: 'Statistik'};
+  const VIEW_IDS = new Set(['dashboard', 'history', 'map', 'saved', 'stats', 'details']);
+  const VIEW_LABELS = {dashboard: 'Dashboard', history: 'Historie', map: 'Karte', saved: 'Merkliste', stats: 'Statistik'};
+  // Karte: Leaflet wird erst geladen, wenn jemand die Karte öffnet (SRI-gesichert vom CDN).
+  const LEAFLET_JS = {url: 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js', integrity: 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo='};
+  const LEAFLET_CSS = {url: 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css', integrity: 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY='};
+  const MAP_TILE_URL = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+  const MAP_ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>-Mitwirkende · © <a href="https://carto.com/attributions" target="_blank" rel="noopener noreferrer">CARTO</a>';
+  const MEAL_LOCATION_STORAGE_KEY = 'connoisseure.meal-locations';
+  const GEOCODE_RETRY_AFTER = 7 * 24 * 60 * 60 * 1000;
+  const GEOCODE_SESSION_LIMIT = 20;
+  const SCORE_TIERS = [
+    {key: 'top', min: 4.5, label: 'ab 4,5'},
+    {key: 'good', min: 3.5, label: 'ab 3,5'},
+    {key: 'ok', min: 2.5, label: 'ab 2,5'},
+    {key: 'low', min: -Infinity, label: 'darunter'}
+  ];
   const CREATE_MODES = [
     {value: 'proposal', label: 'Vorschlagen', hint: 'Für die nächste Fressung, landet auch auf deiner Merkliste'},
     {value: 'saved', label: 'Nur merken', hint: 'Privat auf deiner Merkliste, niemand sonst sieht es'},
@@ -65,6 +79,18 @@
   let ratingValues = {};
   let ratingPhoto = null;
   let photoFeatureAvailable = true;
+  let locationColumnsAvailable = true;
+  let locationRpcAvailable = true;
+  let leafletPromise = null;
+  let restaurantMap = null;
+  let mapMarkerLayer = null;
+  let mapFittedPlaces = 0;
+  let mapMovedByUser = false;
+  let mapFitting = false;
+  let geocodeRunning = false;
+  let geocodeAttempts = 0;
+  let mealLocationCache = null;
+  const persistedLocationIds = new Set();
   const signedPhotoUrls = new Map();
   let toastTimer;
   let modalOpener = null;
@@ -239,11 +265,20 @@
     return supabase.from('ratings').select(columns);
   }
 
+  async function fetchMeals() {
+    const columns = 'id,restaurant_name,place,maps_url,note,creator_member_id,is_neutral,status,created_at,started_at,completed_at';
+    if (locationColumnsAvailable) {
+      const result = await supabase.from('meals').select(`${columns},latitude,longitude`).order('created_at', {ascending: false});
+      // Ohne Standort-Migration (oder ohne Leserecht auf die Spalten) läuft die Karte mit Kartenlinks und lokalem Cache weiter.
+      if (!result.error) return result;
+      locationColumnsAvailable = false;
+    }
+    return supabase.from('meals').select(columns).order('created_at', {ascending: false});
+  }
+
   async function fetchWorkspaceData(memberId = currentMember?.id) {
     const [mealsResult, participantsResult, ratingsResult, savedRestaurantsResult, proposalsResult, roundsResult, votesResult] = await Promise.all([
-      supabase.from('meals')
-        .select('id,restaurant_name,place,maps_url,note,creator_member_id,is_neutral,status,created_at,started_at,completed_at')
-        .order('created_at', {ascending: false}),
+      fetchMeals(),
       supabase.from('meal_participants')
         .select('meal_id,member_id,selected_at'),
       fetchRatings(),
@@ -362,6 +397,7 @@
   }
 
   function navOwner(viewId) {
+    if (viewId === 'map') return 'history';
     if (viewId !== 'details') return viewId;
     return mealById(selectedMealId)?.status === 'completed' ? 'history' : 'dashboard';
   }
@@ -385,10 +421,12 @@
       if (active) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
     });
+    $$('.view-switch [data-view-link]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.viewLink === viewId)));
     if (viewId === 'details') {
       const origin = window.history.state?.origin;
       $('#detailBackLabel').textContent = VIEW_LABELS[origin || owner];
     }
+    if (viewId === 'map' && document.body.classList.contains('is-authenticated')) void showMap();
     if (document.body.classList.contains('is-authenticated')) {
       $(`#${viewId} h1`)?.focus({preventScroll: true});
     }
@@ -729,6 +767,314 @@
     $('#history .history-grid').innerHTML = completed.length
       ? completed.map(renderHistoryCard).join('')
       : '<div class="empty-state">Noch keine abgeschlossenen Fressungen. Sobald alle Teilnehmenden bewertet haben, erscheint die Fressung hier.</div>';
+  }
+
+  // ---- Karte der besuchten Restaurants ----
+  function validCoordinates(latitude, longitude) {
+    if (latitude === null || latitude === undefined || latitude === '' || longitude === null || longitude === undefined || longitude === '') return null;
+    const lat = Number(latitude);
+    const lon = Number(longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180 || (lat === 0 && lon === 0)) return null;
+    return {lat, lon};
+  }
+
+  // Koordinaten aus gespeicherten Kartenlinks lesen (OSM aus der Restaurantsuche, sonst Google Maps o. Ä.).
+  function coordinatesFromMapsUrl(value) {
+    const href = validMapsUrl(value);
+    if (!href) return null;
+    const url = new URL(href);
+    const number = '(-?\\d{1,3}(?:\\.\\d+)?)';
+    const fromOsm = validCoordinates(url.searchParams.get('mlat'), url.searchParams.get('mlon'));
+    if (fromOsm) return fromOsm;
+    const decoded = decodeURIComponent(href);
+    const patterns = [
+      new RegExp(`!3d${number}!4d${number}`),
+      new RegExp(`[#&]map=\\d+(?:\\.\\d+)?/${number}/${number}`),
+      new RegExp(`/@${number},${number}`)
+    ];
+    for (const pattern of patterns) {
+      const match = decoded.match(pattern);
+      const coordinates = match && validCoordinates(match[1], match[2]);
+      if (coordinates) return coordinates;
+    }
+    for (const key of ['q', 'query', 'll', 'center', 'destination']) {
+      const match = (url.searchParams.get(key) || '').match(new RegExp(`^\\s*${number}\\s*,\\s*${number}\\s*$`));
+      const coordinates = match && validCoordinates(match[1], match[2]);
+      if (coordinates) return coordinates;
+    }
+    return null;
+  }
+
+  function locationCache() {
+    if (mealLocationCache) return mealLocationCache;
+    try {
+      const stored = JSON.parse(localStorage.getItem(MEAL_LOCATION_STORAGE_KEY) || '{}');
+      mealLocationCache = stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
+    } catch {
+      mealLocationCache = {};
+    }
+    return mealLocationCache;
+  }
+
+  function storeMealLocation(mealId, entry) {
+    const cache = locationCache();
+    cache[mealId] = entry;
+    try {
+      localStorage.setItem(MEAL_LOCATION_STORAGE_KEY, JSON.stringify(cache));
+    } catch {
+      return;
+    }
+  }
+
+  function mealLocation(meal) {
+    return validCoordinates(meal.latitude, meal.longitude)
+      || coordinatesFromMapsUrl(meal.maps_url)
+      || validCoordinates(locationCache()[meal.id]?.lat, locationCache()[meal.id]?.lon);
+  }
+
+  function scoreTier(score) {
+    return score === null ? 'none' : SCORE_TIERS.find(tier => score >= tier.min).key;
+  }
+
+  function completedMeals() {
+    return meals.filter(meal => meal.status === 'completed')
+      .sort((a, b) => new Date(b.completed_at || b.created_at) - new Date(a.completed_at || a.created_at));
+  }
+
+  // Mehrere Besuche im selben Restaurant teilen sich einen Pin.
+  function mapPlaces() {
+    const places = new Map();
+    const missing = [];
+    completedMeals().forEach(meal => {
+      const location = mealLocation(meal);
+      if (!location) {
+        missing.push(meal);
+        return;
+      }
+      const key = `${location.lat.toFixed(4)},${location.lon.toFixed(4)}`;
+      if (!places.has(key)) places.set(key, {key, location, meals: []});
+      places.get(key).meals.push(meal);
+    });
+    return {places: [...places.values()].map(place => {
+      const scores = place.meals.map(mealScore).filter(score => score !== null);
+      return {...place, score: scores.length ? scores.reduce((sum, score) => sum + score, 0) / scores.length : null};
+    }), missing};
+  }
+
+  function geocodePending(meal) {
+    if (mealLocation(meal)) return false;
+    const missedAt = Number(locationCache()[meal.id]?.missedAt) || 0;
+    return Date.now() - missedAt > GEOCODE_RETRY_AFTER;
+  }
+
+  function renderMapView() {
+    if (!$('#map')) return;
+    const {places, missing} = mapPlaces();
+    const visits = places.reduce((sum, place) => sum + place.meals.length, 0);
+    $('#mapSummary').textContent = `${places.length} ${places.length === 1 ? 'Restaurant' : 'Restaurants'}`;
+    $('#mapSummary').hidden = !places.length;
+    const searching = geocodeRunning && missing.some(geocodePending);
+    $('#mapStatus').textContent = !completedMeals().length
+      ? 'Noch keine abgeschlossenen Fressungen. Sobald die erste fertig bewertet ist, erscheint hier ihr Pin.'
+      : searching
+        ? `Suche Standorte für ${missing.length} ${missing.length === 1 ? 'Fressung' : 'Fressungen'} …`
+        : `${visits} ${visits === 1 ? 'Fressung' : 'Fressungen'} auf der Karte. Tippe auf einen Pin.`;
+    const missingWrap = $('#mapMissing');
+    missingWrap.hidden = !missing.length || searching;
+    if (!missingWrap.hidden) {
+      $('#mapMissingList').innerHTML = missing.map(renderLatestMeal).join('');
+      $('#mapMissingCount').textContent = String(missing.length);
+    }
+    if (restaurantMap) renderMapMarkers(places);
+  }
+
+  function loadLeaflet() {
+    if (window.L?.map) return Promise.resolve(window.L);
+    if (leafletPromise) return leafletPromise;
+    leafletPromise = new Promise((resolve, reject) => {
+      if (!document.querySelector('link[data-leaflet]')) {
+        const stylesheet = document.createElement('link');
+        stylesheet.rel = 'stylesheet';
+        stylesheet.href = LEAFLET_CSS.url;
+        stylesheet.integrity = LEAFLET_CSS.integrity;
+        stylesheet.crossOrigin = 'anonymous';
+        stylesheet.dataset.leaflet = 'true';
+        // Vor styles.css einfügen, damit unsere Anpassungen gewinnen.
+        document.head.insertBefore(stylesheet, document.querySelector('link[rel="stylesheet"]'));
+      }
+      const script = document.createElement('script');
+      script.src = LEAFLET_JS.url;
+      script.integrity = LEAFLET_JS.integrity;
+      script.crossOrigin = 'anonymous';
+      script.onload = () => (window.L?.map ? resolve(window.L) : reject(new Error('Leaflet fehlt.')));
+      script.onerror = () => {
+        script.remove();
+        leafletPromise = null;
+        reject(new Error('Die Kartenbibliothek konnte nicht geladen werden.'));
+      };
+      document.head.append(script);
+    });
+    return leafletPromise;
+  }
+
+  function mapPinIcon(L, place) {
+    const label = place.score === null ? '–' : formatScore(place.score);
+    const count = place.meals.length > 1 ? `<span class="map-pin-count">${place.meals.length}×</span>` : '';
+    return L.divIcon({
+      className: 'map-pin-wrap',
+      html: `<span class="map-pin is-${scoreTier(place.score)}"><b>${escapeHtml(label)}</b></span>${count}`,
+      iconSize: [44, 52],
+      iconAnchor: [22, 48],
+      popupAnchor: [0, -44]
+    });
+  }
+
+  function mapPopup(place) {
+    const first = place.meals[0];
+    const node = document.createElement('div');
+    node.className = 'map-popup';
+    node.innerHTML = `<strong class="map-popup-title">${escapeHtml(first.restaurant_name)}</strong>
+      ${first.place ? `<span class="map-popup-place">${escapeHtml(first.place)}</span>` : ''}
+      <div class="map-popup-visits">${place.meals.map(meal => {
+        const count = mealRatings(meal.id).length;
+        return `<button type="button" class="map-popup-visit" data-meal-id="${escapeHtml(meal.id)}" aria-label="${escapeHtml(`${meal.restaurant_name} vom ${formatDate(meal.completed_at || meal.created_at)} öffnen`)}">
+          <span class="map-popup-visit-text"><b>${escapeHtml(formatDate(meal.completed_at || meal.created_at))}</b><span>${count} ${count === 1 ? 'Bewertung' : 'Bewertungen'}</span></span>${scoreBadge(mealScore(meal))}${icon('chevron')}</button>`;
+      }).join('')}</div>`;
+    node.addEventListener('click', event => {
+      const button = event.target.closest('[data-meal-id]');
+      const meal = button && mealById(button.dataset.mealId);
+      if (!meal) return;
+      restaurantMap?.closePopup();
+      renderDetails(meal);
+    });
+    return node;
+  }
+
+  function renderMapMarkers(places = mapPlaces().places) {
+    const L = window.L;
+    if (!restaurantMap || !L) return;
+    const openKey = mapMarkerLayer.getLayers().find(marker => marker.isPopupOpen())?.options.placeKey;
+    mapMarkerLayer.clearLayers();
+    places.forEach(place => {
+      const score = place.score === null ? 'ohne Score' : `${formatScore(place.score)} von 5 Sternen`;
+      const marker = L.marker([place.location.lat, place.location.lon], {
+        icon: mapPinIcon(L, place),
+        title: `${place.meals[0].restaurant_name}, ${score}`,
+        alt: `${place.meals[0].restaurant_name}, ${score}`,
+        riseOnHover: true,
+        placeKey: place.key,
+        zIndexOffset: Math.round((place.score ?? 0) * 100)
+      });
+      const popupWidth = Math.max(180, Math.min(300, restaurantMap.getSize().x - 112));
+      marker.bindPopup(() => mapPopup(place), {maxWidth: popupWidth, minWidth: Math.min(220, popupWidth), autoPanPaddingTopLeft: [60, 16], autoPanPaddingBottomRight: [16, 16], closeButton: true});
+      marker.addTo(mapMarkerLayer);
+      if (place.key === openKey) marker.openPopup();
+    });
+    // Auf alle Pins zoomen, auch wenn die Suche weitere findet. Hat jemand die Karte selbst bewegt, bleibt die Ansicht.
+    if (places.length > mapFittedPlaces && !mapMovedByUser) {
+      const bounds = L.latLngBounds(places.map(place => [place.location.lat, place.location.lon]));
+      mapFitting = true;
+      restaurantMap.fitBounds(bounds, {padding: [48, 48], maxZoom: 15, animate: false});
+      mapFitting = false;
+      mapFittedPlaces = places.length;
+    }
+    places.forEach(place => place.meals.forEach(persistMealLocation));
+  }
+
+  // Standort in der Datenbank nachtragen, damit andere Geräte nicht erneut suchen müssen (nur leere Felder).
+  async function persistMealLocation(meal) {
+    if (!locationColumnsAvailable || !locationRpcAvailable || persistedLocationIds.has(meal.id)) return;
+    if (validCoordinates(meal.latitude, meal.longitude)) return;
+    const location = mealLocation(meal);
+    if (!location) return;
+    persistedLocationIds.add(meal.id);
+    const {error} = await supabase.rpc('set_meal_location', {
+      p_meal_id: meal.id, p_member_id: currentMember.id, p_latitude: location.lat, p_longitude: location.lon
+    });
+    if (error) {
+      if (/set_meal_location|function|PGRST202/i.test(`${error.code || ''} ${error.message || ''}`)) locationRpcAvailable = false;
+      return;
+    }
+    meal.latitude = location.lat;
+    meal.longitude = location.lon;
+  }
+
+  async function geocodeMeal(meal, knownPlaces) {
+    const searchUrl = new URL(NOMINATIM_URL);
+    const place = String(meal.place || '').trim();
+    if (place) {
+      searchUrl.searchParams.set('q', `${meal.restaurant_name}, ${place}`);
+    } else if (knownPlaces.length) {
+      // Ohne Ort nur in der Gegend suchen, in der ihr sonst unterwegs seid.
+      const lats = knownPlaces.map(entry => entry.location.lat);
+      const lons = knownPlaces.map(entry => entry.location.lon);
+      searchUrl.searchParams.set('q', meal.restaurant_name);
+      searchUrl.searchParams.set('viewbox', [Math.min(...lons) - 0.2, Math.max(...lats) + 0.2, Math.max(...lons) + 0.2, Math.min(...lats) - 0.2].join(','));
+      searchUrl.searchParams.set('bounded', '1');
+    } else {
+      return null;
+    }
+    searchUrl.searchParams.set('format', 'jsonv2');
+    searchUrl.searchParams.set('limit', '1');
+    searchUrl.searchParams.set('accept-language', 'de');
+    const response = await requestNominatim(searchUrl);
+    if (response.status === 429 || response.status === 503) {
+      storeNominatimCooldownEnd(Date.now() + 60_000);
+      throw new Error('rate-limited');
+    }
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const results = await response.json();
+    return Array.isArray(results) && results[0] ? validCoordinates(results[0].lat, results[0].lon) : null;
+  }
+
+  // Ältere Fressungen ohne Kartenlink: Standort über OpenStreetMap suchen (höchstens 1 Anfrage pro Sekunde).
+  async function geocodeMissingMeals() {
+    if (geocodeRunning) return;
+    geocodeRunning = true;
+    renderMapView();
+    try {
+      while (currentViewId === 'map' && geocodeAttempts < GEOCODE_SESSION_LIMIT && Date.now() >= nominatimCooldownEnd()) {
+        const meal = completedMeals().find(geocodePending);
+        if (!meal) break;
+        geocodeAttempts += 1;
+        const location = await geocodeMeal(meal, mapPlaces().places);
+        storeMealLocation(meal.id, location ? {...location} : {missedAt: Date.now()});
+        renderMapView();
+      }
+    } catch {
+      // Suche später erneut; die Karte zeigt bis dahin, was sie hat.
+    } finally {
+      geocodeRunning = false;
+      renderMapView();
+    }
+  }
+
+  async function showMap() {
+    const container = $('#restaurantMap');
+    let L;
+    try {
+      if (!restaurantMap) container.classList.add('is-loading');
+      L = await loadLeaflet();
+    } catch (error) {
+      container.classList.remove('is-loading');
+      $('#mapStatus').textContent = `${error.message} Prüfe die Verbindung und öffne die Karte erneut.`;
+      return;
+    }
+    container.classList.remove('is-loading');
+    if (currentViewId !== 'map') return;
+    if (!restaurantMap) {
+      const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      restaurantMap = L.map(container, {zoomSnap: 0.5, tapTolerance: 20, worldCopyJump: true, fadeAnimation: !calm, zoomAnimation: !calm, markerZoomAnimation: !calm})
+        .setView([photonSuggestionCenter.lat, photonSuggestionCenter.lon], 11);
+      restaurantMap.on('dragstart', () => { mapMovedByUser = true; });
+      restaurantMap.on('zoomstart', () => { if (!mapFitting) mapMovedByUser = true; });
+      restaurantMap.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener noreferrer">Leaflet</a>');
+      L.tileLayer(MAP_TILE_URL, {maxZoom: 19, subdomains: 'abcd', detectRetina: false, attribution: MAP_ATTRIBUTION}).addTo(restaurantMap);
+      mapMarkerLayer = L.layerGroup().addTo(restaurantMap);
+    }
+    restaurantMap.invalidateSize({pan: false});
+    renderMapView();
+    void geocodeMissingMeals();
   }
 
   function activeRound() {
@@ -1324,6 +1670,7 @@
     renderDashboard();
     renderDecision();
     renderHistory();
+    renderMapView();
     renderSavedRestaurants();
     if (mealById(selectedMealId)) renderDetails(mealById(selectedMealId), {navigate: false});
     updateProfile();
@@ -2234,7 +2581,7 @@
     document.addEventListener('touchstart', event => {
       if (pullRefreshRunning || event.touches.length !== 1) return;
       if (window.scrollY > 0 || document.body.classList.contains('modal-open') || $('dialog[open]')) return;
-      if (hasScrolledAncestor(event.target)) return;
+      if (hasScrolledAncestor(event.target) || event.target.closest?.('.leaflet-container')) return;
       startY = event.touches[0].clientY;
     }, {passive: true});
 

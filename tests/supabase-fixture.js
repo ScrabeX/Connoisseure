@@ -34,6 +34,7 @@
           if (table === 'members' && !inserted) await wait(options.membersDelay || 0);
           if (errors[table]) return result(null, {message: errors[table]});
           if (options.noPhotoColumn && columns.includes('photo_path')) return result(null, {code: '42703', message: 'column ratings.photo_path does not exist'});
+          if (options.noLocationColumns && columns.includes('latitude')) return result(null, {code: '42703', message: 'column meals.latitude does not exist'});
           if (inserted) {
             const entry = {id: `fixture-${db[table].length + 1}`, created_at: new Date().toISOString(), ...inserted};
             db[table].unshift(entry);
@@ -121,6 +122,12 @@
         return created.id;
       };
       const running = () => db.decision_rounds.find(round => round.status === 'voting');
+      if (name === 'set_meal_location') {
+        if (options.noLocationColumns) return result(null, {code: 'PGRST202', message: 'Could not find the function public.set_meal_location'});
+        if (!meal || meal.status !== 'completed') return result(null, {message: 'Meal was not found.'});
+        if (meal.latitude == null) Object.assign(meal, {latitude: args.p_latitude, longitude: args.p_longitude});
+        return result(null);
+      }
       if (name === 'set_meal_rating_photo') {
         const rating = db.ratings.find(entry => entry.meal_id === args.p_meal_id && entry.member_id === args.p_member_id);
         if (!storageObjects.has(args.p_photo_path) || !args.p_photo_path.startsWith(`${args.p_meal_id}/${args.p_member_id}-`)) return result(null, {message: 'Invalid photo path.'});
