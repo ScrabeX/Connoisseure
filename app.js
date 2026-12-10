@@ -13,6 +13,9 @@
   const NOMINATIM_CACHE_STORAGE_KEY = 'connoisseure.nominatim-search-cache';
   const NOMINATIM_RATE_LIMIT_KEY = 'connoisseure.nominatim-next-request-at';
   const NOMINATIM_COOLDOWN_KEY = 'connoisseure.nominatim-cooldown-until';
+  const APP_VERSION = new URL(document.currentScript?.src || window.location.href).searchParams.get('v');
+  const PULL_REFRESH_THRESHOLD = 70;
+  const PULL_REFRESH_MAX = 110;
   const VIEW_IDS = new Set(['dashboard', 'history', 'saved', 'stats', 'details']);
   const CATEGORY_DEFS = [
     {key: 'food', label: 'Essen', weight: 3},
@@ -1689,10 +1692,150 @@
     $('#restaurantSearchStatus').textContent = 'Photon zeigt ab drei Zeichen automatisch OSM-Restaurants; Suchen startet zusätzlich die Nominatim-Suche.';
   }
 
+  // --- Pull-to-refresh & Versionsprüfung -----------------------------------
+  // Als Home-Bildschirm-App (iOS "Zum Home-Bildschirm") fehlt der Neu-laden-Knopf.
+  // Nur dort wird Runterziehen zum Aktualisieren aktiviert; im normalen Browser
+  // bleibt das native Verhalten unangetastet.
+  const isStandalone = () => window.navigator.standalone === true
+    || window.matchMedia?.('(display-mode: standalone)').matches
+    || window.matchMedia?.('(display-mode: fullscreen)').matches;
+
+  async function fetchDeployedVersion() {
+    // cache: 'reload' umgeht den HTTP-Cache und legt die frische index.html
+    // direkt wieder hinein, damit ein folgendes location.reload() sie nutzt.
+    const response = await fetch(window.location.pathname, {cache: 'reload', credentials: 'same-origin'});
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const html = await response.text();
+    return html.match(/app\.js\?v=([\w.-]+)/)?.[1] || null;
+  }
+
+  async function isNewVersionAvailable() {
+    const deployed = await fetchDeployedVersion();
+    return Boolean(deployed && deployed !== APP_VERSION);
+  }
+
+  function hardReload() {
+    window.location.reload();
+  }
+
+  let pullRefreshRunning = false;
+  async function runPullRefresh() {
+    if (pullRefreshRunning) return;
+    pullRefreshRunning = true;
+    try {
+      let newVersion = false;
+      try { newVersion = await isNewVersionAvailable(); } catch { /* offline o. Ä.: trotzdem Daten laden */ }
+      const signedIn = document.body.classList.contains('is-authenticated') && currentMember;
+      if (newVersion || !signedIn) {
+        hardReload();
+        return;
+      }
+      await refreshAndRender();
+      toast('Aktualisiert.');
+    } catch (error) {
+      toast(`Aktualisieren fehlgeschlagen: ${error.message || error}`, {error: true});
+    } finally {
+      pullRefreshRunning = false;
+    }
+  }
+
+  function hasScrolledAncestor(element) {
+    for (let node = element; node && node !== document.body && node !== document.documentElement; node = node.parentElement) {
+      if (node.scrollTop > 0) return true;
+    }
+    return false;
+  }
+
+  function initializePullToRefresh() {
+    if (!isStandalone()) return;
+    document.documentElement.classList.add('standalone');
+    const indicator = document.createElement('div');
+    indicator.className = 'pull-refresh';
+    indicator.setAttribute('aria-hidden', 'true');
+    indicator.innerHTML = '<div class="pull-refresh-bubble"><svg class="pull-refresh-icon" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg></div>';
+    document.body.append(indicator);
+
+    let startY = null;
+    let distance = 0;
+
+    const setPull = value => {
+      distance = value;
+      const progress = Math.min(value / PULL_REFRESH_THRESHOLD, 1);
+      indicator.style.setProperty('--pull', `${value}px`);
+      indicator.style.setProperty('--pull-progress', String(progress));
+      indicator.classList.toggle('visible', value > 0);
+      indicator.classList.toggle('armed', value >= PULL_REFRESH_THRESHOLD);
+    };
+
+    const reset = () => {
+      startY = null;
+      indicator.classList.add('settling');
+      setPull(0);
+      window.setTimeout(() => indicator.classList.remove('settling'), 220);
+    };
+
+    document.addEventListener('touchstart', event => {
+      if (pullRefreshRunning || event.touches.length !== 1) return;
+      if (window.scrollY > 0 || document.body.classList.contains('modal-open') || $('dialog[open]')) return;
+      if (hasScrolledAncestor(event.target)) return;
+      startY = event.touches[0].clientY;
+    }, {passive: true});
+
+    document.addEventListener('touchmove', event => {
+      if (startY === null) return;
+      const delta = event.touches[0].clientY - startY;
+      if (delta <= 0 || window.scrollY > 0) {
+        if (distance) setPull(0);
+        if (delta < 0) startY = null;
+        return;
+      }
+      // Widerstand: je weiter man zieht, desto weniger bewegt sich der Indikator.
+      setPull(Math.min(PULL_REFRESH_MAX, delta * 0.5));
+    }, {passive: true});
+
+    const finish = async () => {
+      if (startY === null) return;
+      const armed = distance >= PULL_REFRESH_THRESHOLD;
+      if (!armed) {
+        reset();
+        return;
+      }
+      startY = null;
+      indicator.classList.add('settling', 'loading');
+      setPull(PULL_REFRESH_THRESHOLD);
+      await runPullRefresh();
+      indicator.classList.remove('loading');
+      reset();
+    };
+    document.addEventListener('touchend', () => void finish(), {passive: true});
+    document.addEventListener('touchcancel', reset, {passive: true});
+  }
+
+  // Beim Zurückkehren in die App (z. B. nach Tagen im Hintergrund) still prüfen,
+  // ob inzwischen eine neue Version veröffentlicht wurde.
+  let lastVersionCheck = Date.now();
+  function initializeVersionCheck() {
+    if (!APP_VERSION) return;
+    document.addEventListener('visibilitychange', async () => {
+      if (document.visibilityState !== 'visible' || Date.now() - lastVersionCheck < 60 * 1000) return;
+      lastVersionCheck = Date.now();
+      try {
+        if (!await isNewVersionAvailable()) return;
+        if ($('dialog[open]')) {
+          toast(isStandalone() ? 'Neue Version verfügbar – zum Aktualisieren nach unten ziehen.' : 'Neue Version verfügbar – bitte Seite neu laden.');
+        } else {
+          hardReload();
+        }
+      } catch { /* offline: nächstes Mal */ }
+    });
+  }
+
   async function initialize() {
     configureCreateForm();
     initializeNavigation();
     bindUi();
+    initializePullToRefresh();
+    initializeVersionCheck();
     try {
       if (!window.supabase?.createClient) {
         showAuth('Die Supabase-Bibliothek konnte nicht geladen werden. Prüfe die Internetverbindung oder den CDN-Zugriff.');

@@ -63,7 +63,7 @@ async function check(name, run) {
   try { await run(); checks += 1; console.log(`PASS ${name}`); }
   catch (error) { failures.push({name, error: error.stack}); console.error(`FAIL ${name}\n${error.stack}`); }
 }
-async function open({width = 390, db = data(), options = {}, member = 'm1', storage = {}} = {}) {
+async function open({width = 390, db = data(), options = {}, member = 'm1', storage = {}, standalone = false} = {}) {
   fixtureSessions += 1;
   const context = await browser.newContext({
     viewport: {width, height: 900}, reducedMotion: 'reduce',
@@ -73,12 +73,13 @@ async function open({width = 390, db = data(), options = {}, member = 'm1', stor
   const searches = [];
   const photonRequests = [];
   page.on('pageerror', error => pageErrors.push(error.message));
-  await page.addInitScript(({db, options, member, storage}) => {
+  await page.addInitScript(({db, options, member, storage, standalone}) => {
+    if (standalone) Object.defineProperty(navigator, 'standalone', {value: true, configurable: true});
     window.__fixtureData = db;
     window.__fixtureOptions = options;
     if (member) localStorage.setItem('connoisseure.member-id', member);
     Object.entries(storage).forEach(([key, value]) => localStorage.setItem(key, value));
-  }, {db, options, member, storage});
+  }, {db, options, member, storage, standalone});
   await context.route('**/*', async route => {
     const url = new URL(route.request().url());
     if (url.hostname === 'www.openstreetmap.org' && url.pathname === '/export/embed.html') {
@@ -959,6 +960,43 @@ async function rateAll(page, value) {
     assert.match(policy, /completed_at\s+IS\s+NULL/i);
     assert.match(policy, /\(is_neutral\s+AND\s+creator_member_id\s+IS\s+NULL\)/i);
     assert.match(policy, /NOT\s+is_neutral\s+AND\s+creator_member_id\s+IS\s+NOT\s+NULL[\s\S]*?WHERE\s+id\s*=\s*creator_member_id\s+AND\s+is_active/i);
+  });
+
+  await check('pull-to-refresh only in home-screen mode, needs a full pull and reloads data', async () => {
+    const pull = (page, distance) => page.evaluate(distance => {
+      const target = document.querySelector('#dashboardTitle');
+      const touch = y => new Touch({identifier: 1, target, clientX: 150, clientY: y});
+      const fire = (type, y) => target.dispatchEvent(new TouchEvent(type, {bubbles: true, cancelable: true,
+        touches: type === 'touchend' ? [] : [touch(y)], changedTouches: [touch(y)]}));
+      fire('touchstart', 100);
+      for (let step = 1; step <= 10; step += 1) fire('touchmove', 100 + distance * step / 10);
+      const armed = document.querySelector('.pull-refresh')?.classList.contains('armed') ?? null;
+      fire('touchend', 100 + distance);
+      return armed;
+    }, distance);
+    const browserMode = await open();
+    try {
+      assert.equal(await browserMode.page.locator('.pull-refresh').count(), 0, 'normal browser keeps native behaviour');
+    } finally { await browserMode.context.close(); }
+    const {page, context} = await open({standalone: true});
+    try {
+      await page.locator('.pull-refresh').waitFor({state: 'attached'});
+      const requests = [];
+      page.on('request', request => requests.push(request.url()));
+      await page.evaluate(() => window.scrollTo(0, 0));
+      assert.equal(await pull(page, 60), false, 'short pull must not arm');
+      await page.waitForTimeout(300);
+      assert.ok(!requests.some(url => url.endsWith('/Connoisseure/')), 'short pull must not refresh');
+      assert.ok(await page.locator('#toast').isHidden());
+      assert.equal(await pull(page, 220), true);
+      await page.locator('#toastMessage', {hasText: 'Aktualisiert.'}).waitFor();
+      assert.ok(requests.some(url => url.endsWith('/Connoisseure/')), 'version check fetches index.html');
+      assert.ok(await page.locator('body.is-authenticated').count());
+      await page.evaluate(() => window.scrollTo(0, 400));
+      await page.evaluate(() => { document.getElementById('toast').hidden = true; });
+      assert.equal(await pull(page, 220), false, 'no pull when page is scrolled');
+      assert.deepEqual(pageErrors, []);
+    } finally { await context.close(); }
   });
 
   await check('HTML selectors, unique IDs, labels and Pages relative assets', async () => {
