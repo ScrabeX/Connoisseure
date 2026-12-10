@@ -56,7 +56,12 @@
   };
   // Storage: hochgeladene Blobs bleiben im Speicher, vorhandene Pfade liefern ein kleines SVG.
   const storageObjects = fixture.storage = new Map((options.storagePaths || []).map(entry => [entry, null]));
-  const placeholderPhoto = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#c9a96e"/></svg>')}`;
+  // Jeder Pfad bekommt einen eigenen Farbton, damit Galerie-Screenshots unterscheidbar sind.
+  const placeholderPhoto = entry => {
+    const hue = Array.from(entry).reduce((sum, character) => (sum * 31 + character.charCodeAt(0)) % 360, 17);
+    const [width, height] = entry.includes('portrait') ? [300, 400] : [400, 300];
+    return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="hsl(${hue} 45% 55%)"/><circle cx="${width / 2}" cy="${height / 2}" r="${Math.min(width, height) / 4}" fill="hsl(${(hue + 40) % 360} 50% 35%)"/></svg>`)}`;
+  };
   const storage = {
     from(bucket) {
       return {
@@ -75,7 +80,7 @@
         async createSignedUrls(paths) {
           calls.push({storage: 'sign', bucket, paths});
           return {data: paths.map(entry => ({path: entry, error: storageObjects.has(entry) ? null : 'Object not found',
-            signedUrl: storageObjects.has(entry) ? (storageObjects.get(entry) ? URL.createObjectURL(storageObjects.get(entry)) : placeholderPhoto) : null})), error: null};
+            signedUrl: storageObjects.has(entry) ? (storageObjects.get(entry) ? URL.createObjectURL(storageObjects.get(entry)) : placeholderPhoto(entry)) : null})), error: null};
         }
       };
     }
