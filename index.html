@@ -21,6 +21,8 @@
     <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
     <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></symbol>
     <symbol id="icon-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4Z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+    <symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="icon-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
     <symbol id="icon-star" viewBox="0 0 24 24"><path d="m12 2.5 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5L2.6 9.3l6.5-.9Z"/></symbol>
   </svg>
   <section class="auth-screen" id="authScreen" aria-labelledby="authTitle">
@@ -73,36 +75,36 @@
     </header>
     <main class="main" id="mainContent">
       <section id="dashboard" class="view active" aria-labelledby="dashboardTitle">
-        <div class="topbar"><div><div class="eyebrow">Deine Gruppe</div><h1 class="headline" id="dashboardTitle" tabindex="-1">Schön, dich zu sehen.</h1><p class="intro">Lasset die Fressung beginnen</p></div><button class="primary" id="openCreate"><svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg>Fressung vorschlagen</button></div>
-        <div class="pending-wrap"><div class="card-head"><div><h2>Ausstehende Fressungen</h2><span class="small">Bewertet wird erst nach dem Start.</span></div><span class="status" id="pendingSummary">0 offen</span></div><div class="pending-list" id="pendingList"></div></div>
-        <div class="pending-wrap" id="decisionWrap"><div class="card-head"><div><h2>Nächste Fressung entscheiden</h2><span class="small">Vorschläge aus den Merklisten der Gruppe.</span></div><span class="status" id="decisionSummary">0 Vorschläge</span></div><div class="pending-list" id="decisionList"></div><div class="decision-actions" id="decisionActions"></div></div>
+        <div class="topbar dashboard-top"><div><div class="eyebrow">Deine Gruppe</div><h1 class="headline" id="dashboardTitle" tabindex="-1">Schön, dich zu sehen.</h1><p class="intro">Lasset die Fressung beginnen</p></div><button class="primary" id="openCreate"><svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg>Fressung vorschlagen</button></div>
+        <div class="pending-wrap"><div class="section-head"><h2>Ausstehende Fressungen</h2><span class="count" id="pendingSummary">0 offen</span></div><div class="pending-list" id="pendingList"></div></div>
+        <div class="pending-wrap" id="decisionWrap"><div class="section-head"><div><h2>Nächste Fressung</h2><span class="small" id="decisionHint">Vorschläge aus den Merklisten der Gruppe</span></div><span class="count" id="decisionSummary">0 Vorschläge</span></div><div class="pending-list" id="decisionList"></div><div class="decision-actions" id="decisionActions"></div></div>
         <div class="summary dashboard-summary">
-          <div class="stat"><strong id="pendingCount">0</strong><span>ausstehende Fressungen</span></div>
-          <div class="stat"><strong id="dashboardGroupAverage">—</strong><span>Ø Restaurant-Score der Gruppe</span></div>
-          <div class="stat"><strong id="dashboardPersonalRank">—</strong><span id="dashboardPersonalAverage">dein Platz · Ø deiner Empfehlungen</span></div>
+          <button type="button" class="stat stat-link" data-view-link="history"><strong id="completedCount">0</strong><span id="completedCountLabel">Fressungen bisher</span></button>
+          <button type="button" class="stat stat-link" data-view-link="stats"><strong id="dashboardGroupAverage">—</strong><span>Ø der Gruppe</span></button>
+          <button type="button" class="stat stat-link" data-view-link="stats"><strong id="dashboardPersonalRank">—</strong><span id="dashboardPersonalAverage">dein Platz</span></button>
         </div>
         <div class="grid"></div>
       </section>
       <section id="history" class="view" aria-labelledby="historyTitle">
-        <div class="topbar"><div><div class="eyebrow">Eure kulinarische Zeitreise</div><h1 class="headline" id="historyTitle" tabindex="-1">Historie</h1><p class="intro">Nur vollständig bewertete Fressungen landen hier.</p></div><button class="primary" id="openCreateHistory"><svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg>Fressung vorschlagen</button></div>
+        <div class="topbar"><div><h1 class="headline" id="historyTitle" tabindex="-1">Historie</h1><p class="intro" id="historyIntro">Eure kulinarische Zeitreise. Hier landen alle fertig bewerteten Fressungen.</p></div></div>
         <div class="history-grid"></div>
       </section>
       <section id="saved" class="view" aria-labelledby="savedTitle">
-        <div class="topbar"><div><div class="eyebrow">Nur für dich</div><h1 class="headline" id="savedTitle" tabindex="-1">Merkliste</h1><p class="intro">Merke Restaurants privat und schlage daraus ein Restaurant für die nächste Fressung vor.</p></div><button class="primary" id="openSaveRestaurant"><svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg>Restaurant merken</button></div>
+        <div class="topbar"><div><h1 class="headline" id="savedTitle" tabindex="-1">Merkliste</h1><p class="intro">Nur du siehst sie. Schlag daraus ein Restaurant für die nächste Fressung vor.</p></div><button class="primary" id="openSaveRestaurant"><svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg>Restaurant merken</button></div>
         <div id="savedRestaurantsList" class="saved-list"></div>
       </section>
       <section id="stats" class="view" aria-labelledby="statsTitle">
-        <div class="eyebrow">Zahlen, die schmecken</div><h1 class="headline" id="statsTitle" tabindex="-1">Statistik</h1>
-        <p class="intro">Die Übersicht zählt nur abgeschlossene Fressungen. Erstellerbewertungen sind sichtbar, fließen aber nicht in die Restaurantwerte ein.</p>
+        <h1 class="headline" id="statsTitle" tabindex="-1">Statistik</h1>
+        <p class="intro">Zahlen, die schmecken. Gezählt werden nur abgeschlossene Fressungen, ohne die Bewertung des Erstellers.</p>
         <div class="summary">
           <div class="stat"><strong id="statsMeals">0</strong><span>abgeschlossene Fressungen</span></div>
           <div class="stat"><strong id="statsRatings">0</strong><span>abgegebene Bewertungen</span></div>
           <div class="stat"><strong id="statsRestaurants">0</strong><span>entdeckte Restaurants</span></div>
         </div>
         <div class="card stats-category-card"><div class="card-head"><div><h2>Gruppen-Ø nach Kategorie</h2><span class="small">Ohne Erstellerbewertungen · Essen x3 gewichtet im Restaurant-Score</span></div></div><div id="categoryStats" class="stats-categories"></div></div>
-        <div class="card stats-members-card"><div class="card-head"><div><h2>Statistik pro Person</h2><span class="small">Empfehlungen und Ø Restaurant-Score</span></div></div><p class="small">Der persönliche Ø ist der nach Essen (x3) gewichtete Restaurant-Score für abgeschlossene Empfehlungen, bewertet von den anderen Teilnehmenden. Jede Fressung zählt gleich – unabhängig von der Teilnehmerzahl.</p><div id="memberStats" class="member-stats"></div></div>
+        <div class="card stats-members-card"><div class="card-head"><div><h2>Statistik pro Person</h2><span class="small">Ø Restaurant-Score der eigenen Empfehlungen, bewertet von den anderen. Essen zählt dreifach, jede Fressung gleich viel.</span></div></div><div id="memberStats" class="member-stats"></div></div>
       </section>
-      <section id="details" class="view" aria-labelledby="detailsTitle"><button class="ghost" data-view-link="dashboard"><svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg>Zurück zum Dashboard</button><div id="detailContent"></div></section>
+      <section id="details" class="view" aria-labelledby="detailsTitle"><button class="ghost back-btn" id="detailBack" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg><span id="detailBackLabel">Dashboard</span></button><div id="detailContent"></div></section>
       <footer class="osm-footer small">Kartendaten © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap-Mitwirkende</a>.</footer>
     </main>
   </div>
@@ -114,14 +116,14 @@
   </nav>
   <dialog class="modal-backdrop create-modal" id="createModal" aria-labelledby="createTitle" aria-describedby="createDescription">
     <div class="modal">
-      <div class="modal-head"><div><div class="eyebrow">Gemeinsames Erlebnis planen</div><h2 id="createTitle">Fressung vorschlagen</h2><p class="small" id="createDescription">Die Bewertung beginnt erst nach dem gemeinsamen Start.</p></div><button class="close" data-close="createModal" aria-label="Dialog schließen"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+      <div class="modal-head"><div><h2 id="createTitle">Fressung vorschlagen</h2><p class="small" id="createDescription">Die Bewertung beginnt erst nach dem gemeinsamen Start.</p></div><button class="close" data-close="createModal" aria-label="Dialog schließen"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
       <div class="modal-body"><div class="form-grid"></div></div>
       <div class="modal-footer"><p class="auth-message modal-message" role="alert" hidden></p><div class="modal-actions"><button class="secondary" data-close="createModal">Abbrechen</button><button class="primary" id="saveCreate">Fressung anlegen</button></div></div>
     </div>
   </dialog>
   <dialog class="modal-backdrop" id="decideModal" aria-labelledby="decideTitle" aria-describedby="decideRandomHint">
     <div class="modal">
-      <div class="modal-head"><div><div class="eyebrow">Nächster Schritt</div><h2 id="decideTitle">Für Fressung entscheiden</h2><p class="small" id="decideRandomHint"></p></div><button class="close" data-close="decideModal" aria-label="Dialog schließen"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+      <div class="modal-head"><div><h2 id="decideTitle">Für Fressung entscheiden</h2><p class="small" id="decideRandomHint"></p></div><button class="close" data-close="decideModal" aria-label="Dialog schließen"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
       <div class="modal-body decide-options"><button class="primary" id="startVote" type="button">Abstimmung starten</button><span class="small">Alle stimmen über die Vorschläge ab (mindestens zwei nötig).</span><button class="secondary" id="decideRandom" type="button">Zufällig entscheiden</button><span class="small">Eine zufällige Fressung wird ausgelost.</span></div>
       <div class="modal-footer"><p class="auth-message modal-message" role="alert" hidden></p><div class="modal-actions"><button class="secondary" data-close="decideModal">Abbrechen</button></div></div>
     </div>
@@ -135,26 +137,26 @@
   </dialog>
   <dialog class="modal-backdrop" id="startModal" aria-labelledby="startTitle" aria-describedby="startDescription startWarning">
     <div class="modal">
-      <div class="modal-head"><div><div class="eyebrow">Nächster Schritt</div><h2 id="startTitle">Fressung starten</h2><p class="small" id="startDescription">Wähle aus, wer tatsächlich dabei war.</p></div><button class="close" data-close="startModal" aria-label="Dialog schließen"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+      <div class="modal-head"><div><h2 id="startTitle">Fressung starten</h2><p class="small" id="startDescription">Wähle aus, wer tatsächlich dabei war.</p></div><button class="close" data-close="startModal" aria-label="Dialog schließen"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
       <div class="modal-body"><div class="member-picker" id="memberPicker"></div></div>
-      <div class="modal-footer"><div class="confirm-box" id="startWarning"><b>Wichtig:</b> Nach dem Start kann die Teilnehmerliste nicht mehr geändert werden. Nur ausgewählte Personen können bewerten.</div><p class="auth-message modal-message" role="alert" hidden></p><div class="modal-actions"><button class="secondary" data-close="startModal">Abbrechen</button><button class="primary" id="confirmStart">Fressung starten</button></div></div>
+      <div class="modal-footer"><p class="small start-warning" id="startWarning">Nach dem Start lässt sich die Liste nicht mehr ändern. Nur wer ausgewählt ist, kann bewerten.</p><p class="auth-message modal-message" role="alert" hidden></p><div class="modal-actions"><button class="secondary" data-close="startModal">Abbrechen</button><button class="primary" id="confirmStart">Fressung starten</button></div></div>
     </div>
   </dialog>
   <dialog class="modal-backdrop" id="ratingModal" aria-labelledby="ratingTitle" aria-describedby="ratingDescription">
     <div class="modal">
-      <div class="modal-head"><div><div class="eyebrow">Deine Perspektive</div><h2 id="ratingTitle">Fressung bewerten</h2><p class="small" id="ratingDescription">Links am Stern: halber Wert. Rechts: ganzer Wert. Mit Pfeiltasten in 0,5er-Schritten, Pos1 für 0 und Ende für 5.</p></div><button class="close" data-close="ratingModal" aria-label="Dialog schließen"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
-      <div class="modal-body"><div class="rating-list"></div><div class="field comment-field"><label for="ratingComment">Dein Kommentar</label><textarea id="ratingComment" required placeholder="Was ist dir im Gedächtnis geblieben?"></textarea></div><div class="field photo-field" id="ratingPhotoField"><span class="field-label" id="ratingPhotoLabel">Foto <span class="small">(optional, eins pro Bewertung)</span></span><input class="visually-hidden" type="file" id="ratingPhoto" accept="image/*" tabindex="-1" aria-labelledby="ratingPhotoLabel"><button type="button" class="secondary photo-pick" id="pickRatingPhoto"><svg class="icon" aria-hidden="true"><use href="#icon-camera"/></svg>Foto auswählen</button><div class="photo-preview" id="ratingPhotoPreview" hidden><img id="ratingPhotoPreviewImage" alt="Vorschau deines Fotos"><div class="photo-preview-info"><span class="small" id="ratingPhotoInfo"></span><button type="button" class="link" id="removeRatingPhoto">Foto entfernen</button></div></div></div><div class="confirm-box">Als Ersteller darfst du bewerten. Deine Bewertung wird angezeigt, zählt aber nicht in den Restaurant-Durchschnitt.</div></div>
+      <div class="modal-head"><div><h2 id="ratingTitle">Fressung bewerten</h2><p class="small" id="ratingDescription">Tipp links auf einen Stern für einen halben Punkt.</p></div><button class="close" data-close="ratingModal" aria-label="Dialog schließen"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+      <div class="modal-body"><div class="rating-list"></div><div class="field comment-field"><label for="ratingComment">Dein Kommentar</label><textarea id="ratingComment" required placeholder="Was ist dir im Gedächtnis geblieben?"></textarea></div><div class="field photo-field" id="ratingPhotoField"><span class="field-label" id="ratingPhotoLabel">Foto <span class="small">(optional, eins pro Bewertung)</span></span><input class="visually-hidden" type="file" id="ratingPhoto" accept="image/*" tabindex="-1" aria-labelledby="ratingPhotoLabel"><button type="button" class="secondary photo-pick" id="pickRatingPhoto"><svg class="icon" aria-hidden="true"><use href="#icon-camera"/></svg>Foto auswählen</button><div class="photo-preview" id="ratingPhotoPreview" hidden><img id="ratingPhotoPreviewImage" alt="Vorschau deines Fotos"><div class="photo-preview-info"><span class="small" id="ratingPhotoInfo"></span><button type="button" class="link" id="removeRatingPhoto">Foto entfernen</button></div></div></div><p class="small creator-note" id="ratingCreatorNote" hidden>Du hast die Fressung vorgeschlagen: Deine Bewertung ist sichtbar, zählt aber nicht in den Restaurant-Durchschnitt.</p></div>
       <div class="modal-footer"><p class="auth-message modal-message" role="alert" hidden></p><div class="modal-actions"><button class="secondary" data-close="ratingModal">Abbrechen</button><button class="primary" id="saveRating">Bewertung speichern</button></div></div>
     </div>
   </dialog>
   <input class="visually-hidden" type="file" id="reviewPhotoInput" accept="image/*" tabindex="-1" aria-label="Foto zur eigenen Bewertung hinzufügen">
   <dialog class="modal-backdrop photo-modal" id="photoModal" aria-labelledby="photoTitle">
     <div class="modal">
-      <div class="modal-head"><div><div class="eyebrow">Foto</div><h2 id="photoTitle">Foto</h2></div><button class="close" data-close="photoModal" aria-label="Dialog schließen" data-modal-initial-focus><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+      <div class="modal-head"><div><h2 id="photoTitle">Foto</h2></div><button class="close" data-close="photoModal" aria-label="Dialog schließen" data-modal-initial-focus><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
       <div class="modal-body photo-modal-body"><img id="photoModalImage" alt=""></div>
     </div>
   </dialog>
-  <div class="toast" id="toast" hidden><span id="toastMessage" role="status" aria-live="polite" aria-atomic="true"></span><button class="close" id="dismissToast" aria-label="Meldung schließen"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+  <div class="toast" id="toast" hidden><svg class="icon toast-icon" aria-hidden="true"><use href="#icon-check"/></svg><span id="toastMessage" role="status" aria-live="polite" aria-atomic="true"></span><button class="toast-close" id="dismissToast" type="button" aria-label="Meldung schließen" hidden><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./app.js"></script>
 </body>
