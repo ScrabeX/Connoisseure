@@ -1468,6 +1468,7 @@
     const rotation = rotationState?.rotation;
     if (!rotationAvailable || !rotation) return false;
     const mine = myRotationEntry();
+    if (rotation.status === 'finished' || mine?.state === 'done') return false;
     if (rotation.status === 'collecting') return true;
     return !mine || mine.state === 'replace';
   }
@@ -1482,7 +1483,7 @@
 
   function rotationTodoCount() {
     const rotation = rotationState?.rotation;
-    if (!rotation || !currentMember) return 0;
+    if (!rotation || !currentMember || rotation.status === 'finished') return 0;
     const mine = myRotationEntry();
     const draw = openDraw();
     return (!mine ? 1 : 0)
@@ -1517,14 +1518,23 @@
     const active = members.filter(member => member.is_active);
     const submitted = new Set(rotationEntries().map(entry => entry.member_id));
     const mine = myRotationEntry();
-    const own = mine
+    const missing = active.filter(member => !submitted.has(member.id));
+    const overdue = rotation.submit_until && rotation.submit_until < todayIso();
+    const deadline = `<div class="rotation-deadline${overdue ? ' is-overdue' : ''}"><p>${rotation.submit_until
+      ? overdue
+        ? `<b>Frist abgelaufen</b> (${escapeHtml(formatDrawDate(rotation.submit_until))}). Es fehlen noch: ${missing.map(member => escapeHtml(member.display_name)).join(', ')}.`
+        : `<b>Vorschläge bis ${escapeHtml(formatDrawDate(rotation.submit_until))}</b>`
+      : 'Noch keine Frist für die Vorschläge.'}</p><button class="link" data-action="rotation-deadline">${rotation.submit_until ? 'Frist ändern' : 'Frist festlegen'}</button></div>`;
+    const own = mine?.state === 'done'
+      ? `<div class="rotation-cta"><p>Du warst in dieser Rotation schon dran: <b>${escapeHtml(mine.restaurant_name)}</b>.</p></div>`
+      : mine
       ? `<article class="pending rotation-own">
           <div class="pending-top"><div><span class="eyebrow">Dein Vorschlag · nur du siehst ihn</span><h3>${escapeHtml(mine.restaurant_name)}</h3><p class="meta">${restaurantLine(mine)}</p></div></div>
           ${mine.note ? `<p class="pending-note">${escapeHtml(mine.note)}</p>` : ''}
           <div class="pending-foot"><span class="small">Bis alle abgegeben haben, kannst du ihn noch ändern.</span><div class="pending-actions"><button class="secondary" data-action="rotation-submit">Ändern</button></div></div>
         </article>`
       : `<div class="rotation-cta needs-me"><p>Du hast noch keinen Vorschlag abgegeben. Nur Restaurants, die ihr noch nicht kennt.</p><button class="primary" data-action="rotation-submit">${icon('plus')}Vorschlag abgeben</button></div>`;
-    return `${memberChips(active.map(member => member.id), {done: id => submitted.has(id), doneLabel: 'abgegeben'})}${own}`;
+    return `${deadline}${memberChips(active.map(member => member.id), {done: id => submitted.has(id), doneLabel: 'abgegeben'})}${own}`;
   }
 
   function renderReport(report, turn) {
@@ -1635,6 +1645,14 @@
 
   function renderRotation() {
     const wrap = $('#rotationWrap');
+    if (rotationAvailable && rotationState && (!rotationState.rotation || rotationState.rotation.status === 'finished')) {
+      const last = rotationState.rotation;
+      $('#rotationTitle').textContent = 'Rotation';
+      $('#rotationSummary').hidden = true;
+      $('#rotationHint').textContent = last ? `Rotation ${last.number} ist durch. Alle waren dran.` : 'Noch keine Rotation.';
+      $('#rotationContent').innerHTML = `<div class="rotation-cta"><p>Startet die nächste Runde und legt fest, bis wann alle ihren Vorschlag abgeben.</p><button class="primary" data-action="rotation-start">${icon('plus')}Neue Rotation starten</button></div>`;
+      return;
+    }
     if (!rotationAvailable || !rotationState?.rotation) {
       $('#rotationSummary').hidden = true;
       $('#rotationHint').textContent = '';
@@ -1648,7 +1666,7 @@
     wrap.classList.toggle('is-collecting', rotation.status === 'collecting');
     if (rotation.status === 'collecting') {
       $('#rotationSummary').textContent = `${entries.length} von ${activeMemberCount()} abgegeben`;
-      $('#rotationHint').textContent = 'Vorschläge bleiben verdeckt, bis alle abgegeben haben. Dann startet die Rotation.';
+      $('#rotationHint').textContent = 'Vorschläge bleiben verdeckt, bis alle abgegeben haben. Dann kann gezogen werden.';
       $('#rotationContent').innerHTML = renderCollecting(rotation);
       return;
     }
@@ -1759,10 +1777,33 @@
     openModal('reportModal', opener);
   }
 
-  function openDrawDateModal(opener) {
-    $('#drawDate').value = rotationState?.rotation?.next_draw_on || '';
+  // Ein Datums-Dialog für drei Zwecke: Ziehungstermin, Frist einer neuen Rotation, Frist ändern.
+  const DATE_MODES = {
+    draw: {title: 'Ziehungstermin', label: 'Gezogen wird am', description: 'Z. B. zwei Wochen vor der nächsten Fressung. Vorher kann nicht gezogen werden.', save: 'Speichern', clear: 'Termin entfernen'},
+    start: {title: 'Neue Rotation starten', label: 'Vorschläge bis', description: 'Bis dahin gibt jede Person einen Vorschlag ab. Die Vorschläge bleiben verdeckt, bis alle abgegeben haben.', save: 'Rotation starten', clear: ''},
+    deadline: {title: 'Frist für Vorschläge', label: 'Vorschläge bis', description: 'Bis dahin soll jede Person einen Vorschlag abgeben. Gezogen wird, sobald alle abgegeben haben.', save: 'Speichern', clear: 'Frist entfernen'}
+  };
+  let dateModalMode = 'draw';
+
+  function plusDaysIso(days) {
+    const date = new Date();
+    date.setDate(date.getDate() + days);
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  }
+
+  function openDateModal(mode, opener) {
+    dateModalMode = mode;
+    const config = DATE_MODES[mode];
+    const rotation = rotationState?.rotation;
+    const current = mode === 'draw' ? rotation?.next_draw_on : mode === 'deadline' ? rotation?.submit_until : null;
+    $('#drawDateTitle').textContent = config.title;
+    $('#drawDateLabel').textContent = config.label;
+    $('#drawDateDescription').textContent = config.description;
+    $('#saveDrawDate').textContent = config.save;
+    $('#drawDate').value = current || (mode === 'start' ? plusDaysIso(7) : '');
     $('#drawDate').min = todayIso();
-    $('#clearDrawDate').hidden = !rotationState?.rotation?.next_draw_on;
+    $('#clearDrawDate').textContent = config.clear;
+    $('#clearDrawDate').hidden = !config.clear || !current;
     openModal('drawDateModal', opener);
   }
 
@@ -1772,9 +1813,22 @@
       toast('Wähl ein Datum aus.', {error: true});
       return;
     }
+    if (value && value < todayIso()) {
+      toast('Das Datum muss heute oder später sein.', {error: true});
+      return;
+    }
     closeModal('drawDateModal');
-    await runAction('set_rotation_draw_date', {p_member_id: currentMember.id, p_date: value},
-      value ? `Ziehung am ${formatDrawDate(value)}.` : 'Termin entfernt.', 'Termin konnte nicht gespeichert werden');
+    const me = currentMember.id;
+    if (dateModalMode === 'start') {
+      await runAction('start_rotation', {p_member_id: me, p_submit_until: value},
+        `Rotation gestartet. Vorschläge bis ${formatDrawDate(value)}.`, 'Rotation konnte nicht gestartet werden');
+    } else if (dateModalMode === 'deadline') {
+      await runAction('set_rotation_submit_until', {p_member_id: me, p_submit_until: value},
+        value ? `Vorschläge bis ${formatDrawDate(value)}.` : 'Frist entfernt.', 'Frist konnte nicht gespeichert werden');
+    } else {
+      await runAction('set_rotation_draw_date', {p_member_id: me, p_date: value},
+        value ? `Ziehung am ${formatDrawDate(value)}.` : 'Termin entfernt.', 'Termin konnte nicht gespeichert werden');
+    }
   }
 
   async function submitRotationEntry({restaurant, place, mapsUrl, note}) {
@@ -1844,7 +1898,9 @@
     if (action === 'draw-leave') void runAction('join_rotation_draw', {p_member_id: me, p_draw_id: target.dataset.id, p_present: false}, '', 'Das hat nicht geklappt');
     if (action === 'draw-cancel' && window.confirm('Live-Ziehung abbrechen?')) void runAction('cancel_rotation_draw', {p_member_id: me, p_draw_id: target.dataset.id}, 'Ziehung abgebrochen.', 'Ziehung konnte nicht abgebrochen werden');
     if (action === 'draw-perform') void performDraw(target);
-    if (action === 'draw-date') openDrawDateModal(target);
+    if (action === 'draw-date') openDateModal('draw', target);
+    if (action === 'rotation-start') openDateModal('start', target);
+    if (action === 'rotation-deadline') openDateModal('deadline', target);
     if (action === 'rotation-away') {
       const away = target.dataset.away === 'true';
       void runAction('set_rotation_away', {p_member_id: me, p_away: away},

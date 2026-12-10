@@ -662,3 +662,7 @@ h2 { font-size: 18px; }
   .pot-list { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
   .pot-item:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
 }
+.rotation-deadline { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 12px; }
+.rotation-deadline p { margin: 0; font-size: 14px; }
+.rotation-deadline .link { padding: 8px 0; font-size: 14px; }
+.rotation-deadline.is-overdue p { color: var(--warning); }

@@ -17,8 +17,10 @@
 --     gezogen, wird neu gezogen, sie bleibt im Topf (2b).
 --   * Neue Mitglieder kommen sofort in den aktuellen Topf (3a); wer aussteigt, fällt raus (3b).
 --   * Sonder-Fressungen laufen außerhalb der Rotation (6c). Pausen frieren den Topf ein (6d).
---   * Nach der letzten Fressung beginnt automatisch die nächste Rotation (7e); gleiche Person
---     zweimal hintereinander ist erlaubt (7d).
+--   * Nach der letzten Fressung startet die Gruppe die nächste Rotation per Knopf und legt dabei
+--     fest, bis wann alle ihren Vorschlag abgeben sollen (7e). Gleiche Person zweimal
+--     hintereinander ist erlaubt (7d).
+--   * Rotation 1 läuft schon: Wer bereits eine Fressung ausgerichtet hat, gilt als erledigt.
 --
 -- Die Tabellen sind für die App nicht direkt lesbar (sonst wären verdeckte Vorschläge sichtbar);
 -- gelesen wird nur über get_rotation, geschrieben nur über die RPCs unten.
@@ -48,6 +50,8 @@ CREATE TABLE public.rotations (
   status text NOT NULL DEFAULT 'collecting' CHECK (status IN ('collecting', 'running', 'finished')),
   paused boolean NOT NULL DEFAULT false,
   next_draw_on date,
+  -- Bewerbungsfrist: bis zu diesem Tag sollen alle ihren Vorschlag abgeben (gestartet wird trotzdem erst, wenn alle da sind).
+  submit_until date,
   created_at timestamptz NOT NULL DEFAULT now(),
   started_at timestamptz,
   finished_at timestamptz
@@ -150,9 +154,9 @@ AS $$
   SELECT lower(regexp_replace(btrim(coalesce(p_name, '')), '\s+', ' ', 'g'));
 $$;
 
--- Hält die aktuelle Rotation konsistent und liefert ihre id:
--- legt bei Bedarf eine an, startet sie, wenn alle abgegeben haben, hakt erledigte
--- Fressungen ab und beginnt nach der letzten Fressung die nächste Rotation.
+-- Hält die aktuelle Rotation konsistent und liefert ihre id (NULL, wenn gerade keine läuft):
+-- startet sie, wenn alle abgegeben haben, hakt erledigte Fressungen ab und beendet sie
+-- nach der letzten Fressung. Die nächste Rotation startet die Gruppe selbst (start_rotation).
 CREATE FUNCTION private.sync_rotation()
 RETURNS uuid
 LANGUAGE plpgsql
@@ -161,15 +165,12 @@ SET search_path = ''
 AS $$
 DECLARE
   current_rotation public.rotations%ROWTYPE;
-  next_number integer;
 BEGIN
   PERFORM pg_advisory_xact_lock(hashtext('connoisseure.rotation'));
 
   SELECT * INTO current_rotation FROM public.rotations WHERE status <> 'finished' FOR UPDATE;
   IF NOT FOUND THEN
-    SELECT coalesce(max(number), 0) + 1 INTO next_number FROM public.rotations;
-    INSERT INTO public.rotations (number) VALUES (next_number) RETURNING * INTO current_rotation;
-    PERFORM private.notify_push('rotation_collecting', current_rotation.id::text);
+    RETURN NULL;
   END IF;
 
   -- 3b: Wer nicht mehr aktiv ist, fällt aus dem Topf.
@@ -200,16 +201,31 @@ BEGIN
   ELSIF current_rotation.status = 'running'
     AND NOT EXISTS (SELECT 1 FROM public.rotation_entries
                     WHERE rotation_id = current_rotation.id AND state IN ('pot', 'drawn', 'replace')) THEN
-    -- 7e: Nach der letzten Fressung beginnt die neue Bewerbungsphase.
+    -- Alle waren dran: Rotation beenden. Die nächste startet die Gruppe per Knopf (7e).
     UPDATE public.rotations SET status = 'finished', finished_at = now() WHERE id = current_rotation.id;
     UPDATE public.rotation_draws SET status = 'cancelled', closed_at = now()
       WHERE rotation_id = current_rotation.id AND status = 'open';
-    INSERT INTO public.rotations (number, paused) VALUES (current_rotation.number + 1, current_rotation.paused)
-      RETURNING * INTO current_rotation;
-    PERFORM private.notify_push('rotation_collecting', current_rotation.id::text);
+    RETURN NULL;
   END IF;
 
   RETURN current_rotation.id;
+END;
+$$;
+
+-- Wie sync_rotation, bricht aber ab, wenn gerade keine Rotation läuft.
+CREATE FUNCTION private.require_rotation()
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  rotation_id uuid := private.sync_rotation();
+BEGIN
+  IF rotation_id IS NULL THEN
+    RAISE EXCEPTION 'Gerade läuft keine Rotation. Startet zuerst eine neue.';
+  END IF;
+  RETURN rotation_id;
 END;
 $$;
 
@@ -296,6 +312,7 @@ $$;
 
 REVOKE ALL ON FUNCTION private.rotation_min_attendance() FROM PUBLIC;
 REVOKE ALL ON FUNCTION private.sync_rotation() FROM PUBLIC;
+REVOKE ALL ON FUNCTION private.require_rotation() FROM PUBLIC;
 REVOKE ALL ON FUNCTION private.create_rotation_meal(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION private.release_drawn_entry(uuid, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION private.resolve_rotation_report(uuid) FROM PUBLIC;
@@ -316,14 +333,20 @@ DECLARE
   result jsonb;
 BEGIN
   PERFORM private.assert_active_group_member(p_member_id);
-  v_rotation_id := private.sync_rotation();
-  SELECT * INTO current_rotation FROM public.rotations WHERE id = v_rotation_id;
+  PERFORM private.sync_rotation();
+  -- Aktuelle Rotation, sonst die zuletzt beendete (dann zeigt die App „Neue Rotation starten“).
+  SELECT * INTO current_rotation FROM public.rotations ORDER BY (status <> 'finished') DESC, number DESC LIMIT 1;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('rotation', NULL, 'min_attendance', private.rotation_min_attendance(),
+      'entries', '[]'::jsonb, 'draw', NULL, 'reports', '[]'::jsonb);
+  END IF;
   hidden := current_rotation.status = 'collecting';
 
   SELECT jsonb_build_object(
     'rotation', jsonb_build_object(
       'id', current_rotation.id, 'number', current_rotation.number, 'status', current_rotation.status,
       'paused', current_rotation.paused, 'next_draw_on', current_rotation.next_draw_on,
+      'submit_until', current_rotation.submit_until, 'finished_at', current_rotation.finished_at,
       'started_at', current_rotation.started_at, 'created_at', current_rotation.created_at),
     'min_attendance', private.rotation_min_attendance(),
     -- 4b: Während der Bewerbungsphase sieht man nur, DASS jemand abgegeben hat.
@@ -331,10 +354,10 @@ BEGIN
       SELECT jsonb_agg(jsonb_build_object(
         'id', entry.id, 'member_id', entry.member_id, 'state', entry.state, 'away', entry.away,
         'submitted_at', entry.submitted_at, 'drawn_at', entry.drawn_at, 'meal_id', entry.meal_id,
-        'restaurant_name', CASE WHEN hidden AND entry.member_id <> p_member_id THEN NULL ELSE entry.restaurant_name END,
-        'place', CASE WHEN hidden AND entry.member_id <> p_member_id THEN NULL ELSE entry.place END,
-        'maps_url', CASE WHEN hidden AND entry.member_id <> p_member_id THEN NULL ELSE entry.maps_url END,
-        'note', CASE WHEN hidden AND entry.member_id <> p_member_id THEN NULL ELSE entry.note END
+        'restaurant_name', CASE WHEN hidden AND entry.member_id <> p_member_id AND entry.state <> 'done' THEN NULL ELSE entry.restaurant_name END,
+        'place', CASE WHEN hidden AND entry.member_id <> p_member_id AND entry.state <> 'done' THEN NULL ELSE entry.place END,
+        'maps_url', CASE WHEN hidden AND entry.member_id <> p_member_id AND entry.state <> 'done' THEN NULL ELSE entry.maps_url END,
+        'note', CASE WHEN hidden AND entry.member_id <> p_member_id AND entry.state <> 'done' THEN NULL ELSE entry.note END
       ) ORDER BY entry.submitted_at)
       FROM public.rotation_entries AS entry
       WHERE entry.rotation_id = current_rotation.id AND entry.state <> 'dropped'), '[]'::jsonb),
@@ -347,7 +370,8 @@ BEGIN
         'present', coalesce((SELECT jsonb_agg(presence.member_id ORDER BY presence.joined_at)
                              FROM public.rotation_draw_presence AS presence WHERE presence.draw_id = draw.id), '[]'::jsonb))
       FROM public.rotation_draws AS draw
-      WHERE draw.status = 'open' OR (draw.status = 'done' AND draw.closed_at > now() - interval '24 hours')
+      WHERE draw.rotation_id = current_rotation.id
+        AND (draw.status = 'open' OR (draw.status = 'done' AND draw.closed_at > now() - interval '24 hours'))
       ORDER BY (draw.status = 'open') DESC, draw.opened_at DESC
       LIMIT 1),
     'reports', coalesce((
@@ -387,7 +411,7 @@ DECLARE
   new_key text := private.restaurant_key(p_restaurant_name);
 BEGIN
   PERFORM private.assert_active_group_member(p_member_id);
-  v_rotation_id := private.sync_rotation();
+  v_rotation_id := private.require_rotation();
   SELECT status INTO rotation_status FROM public.rotations WHERE id = v_rotation_id;
   SELECT * INTO own FROM public.rotation_entries WHERE rotation_id = v_rotation_id AND member_id = p_member_id FOR UPDATE;
 
@@ -396,6 +420,9 @@ BEGIN
   END IF;
   -- 3a: Wer neu ist, kommt sofort in den laufenden Topf; sonst nur ändern, solange gesammelt
   -- wird, oder als Ersatz, wenn der eigene Vorschlag nicht geht (1b/1c).
+  IF own.state = 'done' THEN
+    RAISE EXCEPTION 'Du warst in dieser Rotation schon dran.';
+  END IF;
   IF rotation_status = 'running' AND own.id IS NOT NULL AND own.state NOT IN ('replace', 'dropped') THEN
     RAISE EXCEPTION 'Die Rotation läuft schon. Dein Vorschlag ist im Topf und kann nicht mehr geändert werden.';
   END IF;
@@ -438,7 +465,7 @@ DECLARE
   v_rotation_id uuid;
 BEGIN
   PERFORM private.assert_active_group_member(p_member_id);
-  v_rotation_id := private.sync_rotation();
+  v_rotation_id := private.require_rotation();
   UPDATE public.rotation_entries SET away = coalesce(p_away, false)
     WHERE rotation_entries.rotation_id = v_rotation_id AND member_id = p_member_id;
   IF NOT FOUND THEN
@@ -458,7 +485,7 @@ DECLARE
   v_rotation_id uuid;
 BEGIN
   PERFORM private.assert_active_group_member(p_member_id);
-  v_rotation_id := private.sync_rotation();
+  v_rotation_id := private.require_rotation();
   UPDATE public.rotations SET paused = coalesce(p_paused, false) WHERE id = v_rotation_id;
   IF p_paused THEN
     UPDATE public.rotation_draws SET status = 'cancelled', closed_at = now()
@@ -478,8 +505,50 @@ DECLARE
   v_rotation_id uuid;
 BEGIN
   PERFORM private.assert_active_group_member(p_member_id);
-  v_rotation_id := private.sync_rotation();
+  v_rotation_id := private.require_rotation();
   UPDATE public.rotations SET next_draw_on = p_date WHERE id = v_rotation_id;
+END;
+$$;
+
+-- 7e: Nächste Rotation starten, mit Bewerbungsfrist.
+CREATE FUNCTION public.start_rotation(p_member_id uuid, p_submit_until date)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  new_rotation_id uuid;
+BEGIN
+  PERFORM private.assert_active_group_member(p_member_id);
+  IF private.sync_rotation() IS NOT NULL THEN
+    RAISE EXCEPTION 'Es läuft schon eine Rotation.';
+  END IF;
+  IF p_submit_until IS NULL OR p_submit_until < (now() AT TIME ZONE 'Europe/Berlin')::date THEN
+    RAISE EXCEPTION 'Die Frist muss heute oder später sein.';
+  END IF;
+  INSERT INTO public.rotations (number, submit_until)
+    VALUES ((SELECT coalesce(max(number), 0) + 1 FROM public.rotations), p_submit_until)
+    RETURNING id INTO new_rotation_id;
+  PERFORM private.notify_push('rotation_collecting', new_rotation_id::text);
+  RETURN new_rotation_id;
+END;
+$$;
+
+-- Frist ändern, solange Vorschläge gesammelt werden (NULL = keine Frist).
+CREATE FUNCTION public.set_rotation_submit_until(p_member_id uuid, p_submit_until date)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  PERFORM private.assert_active_group_member(p_member_id);
+  UPDATE public.rotations SET submit_until = p_submit_until
+    WHERE id = private.require_rotation() AND status = 'collecting';
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Die Frist lässt sich nur ändern, solange Vorschläge gesammelt werden.';
+  END IF;
 END;
 $$;
 
@@ -497,7 +566,7 @@ DECLARE
   draw_id uuid;
 BEGIN
   PERFORM private.assert_active_group_member(p_member_id);
-  SELECT * INTO current_rotation FROM public.rotations WHERE id = private.sync_rotation();
+  SELECT * INTO current_rotation FROM public.rotations WHERE id = private.require_rotation();
   IF current_rotation.status <> 'running' THEN
     RAISE EXCEPTION 'Gezogen wird erst, wenn alle ihren Vorschlag abgegeben haben.';
   END IF;
@@ -512,6 +581,10 @@ BEGIN
   END IF;
   IF NOT EXISTS (SELECT 1 FROM public.rotation_entries WHERE rotation_id = current_rotation.id AND state = 'pot') THEN
     RAISE EXCEPTION 'Der Topf ist leer.';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.members AS member WHERE member.is_active AND NOT EXISTS (
+       SELECT 1 FROM public.rotation_entries WHERE rotation_id = current_rotation.id AND member_id = member.id AND state <> 'dropped')) THEN
+    RAISE EXCEPTION 'Erst müssen alle einen Vorschlag im Topf haben.';
   END IF;
   SELECT id INTO draw_id FROM public.rotation_draws WHERE status = 'open';
   IF draw_id IS NULL THEN
@@ -688,7 +761,7 @@ BEGIN
   SELECT entry.id INTO entry_id
     FROM public.rotation_entries AS entry
     JOIN public.meals AS meal ON meal.id = entry.meal_id
-    WHERE entry.rotation_id = private.sync_rotation() AND entry.member_id = p_member_id
+    WHERE entry.rotation_id = private.require_rotation() AND entry.member_id = p_member_id
       AND entry.state = 'drawn' AND meal.status = 'waiting';
   IF entry_id IS NULL THEN
     RAISE EXCEPTION 'Du bist gerade nicht dran, oder die Fressung läuft schon.';
@@ -812,6 +885,8 @@ REVOKE ALL ON FUNCTION public.report_rotation_entry(uuid, uuid, text) FROM PUBLI
 REVOKE ALL ON FUNCTION public.vote_rotation_report(uuid, uuid, boolean) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.withdraw_rotation_report(uuid, uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.skip_rotation_turn(uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.start_rotation(uuid, date) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.set_rotation_submit_until(uuid, date) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_rotation(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.submit_rotation_entry(uuid, text, text, text, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.set_rotation_away(uuid, boolean) TO authenticated;
@@ -825,6 +900,19 @@ GRANT EXECUTE ON FUNCTION public.report_rotation_entry(uuid, uuid, text) TO auth
 GRANT EXECUTE ON FUNCTION public.vote_rotation_report(uuid, uuid, boolean) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.withdraw_rotation_report(uuid, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.skip_rotation_turn(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.start_rotation(uuid, date) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.set_rotation_submit_until(uuid, date) TO authenticated;
 
--- Erste Rotation: Bewerbungsphase beginnt sofort.
+-- Rotation 1 läuft schon: Wer bereits eine (nicht neutrale) Fressung ausgerichtet hat, war dran.
+-- Die übrigen tragen ihren Vorschlag nach; sobald alle drin sind, kann gezogen werden.
 INSERT INTO public.rotations (number) VALUES (1);
+INSERT INTO public.rotation_entries (rotation_id, member_id, restaurant_name, place, maps_url, note, restaurant_key, submitted_at, state, meal_id, drawn_at)
+SELECT DISTINCT ON (meal.creator_member_id)
+  (SELECT id FROM public.rotations WHERE number = 1), meal.creator_member_id, meal.restaurant_name,
+  coalesce(nullif(btrim(meal.place), ''), '–'), meal.maps_url, coalesce(nullif(btrim(meal.note), ''), '–'),
+  private.restaurant_key(meal.restaurant_name), meal.created_at,
+  CASE WHEN meal.status = 'completed' THEN 'done' ELSE 'drawn' END, meal.id, meal.created_at
+FROM public.meals AS meal
+JOIN public.members AS member ON member.id = meal.creator_member_id AND member.is_active
+WHERE NOT meal.is_neutral AND meal.creator_member_id IS NOT NULL
+ORDER BY meal.creator_member_id, meal.created_at DESC;

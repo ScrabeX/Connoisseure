@@ -2,7 +2,8 @@
   'use strict';
   const options = window.__fixtureOptions || {};
   const db = structuredClone(window.__fixtureData);
-  for (const table of ['rotations', 'rotation_entries', 'rotation_draws', 'rotation_reports', 'restaurant_contacts']) db[table] ||= [];
+  for (const table of ['rotation_entries', 'rotation_draws', 'rotation_reports', 'restaurant_contacts']) db[table] ||= [];
+  db.rotations ||= [{id: 'rot-1', number: 1, status: 'collecting', paused: false, next_draw_on: null, submit_until: null}];
   const calls = [];
   let authListener;
   let session = options.signedOut ? null : {access_token: 'local-fixture-token'};
@@ -166,7 +167,7 @@
       // ---- Rotation (bildet die Regeln aus 20261210170000_rotation_draw.sql nach) ----
       const rotationNames = ['get_rotation', 'submit_rotation_entry', 'set_rotation_away', 'set_rotation_paused', 'set_rotation_draw_date',
         'open_rotation_draw', 'join_rotation_draw', 'cancel_rotation_draw', 'perform_rotation_draw', 'report_rotation_entry',
-        'vote_rotation_report', 'withdraw_rotation_report', 'skip_rotation_turn'];
+        'vote_rotation_report', 'withdraw_rotation_report', 'skip_rotation_turn', 'start_rotation', 'set_rotation_submit_until'];
       if (rotationNames.includes(name)) {
         if (options.noRotation) return result(null, {code: 'PGRST202', message: `Could not find the function public.${name}`});
         const fail = message => result(null, {message});
@@ -175,11 +176,8 @@
         const activeIds = () => db.members.filter(member => member.is_active).map(member => member.id);
         const minAttendance = () => Math.min(4, Math.max(1, activeIds().length));
         const sync = () => {
-          let rotation = db.rotations.find(entry => entry.status !== 'finished');
-          if (!rotation) {
-            rotation = {id: `rot-${db.rotations.length + 1}`, number: db.rotations.length + 1, status: 'collecting', paused: false, next_draw_on: null};
-            db.rotations.push(rotation);
-          }
+          const rotation = db.rotations.find(entry => entry.status !== 'finished');
+          if (!rotation) return null;
           const entries = db.rotation_entries.filter(entry => entry.rotation_id === rotation.id);
           entries.forEach(entry => {
             if (entry.state === 'drawn' && db.meals.find(item => item.id === entry.meal_id)?.status === 'completed') entry.state = 'done';
@@ -189,15 +187,22 @@
             rotation.started_at = now();
           } else if (rotation.status === 'running' && !entries.some(entry => ['pot', 'drawn', 'replace'].includes(entry.state))) {
             rotation.status = 'finished';
-            const next = {id: `rot-${db.rotations.length + 1}`, number: rotation.number + 1, status: 'collecting', paused: rotation.paused, next_draw_on: null};
-            db.rotations.push(next);
-            rotation = next;
+            return null;
           }
           return rotation;
         };
-        const rotation = sync();
-        const entries = () => db.rotation_entries.filter(entry => entry.rotation_id === rotation.id);
+        const active = sync();
         const me = args.p_member_id;
+        if (name === 'start_rotation') {
+          if (active) return fail('Es läuft schon eine Rotation.');
+          if (!args.p_submit_until) return fail('Die Frist muss heute oder später sein.');
+          db.rotations.push({id: `rot-${db.rotations.length + 1}`, number: db.rotations.length + 1, status: 'collecting', paused: false, next_draw_on: null, submit_until: args.p_submit_until});
+          return result(null);
+        }
+        const rotation = active || db.rotations.slice().sort((a, b) => b.number - a.number)[0] || null;
+        if (name === 'get_rotation' && !rotation) return result({rotation: null, min_attendance: minAttendance(), entries: [], draw: null, reports: []});
+        if (name !== 'get_rotation' && !active) return fail('Gerade läuft keine Rotation. Startet zuerst eine neue.');
+        const entries = () => db.rotation_entries.filter(entry => entry.rotation_id === rotation.id);
         const createMeal = entry => {
           const meal = {id: `meal-${entry.id}-${db.meals.length}`, restaurant_name: entry.restaurant_name, place: entry.place, maps_url: entry.maps_url,
             note: entry.note, creator_member_id: entry.member_id, is_neutral: false, status: 'waiting', created_at: now(), started_at: null, completed_at: null};
@@ -224,11 +229,11 @@
         };
         if (name === 'get_rotation') {
           const hidden = rotation.status === 'collecting';
-          const draw = db.rotation_draws.filter(entry => entry.status === 'open' || entry.status === 'done').sort((a, b) => (b.status === 'open') - (a.status === 'open') || String(b.opened_at).localeCompare(String(a.opened_at)))[0] || null;
+          const draw = db.rotation_draws.filter(entry => entry.rotation_id === rotation.id && (entry.status === 'open' || entry.status === 'done')).sort((a, b) => (b.status === 'open') - (a.status === 'open') || String(b.opened_at).localeCompare(String(a.opened_at)))[0] || null;
           return result({
-            rotation: {id: rotation.id, number: rotation.number, status: rotation.status, paused: rotation.paused, next_draw_on: rotation.next_draw_on},
+            rotation: {id: rotation.id, number: rotation.number, status: rotation.status, paused: rotation.paused, next_draw_on: rotation.next_draw_on, submit_until: rotation.submit_until || null},
             min_attendance: minAttendance(),
-            entries: entries().filter(entry => entry.state !== 'dropped').map(entry => hidden && entry.member_id !== me
+            entries: entries().filter(entry => entry.state !== 'dropped').map(entry => hidden && entry.member_id !== me && entry.state !== 'done'
               ? {...entry, restaurant_name: null, place: null, maps_url: null, note: null}
               : {...entry}),
             draw: draw && {...draw, present: [...draw.present], skipped_entry_ids: [...(draw.skipped_entry_ids || [])]},
@@ -238,6 +243,7 @@
         if (name === 'submit_rotation_entry') {
           const own = entries().find(entry => entry.member_id === me);
           const newKey = key(args.p_restaurant_name);
+          if (own?.state === 'done') return fail('Du warst in dieser Rotation schon dran.');
           if (rotation.status === 'running' && own && own.state !== 'replace') return fail('Die Rotation läuft schon. Dein Vorschlag ist im Topf und kann nicht mehr geändert werden.');
           if (db.meals.some(meal => key(meal.restaurant_name) === newKey)) return fail('Dort wart ihr schon. In die Rotation kommen nur Restaurants, die die Gruppe noch nicht kennt.');
           if (entries().some(entry => entry.member_id !== me && key(entry.restaurant_name) === newKey)) return fail('Dieses Restaurant hat schon jemand vorgeschlagen. Such dir bitte ein anderes aus.');
@@ -263,10 +269,16 @@
           return result(null);
         }
         if (name === 'set_rotation_draw_date') { rotation.next_draw_on = args.p_date; return result(null); }
+        if (name === 'set_rotation_submit_until') {
+          if (rotation.status !== 'collecting') return fail('Die Frist lässt sich nur ändern, solange Vorschläge gesammelt werden.');
+          rotation.submit_until = args.p_submit_until;
+          return result(null);
+        }
         if (name === 'open_rotation_draw') {
           if (rotation.status !== 'running') return fail('Gezogen wird erst, wenn alle ihren Vorschlag abgegeben haben.');
           if (rotation.paused) return fail('Der Topf ist gerade eingefroren.');
           if (entries().some(entry => ['drawn', 'replace'].includes(entry.state))) return fail('Die aktuelle Fressung steht noch aus.');
+          if (activeIds().some(id => !entries().some(entry => entry.member_id === id))) return fail('Erst müssen alle einen Vorschlag im Topf haben.');
           let draw = db.rotation_draws.find(entry => entry.status === 'open');
           if (!draw) {
             draw = {id: `draw-${db.rotation_draws.length + 1}`, rotation_id: rotation.id, status: 'open', opened_by: me, opened_at: now(), present: [], skipped_entry_ids: [], drawn_entry_id: null};

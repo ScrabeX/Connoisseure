@@ -1676,6 +1676,65 @@ async function rateAll(page, value) {
     } finally { await context.close(); }
   });
 
+  await check('rotation 1 counts who already hosted; deadline can be set and shows who is missing once overdue', async () => {
+    const db = rotationData({submitted: ['m2', 'm3']});
+    db.rotation_entries.push(
+      {id: 'entry-m1', rotation_id: 'rot-1', member_id: 'm1', restaurant_name: 'Mamas Küche', place: 'Berlin', maps_url: null, note: 'War super', state: 'done', away: false, meal_id: 'completed', drawn_at: '2026-10-01T12:00:00Z', submitted_at: '2026-10-01T12:00:00Z'},
+      {id: 'entry-m7', rotation_id: 'rot-1', member_id: 'm7', restaurant_name: 'Shabba', place: 'Berlin', maps_url: null, note: 'Auch gut', state: 'done', away: false, meal_id: null, drawn_at: '2026-11-01T12:00:00Z', submitted_at: '2026-11-01T12:00:00Z'});
+    const {page, context} = await open({width: 390, db});
+    try {
+      const content = page.locator('#rotationContent');
+      await content.getByText('schon dran').waitFor();
+      assert.match(await content.innerText(), /Du warst in dieser Rotation schon dran: Mamas Küche/);
+      assert.match(await page.locator('#rotationSummary').innerText(), /4 von 7 abgegeben/);
+      assert.equal(await content.locator('[data-action="rotation-submit"]').count(), 0, 'who already hosted does not submit again');
+      assert.equal(await page.locator('.nav-badge').count(), 0);
+      await page.click('#openCreate');
+      assert.equal(await page.locator('#createMode-proposal').isDisabled(), true);
+      await closeDialog(page);
+      await content.locator('[data-action="rotation-deadline"]').click();
+      await page.locator('#drawDateModal[open]').waitFor();
+      assert.equal(await page.locator('#drawDateTitle').innerText(), 'Frist für Vorschläge');
+      await page.fill('#drawDate', '2099-12-20');
+      await page.click('#saveDrawDate');
+      await content.getByText('Vorschläge bis').waitFor();
+      assert.match(await content.innerText(), /Vorschläge bis .*20\. Dezember/);
+      await rotationShot(page, 'rotation-1-deadline');
+      await page.evaluate(() => { window.__fixture.db.rotations[0].submit_until = '2020-01-01'; });
+      await changeMember(page, 'm2');
+      await content.locator('.rotation-deadline.is-overdue').waitFor();
+      assert.match(await content.locator('.rotation-deadline').innerText(), /Frist abgelaufen[\s\S]*Es fehlen noch: Peer, Rune, Sophie\./);
+      await geometry(page, 'rotation overdue');
+      assert.deepEqual(pageErrors, []);
+    } finally { await context.close(); }
+  });
+
+  await check('rotation: after the last meal a new rotation is started with a submission deadline', async () => {
+    const db = rotationData({status: 'running', submitted: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7']});
+    db.rotation_entries.forEach(entry => { entry.state = 'done'; });
+    const {page, context} = await open({width: 390, db});
+    try {
+      const content = page.locator('#rotationContent');
+      await content.locator('[data-action="rotation-start"]').waitFor();
+      assert.match(await page.locator('#rotationHint').innerText(), /Rotation 1 ist durch/);
+      assert.equal(await page.evaluate(() => window.__fixture.db.rotations[0].status), 'finished');
+      await rotationShot(page, 'rotation-finished');
+      await content.locator('[data-action="rotation-start"]').click();
+      await page.locator('#drawDateModal[open]').waitFor();
+      assert.equal(await page.locator('#saveDrawDate').innerText(), 'Rotation starten');
+      assert.ok(await page.inputValue('#drawDate'), 'a default deadline is suggested');
+      await geometry(page, 'rotation start dialog', {dialog: true});
+      await rotationShot(page, 'rotation-start-dialog');
+      await page.fill('#drawDate', '2099-01-10');
+      await page.click('#saveDrawDate');
+      await content.locator('[data-action="rotation-submit"]').waitFor();
+      assert.match(await page.locator('#rotationTitle').innerText(), /Rotation 2/);
+      assert.match(await content.innerText(), /Vorschläge bis/);
+      assert.match(await page.locator('#rotationSummary').innerText(), /0 von 7 abgegeben/);
+      assert.deepEqual(pageErrors, []);
+    } finally { await context.close(); }
+  });
+
   await check('rotation shows a hint without its migration and the app keeps working', async () => {
     const {page, context} = await open({width: 390, options: {noRotation: true}});
     try {
