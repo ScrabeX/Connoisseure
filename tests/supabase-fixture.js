@@ -244,13 +244,16 @@
           const own = entries().find(entry => entry.member_id === me);
           const newKey = key(args.p_restaurant_name);
           if (own?.state === 'done') return fail('Du warst in dieser Rotation schon dran.');
-          if (rotation.status === 'running' && own && own.state !== 'replace') return fail('Die Rotation läuft schon. Dein Vorschlag ist im Topf und kann nicht mehr geändert werden.');
+          if (own?.state === 'drawn') return fail('Du bist schon gezogen. Dein Vorschlag steht bei den ausstehenden Fressungen.');
+          if (own?.state === 'pot' && own.ticket_used) return fail('Dein goldenes Ticket ist schon eingelöst. Dein Vorschlag bleibt fix, bis du dran bist.');
+          if (own?.state === 'pot' && db.rotation_draws.some(draw => draw.rotation_id === rotation.id && draw.status === 'open')) return fail('Gerade wird gezogen. Ändern geht erst danach wieder.');
           if (db.meals.some(meal => key(meal.restaurant_name) === newKey)) return fail('Dort wart ihr schon. In die Rotation kommen nur Restaurants, die die Gruppe noch nicht kennt.');
           if (entries().some(entry => entry.member_id !== me && key(entry.restaurant_name) === newKey)) return fail('Dieses Restaurant hat schon jemand vorgeschlagen. Such dir bitte ein anderes aus.');
           const fields = {restaurant_name: args.p_restaurant_name, place: args.p_place, maps_url: args.p_maps_url, note: args.p_note};
           if (!own) {
-            db.rotation_entries.push({id: `entry-${me}-${db.rotation_entries.length + 1}`, rotation_id: rotation.id, member_id: me, state: 'pot', away: false, meal_id: null, drawn_at: null, submitted_at: now(), ...fields});
+            db.rotation_entries.push({id: `entry-${me}-${db.rotation_entries.length + 1}`, rotation_id: rotation.id, member_id: me, state: 'pot', away: false, ticket_used: false, meal_id: null, drawn_at: null, submitted_at: now(), ...fields});
           } else {
+            if (own.state === 'pot') own.ticket_used = true;
             Object.assign(own, fields);
             if (own.state === 'replace') createMeal(own);
           }

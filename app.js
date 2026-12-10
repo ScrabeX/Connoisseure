@@ -1462,15 +1462,24 @@
     return rotationState?.min_attendance || Math.min(4, Math.max(1, activeMemberCount()));
   }
 
-  // Darf ich gerade einen Vorschlag abgeben? Beim Sammeln immer (ersetzt den alten),
-  // in der laufenden Rotation nur als neues Mitglied (3a) oder als Ersatz (1b/1c).
+  // Darf ich gerade einen Vorschlag abgeben? Neu (3a) und als Ersatz (1b/1c) immer.
+  // Den eigenen Vorschlag im Topf nur einmal pro Rotation ändern (goldenes Ticket).
   function canSubmitEntry() {
     const rotation = rotationState?.rotation;
-    if (!rotationAvailable || !rotation) return false;
+    if (!rotationAvailable || !rotation || rotation.status === 'finished') return false;
     const mine = myRotationEntry();
-    if (rotation.status === 'finished' || mine?.state === 'done') return false;
-    if (rotation.status === 'collecting') return true;
-    return !mine || mine.state === 'replace';
+    if (!mine || mine.state === 'replace') return true;
+    return canUseTicket(mine);
+  }
+
+  function canUseTicket(entry) {
+    return entry?.state === 'pot' && !entry.ticket_used && !openDraw();
+  }
+
+  function ticketNote(entry) {
+    if (entry.ticket_used) return 'Goldenes Ticket eingelöst. Dein Vorschlag bleibt fix, bis du dran bist.';
+    if (openDraw()) return 'Während der Ziehung kannst du nichts ändern.';
+    return 'Goldenes Ticket: Einmal pro Rotation kannst du deinen Vorschlag ändern.';
   }
 
   function currentTurn() {
@@ -1531,7 +1540,7 @@
       ? `<article class="pending rotation-own">
           <div class="pending-top"><div><span class="eyebrow">Dein Vorschlag · nur du siehst ihn</span><h3>${escapeHtml(mine.restaurant_name)}</h3><p class="meta">${restaurantLine(mine)}</p></div></div>
           ${mine.note ? `<p class="pending-note">${escapeHtml(mine.note)}</p>` : ''}
-          <div class="pending-foot"><span class="small">Bis alle abgegeben haben, kannst du ihn noch ändern.</span><div class="pending-actions"><button class="secondary" data-action="rotation-submit">Ändern</button></div></div>
+          <div class="pending-foot"><span class="small rotation-ticket${mine.ticket_used ? ' is-used' : ''}">${escapeHtml(ticketNote(mine))}</span>${canUseTicket(mine) ? '<div class="pending-actions"><button class="secondary" data-action="rotation-submit">Ändern</button></div>' : ''}</div>
         </article>`
       : `<div class="rotation-cta needs-me"><p>Du hast noch keinen Vorschlag abgegeben. Nur Restaurants, die ihr noch nicht kennt.</p><button class="primary" data-action="rotation-submit">${icon('plus')}Vorschlag abgeben</button></div>`;
     return `${deadline}${memberChips(active.map(member => member.id), {done: id => submitted.has(id), doneLabel: 'abgegeben'})}${own}`;
@@ -1635,8 +1644,12 @@
       ? `<button class="link" data-action="rotation-away" data-away="${mine.away ? 'false' : 'true'}">${mine.away ? 'Bin wieder da' : 'Bin länger weg'}</button>`
       : '';
     const pauseToggle = !rotation.paused && !openDraw() ? '<button class="link" data-action="rotation-pause" data-paused="true">Pause einlegen</button>' : '';
+    const ticket = mine?.state === 'pot'
+      ? `<div class="rotation-ticket-row"><p class="small rotation-ticket${mine.ticket_used ? ' is-used' : ''}">Dein Vorschlag: <b>${escapeHtml(mine.restaurant_name)}</b>. ${escapeHtml(ticketNote(mine))}</p>${canUseTicket(mine) ? '<button class="secondary" data-action="rotation-submit">Ändern</button>' : ''}</div>`
+      : '';
     return `<div class="rotation-pot">
       <h3>Im Topf <span class="count">${pot.length}</span></h3>
+      ${ticket}
       ${pot.length ? `<ul class="pot-list">${pot.map(row).join('')}</ul>` : '<p class="small">Der Topf ist leer.</p>'}
       ${done.length ? `<details class="pot-done"><summary>${icon('chevron')}Schon dran gewesen <span class="count">${done.length}</span></summary><ul class="pot-list">${done.map(row).join('')}</ul></details>` : ''}
       ${awayToggle || pauseToggle ? `<div class="rotation-links">${awayToggle}${pauseToggle}</div>` : ''}
@@ -1844,6 +1857,7 @@
     if (error) throw new Error(databaseErrorMessage('Vorschlag konnte nicht gespeichert werden', error));
     await refreshAndRender();
     if (before?.state === 'replace') return 'Ersatz eingetragen. Die Fressung steht bei den ausstehenden Fressungen.';
+    if (before?.state === 'pot') return 'Vorschlag geändert. Dein goldenes Ticket ist eingelöst.';
     if (statusBefore === 'collecting' && rotationState?.rotation?.status === 'running') return 'Alle haben abgegeben. Die Rotation startet!';
     if (statusBefore === 'running') return 'Vorschlag abgegeben. Du bist im Topf.';
     return before ? 'Vorschlag geändert.' : 'Vorschlag abgegeben. Er bleibt verdeckt, bis alle abgegeben haben.';
@@ -1862,7 +1876,7 @@
       }
     }
     const mine = myRotationEntry();
-    if (mine && mine.state !== 'replace' && !window.confirm(`Deinen Vorschlag „${mine.restaurant_name}“ durch „${item.restaurant_name}“ ersetzen?`)) return;
+    if (mine && mine.state !== 'replace' && !window.confirm(`Deinen Vorschlag „${mine.restaurant_name}“ durch „${item.restaurant_name}“ ersetzen? Das löst dein goldenes Ticket ein, danach bleibt er fix, bis du dran bist.`)) return;
     try {
       toast(await submitRotationEntry({restaurant: item.restaurant_name, place: item.place, mapsUrl: item.maps_url, note: note.slice(0, 2000)}));
     } catch (error) {
@@ -2685,7 +2699,8 @@
     proposal.closest('.mode-option').classList.toggle('is-disabled', !allowed);
     proposal.closest('.mode-option').querySelector('.small').textContent = !rotationAvailable
       ? 'Die Rotation ist noch nicht eingerichtet'
-      : allowed ? CREATE_MODES[0].hint : 'Dein Vorschlag ist schon im Topf';
+      : allowed ? CREATE_MODES[0].hint
+      : myRotationEntry()?.ticket_used ? 'Goldenes Ticket eingelöst, dein Vorschlag ist fix' : 'Dein Vorschlag ist schon im Topf';
     const requested = typeof mode === 'string' ? mode : 'proposal';
     setCreateMode(requested === 'proposal' && !allowed ? 'saved' : requested);
     const mine = myRotationEntry();
@@ -2731,10 +2746,10 @@
         ? 'Läuft außerhalb der Rotation und zählt dort nicht. Du startest sie.'
         : replacing
           ? 'Dein Ersatz wird sofort die anstehende Fressung. Du bleibst dran.'
-          : rotationState?.rotation?.status === 'running'
-            ? 'Du kommst direkt in den laufenden Topf. Nur Restaurants, die ihr noch nicht kennt.'
-            : mine
-              ? 'Ersetzt deinen bisherigen Vorschlag. Verdeckt, bis alle abgegeben haben.'
+          : mine
+            ? 'Das löst dein goldenes Ticket ein: Danach bleibt dein Vorschlag fix, bis du dran bist.'
+            : rotationState?.rotation?.status === 'running'
+              ? 'Du kommst direkt in den laufenden Topf. Nur Restaurants, die ihr noch nicht kennt.'
               : 'Bleibt verdeckt, bis alle abgegeben haben. Nur Restaurants, die ihr noch nicht kennt.';
   }
 

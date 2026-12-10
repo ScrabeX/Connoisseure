@@ -74,6 +74,8 @@ CREATE TABLE public.rotation_entries (
   away boolean NOT NULL DEFAULT false,
   meal_id uuid REFERENCES public.meals(id) ON DELETE SET NULL,
   drawn_at timestamptz,
+  -- Goldenes Ticket: Einmal pro Rotation darf man seinen Vorschlag ändern, danach ist er fix, bis man dran ist.
+  ticket_used_at timestamptz,
   UNIQUE (rotation_id, member_id)
 );
 CREATE UNIQUE INDEX rotation_entries_unique_restaurant_idx
@@ -354,6 +356,7 @@ BEGIN
       SELECT jsonb_agg(jsonb_build_object(
         'id', entry.id, 'member_id', entry.member_id, 'state', entry.state, 'away', entry.away,
         'submitted_at', entry.submitted_at, 'drawn_at', entry.drawn_at, 'meal_id', entry.meal_id,
+        'ticket_used', entry.ticket_used_at IS NOT NULL,
         'restaurant_name', CASE WHEN hidden AND entry.member_id <> p_member_id AND entry.state <> 'done' THEN NULL ELSE entry.restaurant_name END,
         'place', CASE WHEN hidden AND entry.member_id <> p_member_id AND entry.state <> 'done' THEN NULL ELSE entry.place END,
         'maps_url', CASE WHEN hidden AND entry.member_id <> p_member_id AND entry.state <> 'done' THEN NULL ELSE entry.maps_url END,
@@ -418,13 +421,21 @@ BEGIN
   IF new_key = '' OR btrim(coalesce(p_place, '')) = '' OR btrim(coalesce(p_note, '')) = '' THEN
     RAISE EXCEPTION 'Restaurant, Ort und Notiz sind nötig.';
   END IF;
-  -- 3a: Wer neu ist, kommt sofort in den laufenden Topf; sonst nur ändern, solange gesammelt
-  -- wird, oder als Ersatz, wenn der eigene Vorschlag nicht geht (1b/1c).
+  -- 3a: Wer neu ist, kommt sofort in den laufenden Topf. Ersatz (1b/1c) ist immer frei.
+  -- Sonst gilt das goldene Ticket: einmal pro Rotation ändern, danach fix, bis man dran ist.
   IF own.state = 'done' THEN
     RAISE EXCEPTION 'Du warst in dieser Rotation schon dran.';
   END IF;
-  IF rotation_status = 'running' AND own.id IS NOT NULL AND own.state NOT IN ('replace', 'dropped') THEN
-    RAISE EXCEPTION 'Die Rotation läuft schon. Dein Vorschlag ist im Topf und kann nicht mehr geändert werden.';
+  IF own.state = 'drawn' THEN
+    RAISE EXCEPTION 'Du bist schon gezogen. Dein Vorschlag steht bei den ausstehenden Fressungen.';
+  END IF;
+  IF own.state = 'pot' THEN
+    IF own.ticket_used_at IS NOT NULL THEN
+      RAISE EXCEPTION 'Dein goldenes Ticket ist schon eingelöst. Dein Vorschlag bleibt fix, bis du dran bist.';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.rotation_draws WHERE rotation_draws.rotation_id = v_rotation_id AND status = 'open') THEN
+      RAISE EXCEPTION 'Gerade wird gezogen. Ändern geht erst danach wieder.';
+    END IF;
   END IF;
   -- 4c: Nur Restaurants, die die Gruppe noch nicht kennt.
   IF EXISTS (SELECT 1 FROM public.meals WHERE private.restaurant_key(restaurant_name) = new_key) THEN
@@ -444,7 +455,8 @@ BEGIN
     UPDATE public.rotation_entries
       SET restaurant_name = btrim(p_restaurant_name), place = btrim(p_place), maps_url = nullif(btrim(p_maps_url), ''),
           note = btrim(p_note), restaurant_key = new_key, submitted_at = CASE WHEN state = 'replace' THEN submitted_at ELSE now() END,
-          state = CASE WHEN state = 'dropped' THEN 'pot' ELSE state END
+          state = CASE WHEN state = 'dropped' THEN 'pot' ELSE state END,
+          ticket_used_at = CASE WHEN state = 'pot' THEN now() ELSE ticket_used_at END
       WHERE id = own.id;
     IF own.state = 'replace' THEN
       PERFORM private.create_rotation_meal(own.id);

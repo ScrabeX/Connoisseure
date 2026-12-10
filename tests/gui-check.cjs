@@ -641,7 +641,8 @@ async function rateAll(page, value) {
       assert.equal(own.length, 1, 'only one proposal per person and rotation');
       assert.equal(own[0].restaurant_name, 'Neuer Merklisteintrag');
       assert.equal(own[0].note, 'Nachgereichte Notiz');
-      await page.locator('#savedRestaurantsList [data-action="propose-saved"][data-id="saved-m1"]').waitFor();
+      await page.locator('#savedRestaurantsList [data-action="delete-saved"][data-id="saved-m1"]').waitFor();
+      assert.equal(await page.locator('#savedRestaurantsList [data-action="propose-saved"]').count(), 0, 'golden ticket used, proposal is fixed');
       await page.locator(`#savedRestaurantsList [data-action="delete-saved"][data-id="${newId}"]`).click();
       await page.locator('#savedRestaurantsList').getByText('Neuer Merklisteintrag').waitFor({state: 'detached'});
     } finally { await context.close(); }
@@ -1672,6 +1673,56 @@ async function rateAll(page, value) {
       await rotationShot(page, 'rotation-paused');
       await content.locator('[data-action="rotation-pause"][data-paused="false"]').click();
       await content.getByText('Nächste Ziehung').waitFor();
+      assert.deepEqual(pageErrors, []);
+    } finally { await context.close(); }
+  });
+
+  await check('rotation: golden ticket lets everyone change their proposal once per rotation, then it is fixed', async () => {
+    const {page, context} = await open({width: 390, db: rotationData({submitted: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6']}), member: 'm2'});
+    try {
+      const content = page.locator('#rotationContent');
+      const own = content.locator('.rotation-own');
+      await own.waitFor();
+      assert.match(await own.innerText(), /Goldenes Ticket: Einmal pro Rotation/);
+      await rotationShot(page, 'rotation-ticket-available');
+      await own.locator('[data-action="rotation-submit"]').click();
+      await page.locator('#createModal[open]').waitFor();
+      assert.equal(await page.inputValue('#restaurant'), 'Geheimtipp von Tom', 'own proposal is prefilled');
+      assert.match(await page.locator('#createDescription').innerText(), /goldenes Ticket/);
+      await page.fill('#restaurant', 'Neuer Tipp von Tom');
+      await page.click('#saveCreate');
+      await page.locator('#toastMessage', {hasText: 'goldenes Ticket ist eingelöst'}).waitFor();
+      await own.filter({hasText: 'Neuer Tipp von Tom'}).waitFor();
+      assert.match(await own.innerText(), /eingelöst.*fix, bis du dran bist/s);
+      assert.equal(await own.locator('[data-action="rotation-submit"]').count(), 0, 'no second change');
+      await rotationShot(page, 'rotation-ticket-used');
+      await page.click('#openCreate');
+      await page.locator('#createModal[open]').waitFor();
+      assert.ok(await page.locator('#createMode-proposal').isDisabled(), 'rotation mode is locked after the ticket');
+      assert.match(await page.locator('#createMode-proposal').locator('xpath=ancestor::*[contains(@class,"mode-option")]').innerText(), /Goldenes Ticket eingelöst/);
+      await page.keyboard.press('Escape');
+      const rpc = await page.evaluate(() => window.supabase.createClient().rpc('submit_rotation_entry', {p_member_id: 'm2', p_restaurant_name: 'Dritter Versuch', p_place: 'Berlin', p_maps_url: null, p_note: 'x'}));
+      assert.match(rpc.error?.message || '', /schon eingelöst/, 'server refuses a second change');
+
+      // Laufende Rotation: Wer im Topf liegt, darf ebenfalls einmal tauschen.
+      await changeMember(page, 'm7');
+      await content.locator('[data-action="rotation-submit"]').first().click();
+      await page.fill('#restaurant', 'Letzter Vorschlag');
+      await page.fill('#mealPlace', 'Potsdam');
+      await page.fill('#note', 'Los gehts');
+      await page.click('#saveCreate');
+      await page.locator('#toastMessage', {hasText: 'Die Rotation startet'}).waitFor();
+      await changeMember(page, 'm3');
+      const row = content.locator('.rotation-ticket-row');
+      await row.filter({hasText: 'Geheimtipp von Lucas'}).waitFor();
+      await rotationShot(page, 'rotation-ticket-running');
+      await row.locator('[data-action="rotation-submit"]').click();
+      await page.fill('#restaurant', 'Tausch von Lucas');
+      await page.click('#saveCreate');
+      await page.locator('#toastMessage', {hasText: 'goldenes Ticket ist eingelöst'}).waitFor();
+      await row.filter({hasText: 'Tausch von Lucas'}).waitFor();
+      assert.equal(await row.locator('[data-action="rotation-submit"]').count(), 0);
+      assert.match(await content.locator('.pot-list').innerText(), /Tausch von Lucas/);
       assert.deepEqual(pageErrors, []);
     } finally { await context.close(); }
   });

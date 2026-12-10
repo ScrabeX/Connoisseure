@@ -666,3 +666,6 @@ h2 { font-size: 18px; }
 .rotation-deadline p { margin: 0; font-size: 14px; }
 .rotation-deadline .link { padding: 8px 0; font-size: 14px; }
 .rotation-deadline.is-overdue p { color: var(--warning); }
+.rotation-ticket-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; margin: 4px 0 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: white; }
+.rotation-ticket-row p { margin: 0; flex: 1 1 220px; }
+.rotation-ticket:not(.is-used)::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 2px; background: #c9a227; transform: rotate(45deg) translateY(-1px); }
