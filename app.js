@@ -28,7 +28,9 @@
   const GEOCODE_RETRY_AFTER = 7 * 24 * 60 * 60 * 1000;
   const GEOCODE_SESSION_LIMIT = 20;
   // Kontaktdaten (Telefon, Website, Öffnungszeiten) kommen aus OpenStreetMap über die Overpass-API.
-  const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
+  // Der Hauptserver ist abends oft ausgelastet (429/504); dann übernimmt ein zweiter Overpass-Server.
+  const OVERPASS_URLS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
+  const OVERPASS_TIMEOUT = 12000;
   const OVERPASS_RADIUS_METERS = 80;
   const CONTACT_STORAGE_KEY = 'connoisseure.restaurant-contacts.v1';
   // „Nichts gefunden“ wird gemerkt; nach 30 Tagen schaut die App noch einmal nach.
@@ -1321,13 +1323,7 @@
   // einzelnes Lokal direkt am Punkt (≤ 25 m), damit keine fremde Nummer angezeigt wird.
   async function lookupOverpassContact(name, location) {
     const query = `[out:json][timeout:15];nwr(around:${OVERPASS_RADIUS_METERS},${location.lat.toFixed(6)},${location.lon.toFixed(6)})[name];out tags center 60;`;
-    const response = await fetch(OVERPASS_URL, {
-      method: 'POST',
-      headers: {'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'},
-      body: `data=${encodeURIComponent(query)}`
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const payload = await response.json();
+    const payload = await fetchOverpass(query);
     const candidates = (Array.isArray(payload?.elements) ? payload.elements : []).map(element => {
       const point = validCoordinates(element.lat ?? element.center?.lat, element.lon ?? element.center?.lon);
       return {
@@ -1348,7 +1344,35 @@
     return {...contactFromTags(match.element.tags), osm_ref: `${match.element.type}/${match.element.id}`};
   }
 
-  // Ohne Standort: einmal Nominatim nach „Name, Ort“ fragen; extratags enthalten Telefon & Co.
+  async function fetchOverpass(query) {
+    let lastError;
+    for (const url of OVERPASS_URLS) {
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), OVERPASS_TIMEOUT);
+      try {
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'},
+          body: `data=${encodeURIComponent(query)}`,
+          signal: controller.signal
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const payload = await response.json();
+        // Overpass meldet Überlastung teils als 200 mit „remark“ und ohne Treffer.
+        if (!Array.isArray(payload?.elements) || (/runtime error|timed out|rate_limited/i.test(payload.remark || '') && !payload.elements.length)) {
+          throw new Error(payload?.remark || 'Overpass-Antwort unvollständig');
+        }
+        return payload;
+      } catch (error) {
+        lastError = error;
+      } finally {
+        window.clearTimeout(timer);
+      }
+    }
+    throw lastError;
+  }
+
+  // Ohne Standort (oder wenn Overpass nicht antwortet): einmal Nominatim nach „Name, Ort“ fragen; extratags enthalten Telefon & Co.
   async function lookupNominatimContact(item) {
     const place = String(item.place || '').trim();
     if (!place) return {phone: null, website: null, opening_hours: null, osm_ref: null};
@@ -1396,12 +1420,20 @@
   function ensureContact(item) {
     if (!item || !contactNeedsLookup(item)) return;
     const key = contactKey(item);
-    if (contactLookups.has(key)) return;
+    const running = contactLookups.get(key);
+    if (running && running !== 'failed') return;
     const location = contactLocation(item);
     const lookup = (async () => {
       refreshContactBlocks(key);
       try {
-        const found = location ? await lookupOverpassContact(item.restaurant_name, location) : await lookupNominatimContact(item);
+        let found;
+        try {
+          found = location ? await lookupOverpassContact(item.restaurant_name, location) : await lookupNominatimContact(item);
+        } catch (error) {
+          // Overpass nicht erreichbar: Nominatim liefert Telefon & Co. ebenfalls (extratags).
+          if (!location) throw error;
+          found = await lookupNominatimContact(item);
+        }
         await saveContact(key, found);
       } catch {
         // Netzfehler/Überlastung: beim nächsten Öffnen erneut versuchen.
@@ -1441,6 +1473,7 @@
     return `<div class="contact-block${prominent ? ' is-prominent' : ''}" data-contact-key="${escapeHtml(key)}" data-contact-prominent="${prominent ? '1' : ''}">
       ${call}${rows.length ? `<div class="contact-rows">${rows.join('')}</div>` : ''}
       ${status ? `<span class="small contact-status" role="status">${escapeHtml(status)}</span>` : ''}
+      ${!contact && lookup === 'failed' ? `<button type="button" class="ghost subtle contact-retry" data-action="retry-contact" data-id="${escapeHtml(key)}">Nochmal suchen</button>` : ''}
     </div>`;
   }
 
@@ -2843,6 +2876,7 @@
     if (action === 'propose-saved') void setProposed(target.dataset.id, true);
     if (action === 'unpropose-saved') void setProposed(target.dataset.id, false);
     if (action === 'proposal-details') openProposalDetails(target.dataset.id, target);
+    if (action === 'retry-contact') ensureContact(contactItemByKey(target.dataset.id));
     if (action === 'open-decide') openModal('decideModal', target);
     if (action === 'vote') void runDecision('cast_decision_vote', {p_round_id: activeRound()?.id, p_member_id: currentMember.id, p_saved_restaurant_id: target.dataset.id}, 'Deine Stimme wurde gespeichert.', 'Stimme konnte nicht gespeichert werden');
     if (action === 'finish-vote') void runDecision('finish_decision_vote', {p_round_id: target.dataset.id, p_member_id: currentMember.id}, 'Abstimmung beendet. Die Fressung steht bei den ausstehenden Fressungen.', 'Abstimmung konnte nicht beendet werden');

@@ -615,6 +615,7 @@ h2 { font-size: 18px; }
 .contact-row .icon { width: 16px; height: 16px; flex-basis: 16px; margin-top: 3px; color: var(--muted); }
 .contact-row a { min-width: 0; }
 .contact-hours span { color: var(--ink); }
+.contact-retry { justify-self: start; margin-left: -12px; }
 #proposalBody .contact-block { margin-top: 6px; }
 /* ---- Regel-Abstimmung ---- */
 .rule-poll { display: grid; gap: 18px; margin-bottom: 32px; }

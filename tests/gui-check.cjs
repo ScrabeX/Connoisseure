@@ -106,8 +106,10 @@ async function open({width = 390, db = data(), options = {}, member = 'm1', stor
       }));
       return route.fulfill({contentType: 'application/geo+json', body: JSON.stringify({type: 'FeatureCollection', features})});
     }
-    if (url.hostname === 'overpass-api.de') {
+    if (url.hostname === 'overpass-api.de' || url.hostname === 'overpass.private.coffee') {
       overpassRequests.push(decodeURIComponent((route.request().postData() || '').replace(/^data=/, '')));
+      if (overpass === 'main-busy' && url.hostname === 'overpass-api.de') return route.fulfill({status: 429, headers: {'Access-Control-Allow-Origin': '*'}, body: 'Too Many Requests'});
+      if (overpass === 'main-busy') return route.fulfill({contentType: 'application/json', headers: {'Access-Control-Allow-Origin': '*'}, body: JSON.stringify({elements: [{type: 'node', id: 42, lat: 52.5001, lon: 13.4001, tags: {name: 'Ramen Jun', amenity: 'restaurant', phone: '+49 30 1234567'}}]})});
       if (overpass === 'error') return route.fulfill({status: 504, headers: {'Access-Control-Allow-Origin': '*'}, body: 'Gateway Timeout'});
       return route.fulfill({contentType: 'application/json', headers: {'Access-Control-Allow-Origin': '*'}, body: JSON.stringify({elements: overpass})});
     }
@@ -1649,9 +1651,29 @@ async function rateAll(page, value) {
     const first = await open({db: linkedDb(), overpass: 'error'});
     try {
       await first.page.locator('#dashboard [data-action="details"][data-id="waiting"]').click();
-      await first.page.locator('#details .contact-status', {hasText: 'nicht erreichbar'}).waitFor();
-      assert.equal(await first.page.evaluate(() => window.__fixture.db.restaurant_contacts.length), 0, 'failed lookup is not stored');
+      // Overpass (beide Server) aus: Rückfall auf Nominatim, das hier nur fremde Namen liefert.
+      await first.page.locator('#details .contact-status', {hasText: 'Keine Telefonnummer in OpenStreetMap.'}).waitFor();
+      assert.equal(first.overpassRequests.length, 2, 'main server and mirror are both tried');
+      assert.equal(first.searches.length, 1, 'Nominatim is the last fallback');
+      assert.ok(new URL(first.searches[0].url).searchParams.get('extratags'));
     } finally { await first.context.close(); }
+    const busy = await open({db: linkedDb(), overpass: 'main-busy'});
+    try {
+      await busy.page.locator('#dashboard [data-action="details"][data-id="waiting"]').click();
+      await busy.page.locator('#details .call-btn').waitFor();
+      assert.equal(busy.overpassRequests.length, 2, 'mirror answers when the main server is busy');
+      assert.equal(busy.searches.length, 0);
+    } finally { await busy.context.close(); }
+    const offline = await open({db: linkedDb(), overpass: 'error', options: {}});
+    try {
+      await offline.page.route('**/nominatim.openstreetmap.org/**', route => route.abort());
+      await offline.page.locator('#dashboard [data-action="details"][data-id="waiting"]').click();
+      await offline.page.locator('#details .contact-status', {hasText: 'nicht erreichbar'}).waitFor();
+      assert.equal(await offline.page.evaluate(() => window.__fixture.db.restaurant_contacts.length), 0, 'failed lookup is not stored');
+      await offline.page.unroute('**/nominatim.openstreetmap.org/**');
+      await offline.page.click('#details [data-action="retry-contact"]');
+      await offline.page.locator('#details .contact-status', {hasText: 'Keine Telefonnummer in OpenStreetMap.'}).waitFor();
+    } finally { await offline.context.close(); }
     const {page, context, overpassRequests} = await open({db: linkedDb(), overpass, options: {noContactsTable: true}});
     try {
       await page.locator('#dashboard [data-action="details"][data-id="waiting"]').click();
