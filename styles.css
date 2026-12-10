@@ -669,3 +669,5 @@ h2 { font-size: 18px; }
 .rotation-ticket-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; margin: 4px 0 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: white; }
 .rotation-ticket-row p { margin: 0; flex: 1 1 220px; }
 .rotation-ticket:not(.is-used)::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 2px; background: #c9a227; transform: rotate(45deg) translateY(-1px); }
+.date-time-fields { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 12px; }
+.date-time-fields:has(> #drawTimeField[hidden]) { grid-template-columns: minmax(0, 1fr); }

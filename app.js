@@ -1528,11 +1528,11 @@
     const submitted = new Set(rotationEntries().map(entry => entry.member_id));
     const mine = myRotationEntry();
     const missing = active.filter(member => !submitted.has(member.id));
-    const overdue = rotation.submit_until && Date.now() >= deadlineTime(rotation.submit_until);
+    const overdue = rotation.submit_until && Date.now() >= new Date(rotation.submit_until).getTime();
     const deadline = `<div class="rotation-deadline${overdue ? ' is-overdue' : ''}"><p>${rotation.submit_until
       ? overdue
-        ? `<b>Frist abgelaufen</b> (${escapeHtml(formatDrawDate(rotation.submit_until))}). Es fehlen noch: ${missing.map(member => escapeHtml(member.display_name)).join(', ')}.`
-        : `<b>Vorschläge bis ${escapeHtml(formatDrawDate(rotation.submit_until))}, 20 Uhr</b>`
+        ? `<b>Frist abgelaufen</b> (${escapeHtml(formatDeadline(rotation.submit_until))}). Es fehlen noch: ${missing.map(member => escapeHtml(member.display_name)).join(', ')}.`
+        : `<b>Vorschläge bis ${escapeHtml(formatDeadline(rotation.submit_until))}</b>`
       : 'Noch keine Frist für die Vorschläge.'}</p><button class="link" data-action="rotation-deadline">${rotation.submit_until ? 'Frist ändern' : 'Frist festlegen'}</button></div>`;
     const own = mine?.state === 'done'
       ? `<div class="rotation-cta"><p>Du warst in dieser Rotation schon dran: <b>${escapeHtml(mine.restaurant_name)}</b>.</p></div>`
@@ -1598,9 +1598,10 @@
     return new Date(`${value}T12:00:00`).toLocaleDateString('de-DE', {weekday: 'short', day: 'numeric', month: 'long'});
   }
 
-  // Die Frist endet am gewählten Tag um 20 Uhr (wie die Erinnerungen in der Datenbank).
-  function deadlineTime(value) {
-    return new Date(`${value}T20:00:00`).getTime();
+  // Frist ist ein Zeitpunkt, z. B. „Do., 17. Dezember, 20:00 Uhr“.
+  function formatDeadline(value) {
+    const date = new Date(value);
+    return `${date.toLocaleDateString('de-DE', {weekday: 'short', day: 'numeric', month: 'long'})}, ${date.toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'})} Uhr`;
   }
 
   function todayIso() {
@@ -1798,14 +1799,18 @@
   // Ein Datums-Dialog für drei Zwecke: Ziehungstermin, Frist einer neuen Rotation, Frist ändern.
   const DATE_MODES = {
     draw: {title: 'Ziehungstermin', label: 'Gezogen wird am', description: 'Z. B. zwei Wochen vor der nächsten Fressung. Vorher kann nicht gezogen werden.', save: 'Speichern', clear: 'Termin entfernen'},
-    start: {title: 'Neue Rotation starten', label: 'Vorschläge bis', description: 'Bis 20 Uhr an diesem Tag gibt jede Person einen Vorschlag ab. Wer noch fehlt, wird 2 Tage, 1 Tag und 2 Stunden vorher erinnert.', save: 'Rotation starten', clear: ''},
-    deadline: {title: 'Frist für Vorschläge', label: 'Vorschläge bis', description: 'Bis 20 Uhr an diesem Tag soll jede Person einen Vorschlag abgeben. Wer noch fehlt, wird 2 Tage, 1 Tag und 2 Stunden vorher erinnert.', save: 'Speichern', clear: 'Frist entfernen'}
+    start: {title: 'Neue Rotation starten', label: 'Vorschläge bis', description: 'Bis dahin gibt jede Person einen Vorschlag ab. Wer noch fehlt, wird 2 Tage, 1 Tag und 2 Stunden vorher erinnert.', save: 'Rotation starten', clear: '', withTime: true},
+    deadline: {title: 'Frist für Vorschläge', label: 'Vorschläge bis', description: 'Bis dahin soll jede Person einen Vorschlag abgeben. Wer noch fehlt, wird 2 Tage, 1 Tag und 2 Stunden vorher erinnert.', save: 'Speichern', clear: 'Frist entfernen', withTime: true}
   };
   let dateModalMode = 'draw';
 
   function plusDaysIso(days) {
     const date = new Date();
     date.setDate(date.getDate() + days);
+    return localIso(date);
+  }
+
+  function localIso(date) {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   }
 
@@ -1818,7 +1823,15 @@
     $('#drawDateLabel').textContent = config.label;
     $('#drawDateDescription').textContent = config.description;
     $('#saveDrawDate').textContent = config.save;
-    $('#drawDate').value = current || (mode === 'start' ? plusDaysIso(7) : '');
+    $('#drawTimeField').hidden = !config.withTime;
+    if (config.withTime) {
+      // Frist: Standard eine Woche ab heute, 20:00 Uhr.
+      const deadline = current ? new Date(current) : null;
+      $('#drawDate').value = deadline ? localIso(deadline) : plusDaysIso(7);
+      $('#drawTime').value = deadline ? `${String(deadline.getHours()).padStart(2, '0')}:${String(deadline.getMinutes()).padStart(2, '0')}` : '20:00';
+    } else {
+      $('#drawDate').value = current || '';
+    }
     $('#drawDate').min = todayIso();
     $('#clearDrawDate').textContent = config.clear;
     $('#clearDrawDate').hidden = !config.clear || !current;
@@ -1831,18 +1844,25 @@
       toast('Wähl ein Datum aus.', {error: true});
       return;
     }
-    if (value && value < todayIso()) {
+    const withTime = DATE_MODES[dateModalMode].withTime;
+    const deadline = value && withTime ? new Date(`${value}T${$('#drawTime').value || '20:00'}:00`) : null;
+    if (withTime && deadline && deadline.getTime() <= Date.now()) {
+      toast('Die Frist muss in der Zukunft liegen.', {error: true});
+      return;
+    }
+    if (!withTime && value && value < todayIso()) {
       toast('Das Datum muss heute oder später sein.', {error: true});
       return;
     }
     closeModal('drawDateModal');
     const me = currentMember.id;
+    const deadlineIso = deadline ? deadline.toISOString() : null;
     if (dateModalMode === 'start') {
-      await runAction('start_rotation', {p_member_id: me, p_submit_until: value},
-        `Rotation gestartet. Vorschläge bis ${formatDrawDate(value)}.`, 'Rotation konnte nicht gestartet werden');
+      await runAction('start_rotation', {p_member_id: me, p_submit_until: deadlineIso},
+        `Rotation gestartet. Vorschläge bis ${formatDeadline(deadlineIso)}.`, 'Rotation konnte nicht gestartet werden');
     } else if (dateModalMode === 'deadline') {
-      await runAction('set_rotation_submit_until', {p_member_id: me, p_submit_until: value},
-        value ? `Vorschläge bis ${formatDrawDate(value)}.` : 'Frist entfernt.', 'Frist konnte nicht gespeichert werden');
+      await runAction('set_rotation_submit_until', {p_member_id: me, p_submit_until: deadlineIso},
+        deadlineIso ? `Vorschläge bis ${formatDeadline(deadlineIso)}.` : 'Frist entfernt.', 'Frist konnte nicht gespeichert werden');
     } else {
       await runAction('set_rotation_draw_date', {p_member_id: me, p_date: value},
         value ? `Ziehung am ${formatDrawDate(value)}.` : 'Termin entfernt.', 'Termin konnte nicht gespeichert werden');

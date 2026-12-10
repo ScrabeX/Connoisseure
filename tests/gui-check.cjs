@@ -1747,10 +1747,18 @@ async function rateAll(page, value) {
       await page.locator('#drawDateModal[open]').waitFor();
       assert.equal(await page.locator('#drawDateTitle').innerText(), 'Frist für Vorschläge');
       assert.match(await page.locator('#drawDateDescription').innerText(), /2 Tage, 1 Tag und 2 Stunden vorher erinnert/);
+      assert.equal(await page.inputValue('#drawDate'), await page.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 7); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }), 'one week from today by default');
+      assert.equal(await page.inputValue('#drawTime'), '20:00', '20:00 by default');
       await page.fill('#drawDate', '2099-12-20');
+      await page.fill('#drawTime', '18:30');
       await page.click('#saveDrawDate');
       await content.getByText('Vorschläge bis').waitFor();
-      assert.match(await content.innerText(), /Vorschläge bis .*20\. Dezember, 20 Uhr/);
+      assert.match(await content.innerText(), /Vorschläge bis .*20\. Dezember, 18:30 Uhr/);
+      assert.equal(await page.evaluate(() => new Date(window.__fixture.db.rotations[0].submit_until).getHours()), 18, 'a full timestamp is stored');
+      await content.locator('[data-action="rotation-deadline"]').click();
+      assert.equal(await page.inputValue('#drawTime'), '18:30', 'existing deadline is prefilled');
+      assert.equal(await page.inputValue('#drawDate'), '2099-12-20');
+      await closeDialog(page);
       await rotationShot(page, 'rotation-1-deadline');
       await page.evaluate(() => { window.__fixture.db.rotations[0].submit_until = '2020-01-01'; });
       await changeMember(page, 'm2');
@@ -1775,6 +1783,7 @@ async function rateAll(page, value) {
       await page.locator('#drawDateModal[open]').waitFor();
       assert.equal(await page.locator('#saveDrawDate').innerText(), 'Rotation starten');
       assert.ok(await page.inputValue('#drawDate'), 'a default deadline is suggested');
+      assert.equal(await page.inputValue('#drawTime'), '20:00');
       await geometry(page, 'rotation start dialog', {dialog: true});
       await rotationShot(page, 'rotation-start-dialog');
       await page.fill('#drawDate', '2099-01-10');
