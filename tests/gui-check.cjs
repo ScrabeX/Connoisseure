@@ -520,6 +520,92 @@ async function rateAll(page, value) {
     } finally { await context.close(); }
   });
 
+  await check('guests join one Fressung, rate on a member phone, count for the restaurant but not for members', async () => {
+    const db = data();
+    db.members = db.members.slice(0, 3);
+    // Ein Gast aus einer früheren Fressung taucht nirgends als Mitglied auf.
+    db.members.push({id: 'old-guest', display_name: 'Onkel Otto', is_active: true, is_guest: true, created_at: '2026-10-01T12:00:00Z'});
+    db.meal_participants = db.meal_participants.filter(entry => !['running', 'not-selected'].includes(entry.meal_id));
+    let {page, context} = await open({db});
+    try {
+      await page.locator('[data-action="start"][data-id="waiting"]').click();
+      assert.doesNotMatch(await page.locator('#memberPicker').textContent(), /Onkel Otto/);
+      await page.locator('#memberPicker input[value="m2"]').check();
+      await page.fill('#startGuestName', 'Bea');
+      await page.click('#addStartGuest');
+      await page.locator('#startModal .modal-message', {hasText: 'schon Mitglied'}).waitFor();
+      await page.fill('#startGuestName', '  Lena  ');
+      await page.keyboard.press('Enter');
+      await page.fill('#startGuestName', 'lena');
+      await page.click('#addStartGuest');
+      await page.locator('#startModal .modal-message', {hasText: 'schon als Gast dabei'}).waitFor();
+      assert.equal(await page.locator('#startGuestList .guest-chip').count(), 1);
+      await page.click('#confirmStart');
+      await page.locator('#startModal').waitFor({state: 'hidden'});
+      let participantsNow = await page.evaluate(() => window.__fixture.db.meal_participants.filter(entry => entry.meal_id === 'waiting').map(entry => entry.member_id));
+      assert.equal(participantsNow.length, 3);
+      const lenaId = await page.evaluate(() => window.__fixture.db.members.find(member => member.display_name === 'Lena').id);
+
+      await page.locator('[data-action="details"][data-id="waiting"]:visible').first().click();
+      const details = page.locator('#detailContent');
+      assert.match(await details.locator('.member-list').textContent(), /Lena\s*Gast/);
+      // Später kommt noch jemand dazu: Gast in den Details hinzufügen, danach direkt bewerten.
+      await details.locator('[data-action="add-guest"]').click();
+      await page.fill('#guestName', 'Onkel Otto');
+      await page.click('#saveGuest');
+      await page.locator('#ratingModal[open]').waitFor();
+      assert.equal(await page.locator('#ratingTitle').textContent(), `Onkel Otto bewertet ${'Restaurant Zum außerordentlich köstlichen Abendessen & Freunde'}`);
+      assert.ok(await page.locator('#ratingGuestNote').isVisible());
+      assert.equal(await page.evaluate(() => window.__fixture.db.members.filter(member => member.display_name === 'Onkel Otto').length), 1, 'returning guest is reused');
+      await rateAll(page, 1);
+      await page.fill('#ratingComment', 'War mein erstes Mal hier');
+      await page.click('#saveRating');
+      await page.locator('#ratingModal').waitFor({state: 'hidden'});
+      let calls = await page.evaluate(() => window.__fixture.calls.filter(call => call.rpc === 'submit_meal_rating').map(call => call.args.p_member_id));
+      assert.deepEqual(calls, ['old-guest']);
+      assert.equal(await page.evaluate(() => window.__fixture.db.meals.find(meal => meal.id === 'waiting').status), 'running');
+
+      // Lena bewertet auf dem Handy von m1.
+      await details.locator(`[data-action="guest-rate"][data-member="${lenaId}"]`).click();
+      await page.locator('#ratingModal[open]').waitFor();
+      await rateAll(page, 3);
+      await page.fill('#ratingComment', 'Sehr nett');
+      await page.click('#saveRating');
+      await page.locator('#ratingModal').waitFor({state: 'hidden'});
+      assert.equal(await details.locator('[data-action="guest-rate"]').count(), 0);
+      // m1 ist Ersteller (zählt nicht), m2 bewertet 5: Restaurant-Ø aus Gästen (1, 3) und m2 (5) = 3,0.
+      await details.locator('[data-action="detail-rate"]').click();
+      await rateAll(page, 5);
+      await page.fill('#ratingComment', 'Ersteller');
+      await page.click('#saveRating');
+      await page.locator('#ratingModal').waitFor({state: 'hidden'});
+      await changeMember(page, 'm2');
+      assert.doesNotMatch(await page.locator('#memberSelect').innerHTML(), /Onkel Otto|Lena/, 'guests are not in the member picker');
+      await page.locator('[data-action="rate"][data-id="waiting"]').click();
+      await rateAll(page, 5);
+      await page.fill('#ratingComment', 'Top');
+      await page.click('#saveRating');
+      await page.locator('#ratingModal').waitFor({state: 'hidden'});
+      assert.equal(await page.evaluate(() => window.__fixture.db.meals.find(meal => meal.id === 'waiting').status), 'completed');
+      await navigate(page, 'history');
+      await page.locator('#history [data-action="details"][data-id="waiting"]').click();
+      assert.match(await details.locator('.detail-reviews').textContent(), /Restaurant-Ø \(Essen x3 gewichtet\): 3,0.*Gastbewertungen zählen mit/s);
+      assert.equal(await details.locator('.history-result-person .guest-badge').count(), 2);
+      await navigate(page, 'stats');
+      const stats = await page.locator('#stats').textContent();
+      assert.doesNotMatch(stats, /Lena|Onkel Otto/, 'guests are not in leaderboard or member stats');
+      assert.deepEqual(pageErrors, []);
+      await context.close();
+
+      ({page, context} = await open({db: data(), options: {noGuestColumn: true}}));
+      await page.locator('[data-action="start"][data-id="waiting"]').click();
+      assert.ok(await page.locator('#startGuestField').isHidden(), 'guest field hidden until migration is applied');
+      await page.locator('#startModal [data-close]').first().click();
+      await page.locator('[data-action="details"][data-id="running"]:visible').first().click();
+      assert.equal(await page.locator('[data-action="add-guest"]').count(), 0);
+    } finally { await context.close(); }
+  });
+
   await check('neutral meals have no proposer, may be started by others, and never affect personal recommendations', async () => {
     const {page, context} = await open();
     try {

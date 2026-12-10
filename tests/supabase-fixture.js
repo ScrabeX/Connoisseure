@@ -34,6 +34,7 @@
           if (table === 'members' && !inserted) await wait(options.membersDelay || 0);
           if (errors[table]) return result(null, {message: errors[table]});
           if (options.noPhotoColumn && columns.includes('photo_path')) return result(null, {code: '42703', message: 'column ratings.photo_path does not exist'});
+          if (options.noGuestColumn && columns.includes('is_guest')) return result(null, {code: '42703', message: 'column members.is_guest does not exist'});
           if (options.noLocationColumns && columns.includes('latitude')) return result(null, {code: '42703', message: 'column meals.latitude does not exist'});
           if (inserted) {
             const entry = {id: `fixture-${db[table].length + 1}`, created_at: new Date().toISOString(), ...inserted};
@@ -145,6 +146,21 @@
         if (!meal || meal.status !== 'completed') return result(null, {message: 'Meal was not found.'});
         if (meal.latitude == null) Object.assign(meal, {latitude: args.p_latitude, longitude: args.p_longitude});
         return result(null);
+      }
+      if (name === 'add_meal_guest') {
+        const key = value => value.trim().toLowerCase();
+        const guestName = (args.p_display_name || '').replace(/\s+/g, ' ').trim();
+        if (!meal || meal.status !== 'running') return result(null, {message: 'Guests can only be added to a running meal.'});
+        if (!guestName) return result(null, {message: 'Guest name must be 1 to 60 characters.'});
+        if (db.members.some(entry => !entry.is_guest && key(entry.display_name) === key(guestName))) return result(null, {message: 'A member with this name already exists.'});
+        let guest = db.members.find(entry => entry.is_guest && key(entry.display_name) === key(guestName));
+        if (!guest) {
+          guest = {id: `guest-${db.members.length + 1}`, display_name: guestName, is_active: true, is_guest: true, created_at: new Date().toISOString()};
+          db.members.push(guest);
+        }
+        if (db.meal_participants.some(entry => entry.meal_id === meal.id && entry.member_id === guest.id)) return result(null, {message: 'This guest is already part of the meal.'});
+        db.meal_participants.push({meal_id: meal.id, member_id: guest.id});
+        return result(guest.id);
       }
       if (name === 'set_meal_rating_photo') {
         const rating = db.ratings.find(entry => entry.meal_id === args.p_meal_id && entry.member_id === args.p_member_id);
