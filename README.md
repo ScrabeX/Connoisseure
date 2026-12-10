@@ -51,6 +51,15 @@ py -m http.server 8500
 
 Öffne `http://localhost:8500` im Browser. Nach Änderungen an `index.html`, `styles.css` oder `app.js` kannst du die Seite neu laden; ein Build-Schritt ist nicht erforderlich. Mit **Strg+C** im Terminal beendest du den Server. Der Preview ist nur auf deinem Rechner erreichbar.
 
+### Gefahrlos durchklicken mit Testdaten
+
+```bash
+npm ci --prefix tests        # einmalig
+npm --prefix tests run preview
+```
+
+Öffnet ein Browserfenster mit einem Tab pro Fall (der Fall steht im Tab-Titel). Jeder Tab startet mit geöffnetem **Untersuchen** und eingeschalteter Geräte-Symbolleiste im Modus iPhone 16; dafür nutzt das Skript ein frisches, temporäres Chrome-Profil, das beim Schließen wieder gelöscht wird. Jeder Tab zeigt die App mit erfundenen Testdaten (Gruppe Tom, Bea, Lucas, Cerell, Peer, Sophie, Daniel; du bist Tom). Alle Anfragen nach außen werden abgefangen: Es landet nichts in der echten Datenbank und niemand bekommt Push-Nachrichten. Fälle: `gezogen` (nächste Fressung steht fest), `bewerten` (Fressung läuft), `ziehen` (es wird gezogen), `sammeln` (Vorschläge für eine neue Rotation), `neu` (Rotation vorbei). Einzelne Fälle öffnest du mit z. B. `npm --prefix tests run preview -- gezogen ziehen`, `--desktop` öffnet ein breites Fenster. Über **Vorname wechseln** schlüpfst du in andere Rollen, Neu laden setzt die Daten zurück, Schließen des Fensters beendet den Testmodus. Standardbrowser ist Chrome auf dem Mac und Edge sonst, andere über `BROWSER_CHANNEL`.
+
 Wichtig: Die lokal gestartete Website verwendet bei Login und Aktionen weiterhin das konfigurierte Supabase-Projekt. Für isolierte UI-Prüfungen ohne echte Datenbankaktionen nutze die nachfolgend beschriebenen Browserchecks; sie ersetzen Supabase, Photon, Nominatim und die OSM-Karte durch Testdaten.
 
 Die Website selbst benötigt keine npm-Abhängigkeiten. Die optionalen Browserchecks in `tests/` nutzen nur Playwright als Entwicklungswerkzeug:
