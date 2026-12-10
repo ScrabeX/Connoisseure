@@ -142,7 +142,7 @@
   <dialog class="modal-backdrop" id="ratingModal" aria-labelledby="ratingTitle" aria-describedby="ratingDescription">
     <div class="modal">
       <div class="modal-head"><div><div class="eyebrow">Deine Perspektive</div><h2 id="ratingTitle">Fressung bewerten</h2><p class="small" id="ratingDescription">Links am Stern: halber Wert. Rechts: ganzer Wert. Mit Pfeiltasten in 0,5er-Schritten, Pos1 für 0 und Ende für 5.</p></div><button class="close" data-close="ratingModal" aria-label="Dialog schließen"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
-      <div class="modal-body"><div class="rating-list"></div><div class="field comment-field"><label for="ratingComment">Dein Kommentar (optional)</label><textarea id="ratingComment" placeholder="Was ist dir im Gedächtnis geblieben?"></textarea></div><div class="confirm-box">Als Ersteller darfst du bewerten. Deine Bewertung wird angezeigt, zählt aber nicht in den Restaurant-Durchschnitt.</div></div>
+      <div class="modal-body"><div class="rating-list"></div><div class="field comment-field"><label for="ratingComment">Dein Kommentar</label><textarea id="ratingComment" required placeholder="Was ist dir im Gedächtnis geblieben?"></textarea></div><div class="confirm-box">Als Ersteller darfst du bewerten. Deine Bewertung wird angezeigt, zählt aber nicht in den Restaurant-Durchschnitt.</div></div>
       <div class="modal-footer"><p class="auth-message modal-message" role="alert" hidden></p><div class="modal-actions"><button class="secondary" data-close="ratingModal">Abbrechen</button><button class="primary" id="saveRating">Bewertung speichern</button></div></div>
     </div>
   </dialog>
