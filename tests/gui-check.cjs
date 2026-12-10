@@ -546,33 +546,67 @@ async function rateAll(page, value) {
       assert.equal(participantsNow.length, 3);
       const lenaId = await page.evaluate(() => window.__fixture.db.members.find(member => member.display_name === 'Lena').id);
 
-      await page.locator('[data-action="details"][data-id="waiting"]:visible').first().click();
+      // Mit Gästen geht es nach dem Start direkt in die Details (dort liegen die Gastlinks).
+      await page.locator('#details.active').waitFor();
       const details = page.locator('#detailContent');
       assert.match(await details.locator('.member-list').textContent(), /Lena\s*Gast/);
       // Später kommt noch jemand dazu: Gast in den Details hinzufügen, danach direkt bewerten.
       await details.locator('[data-action="add-guest"]').click();
       await page.fill('#guestName', 'Onkel Otto');
       await page.click('#saveGuest');
+      await page.locator('#guestLinkModal[open]').waitFor();
+      assert.equal(await page.locator('#guestLinkTitle').textContent(), 'Gastlink für Onkel Otto');
+      assert.match(await page.locator('#guestLinkUrl').inputValue(), /\/Connoisseure\/#gast\/[0-9a-f-]{36}$/);
+      assert.equal(await page.evaluate(() => window.__fixture.db.members.filter(member => member.display_name === 'Onkel Otto').length), 1, 'returning guest is reused');
+      // Fallback: Gast bewertet doch auf dem Handy eines Mitglieds.
+      await page.click('#rateGuestHere');
       await page.locator('#ratingModal[open]').waitFor();
       assert.equal(await page.locator('#ratingTitle').textContent(), `Onkel Otto bewertet ${'Restaurant Zum außerordentlich köstlichen Abendessen & Freunde'}`);
       assert.ok(await page.locator('#ratingGuestNote').isVisible());
-      assert.equal(await page.evaluate(() => window.__fixture.db.members.filter(member => member.display_name === 'Onkel Otto').length), 1, 'returning guest is reused');
       await rateAll(page, 1);
       await page.fill('#ratingComment', 'War mein erstes Mal hier');
       await page.click('#saveRating');
       await page.locator('#ratingModal').waitFor({state: 'hidden'});
-      let calls = await page.evaluate(() => window.__fixture.calls.filter(call => call.rpc === 'submit_meal_rating').map(call => call.args.p_member_id));
+      const calls = await page.evaluate(() => window.__fixture.calls.filter(call => call.rpc === 'submit_meal_rating').map(call => call.args.p_member_id));
       assert.deepEqual(calls, ['old-guest']);
       assert.equal(await page.evaluate(() => window.__fixture.db.meals.find(meal => meal.id === 'waiting').status), 'running');
 
-      // Lena bewertet auf dem Handy von m1.
-      await details.locator(`[data-action="guest-rate"][data-member="${lenaId}"]`).click();
-      await page.locator('#ratingModal[open]').waitFor();
-      await rateAll(page, 3);
-      await page.fill('#ratingComment', 'Sehr nett');
-      await page.click('#saveRating');
-      await page.locator('#ratingModal').waitFor({state: 'hidden'});
-      assert.equal(await details.locator('[data-action="guest-rate"]').count(), 0);
+      // Lena bekommt einen Gastlink und bewertet auf ihrem eigenen Handy, ohne PIN.
+      await details.locator(`[data-action="guest-link"][data-member="${lenaId}"]`).click();
+      await page.locator('#guestLinkModal[open]').waitFor();
+      const guestUrl = await page.locator('#guestLinkUrl').inputValue();
+      await closeDialog(page);
+      const shared = await page.evaluate(() => window.__fixture.db);
+      const guestSession = await open({db: shared, member: null, options: {signedOut: true}});
+      try {
+        const guestPage = guestSession.page;
+        await guestPage.goto(guestUrl);
+        await guestPage.reload();
+        await guestPage.locator('#guestForm:not([hidden])').waitFor();
+        assert.equal(await guestPage.locator('#guestPageTitle').textContent(), 'Hallo Lena!');
+        assert.ok(await guestPage.locator('#authScreen').isHidden(), 'no PIN needed');
+        await guestPage.click('#submitGuestRating');
+        assert.match(await guestPage.locator('#guestMessage').textContent(), /alle vier Kategorien/);
+        await guestPage.fill('#guestComment', 'Sehr nett');
+        for (const category of categories) {
+          await guestPage.locator(`#guestRatingList [data-rating="${category}"] [tabindex="0"]`).focus();
+          await guestPage.keyboard.press('Home');
+          for (let i = 0; i < 6; i += 1) await guestPage.keyboard.press('ArrowRight');
+        }
+        await guestPage.click('#submitGuestRating');
+        await guestPage.locator('#guestPageTitle', {hasText: 'Danke, Lena!'}).waitFor();
+        assert.ok(await guestPage.locator('#guestForm').isHidden());
+        const guestRating = await guestPage.evaluate(id => window.__fixture.db.ratings.find(entry => entry.member_id === id), lenaId);
+        assert.deepEqual(categories.map(key => guestRating[key]), [3, 3, 3, 3]);
+        await guestPage.goto(guestUrl.replace(/[0-9a-f-]{36}$/, '00000000-0000-4000-8000-000000000000'));
+        await guestPage.reload();
+        await guestPage.locator('#guestPageTitle', {hasText: 'Link ungültig'}).waitFor();
+        // Die Bewertung landet in der gemeinsamen Datenbank.
+        await page.evaluate(rating => window.__fixture.db.ratings.push(rating), guestRating);
+      } finally { await guestSession.context.close(); }
+      await changeMember(page, 'm1');
+      await page.locator('[data-action="details"][data-id="waiting"]:visible').first().click();
+      assert.equal(await details.locator('[data-action="guest-link"]').count(), 0);
       // m1 ist Ersteller (zählt nicht), m2 bewertet 5: Restaurant-Ø aus Gästen (1, 3) und m2 (5) = 3,0.
       await details.locator('[data-action="detail-rate"]').click();
       await rateAll(page, 5);

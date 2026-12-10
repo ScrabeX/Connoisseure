@@ -45,6 +45,20 @@
       <button class="secondary" id="failedLogout" type="button" hidden>Abmelden</button>
     </div>
   </section>
+  <section class="auth-screen guest-screen" id="guestScreen" aria-labelledby="guestPageTitle" hidden>
+    <div class="auth-card">
+      <div class="brand">Connoisseure<span>.</span></div>
+      <div class="eyebrow guest-eyebrow" id="guestEyebrow">Gastkritik</div>
+      <h1 id="guestPageTitle">Einen Moment …</h1>
+      <p class="intro" id="guestIntro">Der Gastlink wird geprüft.</p>
+      <div id="guestForm" hidden>
+        <div class="rating-list" id="guestRatingList"></div>
+        <div class="field comment-field"><label for="guestComment">Dein Kommentar</label><textarea id="guestComment" required maxlength="2000" placeholder="Was ist dir im Gedächtnis geblieben?"></textarea></div>
+        <p class="auth-message" id="guestMessage" role="alert" hidden></p>
+        <button class="primary" id="submitGuestRating" type="button">Bewertung abschicken</button>
+      </div>
+    </div>
+  </section>
   <section class="auth-screen" id="memberScreen" aria-labelledby="memberTitle" hidden>
     <div class="auth-card">
       <div class="eyebrow">Dein Profil auf diesem Gerät</div>
@@ -168,9 +182,16 @@
   </dialog>
   <dialog class="modal-backdrop" id="guestModal" aria-labelledby="guestTitle" aria-describedby="guestDescription">
     <div class="modal">
-      <div class="modal-head"><div><h2 id="guestTitle">Gast hinzufügen</h2><p class="small" id="guestDescription">Für Leute, die einmalig dabei sind. Sie bewerten mit, werden aber kein Mitglied und erscheinen nicht im Leaderboard.</p></div><button class="close" data-close="guestModal" aria-label="Dialog schließen"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+      <div class="modal-head"><div><h2 id="guestTitle">Gast hinzufügen</h2><p class="small" id="guestDescription">Für Leute, die einmalig dabei sind. Sie bekommen einen Gastlink und bewerten auf ihrem eigenen Handy, ohne PIN. Sie werden kein Mitglied und erscheinen nicht im Leaderboard.</p></div><button class="close" data-close="guestModal" aria-label="Dialog schließen"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
       <div class="modal-body"><div class="field"><label for="guestName">Name des Gasts</label><input id="guestName" type="text" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="z. B. Lukas"></div></div>
-      <div class="modal-footer"><p class="auth-message modal-message" role="alert" hidden></p><div class="modal-actions"><button class="secondary" data-close="guestModal">Abbrechen</button><button class="primary" id="saveGuest">Hinzufügen und bewerten</button></div></div>
+      <div class="modal-footer"><p class="auth-message modal-message" role="alert" hidden></p><div class="modal-actions"><button class="secondary" data-close="guestModal">Abbrechen</button><button class="primary" id="saveGuest">Hinzufügen</button></div></div>
+    </div>
+  </dialog>
+  <dialog class="modal-backdrop" id="guestLinkModal" aria-labelledby="guestLinkTitle" aria-describedby="guestLinkDescription">
+    <div class="modal">
+      <div class="modal-head"><div><h2 id="guestLinkTitle">Gastlink</h2><p class="small" id="guestLinkDescription">Schick den Link an den Gast. Damit bewertet er auf seinem eigenen Handy, ohne PIN, nur diese Fressung.</p></div><button class="close" data-close="guestLinkModal" aria-label="Dialog schließen"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+      <div class="modal-body"><div class="field"><label for="guestLinkUrl">Link</label><input id="guestLinkUrl" type="url" readonly></div><button type="button" class="link rate-here" id="rateGuestHere">Stattdessen hier auf meinem Handy bewerten</button></div>
+      <div class="modal-footer"><p class="auth-message modal-message" role="status" hidden></p><div class="modal-actions"><button class="secondary" id="copyGuestLink">Link kopieren</button><button class="primary" id="shareGuestLink">Link teilen</button></div></div>
     </div>
   </dialog>
   <dialog class="modal-backdrop" id="ratingModal" aria-labelledby="ratingTitle" aria-describedby="ratingDescription">

@@ -1788,7 +1788,7 @@
       const state = review
         ? `<span class="check">${icon('check')}Fertig</span>`
         : member.is_guest && meal.status === 'running'
-          ? `<button type="button" class="secondary guest-rate-btn" data-action="guest-rate" data-id="${escapeHtml(meal.id)}" data-member="${escapeHtml(member.id)}" aria-label="${escapeHtml(`${member.display_name} bewerten lassen`)}">${icon('star')}Bewerten</button>`
+          ? `<button type="button" class="secondary guest-rate-btn" data-action="guest-link" data-id="${escapeHtml(meal.id)}" data-member="${escapeHtml(member.id)}" aria-label="${escapeHtml(`Gastlink für ${member.display_name}`)}">${icon('arrow')}Gastlink</button>`
           : '<span class="pending-state">Offen</span>';
       return `<div class="member">${memberAvatar(member)}<span class="member-info"><b>${escapeHtml(member.display_name)}${member.id === currentMember.id ? ' <span class="small">(du)</span>' : ''}${guestBadge(member)}</b></span>${state}</div>`;
     }).join('')}</div>${canAddGuest ? `<button type="button" class="ghost add-guest-btn" data-action="add-guest" data-id="${escapeHtml(meal.id)}">${icon('plus')}Gast hinzufügen</button>` : ''}`;
@@ -2061,7 +2061,55 @@
         : /already part/i.test(error.message || '') ? `${name} ist schon als Gast dabei.` : null;
       throw new Error(message || databaseErrorMessage('Gast konnte nicht hinzugefügt werden', error));
     }
-    return data;
+    const row = Array.isArray(data) ? data[0] : data;
+    return {guestId: row?.guest_id, token: row?.link_token};
+  }
+
+  function guestLinkUrl(token) {
+    return `${window.location.origin}${window.location.pathname}#gast/${token}`;
+  }
+
+  async function openGuestLink(meal, guest, opener, token = null) {
+    selectedMealId = meal.id;
+    try {
+      if (!token) {
+        const {data, error} = await supabase.rpc('meal_guest_link', {p_meal_id: meal.id, p_guest_id: guest.id, p_actor_member_id: currentMember.id});
+        if (error) throw new Error(databaseErrorMessage('Gastlink konnte nicht erstellt werden', error));
+        token = data;
+      }
+    } catch (error) {
+      toast(error.message, {error: true});
+      return;
+    }
+    const url = guestLinkUrl(token);
+    $('#guestLinkTitle').textContent = `Gastlink für ${guest.display_name}`;
+    $('#guestLinkUrl').value = url;
+    $('#guestLinkModal').dataset.member = guest.id;
+    $('#guestLinkModal').dataset.url = url;
+    $('#guestLinkModal').dataset.name = guest.display_name;
+    $('#shareGuestLink').hidden = typeof navigator.share !== 'function';
+    setMessage($('#guestLinkModal .modal-message'), '');
+    openModal('guestLinkModal', opener);
+  }
+
+  async function shareGuestLink() {
+    const modal = $('#guestLinkModal');
+    try {
+      await navigator.share({title: 'Connoisseure', text: `${modal.dataset.name}, bewerte hier unsere Fressung:`, url: modal.dataset.url});
+    } catch (error) {
+      if (error?.name !== 'AbortError') void copyGuestLink();
+    }
+  }
+
+  async function copyGuestLink() {
+    const url = $('#guestLinkModal').dataset.url;
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      $('#guestLinkUrl').select();
+      document.execCommand?.('copy');
+    }
+    setMessage($('#guestLinkModal .modal-message'), 'Link kopiert. Schick ihn dem Gast, er bewertet dann auf seinem Handy.', {status: true});
   }
 
   function openGuestModal(meal, opener) {
@@ -2086,13 +2134,13 @@
     const button = $('#saveGuest');
     button.disabled = true;
     try {
-      const guestId = await addMealGuest(meal, name);
+      const {guestId, token} = await addMealGuest(meal, name);
       closeModal('guestModal');
       await refreshAndRender();
       const guest = memberById(guestId);
       const updated = mealById(meal.id);
       if (updated?.status === 'running' && guest.is_guest) {
-        openRating(updated, $(`[data-action="guest-rate"][data-member="${CSS.escape(guestId)}"]`), guest);
+        await openGuestLink(updated, guest, $(`[data-action="guest-link"][data-member="${CSS.escape(guestId)}"]`), token);
       } else {
         toast(`${name} ist als Gast dabei.`);
       }
@@ -2167,15 +2215,20 @@
       });
       if (error) throw new Error(databaseErrorMessage('Fressung konnte nicht gestartet werden', error));
       const failedGuests = [];
+      const guestCount = startGuestNames.length;
       for (const name of startGuestNames) {
         try { await addMealGuest(meal, name); } catch { failedGuests.push(name); }
       }
       startGuestNames = [];
       closeModal('startModal');
       await refreshAndRender();
+      // Mit Gästen direkt in die Details, dort liegen die Gastlinks zum Teilen.
+      if (guestCount && mealById(meal.id)) renderDetails(mealById(meal.id));
       toast(failedGuests.length
         ? `Fressung gestartet. ${failedGuests.join(', ')} konnte nicht als Gast hinzugefügt werden; versuch es in den Details erneut.`
-        : 'Fressung gestartet. Die ausgewählten Personen können jetzt bewerten.', {error: failedGuests.length > 0});
+        : guestCount
+          ? 'Fressung gestartet. Schick den Gästen jetzt ihren Gastlink.'
+          : 'Fressung gestartet. Die ausgewählten Personen können jetzt bewerten.', {error: failedGuests.length > 0});
     } catch (error) {
       toast(error.message, {error: true});
     } finally {
@@ -2391,6 +2444,10 @@
       if (guest.is_guest) openRating(meal, target, guest);
     }
     if (action === 'add-guest' && meal) openGuestModal(meal, target);
+    if (action === 'guest-link' && meal) {
+      const guest = memberById(target.dataset.member);
+      if (guest.is_guest) void openGuestLink(meal, guest, target);
+    }
     if ((action === 'details' || action === 'open-meal') && meal) renderDetails(meal);
     if (action === 'open-photo') openPhoto(target);
     if (action === 'add-photo' && meal) {
@@ -2478,6 +2535,15 @@
     $('#confirmStart').addEventListener('click', () => void startMeal());
     $('#saveRating').addEventListener('click', () => void submitRating());
     $('#saveGuest').addEventListener('click', () => void saveGuest());
+    $('#shareGuestLink').addEventListener('click', () => void shareGuestLink());
+    $('#copyGuestLink').addEventListener('click', () => void copyGuestLink());
+    $('#guestLinkUrl').addEventListener('focus', event => event.target.select());
+    $('#rateGuestHere').addEventListener('click', () => {
+      const meal = mealById(selectedMealId);
+      const guest = memberById($('#guestLinkModal').dataset.member);
+      closeModal('guestLinkModal');
+      if (meal && guest.is_guest) openRating(meal, null, guest);
+    });
     $('#guestName').addEventListener('keydown', event => {
       if (event.key === 'Enter') { event.preventDefault(); void saveGuest(); }
     });
@@ -3273,7 +3339,96 @@
     });
   }
 
+  // Gastlink (#gast/<token>): Bewerten ohne Gruppen-PIN, nur für diese eine Fressung.
+  function guestTokenFromHash() {
+    const match = window.location.hash.match(/^#gast\/([0-9a-f-]{36})$/i);
+    return match ? match[1] : null;
+  }
+
+  function showGuestState(title, text) {
+    $('#guestForm').hidden = true;
+    $('#guestPageTitle').textContent = title;
+    $('#guestIntro').textContent = text;
+  }
+
+  async function initializeGuest(token) {
+    $('#authScreen').hidden = true;
+    $('#memberScreen').hidden = true;
+    $('#guestScreen').hidden = false;
+    document.title = 'Gastkritik · Connoisseure';
+    if (!window.supabase?.createClient) {
+      showGuestState('Keine Verbindung', 'Die Seite konnte nicht geladen werden. Prüfe die Internetverbindung und lade neu.');
+      return;
+    }
+    supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {auth: {persistSession: false, autoRefreshToken: false}});
+    const {data, error} = await supabase.rpc('guest_meal', {p_token: token});
+    if (error || !data) {
+      showGuestState('Link ungültig', 'Dieser Gastlink funktioniert nicht (mehr). Frag nach einem neuen Link.');
+      return;
+    }
+    const info = Array.isArray(data) ? data[0] : data;
+    $('#guestEyebrow').textContent = `${info.restaurant_name}${info.place ? ` · ${info.place}` : ''}`;
+    if (info.has_rated) {
+      showGuestState(`Danke, ${info.guest_name}!`, 'Deine Bewertung ist schon gespeichert.');
+      return;
+    }
+    if (info.status !== 'running') {
+      showGuestState('Bewertung beendet', 'Diese Fressung ist schon abgeschlossen.');
+      return;
+    }
+    $('#guestPageTitle').textContent = `Hallo ${info.guest_name}!`;
+    $('#guestIntro').textContent = `Du warst als Gast bei ${info.restaurant_name} dabei. Wie war's? Tipp links auf einen Stern für einen halben Punkt.`;
+    ratingValues = {};
+    $('#guestRatingList').innerHTML = CATEGORY_DEFS.map(renderRatingRow).join('');
+    $$('#guestRatingList .rating-stars').forEach(setupRatingStars);
+    $('#guestForm').hidden = false;
+    $('#submitGuestRating').addEventListener('click', () => void submitGuestRating(token, info));
+  }
+
+  async function submitGuestRating(token, info) {
+    const message = $('#guestMessage');
+    if (CATEGORY_DEFS.some(category => !Number.isFinite(ratingValues[category.key]))) {
+      setMessage(message, 'Bitte bewerte alle vier Kategorien.');
+      return;
+    }
+    const comment = $('#guestComment').value.trim();
+    if (!comment) {
+      setMessage(message, 'Bitte schreib noch einen Kommentar zu deiner Bewertung.');
+      $('#guestComment').focus();
+      return;
+    }
+    const button = $('#submitGuestRating');
+    button.disabled = true;
+    setMessage(message, '');
+    try {
+      const {error} = await supabase.rpc('submit_guest_rating', {
+        p_token: token,
+        p_food: ratingValues.food,
+        p_service: ratingValues.service,
+        p_ambience: ratingValues.ambience,
+        p_value_for_money: ratingValues.value_for_money,
+        p_comment: comment
+      });
+      if (error) {
+        const text = /Already rated/i.test(error.message || '') ? 'Du hast schon bewertet.'
+          : /not running/i.test(error.message || '') ? 'Die Fressung ist schon abgeschlossen.'
+            : databaseErrorMessage('Bewertung konnte nicht gespeichert werden', error);
+        throw new Error(text);
+      }
+      showGuestState(`Danke, ${info.guest_name}!`, 'Deine Bewertung ist gespeichert. Die Gruppe sieht sie in der App.');
+    } catch (error) {
+      setMessage(message, error.message);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   async function initialize() {
+    const guestToken = guestTokenFromHash();
+    if (guestToken) {
+      await initializeGuest(guestToken);
+      return;
+    }
     configureCreateForm();
     initializeNavigation();
     bindUi();
