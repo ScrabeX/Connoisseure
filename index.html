@@ -4,7 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#244b3e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Connoisseure">
   <title>Connoisseure · Fressungen</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -23,6 +28,7 @@
     <symbol id="icon-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4Z"/><circle cx="12" cy="13" r="3.5"/></symbol>
     <symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
     <symbol id="icon-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+    <symbol id="icon-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4Z"/><path d="M10 21h4"/></symbol>
     <symbol id="icon-star" viewBox="0 0 24 24"><path d="m12 2.5 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5L2.6 9.3l6.5-.9Z"/></symbol>
   </svg>
   <section class="auth-screen" id="authScreen" aria-labelledby="authTitle">
@@ -181,6 +187,16 @@
         <p class="photo-comment" id="photoComment" hidden></p>
         <button class="secondary photo-open-meal" id="photoOpenMeal" type="button">Zur Fressung<svg class="icon" aria-hidden="true"><use href="#icon-chevron"/></svg></button>
       </div>
+    </div>
+  </dialog>
+  <dialog class="modal-backdrop" id="notifyModal" aria-labelledby="notifyTitle" aria-describedby="notifyStatus">
+    <div class="modal">
+      <div class="modal-head"><div><h2 id="notifyTitle">Benachrichtigungen</h2><p class="small" id="notifyStatus"></p></div><button class="close" data-close="notifyModal" aria-label="Dialog schließen"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+      <div class="modal-body">
+        <fieldset class="notify-events" id="notifyEvents"><legend>Worüber möchtest du informiert werden?</legend></fieldset>
+        <div class="notify-device-actions" id="notifyDeviceActions" hidden><button type="button" class="secondary" id="notifyTest">Testnachricht senden</button><button type="button" class="link" id="notifyDisable">Auf diesem Gerät ausschalten</button></div>
+      </div>
+      <div class="modal-footer"><p class="auth-message modal-message" role="alert" hidden></p><div class="modal-actions"><button class="secondary" data-close="notifyModal">Schließen</button><button class="primary" id="notifySave">Benachrichtigungen aktivieren</button></div></div>
     </div>
   </dialog>
   <div class="toast" id="toast" hidden><svg class="icon toast-icon" aria-hidden="true"><use href="#icon-check"/></svg><span id="toastMessage" role="status" aria-live="polite" aria-atomic="true"></span><button class="toast-close" id="dismissToast" type="button" aria-label="Meldung schließen" hidden><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>

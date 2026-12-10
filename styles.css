@@ -538,6 +538,12 @@ h2 { font-size: 18px; }
 
 .mode-option input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 
+/* Benachrichtigungen */
+.notify-events { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; }
+.notify-events legend { padding: 0; margin-bottom: 8px; font-weight: 650; }
+.notify-events .member-option b { display: block; }
+.notify-device-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 16px; }
+
 /* ---- Karte der besuchten Restaurants ---- */
 :root { --pin-top: #1d5a3f; --pin-good: #4c8458; --pin-ok: #a26d16; --pin-low: #a8432f; --pin-none: #81867f; }
 .map-card { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow); }

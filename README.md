@@ -95,6 +95,25 @@ Wende vor dem Einsatz die neue additive Migration `supabase/migrations/202610220
 
 Weil alle Mitglieder dieselbe Auth-Identität verwenden, ist die ausgewählte Mitglieds-ID nur eine lokale Browser-Auswahl und kein individueller Identitätsnachweis. Die Merkliste wird in der normalen Oberfläche nach ausgewähltem Profil gefiltert, aber das gemeinsame Gruppen-Konto kann die Tabelle weiterhin über Browserwerkzeuge einsehen oder ändern. Sie ist daher privat gegenüber der üblichen UI, nicht sicher gegenüber technisch neugierigen angemeldeten Gruppenmitgliedern. Eine echte Zugriffssperre pro Person würde individuelle Auth-Identitäten und angepasste Datenbankregeln voraussetzen. Ebenso ist das Zurückhalten fremder Bewertungen bis zur eigenen Abgabe (beziehungsweise bis zum Abschluss für Nichtteilnehmende) eine Anzeigeregel und keine Datenbanksperre.
 
+## Push-Benachrichtigungen
+
+Jedes Mitglied kann im Kontomenü unter **Benachrichtigungen** pro Gerät einschalten, worüber es informiert werden will: neue Fressung, gestartete Abstimmung, fällige Bewertung (plus Erinnerung am Abend danach, falls noch offen) und Ergebnis. Wer etwas selbst auslöst, bekommt dazu keine Nachricht. Auf dem iPhone funktioniert das ab iOS 16.4 nur in der App vom Home-Bildschirm, nicht im Safari-Tab.
+
+Technik: `sw.js` ist ein Service Worker nur für Push (ohne Cache und ohne `fetch`-Handler, Pull-to-refresh und Versionsprüfung bleiben unverändert). Geräte werden über die RPCs `save_push_subscription`/`delete_push_subscription` in `push_subscriptions` gespeichert; die Tabelle ist für das Gruppen-Konto nicht direkt lesbar. Datenbank-Trigger auf `meals` und `decision_rounds` sowie ein täglicher `pg_cron`-Job rufen per `pg_net` die Edge Function `supabase/functions/push` auf, die mit VAPID (Bibliothek `@pushforge/builder`) verschickt. Fehlt die Konfiguration, laufen alle Aktionen normal weiter, es wird nur nichts verschickt.
+
+Einmalige Einrichtung in Supabase:
+
+1. Schlüssel erzeugen: `https://scrabex.github.io/Connoisseure/tools/vapid-keys.html` öffnen und **Schlüssel erzeugen** tippen (läuft nur lokal im Browser).
+2. **Edge Functions → Secrets**: `VAPID_PRIVATE_KEY` (der JSON-Text) und `PUSH_WEBHOOK_SECRET` (der zufällige Text) anlegen. Beide gehören nie ins Repository.
+3. **Edge Functions → Deploy a new function → Via Editor**: Name `push`, Inhalt von `supabase/functions/push/index.ts` einfügen, deployen. Danach in den Einstellungen der Funktion **Verify JWT** ausschalten (die Trigger schicken stattdessen das Secret). Alternativ per CLI: `supabase functions deploy push --no-verify-jwt`.
+4. **SQL Editor**: die beiden Vault-Secrets für die Trigger anlegen:
+   ```sql
+   select vault.create_secret('https://lgqglihtxpexuhndeimo.supabase.co/functions/v1/push', 'push_function_url');
+   select vault.create_secret('<derselbe Text wie PUSH_WEBHOOK_SECRET>', 'push_webhook_secret');
+   ```
+5. **SQL Editor**: `supabase/migrations/20261210130000_push_notifications.sql` ausführen (aktiviert auch `pg_net` und `pg_cron`).
+6. In der App **Benachrichtigungen → aktivieren → Testnachricht senden**. Fehler stehen unter **Edge Functions → push → Logs**.
+
 ## Restaurant-Suche mit OpenStreetMap
 
 Im OpenStreetMap-Modus zeigt der Geocoder [Photon](https://photon.komoot.io/) nach einer kurzen Tipp-Pause automatisch bis zu acht Restaurant-, Café-, Bar-, Pub-, Fast-Food- und Bäckerei-Vorschläge aus OpenStreetMap-Daten. Photon erhält eine ungefähre Ortsnähe ab Berlin beziehungsweise ab dem zuletzt ausgewählten Restaurant; die Vorschläge erscheinen ab drei Zeichen. Beim Auswählen werden Name und Adresse übernommen und die OSM-Karte auf den Ort zentriert.

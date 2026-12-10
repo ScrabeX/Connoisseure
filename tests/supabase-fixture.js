@@ -127,6 +127,19 @@
         return created.id;
       };
       const running = () => db.decision_rounds.find(round => round.status === 'voting');
+      if (name === 'save_push_subscription') {
+        db.push_subscriptions = db.push_subscriptions || [];
+        const existing = db.push_subscriptions.find(entry => entry.endpoint === args.p_endpoint);
+        const events = args.p_events || existing?.events || ['meal_created', 'vote_started', 'rating_needed', 'meal_completed'];
+        db.push_subscriptions = db.push_subscriptions.filter(entry => entry.endpoint !== args.p_endpoint);
+        db.push_subscriptions.push({endpoint: args.p_endpoint, member_id: args.p_member_id, events});
+        return result(events);
+      }
+      if (name === 'delete_push_subscription') {
+        db.push_subscriptions = (db.push_subscriptions || []).filter(entry => entry.endpoint !== args.p_endpoint);
+        return result(null);
+      }
+      if (name === 'send_push_test') return result(null);
       if (name === 'set_meal_location') {
         if (options.noLocationColumns) return result(null, {code: 'PGRST202', message: 'Could not find the function public.set_meal_location'});
         if (!meal || meal.status !== 'completed') return result(null, {message: 'Meal was not found.'});

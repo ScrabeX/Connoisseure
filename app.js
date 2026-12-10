@@ -53,6 +53,14 @@
   const PHOTO_SIGNED_URL_SECONDS = 24 * 60 * 60;
   const PHOTO_URL_CACHE_KEY = 'connoisseure.photoUrls.v1';
   const PHOTO_URL_CACHE_LIMIT = 400;
+  const PUSH_FUNCTION_URL = `${SUPABASE_URL}/functions/v1/push`;
+  const PUSH_KEY_STORAGE_KEY = 'connoisseure.push-public-key';
+  const PUSH_EVENTS = [
+    {key: 'meal_created', label: 'Neue Fressung', hint: 'Wenn jemand eine Fressung anlegt'},
+    {key: 'vote_started', label: 'Abstimmung gestartet', hint: 'Damit du rechtzeitig mitstimmst'},
+    {key: 'rating_needed', label: 'Bewertung fällig', hint: 'Wenn eine Fressung mit dir startet, und abends eine Erinnerung, falls du noch nicht bewertet hast'},
+    {key: 'meal_completed', label: 'Ergebnis da', hint: 'Wenn alle bewertet haben'}
+  ];
   const AVATAR_COLORS = ['#e1ae60', '#f0d49c', '#e4beb2', '#bfd1ca', '#b8c6df', '#d8c3df'];
   const $ = selector => document.querySelector(selector);
   const $$ = selector => [...document.querySelectorAll(selector)];
@@ -83,6 +91,8 @@
   let ratingValues = {};
   let ratingPhoto = null;
   let photoFeatureAvailable = true;
+  let serviceWorkerRegistration = null;
+  let pushEvents = null;
   let locationColumnsAvailable = true;
   let locationRpcAvailable = true;
   let leafletPromise = null;
@@ -215,7 +225,7 @@
   function updateProfile() {
     if (!currentMember) return;
     $$('.profile').forEach(profile => {
-      profile.innerHTML = `${memberAvatar(currentMember)}<div class="profile-info"><strong>${escapeHtml(currentMember.display_name)}</strong><div class="small">Team Connoisseure</div></div><div class="account-actions"><button type="button" data-account-action="change">Vorname wechseln</button><button type="button" data-account-action="logout">Abmelden</button></div>`;
+      profile.innerHTML = `${memberAvatar(currentMember)}<div class="profile-info"><strong>${escapeHtml(currentMember.display_name)}</strong><div class="small">Team Connoisseure</div></div><div class="account-actions"><button type="button" data-account-action="notifications">Benachrichtigungen</button><button type="button" data-account-action="change">Vorname wechseln</button><button type="button" data-account-action="logout">Abmelden</button></div>`;
     });
   }
 
@@ -333,6 +343,7 @@
       showApplication();
       render();
       restoreRoute();
+      void syncPushSubscription();
     } catch (error) {
       showMemberGate(error.message);
     } finally {
@@ -2210,6 +2221,8 @@
 
   async function signOut() {
     if (!supabase) return;
+    // Wer sich abmeldet, soll auf diesem Gerät keine Nachrichten mehr bekommen.
+    try { await disablePush(); } catch { /* Abmelden geht vor */ }
     const {error} = await supabase.auth.signOut();
     if (error) toast(authErrorMessage(error), {error: true});
   }
@@ -2400,6 +2413,9 @@
           ? '.sidebar [data-account-action="change"]'
           : '.account-menu summary';
         showMemberGate();
+      }
+      if (accountAction?.dataset.accountAction === 'notifications') {
+        void openNotifyModal(accountAction.closest('.sidebar') ? accountAction : $('.account-menu summary'));
       }
       if (accountAction?.dataset.accountAction === 'logout') void signOut();
       handleAction(event);
@@ -2771,6 +2787,204 @@
     $('#restaurantSearchStatus').textContent = SEARCH_HINT;
   }
 
+  // --- Push-Benachrichtigungen -------------------------------------------------
+  // Der Service Worker (sw.js) kümmert sich nur um Push und hat keinen Cache,
+  // damit Pull-to-refresh und die Versionsprüfung unverändert bleiben.
+  const isAppleMobile = () => /iPhone|iPad|iPod/.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+  function pushSupport() {
+    if ('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window) return 'ok';
+    if (isAppleMobile() && !isStandalone()) return 'ios-browser';
+    return 'unsupported';
+  }
+
+  function initializeServiceWorker() {
+    if (pushSupport() !== 'ok') return;
+    serviceWorkerRegistration = navigator.serviceWorker.register('./sw.js', {updateViaCache: 'none'}).catch(error => {
+      console.warn('Service Worker konnte nicht registriert werden', error);
+      return null;
+    });
+    navigator.serviceWorker.addEventListener('message', event => {
+      if (event.data?.type === 'open-url') void openFromNotification(event.data.url);
+    });
+  }
+
+  async function openFromNotification(url) {
+    if (!currentMember || !document.body.classList.contains('is-authenticated')) return;
+    const {viewId, mealId} = parseRoute(new URL(url, window.location.href).hash);
+    try { await refreshAndRender(); } catch { /* mit vorhandenen Daten weiter */ }
+    if ($('dialog[open]')) return;
+    const meal = mealById(mealId);
+    if (viewId === 'details' && meal) {
+      renderDetails(meal, {navigate: false});
+      setView('details', {mealId: meal.id});
+    } else if (viewId && viewId !== 'details') {
+      setView(viewId);
+    }
+  }
+
+  async function currentPushSubscription() {
+    const registration = await serviceWorkerRegistration;
+    return registration ? registration.pushManager.getSubscription() : null;
+  }
+
+  function base64UrlToBytes(value) {
+    const base64 = value.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(value.length / 4) * 4, '=');
+    return Uint8Array.from(atob(base64), character => character.charCodeAt(0));
+  }
+
+  async function fetchPushPublicKey() {
+    try {
+      const cached = localStorage.getItem(PUSH_KEY_STORAGE_KEY);
+      if (cached) return cached;
+    } catch { /* ohne Cache weiter */ }
+    let publicKey = null;
+    try {
+      const response = await fetch(PUSH_FUNCTION_URL, {headers: {apikey: SUPABASE_PUBLISHABLE_KEY}});
+      if (response.ok) publicKey = (await response.json()).publicKey;
+    } catch { /* unten behandelt */ }
+    if (!publicKey) throw new Error('Der Benachrichtigungs-Dienst ist noch nicht eingerichtet.');
+    try { localStorage.setItem(PUSH_KEY_STORAGE_KEY, publicKey); } catch { /* egal */ }
+    return publicKey;
+  }
+
+  function pushErrorMessage(action, error) {
+    const message = String(error?.message || '');
+    if (error?.code === 'PGRST202' || /could not find the function/i.test(message)) {
+      return 'Die Datenbank ist noch nicht für Benachrichtigungen vorbereitet.';
+    }
+    if (/not configured/i.test(message)) return 'Der Benachrichtigungs-Dienst ist noch nicht eingerichtet.';
+    if (/not registered/i.test(message)) return 'Dieses Gerät ist nicht angemeldet. Schalte die Benachrichtigungen noch einmal ein.';
+    return databaseErrorMessage(action, error);
+  }
+
+  async function savePushSubscription(subscription, events) {
+    const {keys} = subscription.toJSON();
+    const {data, error} = await supabase.rpc('save_push_subscription', {
+      p_member_id: currentMember.id,
+      p_endpoint: subscription.endpoint,
+      p_p256dh: keys.p256dh,
+      p_auth: keys.auth,
+      p_events: events,
+      p_user_agent: navigator.userAgent
+    });
+    if (error) throw new Error(pushErrorMessage('Benachrichtigungen konnten nicht gespeichert werden', error));
+    pushEvents = data || events || [];
+    return pushEvents;
+  }
+
+  // Beim Start still abgleichen: hält Schlüssel und Mitglied (nach Namenswechsel) aktuell.
+  async function syncPushSubscription() {
+    pushEvents = null;
+    if (pushSupport() !== 'ok' || Notification.permission !== 'granted') return;
+    try {
+      const subscription = await currentPushSubscription();
+      if (subscription && currentMember) await savePushSubscription(subscription, null);
+    } catch (error) {
+      console.warn('Push-Abgleich fehlgeschlagen', error);
+    }
+  }
+
+  async function enablePush(events) {
+    // iOS erlaubt die Abfrage nur direkt nach dem Tippen, daher zuerst.
+    const permission = await Notification.requestPermission();
+    if (permission !== 'granted') {
+      throw new Error(permission === 'denied'
+        ? 'Benachrichtigungen sind blockiert. Erlaube sie in den Einstellungen deines Geräts.'
+        : 'Ohne deine Erlaubnis können keine Benachrichtigungen kommen.');
+    }
+    const registration = await serviceWorkerRegistration;
+    if (!registration) throw new Error('Der Browser konnte die Benachrichtigungen nicht einrichten.');
+    let subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+      const publicKey = await fetchPushPublicKey();
+      try {
+        subscription = await registration.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: base64UrlToBytes(publicKey)});
+      } catch (error) {
+        // Falls der Schlüssel inzwischen gewechselt wurde: nächstes Mal frisch laden.
+        try { localStorage.removeItem(PUSH_KEY_STORAGE_KEY); } catch { /* egal */ }
+        throw error;
+      }
+    }
+    return savePushSubscription(subscription, events);
+  }
+
+  async function disablePush() {
+    if (pushSupport() !== 'ok') return;
+    const subscription = await currentPushSubscription();
+    if (!subscription) return;
+    const {error} = await supabase.rpc('delete_push_subscription', {p_endpoint: subscription.endpoint});
+    await subscription.unsubscribe();
+    pushEvents = null;
+    if (error) throw new Error(pushErrorMessage('Benachrichtigungen konnten nicht ausgeschaltet werden', error));
+  }
+
+  async function renderNotifyModal() {
+    const support = pushSupport();
+    const subscription = support === 'ok' && Notification.permission === 'granted' ? await currentPushSubscription() : null;
+    const active = Boolean(subscription && pushEvents);
+    const blocked = support === 'ok' && Notification.permission === 'denied';
+    const usable = support === 'ok' && !blocked;
+    const selected = new Set(active ? pushEvents : PUSH_EVENTS.map(event => event.key));
+    $('#notifyStatus').textContent = support === 'ios-browser'
+      ? 'Auf dem iPhone klappt das nur in der App vom Home-Bildschirm: in Safari auf Teilen, dann „Zum Home-Bildschirm“, und die App von dort öffnen.'
+      : support !== 'ok' ? 'Dieser Browser kann keine Benachrichtigungen empfangen.'
+      : blocked ? 'Benachrichtigungen sind für die App blockiert. Erlaube sie in den Einstellungen (iPhone: Einstellungen → Mitteilungen → Connoisseure).'
+      : active ? `An auf diesem Gerät, für ${currentMember.display_name}.`
+      : 'Aus auf diesem Gerät.';
+    $('#notifyEvents').hidden = !usable;
+    $('#notifyEvents').innerHTML = `<legend>Worüber möchtest du informiert werden?</legend>${PUSH_EVENTS.map(event => `
+      <label class="member-option"><input type="checkbox" name="pushEvent" value="${event.key}"${selected.has(event.key) ? ' checked' : ''}><span><b>${event.label}</b><small class="small">${event.hint}</small></span></label>`).join('')}`;
+    $('#notifyDeviceActions').hidden = !active;
+    $('#notifySave').hidden = !usable;
+    $('#notifySave').textContent = active ? 'Speichern' : 'Benachrichtigungen aktivieren';
+  }
+
+  async function openNotifyModal(opener) {
+    await renderNotifyModal();
+    openModal('notifyModal', opener);
+  }
+
+  async function runNotifyAction(button, action, successMessage) {
+    const message = $('#notifyModal .modal-message');
+    setMessage(message, '');
+    button.disabled = true;
+    try {
+      await action();
+      if (successMessage) {
+        closeModal('notifyModal');
+        toast(successMessage, {brief: true});
+      }
+    } catch (error) {
+      setMessage(message, error.message || String(error));
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  function bindNotifyModal() {
+    $('#notifySave').addEventListener('click', event => {
+      const events = $$('#notifyEvents input:checked').map(input => input.value);
+      if (!events.length) {
+        void runNotifyAction(event.currentTarget, disablePush, 'Benachrichtigungen sind aus.');
+        return;
+      }
+      void runNotifyAction(event.currentTarget, () => enablePush(events), 'Benachrichtigungen sind an.');
+    });
+    $('#notifyDisable').addEventListener('click', event => {
+      void runNotifyAction(event.currentTarget, disablePush, 'Benachrichtigungen sind aus.');
+    });
+    $('#notifyTest').addEventListener('click', event => {
+      void runNotifyAction(event.currentTarget, async () => {
+        const subscription = await currentPushSubscription();
+        if (!subscription) throw new Error('Dieses Gerät ist nicht angemeldet.');
+        const {error} = await supabase.rpc('send_push_test', {p_member_id: currentMember.id, p_endpoint: subscription.endpoint});
+        if (error) throw new Error(pushErrorMessage('Testnachricht fehlgeschlagen', error));
+      }, 'Testnachricht ist unterwegs.');
+    });
+  }
+
   // --- Pull-to-refresh & Versionsprüfung -----------------------------------
   // Als Home-Bildschirm-App (iOS "Zum Home-Bildschirm") fehlt der Neu-laden-Knopf.
   // Nur dort wird Runterziehen zum Aktualisieren aktiviert; im normalen Browser
@@ -2915,6 +3129,8 @@
     bindUi();
     initializePullToRefresh();
     initializeVersionCheck();
+    initializeServiceWorker();
+    bindNotifyModal();
     try {
       if (!window.supabase?.createClient) {
         showAuth('Die Supabase-Bibliothek konnte nicht geladen werden. Prüfe die Internetverbindung oder den CDN-Zugriff.');

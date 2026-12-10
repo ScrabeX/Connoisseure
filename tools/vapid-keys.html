@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Connoisseure · Schlüssel für Benachrichtigungen</title>
+  <style>
+    body { font: 16px/1.5 system-ui, sans-serif; max-width: 720px; margin: 32px auto; padding: 0 16px; color: #242d28; background: #f6f4ee; }
+    textarea { width: 100%; font: 13px/1.4 ui-monospace, monospace; padding: 8px; border: 1px solid #dedfd5; border-radius: 8px; }
+    button { font: inherit; padding: 10px 16px; border-radius: 8px; border: 0; background: #244b3e; color: white; cursor: pointer; }
+    label { display: block; margin-top: 20px; font-weight: 600; }
+    .hint { color: #626b63; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <h1>Schlüssel für Benachrichtigungen</h1>
+  <p>Erzeugt einmalig die Schlüssel für die Edge Function <code>push</code>. Alles passiert nur hier im Browser, nichts wird verschickt oder gespeichert. Die Werte danach direkt in Supabase eintragen und diese Seite schließen.</p>
+  <button id="generate" type="button">Schlüssel erzeugen</button>
+  <div id="output" hidden>
+    <label for="privateKey">Edge-Function-Secret <code>VAPID_PRIVATE_KEY</code></label>
+    <textarea id="privateKey" rows="4" readonly></textarea>
+    <label for="webhookSecret">Edge-Function-Secret <code>PUSH_WEBHOOK_SECRET</code> und Vault-Secret <code>push_webhook_secret</code></label>
+    <textarea id="webhookSecret" rows="2" readonly></textarea>
+    <p class="hint">Den öffentlichen Schlüssel holt sich die App selbst von der Edge Function. Wer den Schlüssel später neu erzeugt, muss Benachrichtigungen auf allen Geräten neu einschalten.</p>
+  </div>
+  <script>
+    const toBase64Url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    document.getElementById('generate').addEventListener('click', async () => {
+      const pair = await crypto.subtle.generateKey({name: 'ECDSA', namedCurve: 'P-256'}, true, ['sign', 'verify']);
+      const {kty, crv, x, y, d} = await crypto.subtle.exportKey('jwk', pair.privateKey);
+      document.getElementById('privateKey').value = JSON.stringify({kty, crv, x, y, d});
+      document.getElementById('webhookSecret').value = toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+      document.getElementById('output').hidden = false;
+    });
+  </script>
+</body>
+</html>
