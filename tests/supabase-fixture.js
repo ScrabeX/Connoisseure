@@ -144,9 +144,8 @@
       if (name === 'set_restaurant_contact') {
         if (options.noContactsTable) return result(null, {code: 'PGRST202', message: 'Could not find the function public.set_restaurant_contact'});
         const existing = db.restaurant_contacts.find(entry => entry.place_key === args.p_place_key);
-        if (existing && args.p_source === 'osm' && existing.source === 'manual') return result(null);
         const entry = {place_key: args.p_place_key, phone: args.p_phone || null, website: args.p_website || null,
-          opening_hours: args.p_opening_hours || null, source: args.p_source, osm_ref: args.p_osm_ref || existing?.osm_ref || null,
+          opening_hours: args.p_opening_hours || null, osm_ref: args.p_osm_ref || existing?.osm_ref || null,
           updated_at: new Date().toISOString()};
         db.restaurant_contacts = db.restaurant_contacts.filter(item => item !== existing);
         db.restaurant_contacts.push(entry);

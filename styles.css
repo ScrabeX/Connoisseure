@@ -615,7 +615,4 @@ h2 { font-size: 18px; }
 .contact-row .icon { width: 16px; height: 16px; flex-basis: 16px; margin-top: 3px; color: var(--muted); }
 .contact-row a { min-width: 0; }
 .contact-hours span { color: var(--ink); }
-.contact-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.contact-foot .contact-edit { margin-left: -12px; }
-.contact-status + .contact-edit { margin-left: 0; }
 #proposalBody .contact-block { margin-top: 6px; }

@@ -1499,7 +1499,7 @@ async function rateAll(page, value) {
       assert.equal(await page.getAttribute('#details .contact-row a[target="_blank"]', 'href'), 'https://ramen-jun.de/');
       assert.equal(await page.textContent('#details .contact-hours span'), 'Mo–Fr 12:00–15:00, 17:30–22:00So geschlossen');
       const saved = await page.evaluate(() => window.__fixture.db.restaurant_contacts);
-      assert.deepEqual(saved.map(entry => [entry.place_key, entry.phone, entry.source, entry.osm_ref]), [['ramen jun|berlin', '+49 30 1234567', 'osm', 'node/42']]);
+      assert.deepEqual(saved.map(entry => [entry.place_key, entry.phone, entry.osm_ref]), [['ramen jun|berlin', '+49 30 1234567', 'node/42']]);
       await geometry(page, 'details call button');
       await screenshot(page, 'details-call-button-390');
       await page.click('#detailBack');
@@ -1517,54 +1517,35 @@ async function rateAll(page, value) {
     } finally { await context.close(); }
   });
 
-  await check('call button: no match in OpenStreetMap, number entered by hand', async () => {
+  await check('call button: no match in OpenStreetMap shows no foreign number', async () => {
     const overpass = [osmPlace(7, 'Döner Palast', {amenity: 'fast_food', phone: '+49 30 111'}, 52.5004, 13.4004)];
     const {page, context, overpassRequests} = await open({db: linkedDb(), overpass});
     try {
       await page.locator('#dashboard [data-action="details"][data-id="waiting"]').click();
-      await page.locator('#details .contact-status', {hasText: 'In OpenStreetMap steht keine Telefonnummer.'}).waitFor();
+      await page.locator('#details .contact-status', {hasText: 'Keine Telefonnummer in OpenStreetMap.'}).waitFor();
       assert.equal(overpassRequests.length, 1);
-      assert.equal(await page.locator('#details .call-btn').count(), 0, 'a different restaurant nearby is not used');
-      await page.locator('#details [data-action="edit-contact"]', {hasText: 'Nummer eintragen'}).click();
-      await page.locator('#contactModal[open]').waitFor();
-      await geometry(page, 'contact editor', {dialog: true});
-      await screenshot(page, 'contact-editor-390');
-      await page.fill('#contactPhone', 'bitte anrufen');
-      await page.click('#saveContact');
-      assert.match(await page.textContent('#contactModal .modal-message'), /Telefonnummer/);
-      await page.fill('#contactPhone', '030 / 12 34 56');
-      await page.fill('#contactWebsite', 'www.ramen-jun.de');
-      await page.click('#saveContact');
-      await page.locator('#contactModal').waitFor({state: 'hidden'});
-      await page.locator('#details .call-btn').waitFor();
-      assert.equal(await page.getAttribute('#details .call-btn', 'href'), 'tel:030123456');
-      const saved = await page.evaluate(() => window.__fixture.db.restaurant_contacts[0]);
-      assert.deepEqual([saved.phone, saved.website, saved.source], ['030 / 12 34 56', 'https://www.ramen-jun.de/', 'manual']);
+      assert.equal(await page.locator('#details .call-btn, #details .contact-row').count(), 0, 'a different restaurant nearby is not used');
+      const saved = await page.evaluate(() => window.__fixture.db.restaurant_contacts);
+      assert.deepEqual(saved.map(entry => [entry.place_key, entry.phone]), [['ramen jun|berlin', null]], '"nothing found" is stored too');
+      await geometry(page, 'details without phone');
       assert.deepEqual(pageErrors, []);
     } finally { await context.close(); }
   });
 
-  await check('call button: proposal dialog uses stored contact and returns after editing', async () => {
+  await check('call button: proposal dialog uses stored contact', async () => {
     const db = data();
     db.saved_restaurants.push({id: 'prop-m2', member_id: 'm2', restaurant_name: 'Trattoria Nonna', place: 'Hamburg', maps_url: 'https://www.openstreetmap.org/?mlat=53.55&mlon=10&#map=18/53.55/10', note: 'Pasta!', created_at: '2026-12-01T12:00:00Z', shared_at: null, proposed_at: '2026-12-01T12:00:00Z'});
-    db.restaurant_contacts = [{place_key: 'trattoria nonna|hamburg', phone: '+49 40 555', website: null, opening_hours: null, source: 'manual', osm_ref: null, updated_at: '2026-12-01T12:00:00Z'}];
+    db.restaurant_contacts = [{place_key: 'trattoria nonna|hamburg', phone: '+49 40 555', website: null, opening_hours: 'Tu-Su 17:00-23:00', osm_ref: 'node/9', updated_at: '2026-12-01T12:00:00Z'}];
     const {page, context, overpassRequests} = await open({db});
     try {
       await page.locator('#decisionList [data-action="proposal-details"][data-id="prop-m2"]').click();
       await page.locator('#proposalModal[open] .call-btn').waitFor();
       assert.equal(await page.getAttribute('#proposalModal .call-btn', 'href'), 'tel:+4940555');
+      assert.equal(await page.textContent('#proposalModal .contact-hours span'), 'Di–So 17:00–23:00');
       await geometry(page, 'proposal call button', {dialog: true});
       await screenshot(page, 'proposal-call-button-390');
-      await page.click('#proposalModal [data-action="edit-contact"]');
-      await page.locator('#contactModal[open]').waitFor();
-      assert.equal(await page.inputValue('#contactPhone'), '+49 40 555');
-      await page.fill('#contactHours', 'Di-So 17:00-23:00');
-      await page.click('#saveContact');
-      await page.locator('#proposalModal[open] .contact-hours').waitFor();
-      assert.equal(await page.textContent('#proposalModal .contact-hours span'), 'Di–So 17:00–23:00');
-      assert.ok(await page.evaluate(() => document.body.classList.contains('modal-open')));
       await closeDialog(page);
-      assert.equal(overpassRequests.length, 0, 'manual contact is never replaced by a lookup');
+      assert.equal(overpassRequests.length, 0, 'stored contact is not fetched again');
       assert.deepEqual(pageErrors, []);
     } finally { await context.close(); }
   });

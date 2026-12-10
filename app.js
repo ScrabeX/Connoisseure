@@ -114,9 +114,6 @@
   let restaurantContacts = new Map();
   let contactsTableAvailable = true;
   let localContactCache = null;
-  let editingContactKey = null;
-  let proposalModalState = null;
-  let contactReturnProposal = null;
   const contactLookups = new Map();
   const persistedLocationIds = new Set();
   const signedPhotoUrls = new Map();
@@ -356,7 +353,7 @@
     let error;
     try {
       ({data, error} = await supabase.from('restaurant_contacts')
-        .select('place_key,phone,website,opening_hours,source,osm_ref,updated_at'));
+        .select('place_key,phone,website,opening_hours,osm_ref,updated_at'));
     } catch {
       return;
     }
@@ -1269,7 +1266,7 @@
   function contactNeedsLookup(item) {
     const contact = contactFor(item);
     if (!contact) return true;
-    if (contact.source === 'manual' || contact.phone || contact.website || contact.opening_hours) return false;
+    if (contact.phone || contact.website || contact.opening_hours) return false;
     return Date.now() - (Date.parse(contact.updated_at) || 0) > CONTACT_RETRY_AFTER;
   }
 
@@ -1357,26 +1354,23 @@
     return {...contactFromTags(result.extratags || {}), osm_ref: type && /^\d+$/.test(String(result.osm_id)) ? `${type}/${result.osm_id}` : null};
   }
 
-  async function saveContact(key, contact, source) {
+  async function saveContact(key, contact) {
     const entry = {
       place_key: key,
       phone: contact.phone || null,
       website: contact.website || null,
       opening_hours: contact.opening_hours || null,
-      source,
       osm_ref: contact.osm_ref || null,
       updated_at: new Date().toISOString()
     };
     if (contactsTableAvailable) {
       const {error} = await supabase.rpc('set_restaurant_contact', {
         p_member_id: currentMember.id, p_place_key: key, p_phone: entry.phone, p_website: entry.website,
-        p_opening_hours: entry.opening_hours, p_source: source, p_osm_ref: entry.osm_ref
+        p_opening_hours: entry.opening_hours, p_osm_ref: entry.osm_ref
       });
       if (!error) {
-        const existing = restaurantContacts.get(key);
-        // Die Datenbank überschreibt keine Handeingaben mit OSM-Daten; lokal genauso.
-        if (!(source === 'osm' && existing?.source === 'manual')) restaurantContacts.set(key, entry);
-        return {shared: true};
+        restaurantContacts.set(key, entry);
+        return;
       }
       if (!/PGRST202|42P01|PGRST205|set_restaurant_contact|restaurant_contacts/i.test(`${error.code || ''} ${error.message || ''}`)) {
         throw new Error(databaseErrorMessage('Kontaktdaten konnten nicht gespeichert werden', error));
@@ -1384,7 +1378,6 @@
       contactsTableAvailable = false;
     }
     storeLocalContact(key, entry);
-    return {shared: false};
   }
 
   function ensureContact(item) {
@@ -1396,7 +1389,7 @@
       refreshContactBlocks(key);
       try {
         const found = location ? await lookupOverpassContact(item.restaurant_name, location) : await lookupNominatimContact(item);
-        await saveContact(key, found, 'osm');
+        await saveContact(key, found);
       } catch {
         // Netzfehler/Überlastung: beim nächsten Öffnen erneut versuchen.
         contactLookups.set(key, 'failed');
@@ -1427,15 +1420,14 @@
       : !contact && lookup === 'failed'
         ? 'OpenStreetMap ist gerade nicht erreichbar.'
         : contact && !phoneHref && !website && !hours.length
-          ? (contact.source === 'manual' ? 'Keine Kontaktdaten hinterlegt.' : 'In OpenStreetMap steht keine Telefonnummer.')
+          ? 'Keine Telefonnummer in OpenStreetMap.'
           : !contact ? '' : !phoneHref ? 'Keine Telefonnummer bekannt.' : '';
     const call = phoneHref && prominent
       ? `<a class="call-btn" href="${escapeHtml(phoneHref)}">${icon('phone')}<span>Jetzt anrufen<small>${escapeHtml(contact.phone)}</small></span></a>`
       : '';
-    const editLabel = phoneHref || website || hours.length ? 'Kontakt bearbeiten' : 'Nummer eintragen';
     return `<div class="contact-block${prominent ? ' is-prominent' : ''}" data-contact-key="${escapeHtml(key)}" data-contact-prominent="${prominent ? '1' : ''}">
       ${call}${rows.length ? `<div class="contact-rows">${rows.join('')}</div>` : ''}
-      <div class="contact-foot">${status ? `<span class="small contact-status" role="status">${escapeHtml(status)}</span>` : ''}<button type="button" class="ghost subtle contact-edit" data-action="edit-contact" data-id="${escapeHtml(key)}">${editLabel}</button></div>
+      ${status ? `<span class="small contact-status" role="status">${escapeHtml(status)}</span>` : ''}
     </div>`;
   }
 
@@ -1450,69 +1442,14 @@
     const item = contactItemByKey(key);
     if (!item) return;
     $$('.contact-block').filter(block => block.dataset.contactKey === key).forEach(block => {
-      const focused = block.contains(document.activeElement);
       block.outerHTML = renderContactBlock(item, {prominent: Boolean(block.dataset.contactProminent)});
-      if (focused) $$('.contact-block').find(entry => entry.dataset.contactKey === key)?.querySelector('.contact-edit')?.focus();
     });
-  }
-
-  function openContactEditor(key, opener) {
-    const item = contactItemByKey(key);
-    if (!item) return;
-    const contact = contactFor(item);
-    editingContactKey = key;
-    // Aus dem Vorschlags-Dialog heraus: den Dialog schließen und nach dem Bearbeiten wieder öffnen.
-    if ($('#proposalModal').open && proposalModalState) {
-      contactReturnProposal = proposalModalState;
-      opener = proposalModalState.opener;
-      closeModal('proposalModal');
-    }
-    $('#contactTitle').textContent = item.restaurant_name;
-    $('#contactPhone').value = contact?.phone || '';
-    $('#contactWebsite').value = contact?.website || '';
-    $('#contactHours').value = contact?.opening_hours || '';
-    const osmRef = contact?.osm_ref && /^(node|way|relation)\/\d+$/.test(contact.osm_ref) ? contact.osm_ref : null;
-    $('#contactSource').innerHTML = contact?.source === 'osm' && osmRef
-      ? `Gefunden in <a href="https://www.openstreetmap.org/${escapeHtml(osmRef)}" target="_blank" rel="noopener noreferrer">OpenStreetMap ↗</a>. Deine Änderung gilt für alle Einträge dieses Restaurants.`
-      : 'Gilt für alle Einträge dieses Restaurants (Vorschlag, Merkliste, Fressungen).';
-    openModal('contactModal', opener);
-  }
-
-  async function saveContactEditor() {
-    const key = editingContactKey;
-    const message = $('#contactModal .modal-message');
-    const phone = $('#contactPhone').value.trim();
-    const websiteInput = $('#contactWebsite').value.trim();
-    const hours = $('#contactHours').value.trim();
-    if (phone && (!/^[+\d\s()/.-]{3,40}$/.test(phone) || !telHref(phone))) {
-      setMessage(message, 'Die Telefonnummer darf nur Ziffern, +, Leerzeichen, Klammern, / und - enthalten.');
-      return;
-    }
-    const website = websiteInput ? normalizeWebsite(websiteInput) : null;
-    if (websiteInput && !website) {
-      setMessage(message, 'Die Website ist keine gültige Adresse.');
-      return;
-    }
-    const button = $('#saveContact');
-    button.disabled = true;
-    try {
-      const {shared} = await saveContact(key, {phone, website, opening_hours: hours.slice(0, 500)}, 'manual');
-      closeModal('contactModal');
-      refreshContactBlocks(key);
-      renderDashboard();
-      toast(shared ? 'Kontakt gespeichert.' : 'Kontakt gespeichert (nur auf diesem Gerät).', {brief: true});
-    } catch (error) {
-      setMessage(message, error.message);
-    } finally {
-      button.disabled = false;
-    }
   }
 
   function openProposalDetails(id, opener) {
     const item = proposals.find(entry => entry.id === id);
     if (!item) return;
     const link = validMapsUrl(item.maps_url);
-    proposalModalState = {id, opener};
     $('#proposalTitle').textContent = item.restaurant_name;
     $('#proposalBody').innerHTML = `
       <p><b>Ort</b><br>${escapeHtml(item.place || 'Ort nicht angegeben')}</p>
@@ -2631,7 +2568,6 @@
     if (action === 'propose-saved') void setProposed(target.dataset.id, true);
     if (action === 'unpropose-saved') void setProposed(target.dataset.id, false);
     if (action === 'proposal-details') openProposalDetails(target.dataset.id, target);
-    if (action === 'edit-contact') openContactEditor(target.dataset.id, target);
     if (action === 'open-decide') openModal('decideModal', target);
     if (action === 'vote') void runDecision('cast_decision_vote', {p_round_id: activeRound()?.id, p_member_id: currentMember.id, p_saved_restaurant_id: target.dataset.id}, 'Deine Stimme wurde gespeichert.', 'Stimme konnte nicht gespeichert werden');
     if (action === 'finish-vote') void runDecision('finish_decision_vote', {p_round_id: target.dataset.id, p_member_id: currentMember.id}, 'Abstimmung beendet. Die Fressung steht bei den ausstehenden Fressungen.', 'Abstimmung konnte nicht beendet werden');
@@ -2706,11 +2642,6 @@
     $('#failedLogout').addEventListener('click', () => void signOut());
     $('#confirmStart').addEventListener('click', () => void startMeal());
     $('#saveRating').addEventListener('click', () => void submitRating());
-    $('#saveContact').addEventListener('click', () => void saveContactEditor());
-    $('#contactForm').addEventListener('submit', event => {
-      event.preventDefault();
-      void saveContactEditor();
-    });
     $('#pickRatingPhoto').addEventListener('click', () => $('#ratingPhoto').click());
     $('#ratingPhoto').addEventListener('change', event => void selectRatingPhoto(event.target.files?.[0]));
     $('#removeRatingPhoto').addEventListener('click', () => {
@@ -2765,11 +2696,6 @@
           first?.focus();
         }
       });
-    });
-    $('#contactModal').addEventListener('close', () => {
-      const proposal = contactReturnProposal;
-      contactReturnProposal = null;
-      if (proposal && proposals.some(entry => entry.id === proposal.id)) openProposalDetails(proposal.id, proposal.opener);
     });
     document.addEventListener('keydown', event => {
       const menu = $('.account-menu');
