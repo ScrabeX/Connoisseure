@@ -112,7 +112,7 @@ async function open({width = 390, db = data(), options = {}, member = 'm1', stor
       return route.fulfill({contentType: file.endsWith('.css') ? 'text/css' : 'application/javascript',
         headers: {'Access-Control-Allow-Origin': '*'}, body: await fs.readFile(file)});
     }
-    if (url.hostname.endsWith('.basemaps.cartocdn.com')) {
+    if (url.hostname === 'tile.openstreetmap.org') {
       tileRequests.push(url.pathname);
       return route.fulfill({contentType: 'image/png', body: blankTile});
     }

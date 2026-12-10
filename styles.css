@@ -598,3 +598,6 @@ h2 { font-size: 18px; }
 @media (max-width: 429px) {
   .view-tab .icon { display: none; }
 }
+
+/* OSM-Standardkacheln sind recht bunt: etwas entsättigt und aufgehellt passen sie zur App und die Pins stechen hervor. */
+.restaurant-map .leaflet-tile-pane { filter: saturate(.55) brightness(1.03) contrast(.95); }
