@@ -65,7 +65,7 @@ async function check(name, run) {
   try { await run(); checks += 1; console.log(`PASS ${name}`); }
   catch (error) { failures.push({name, error: error.stack}); console.error(`FAIL ${name}\n${error.stack}`); }
 }
-async function open({width = 390, db = data(), options = {}, member = 'm1', storage = {}, standalone = false} = {}) {
+async function open({width = 390, db = data(), options = {}, member = 'm1', storage = {}, standalone = false, overpass = []} = {}) {
   fixtureSessions += 1;
   const context = await browser.newContext({
     viewport: {width, height: 900}, reducedMotion: 'reduce',
@@ -76,6 +76,7 @@ async function open({width = 390, db = data(), options = {}, member = 'm1', stor
   const photonRequests = [];
   const leafletRequests = [];
   const tileRequests = [];
+  const overpassRequests = [];
   page.on('pageerror', error => { pageErrors.push(error.message); if (process.env.DEBUG_ERRORS) console.error(error.stack); });
   await page.addInitScript(({db, options, member, storage, standalone}) => {
     if (standalone) Object.defineProperty(navigator, 'standalone', {value: true, configurable: true});
@@ -105,6 +106,11 @@ async function open({width = 390, db = data(), options = {}, member = 'm1', stor
       }));
       return route.fulfill({contentType: 'application/geo+json', body: JSON.stringify({type: 'FeatureCollection', features})});
     }
+    if (url.hostname === 'overpass-api.de') {
+      overpassRequests.push(decodeURIComponent((route.request().postData() || '').replace(/^data=/, '')));
+      if (overpass === 'error') return route.fulfill({status: 504, headers: {'Access-Control-Allow-Origin': '*'}, body: 'Gateway Timeout'});
+      return route.fulfill({contentType: 'application/json', headers: {'Access-Control-Allow-Origin': '*'}, body: JSON.stringify({elements: overpass})});
+    }
     if (url.hostname === '127.0.0.1') return route.continue();
     if (url.hostname === 'cdn.jsdelivr.net' && url.pathname.startsWith('/npm/leaflet@1.9.4/dist/')) {
       leafletRequests.push(url.pathname);
@@ -133,7 +139,7 @@ async function open({width = 390, db = data(), options = {}, member = 'm1', stor
   });
   await page.goto(`http://127.0.0.1:${server.address().port}/Connoisseure/`);
   if (!options.signedOut) await page.locator(member ? 'body.is-authenticated' : '#memberScreen:not([hidden])').waitFor();
-  return {context, page, searches, photonRequests, leafletRequests, tileRequests};
+  return {context, page, searches, photonRequests, leafletRequests, tileRequests, overpassRequests};
 }
 async function navigate(page, view) {
   const button = page.locator(`[data-view="${view}"]:visible`);
@@ -1560,6 +1566,99 @@ async function rateAll(page, value) {
       await page.reload();
       await page.locator('body.is-authenticated').waitFor();
       assert.match(await page.locator('#rulesContent').innerText(), /noch nicht eingerichtet/);
+      assert.deepEqual(pageErrors, []);
+    } finally { await context.close(); }
+  });
+
+  const osmPlace = (id, name, tags = {}, lat = 52.5001, lon = 13.4001) => ({type: 'node', id, lat, lon, tags: {name, ...tags}});
+  const linkedDb = () => {
+    const db = data();
+    Object.assign(db.meals.find(meal => meal.id === 'waiting'), {restaurant_name: 'Ramen Jun', place: 'Berlin', maps_url: 'https://www.openstreetmap.org/?mlat=52.5&mlon=13.4#map=18/52.5/13.4'});
+    return db;
+  };
+
+  await check('call button: phone, website and opening hours come from OpenStreetMap once', async () => {
+    const overpass = [
+      osmPlace(1, 'Späti am Eck', {shop: 'convenience', phone: '+49 30 999999'}),
+      osmPlace(42, 'Ramen Jun', {amenity: 'restaurant', 'contact:phone': '+49 30 1234567; +49 30 7654321', website: 'ramen-jun.de', opening_hours: 'Mo-Fr 12:00-15:00,17:30-22:00; Su off'})
+    ];
+    const {page, context, overpassRequests} = await open({db: linkedDb(), overpass});
+    try {
+      await page.locator('#dashboard [data-action="details"][data-id="waiting"]').click();
+      await page.locator('#details.active .call-btn').waitFor();
+      assert.equal(overpassRequests.length, 1);
+      assert.match(overpassRequests[0], /around:80,52\.500000,13\.400000/);
+      assert.equal(await page.getAttribute('#details .call-btn', 'href'), 'tel:+49301234567');
+      assert.match(await page.textContent('#details .call-btn'), /Jetzt anrufen\s*\+49 30 1234567/);
+      assert.equal(await page.getAttribute('#details .contact-row a[target="_blank"]', 'href'), 'https://ramen-jun.de/');
+      assert.equal(await page.textContent('#details .contact-hours span'), 'Mo–Fr 12:00–15:00, 17:30–22:00So geschlossen');
+      const saved = await page.evaluate(() => window.__fixture.db.restaurant_contacts);
+      assert.deepEqual(saved.map(entry => [entry.place_key, entry.phone, entry.osm_ref]), [['ramen jun|berlin', '+49 30 1234567', 'node/42']]);
+      await geometry(page, 'details call button');
+      await screenshot(page, 'details-call-button-390');
+      await page.click('#detailBack');
+      await page.locator('#dashboard.active').waitFor();
+      const call = page.locator('#dashboard .pending .call-link');
+      assert.equal(await call.count(), 1, 'waiting card offers a call link');
+      assert.equal(await call.getAttribute('href'), 'tel:+49301234567');
+      await geometry(page, 'dashboard call link');
+      await screenshot(page, 'dashboard-call-link-390');
+      await page.locator('#dashboard [data-action="details"][data-id="waiting"]').click();
+      await page.locator('#details.active .call-btn').waitFor();
+      await page.waitForTimeout(200);
+      assert.equal(overpassRequests.length, 1, 'stored contact is not fetched again');
+      assert.deepEqual(pageErrors, []);
+    } finally { await context.close(); }
+  });
+
+  await check('call button: no match in OpenStreetMap shows no foreign number', async () => {
+    const overpass = [osmPlace(7, 'Döner Palast', {amenity: 'fast_food', phone: '+49 30 111'}, 52.5004, 13.4004)];
+    const {page, context, overpassRequests} = await open({db: linkedDb(), overpass});
+    try {
+      await page.locator('#dashboard [data-action="details"][data-id="waiting"]').click();
+      await page.locator('#details .contact-status', {hasText: 'Keine Telefonnummer in OpenStreetMap.'}).waitFor();
+      assert.equal(overpassRequests.length, 1);
+      assert.equal(await page.locator('#details .call-btn, #details .contact-row').count(), 0, 'a different restaurant nearby is not used');
+      const saved = await page.evaluate(() => window.__fixture.db.restaurant_contacts);
+      assert.deepEqual(saved.map(entry => [entry.place_key, entry.phone]), [['ramen jun|berlin', null]], '"nothing found" is stored too');
+      await geometry(page, 'details without phone');
+      assert.deepEqual(pageErrors, []);
+    } finally { await context.close(); }
+  });
+
+  await check('call button: proposal dialog uses stored contact', async () => {
+    const db = data();
+    db.saved_restaurants.push({id: 'prop-m2', member_id: 'm2', restaurant_name: 'Trattoria Nonna', place: 'Hamburg', maps_url: 'https://www.openstreetmap.org/?mlat=53.55&mlon=10&#map=18/53.55/10', note: 'Pasta!', created_at: '2026-12-01T12:00:00Z', shared_at: null, proposed_at: '2026-12-01T12:00:00Z'});
+    db.restaurant_contacts = [{place_key: 'trattoria nonna|hamburg', phone: '+49 40 555', website: null, opening_hours: 'Tu-Su 17:00-23:00', osm_ref: 'node/9', updated_at: '2026-12-01T12:00:00Z'}];
+    const {page, context, overpassRequests} = await open({db});
+    try {
+      await page.locator('#decisionList [data-action="proposal-details"][data-id="prop-m2"]').click();
+      await page.locator('#proposalModal[open] .call-btn').waitFor();
+      assert.equal(await page.getAttribute('#proposalModal .call-btn', 'href'), 'tel:+4940555');
+      assert.equal(await page.textContent('#proposalModal .contact-hours span'), 'Di–So 17:00–23:00');
+      await geometry(page, 'proposal call button', {dialog: true});
+      await screenshot(page, 'proposal-call-button-390');
+      await closeDialog(page);
+      assert.equal(overpassRequests.length, 0, 'stored contact is not fetched again');
+      assert.deepEqual(pageErrors, []);
+    } finally { await context.close(); }
+  });
+
+  await check('call button: works per device without migration, retries after OSM errors', async () => {
+    const overpass = [osmPlace(42, 'Ramen Jun', {amenity: 'restaurant', phone: '+49 30 1234567'})];
+    const first = await open({db: linkedDb(), overpass: 'error'});
+    try {
+      await first.page.locator('#dashboard [data-action="details"][data-id="waiting"]').click();
+      await first.page.locator('#details .contact-status', {hasText: 'nicht erreichbar'}).waitFor();
+      assert.equal(await first.page.evaluate(() => window.__fixture.db.restaurant_contacts.length), 0, 'failed lookup is not stored');
+    } finally { await first.context.close(); }
+    const {page, context, overpassRequests} = await open({db: linkedDb(), overpass, options: {noContactsTable: true}});
+    try {
+      await page.locator('#dashboard [data-action="details"][data-id="waiting"]').click();
+      await page.locator('#details .call-btn').waitFor();
+      assert.equal(overpassRequests.length, 1);
+      const local = await page.evaluate(() => JSON.parse(localStorage.getItem('connoisseure.restaurant-contacts.v1')));
+      assert.equal(local['ramen jun|berlin'].phone, '+49 30 1234567');
       assert.deepEqual(pageErrors, []);
     } finally { await context.close(); }
   });

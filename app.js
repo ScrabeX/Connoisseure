@@ -27,6 +27,12 @@
   const MEAL_LOCATION_STORAGE_KEY = 'connoisseure.meal-locations';
   const GEOCODE_RETRY_AFTER = 7 * 24 * 60 * 60 * 1000;
   const GEOCODE_SESSION_LIMIT = 20;
+  // Kontaktdaten (Telefon, Website, Öffnungszeiten) kommen aus OpenStreetMap über die Overpass-API.
+  const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
+  const OVERPASS_RADIUS_METERS = 80;
+  const CONTACT_STORAGE_KEY = 'connoisseure.restaurant-contacts.v1';
+  // „Nichts gefunden“ wird gemerkt; nach 30 Tagen schaut die App noch einmal nach.
+  const CONTACT_RETRY_AFTER = 30 * 24 * 60 * 60 * 1000;
   const SCORE_TIERS = [
     {key: 'top', min: 4.5, label: 'ab 4,5'},
     {key: 'good', min: 3.5, label: 'ab 3,5'},
@@ -113,6 +119,10 @@
   let geocodeRunning = false;
   let geocodeAttempts = 0;
   let mealLocationCache = null;
+  let restaurantContacts = new Map();
+  let contactsTableAvailable = true;
+  let localContactCache = null;
+  const contactLookups = new Map();
   const persistedLocationIds = new Set();
   const signedPhotoUrls = new Map();
   const missingPhotoPaths = new Set();
@@ -306,6 +316,7 @@
   }
 
   async function fetchWorkspaceData(memberId = currentMember?.id) {
+    const contactsRequest = fetchRestaurantContacts();
     const rulePollsLoaded = fetchRulePolls().catch(() => {});
     const [mealsResult, participantsResult, ratingsResult, savedRestaurantsResult, proposalsResult, roundsResult, votesResult] = await Promise.all([
       fetchMeals(),
@@ -341,6 +352,26 @@
     decisionRounds = roundsResult.data || [];
     decisionVotes = votesResult.data || [];
     await rulePollsLoaded;
+    await contactsRequest;
+  }
+
+  // Kontaktdaten sind optional: Fehlt die Tabelle (Migration noch nicht eingespielt), merkt sich die App
+  // gefundene Nummern nur auf dem Gerät. Andere Fehler lassen die bisher geladenen Daten stehen.
+  async function fetchRestaurantContacts() {
+    if (!contactsTableAvailable) return;
+    let data;
+    let error;
+    try {
+      ({data, error} = await supabase.from('restaurant_contacts')
+        .select('place_key,phone,website,opening_hours,osm_ref,updated_at'));
+    } catch {
+      return;
+    }
+    if (error) {
+      if (/42P01|PGRST205|restaurant_contacts/i.test(`${error.code || ''} ${error.message || ''}`)) contactsTableAvailable = false;
+      return;
+    }
+    restaurantContacts = new Map((data || []).map(entry => [entry.place_key, entry]));
   }
 
   async function enterApplication(member) {
@@ -660,9 +691,11 @@
     let action = '';
     let state = '';
     if (meal.status === 'waiting') {
-      action = canStart
+      const phoneHref = telHref(contactFor(meal)?.phone);
+      const call = phoneHref ? `<a class="secondary call-link" href="${escapeHtml(phoneHref)}" aria-label="${escapeHtml(`${meal.restaurant_name} anrufen`)}">${icon('phone')}Anrufen</a>` : '';
+      action = call + (canStart
         ? `<button class="start-btn" data-action="start" data-id="${escapeHtml(meal.id)}">${icon('arrow')}Fressung starten</button><button class="ghost subtle" data-action="cancel-meal" data-id="${escapeHtml(meal.id)}">Abbrechen</button>`
-        : '';
+        : '');
       state = canStart ? 'Du startest, sobald ihr da seid' : `${neutral ? 'Jemand' : escapeHtml(creator.display_name)} startet die Fressung`;
     } else if (selected && !hasRated) {
       action = `<button class="rate-btn" data-action="rate" data-id="${escapeHtml(meal.id)}">${icon('star')}Jetzt bewerten</button>`;
@@ -1163,6 +1196,269 @@
     $('#startVote').disabled = proposals.length < 2;
   }
 
+  // ---- Kontaktdaten: „Jetzt anrufen“, Website, Öffnungszeiten ----
+  // Gespeichert pro Restaurant („Name|Ort“), damit Vorschlag, Merkliste und Fressung dieselben Daten teilen.
+  function normalizeContactPart(value) {
+    return String(value || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('de-DE');
+  }
+
+  function contactKey(item) {
+    return `${normalizeContactPart(item.restaurant_name)}|${normalizeContactPart(item.place)}`.slice(0, 500);
+  }
+
+  function localContacts() {
+    if (localContactCache) return localContactCache;
+    try {
+      const stored = JSON.parse(localStorage.getItem(CONTACT_STORAGE_KEY) || '{}');
+      localContactCache = stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
+    } catch {
+      localContactCache = {};
+    }
+    return localContactCache;
+  }
+
+  function storeLocalContact(key, entry) {
+    const cache = localContacts();
+    cache[key] = entry;
+    try {
+      localStorage.setItem(CONTACT_STORAGE_KEY, JSON.stringify(cache));
+    } catch {
+      return;
+    }
+  }
+
+  function contactFor(item) {
+    const key = contactKey(item);
+    return restaurantContacts.get(key) || localContacts()[key] || null;
+  }
+
+  function telHref(phone) {
+    const digits = String(phone || '').replace(/[^\d+]/g, '').replace(/(?!^)\+/g, '');
+    return digits.replace(/\D/g, '').length >= 3 ? `tel:${digits}` : null;
+  }
+
+  function normalizeWebsite(value) {
+    const text = String(value || '').trim();
+    if (!text) return null;
+    return validMapsUrl(/^https?:\/\//i.test(text) ? text : `https://${text}`);
+  }
+
+  function websiteLabel(href) {
+    try {
+      const url = new URL(href);
+      return url.hostname.replace(/^www\./, '') + (url.pathname.length > 1 ? url.pathname.replace(/\/$/, '') : '');
+    } catch {
+      return href;
+    }
+  }
+
+  // OSM-Öffnungszeiten („Mo-Fr 12:00-22:00; Su off“) lesbar auf Deutsch, eine Zeile pro Regel.
+  function openingHoursLines(value) {
+    const days = {Mo: 'Mo', Tu: 'Di', We: 'Mi', Th: 'Do', Fr: 'Fr', Sa: 'Sa', Su: 'So', PH: 'Feiertage'};
+    return String(value || '').split(/[;\n]/).map(part => part.trim()).filter(Boolean).map(part => part
+      .replace(/\b(Mo|Tu|We|Th|Fr|Sa|Su|PH)\b/g, day => days[day])
+      .replace(/\b(off|closed)\b/gi, 'geschlossen')
+      .replace(/^24\/7$/, 'Rund um die Uhr')
+      .replace(/(\d)-(\d)/g, '$1–$2')
+      .replace(/([A-Za-zäöü])-([A-Za-zäöü])/g, '$1–$2')
+      .replace(/,(?=\S)/g, ', '));
+  }
+
+  function contactLocation(item) {
+    const direct = validCoordinates(item.latitude, item.longitude) || coordinatesFromMapsUrl(item.maps_url);
+    if (direct) return direct;
+    const key = contactKey(item);
+    for (const meal of meals) {
+      if (contactKey(meal) !== key) continue;
+      const location = mealLocation(meal);
+      if (location) return location;
+    }
+    return null;
+  }
+
+  function contactNeedsLookup(item) {
+    const contact = contactFor(item);
+    if (!contact) return true;
+    if (contact.phone || contact.website || contact.opening_hours) return false;
+    return Date.now() - (Date.parse(contact.updated_at) || 0) > CONTACT_RETRY_AFTER;
+  }
+
+  function simplifyName(value) {
+    return String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/ß/g, 'ss')
+      .replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+
+  function nameMatchScore(wanted, candidate) {
+    const a = simplifyName(wanted);
+    const b = simplifyName(candidate);
+    if (!a || !b) return 0;
+    if (a === b) return 3;
+    if (a.replace(/ /g, '').includes(b.replace(/ /g, '')) || b.replace(/ /g, '').includes(a.replace(/ /g, ''))) return 2;
+    const words = new Set(a.split(' ').filter(word => word.length >= 4 && !['restaurant', 'ristorante', 'gasthaus', 'cafe', 'bistro', 'pizzeria', 'trattoria', 'imbiss', 'kitchen', 'haus'].includes(word)));
+    return b.split(' ').some(word => words.has(word)) ? 1 : 0;
+  }
+
+  function distanceMeters(a, b) {
+    const rad = Math.PI / 180;
+    const x = (b.lon - a.lon) * rad * Math.cos((a.lat + b.lat) / 2 * rad);
+    const y = (b.lat - a.lat) * rad;
+    return Math.sqrt(x * x + y * y) * 6371000;
+  }
+
+  function contactFromTags(tags = {}) {
+    const first = value => String(value || '').split(';')[0].trim() || null;
+    const phone = first(tags.phone || tags['contact:phone'] || tags['contact:mobile'] || tags.mobile);
+    return {
+      phone: phone && telHref(phone) ? phone.slice(0, 40) : null,
+      website: normalizeWebsite(first(tags.website || tags['contact:website'] || tags.url))?.slice(0, 500) || null,
+      opening_hours: String(tags.opening_hours || '').trim().slice(0, 500) || null
+    };
+  }
+
+  const FOOD_AMENITIES = new Set(['restaurant', 'cafe', 'bar', 'pub', 'fast_food', 'biergarten', 'food_court', 'ice_cream']);
+
+  // Passendes OSM-Objekt rund um den Standort: Name muss passen; ohne Namenstreffer nur ein
+  // einzelnes Lokal direkt am Punkt (≤ 25 m), damit keine fremde Nummer angezeigt wird.
+  async function lookupOverpassContact(name, location) {
+    const query = `[out:json][timeout:15];nwr(around:${OVERPASS_RADIUS_METERS},${location.lat.toFixed(6)},${location.lon.toFixed(6)})[name];out tags center 60;`;
+    const response = await fetch(OVERPASS_URL, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'},
+      body: `data=${encodeURIComponent(query)}`
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const payload = await response.json();
+    const candidates = (Array.isArray(payload?.elements) ? payload.elements : []).map(element => {
+      const point = validCoordinates(element.lat ?? element.center?.lat, element.lon ?? element.center?.lon);
+      return {
+        element,
+        score: nameMatchScore(name, element.tags?.name) || nameMatchScore(name, element.tags?.brand),
+        distance: point ? distanceMeters(location, point) : OVERPASS_RADIUS_METERS,
+        food: FOOD_AMENITIES.has(element.tags?.amenity) || Boolean(element.tags?.cuisine)
+      };
+    });
+    const named = candidates.filter(entry => entry.score > 0)
+      .sort((a, b) => b.score - a.score || Number(b.food) - Number(a.food) || a.distance - b.distance);
+    let match = named[0];
+    if (!match) {
+      const near = candidates.filter(entry => entry.food && entry.distance <= 25);
+      if (near.length === 1) match = near[0];
+    }
+    if (!match) return {phone: null, website: null, opening_hours: null, osm_ref: null};
+    return {...contactFromTags(match.element.tags), osm_ref: `${match.element.type}/${match.element.id}`};
+  }
+
+  // Ohne Standort: einmal Nominatim nach „Name, Ort“ fragen; extratags enthalten Telefon & Co.
+  async function lookupNominatimContact(item) {
+    const place = String(item.place || '').trim();
+    if (!place) return {phone: null, website: null, opening_hours: null, osm_ref: null};
+    const searchUrl = new URL(NOMINATIM_URL);
+    searchUrl.searchParams.set('q', `${item.restaurant_name}, ${place}`);
+    searchUrl.searchParams.set('format', 'jsonv2');
+    searchUrl.searchParams.set('limit', '1');
+    searchUrl.searchParams.set('extratags', '1');
+    searchUrl.searchParams.set('accept-language', 'de');
+    const response = await requestNominatim(searchUrl);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const results = await response.json();
+    const result = Array.isArray(results) ? results[0] : null;
+    if (!result || !nameMatchScore(item.restaurant_name, result.name)) return {phone: null, website: null, opening_hours: null, osm_ref: null};
+    const type = ['node', 'way', 'relation'].includes(result.osm_type) ? result.osm_type : null;
+    return {...contactFromTags(result.extratags || {}), osm_ref: type && /^\d+$/.test(String(result.osm_id)) ? `${type}/${result.osm_id}` : null};
+  }
+
+  async function saveContact(key, contact) {
+    const entry = {
+      place_key: key,
+      phone: contact.phone || null,
+      website: contact.website || null,
+      opening_hours: contact.opening_hours || null,
+      osm_ref: contact.osm_ref || null,
+      updated_at: new Date().toISOString()
+    };
+    if (contactsTableAvailable) {
+      const {error} = await supabase.rpc('set_restaurant_contact', {
+        p_member_id: currentMember.id, p_place_key: key, p_phone: entry.phone, p_website: entry.website,
+        p_opening_hours: entry.opening_hours, p_osm_ref: entry.osm_ref
+      });
+      if (!error) {
+        restaurantContacts.set(key, entry);
+        return;
+      }
+      if (!/PGRST202|42P01|PGRST205|set_restaurant_contact|restaurant_contacts/i.test(`${error.code || ''} ${error.message || ''}`)) {
+        throw new Error(databaseErrorMessage('Kontaktdaten konnten nicht gespeichert werden', error));
+      }
+      contactsTableAvailable = false;
+    }
+    storeLocalContact(key, entry);
+  }
+
+  function ensureContact(item) {
+    if (!item || !contactNeedsLookup(item)) return;
+    const key = contactKey(item);
+    if (contactLookups.has(key)) return;
+    const location = contactLocation(item);
+    const lookup = (async () => {
+      refreshContactBlocks(key);
+      try {
+        const found = location ? await lookupOverpassContact(item.restaurant_name, location) : await lookupNominatimContact(item);
+        await saveContact(key, found);
+      } catch {
+        // Netzfehler/Überlastung: beim nächsten Öffnen erneut versuchen.
+        contactLookups.set(key, 'failed');
+        refreshContactBlocks(key);
+        return;
+      }
+      contactLookups.delete(key);
+      refreshContactBlocks(key);
+      renderDashboard();
+    })();
+    contactLookups.set(key, lookup);
+  }
+
+  function renderContactBlock(item, {prominent = false} = {}) {
+    const key = contactKey(item);
+    const contact = contactFor(item);
+    const phoneHref = telHref(contact?.phone);
+    const website = normalizeWebsite(contact?.website);
+    const hours = openingHoursLines(contact?.opening_hours);
+    const lookup = contactLookups.get(key);
+    const searching = lookup && lookup !== 'failed';
+    const rows = [];
+    if (phoneHref && !prominent) rows.push(`<div class="contact-row">${icon('phone')}<a href="${escapeHtml(phoneHref)}">${escapeHtml(contact.phone)}</a></div>`);
+    if (website) rows.push(`<div class="contact-row">${icon('globe')}<a href="${escapeHtml(website)}" target="_blank" rel="noopener noreferrer">${escapeHtml(websiteLabel(website))} ↗</a></div>`);
+    if (hours.length) rows.push(`<div class="contact-row contact-hours">${icon('clock')}<span>${hours.map(escapeHtml).join('<br>')}</span></div>`);
+    const status = searching
+      ? 'Suche Telefonnummer in OpenStreetMap …'
+      : !contact && lookup === 'failed'
+        ? 'OpenStreetMap ist gerade nicht erreichbar.'
+        : contact && !phoneHref && !website && !hours.length
+          ? 'Keine Telefonnummer in OpenStreetMap.'
+          : !contact ? '' : !phoneHref ? 'Keine Telefonnummer bekannt.' : '';
+    const call = phoneHref && prominent
+      ? `<a class="call-btn" href="${escapeHtml(phoneHref)}">${icon('phone')}<span>Jetzt anrufen<small>${escapeHtml(contact.phone)}</small></span></a>`
+      : '';
+    return `<div class="contact-block${prominent ? ' is-prominent' : ''}" data-contact-key="${escapeHtml(key)}" data-contact-prominent="${prominent ? '1' : ''}">
+      ${call}${rows.length ? `<div class="contact-rows">${rows.join('')}</div>` : ''}
+      ${status ? `<span class="small contact-status" role="status">${escapeHtml(status)}</span>` : ''}
+    </div>`;
+  }
+
+  function contactItemByKey(key) {
+    return meals.find(meal => contactKey(meal) === key)
+      || proposals.find(entry => contactKey(entry) === key)
+      || savedRestaurants.find(entry => contactKey(entry) === key)
+      || null;
+  }
+
+  function refreshContactBlocks(key) {
+    const item = contactItemByKey(key);
+    if (!item) return;
+    $$('.contact-block').filter(block => block.dataset.contactKey === key).forEach(block => {
+      block.outerHTML = renderContactBlock(item, {prominent: Boolean(block.dataset.contactProminent)});
+    });
+  }
+
   function openProposalDetails(id, opener) {
     const item = proposals.find(entry => entry.id === id);
     if (!item) return;
@@ -1172,8 +1468,10 @@
       <p><b>Ort</b><br>${escapeHtml(item.place || 'Ort nicht angegeben')}</p>
       <p class="small">${item.member_id === currentMember.id ? 'Das ist dein Vorschlag.' : 'Wer das vorgeschlagen hat, wird erst nach der Entscheidung gezeigt.'}</p>
       <p><b>Notiz</b><br>${item.note ? escapeHtml(item.note) : '<span class="small">Keine Notiz hinterlegt.</span>'}</p>
-      ${link ? `<p><a class="maps-link" href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">Kartenlink öffnen ↗</a></p>` : ''}`;
+      ${link ? `<p><a class="maps-link" href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">Kartenlink öffnen ↗</a></p>` : ''}
+      ${renderContactBlock(item, {prominent: true})}`;
     openModal('proposalModal', opener);
+    ensureContact(item);
   }
 
   async function cancelMeal(meal) {
@@ -2116,6 +2414,7 @@
           <h1 class="headline" id="detailsTitle" tabindex="-1">${escapeHtml(meal.restaurant_name)}</h1>
           <p class="meta">${location} · ${isNeutralMeal(meal) ? 'neutrale Fressung' : `vorgeschlagen von ${escapeHtml(creator.display_name)}`}</p>
           ${meal.note ? `<p class="detail-note">${escapeHtml(meal.note)}</p>` : ''}
+          ${renderContactBlock(meal, {prominent: meal.status === 'waiting'})}
           ${primaryAction ? `<div class="detail-actions">${primaryAction}</div>` : ''}
         </div>${hero}
       </header>${photoCard}
@@ -2123,6 +2422,7 @@
         ${waitingInfo}
       </div></div>`;
     void hydratePhotos($('#detailContent'));
+    ensureContact(meal);
     if (navigate) setView('details', {mealId: meal.id});
   }
 
