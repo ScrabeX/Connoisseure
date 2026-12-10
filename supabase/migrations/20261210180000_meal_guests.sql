@@ -1,8 +1,10 @@
 -- Gastkritiker: Personen, die einmalig bei einer Fressung dabei sind und mitbewerten,
 -- ohne festes Mitglied zu werden.
 --
--- Ein Gast ist eine Zeile in public.members mit is_guest = true. Dadurch funktionieren
--- Teilnehmerliste, Bewertungsanzeige und Abschluss wie bei Mitgliedern. Die App blendet
+-- Ein Gast ist eine Zeile in public.members mit is_guest = true und is_active = false.
+-- Als inaktives Mitglied zählt er nirgends mit (Rotation, Mindestbesetzung, Abstimmungen)
+-- und kann keine Mitglieder-Aktionen auslösen; Teilnehmerliste, Bewertungsanzeige und
+-- Abschluss funktionieren trotzdem wie bei Mitgliedern. Die App blendet
 -- Gäste in der Mitgliederauswahl, im Leaderboard und in den Mitgliederstatistiken aus und
 -- markiert ihre Bewertungen mit "Gast". Kommt derselbe Gast (gleicher Name) wieder, wird
 -- sein Eintrag wiederverwendet.
@@ -13,6 +15,8 @@
 -- prüfen ausschließlich den (nicht erratbaren) Token.
 
 ALTER TABLE public.members ADD COLUMN IF NOT EXISTS is_guest boolean NOT NULL DEFAULT false;
+-- Falls eine frühere Fassung dieser Migration Gäste aktiv angelegt hat.
+UPDATE public.members SET is_active = false WHERE is_guest AND is_active;
 
 CREATE TABLE IF NOT EXISTS public.meal_guest_links (
   token uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -121,10 +125,8 @@ BEGIN
 
   IF new_guest_id IS NULL THEN
     INSERT INTO public.members (display_name, is_active, is_guest)
-    VALUES (guest_name, true, true)
+    VALUES (guest_name, false, true)
     RETURNING id INTO new_guest_id;
-  ELSE
-    UPDATE public.members SET is_active = true WHERE id = new_guest_id;
   END IF;
 
   IF EXISTS (SELECT 1 FROM public.meal_participants WHERE meal_id = p_meal_id AND member_id = new_guest_id) THEN

@@ -16,8 +16,8 @@
   const APP_VERSION = new URL(document.currentScript?.src || window.location.href).searchParams.get('v');
   const PULL_REFRESH_THRESHOLD = 70;
   const PULL_REFRESH_MAX = 110;
-  const VIEW_IDS = new Set(['dashboard', 'history', 'map', 'photos', 'saved', 'stats', 'rules', 'details']);
-  const VIEW_LABELS = {dashboard: 'Dashboard', history: 'Historie', map: 'Karte', photos: 'Fotos', saved: 'Merkliste', stats: 'Statistik', rules: 'Regeln'};
+  const VIEW_IDS = new Set(['dashboard', 'history', 'map', 'photos', 'saved', 'stats', 'details']);
+  const VIEW_LABELS = {dashboard: 'Dashboard', history: 'Historie', map: 'Karte', photos: 'Fotos', saved: 'Merkliste', stats: 'Statistik'};
   // Karte: Leaflet wird erst geladen, wenn jemand die Karte öffnet (SRI-gesichert vom CDN).
   const LEAFLET_JS = {url: 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js', integrity: 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo='};
   const LEAFLET_CSS = {url: 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css', integrity: 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY='};
@@ -40,9 +40,9 @@
     {key: 'low', min: -Infinity, label: 'darunter'}
   ];
   const CREATE_MODES = [
-    {value: 'proposal', label: 'Vorschlagen', hint: 'Für die nächste Fressung, landet auch auf deiner Merkliste'},
+    {value: 'proposal', label: 'Für die Rotation', hint: 'Dein Vorschlag für den Topf, verdeckt bis alle abgegeben haben'},
     {value: 'saved', label: 'Nur merken', hint: 'Privat auf deiner Merkliste, niemand sonst sieht es'},
-    {value: 'direct', label: 'Direkt anlegen', hint: 'Ihr habt euch schon geeinigt, ohne Abstimmung'},
+    {value: 'direct', label: 'Sonder-Fressung', hint: 'Z. B. Geburtstag, außerhalb der Rotation'},
     {value: 'neutral', label: 'Neutral', hint: 'Ohne persönlichen Vorschlag und ohne Statistik'}
   ];
   const SEARCH_HINT = 'Ab drei Buchstaben erscheinen Vorschläge. „Suchen“ sucht zusätzlich gründlicher.';
@@ -64,7 +64,7 @@
   const PUSH_KEY_STORAGE_KEY = 'connoisseure.push-public-key';
   const PUSH_EVENTS = [
     {key: 'meal_created', label: 'Neue Fressung', hint: 'Wenn jemand eine Fressung anlegt'},
-    {key: 'vote_started', label: 'Abstimmung gestartet', hint: 'Damit du rechtzeitig mitstimmst'},
+    {key: 'rotation', label: 'Rotation & Ziehung', hint: 'Neue Runde, Live-Ziehung, wer dran ist und Meldungen zum Bestätigen'},
     {key: 'rating_needed', label: 'Bewertung fällig', hint: 'Wenn eine Fressung mit dir startet, und abends eine Erinnerung, falls du noch nicht bewertet hast'},
     {key: 'meal_completed', label: 'Ergebnis da', hint: 'Wenn alle bewertet haben'}
   ];
@@ -92,20 +92,14 @@
   let guestFeatureAvailable = true;
   let ratingMember = null;
   let photoMemberId = null;
+  let ratingGuestToken = null;
   let startGuestNames = [];
   let meals = [];
   let savedRestaurants = [];
-  let proposals = [];
-  let decisionRounds = [];
-  let decisionVotes = [];
-  let rulePolls = [];
-  let ruleQuestions = [];
-  let ruleOptions = [];
-  let ruleVotes = [];
-  let ruleComments = [];
-  let rulePollsAvailable = true;
-  let ruleFilter = 'all';
-  const ruleRecentlyAnswered = new Set();
+  let rotationState = null;
+  let rotationAvailable = true;
+  let rotationPollTimer = null;
+  let rotationReveal = null;
   let participants = [];
   let ratings = [];
   let selectedMealId = null;
@@ -330,25 +324,16 @@
 
   async function fetchWorkspaceData(memberId = currentMember?.id) {
     const contactsRequest = fetchRestaurantContacts();
-    const rulePollsLoaded = fetchRulePolls().catch(() => {});
-    const [mealsResult, participantsResult, ratingsResult, savedRestaurantsResult, proposalsResult, roundsResult, votesResult] = await Promise.all([
+    const rotationLoaded = fetchRotation(memberId);
+    const [mealsResult, participantsResult, ratingsResult, savedRestaurantsResult] = await Promise.all([
       fetchMeals(),
       supabase.from('meal_participants')
         .select('meal_id,member_id,selected_at'),
       fetchRatings(),
       supabase.from('saved_restaurants')
-        .select('id,member_id,restaurant_name,place,maps_url,note,created_at,shared_at,proposed_at')
+        .select('id,member_id,restaurant_name,place,maps_url,note,created_at,shared_at')
         .eq('member_id', memberId)
-        .order('created_at', {ascending: false}),
-      supabase.from('saved_restaurants')
-        .select('id,member_id,restaurant_name,place,maps_url,note,created_at,shared_at,proposed_at')
-        .not('proposed_at', 'is', null)
-        .is('shared_at', null),
-      supabase.from('decision_rounds')
-        .select('id,status,started_by_member_id,created_at')
-        .eq('status', 'voting'),
-      supabase.from('decision_votes')
-        .select('round_id,member_id,saved_restaurant_id')
+        .order('created_at', {ascending: false})
     ]);
     if (mealsResult.error) throw new Error(databaseErrorMessage('Fressungen konnten nicht geladen werden', mealsResult.error));
     if (participantsResult.error) throw new Error(databaseErrorMessage('Teilnehmende konnten nicht geladen werden', participantsResult.error));
@@ -358,17 +343,11 @@
     participants = participantsResult.data || [];
     ratings = ratingsResult.data || [];
     savedRestaurants = savedRestaurantsResult.data || [];
-    if (proposalsResult.error) throw new Error(databaseErrorMessage('Vorschläge konnten nicht geladen werden', proposalsResult.error));
-    if (roundsResult.error) throw new Error(databaseErrorMessage('Abstimmung konnte nicht geladen werden', roundsResult.error));
-    if (votesResult.error) throw new Error(databaseErrorMessage('Stimmen konnten nicht geladen werden', votesResult.error));
-    proposals = proposalsResult.data || [];
-    decisionRounds = roundsResult.data || [];
-    decisionVotes = votesResult.data || [];
     // Gäste kommen während einer Fressung dazu (auch auf anderen Handys): unbekannte Teilnehmende nachladen.
     if (participants.some(participant => !members.some(member => member.id === participant.member_id) && !guests.some(guest => guest.id === participant.member_id))) {
       await fetchMembers();
     }
-    await rulePollsLoaded;
+    await rotationLoaded;
     await contactsRequest;
   }
 
@@ -423,10 +402,8 @@
       participants = [];
       ratings = [];
       savedRestaurants = [];
-      proposals = [];
-      decisionRounds = [];
-      decisionVotes = [];
-      rulePolls = ruleQuestions = ruleOptions = ruleVotes = ruleComments = [];
+      rotationState = null;
+      stopRotationPoll();
       showAuth();
       return;
     }
@@ -479,7 +456,6 @@
 
   function navOwner(viewId) {
     if (viewId === 'map' || viewId === 'photos') return 'history';
-    if (viewId === 'rules') return 'dashboard';
     if (viewId !== 'details') return viewId;
     return mealById(selectedMealId)?.status === 'completed' ? 'history' : 'dashboard';
   }
@@ -709,6 +685,7 @@
     const neutral = isNeutralMeal(meal);
     const creator = neutral ? null : memberById(meal.creator_member_id);
     const canStart = neutral || meal.creator_member_id === currentMember.id;
+    const fromRotation = Boolean(rotationEntryForMeal(meal.id));
     const selectedParticipants = mealParticipants(meal.id);
     const selected = selectedParticipants.some(participant => participant.member_id === currentMember.id);
     const hasRated = Boolean(memberRating(meal.id, currentMember.id));
@@ -719,9 +696,11 @@
       const phoneHref = telHref(contactFor(meal)?.phone);
       const call = phoneHref ? `<a class="secondary call-link" href="${escapeHtml(phoneHref)}" aria-label="${escapeHtml(`${meal.restaurant_name} anrufen`)}">${icon('phone')}Anrufen</a>` : '';
       action = call + (canStart
-        ? `<button class="start-btn" data-action="start" data-id="${escapeHtml(meal.id)}">${icon('arrow')}Fressung starten</button><button class="ghost subtle" data-action="cancel-meal" data-id="${escapeHtml(meal.id)}">Abbrechen</button>`
+        ? `<button class="start-btn" data-action="start" data-id="${escapeHtml(meal.id)}">${icon('arrow')}Fressung starten</button>${fromRotation ? '' : `<button class="ghost subtle" data-action="cancel-meal" data-id="${escapeHtml(meal.id)}">Abbrechen</button>`}`
         : '');
-      state = canStart ? 'Du startest, sobald ihr da seid' : `${neutral ? 'Jemand' : escapeHtml(creator.display_name)} startet die Fressung`;
+      state = canStart
+        ? (fromRotation ? `Du organisierst und startest, sobald ihr da seid (mind. ${minAttendance()})` : 'Du startest, sobald ihr da seid')
+        : `${neutral ? 'Jemand' : escapeHtml(creator.display_name)} ${fromRotation ? 'organisiert und startet' : 'startet'} die Fressung`;
     } else if (selected && !hasRated) {
       action = `<button class="rate-btn" data-action="rate" data-id="${escapeHtml(meal.id)}">${icon('star')}Jetzt bewerten</button>`;
       state = `${ratedCount} von ${selectedParticipants.length} Bewertungen`;
@@ -735,7 +714,7 @@
     const note = meal.note ? `<p class="pending-note">${escapeHtml(meal.note)}</p>` : '';
     const needsMe = mealNeedsMe(meal);
     return `<article class="pending ${meal.status === 'running' ? 'started' : 'waiting'}${needsMe ? ' needs-me' : ''}" data-card-action="details" data-id="${escapeHtml(meal.id)}">
-      <div class="pending-top"><div>${cardTitle(meal)}<p class="meta">${place} · ${neutral ? 'neutrale Fressung' : `von ${escapeHtml(creator.display_name)}`}</p></div>${mealStatus(meal)}</div>
+      <div class="pending-top"><div>${cardTitle(meal)}<p class="meta">${place} · ${neutral ? 'neutrale Fressung' : `von ${escapeHtml(creator.display_name)}${fromRotation ? ' · gezogen' : ''}`}</p></div>${mealStatus(meal)}</div>
       ${note}
       ${meal.status === 'running' ? `<div class="pending-progress">${avatarStack(selectedParticipants.map(participant => participant.member_id))}<div class="progress-line" aria-hidden="true"><i style="width:${percent}%"></i></div></div>` : ''}
       <div class="pending-foot"><span class="small pending-state-text">${state}</span>${action ? `<div class="pending-actions">${action}</div>` : ''}</div>
@@ -802,10 +781,7 @@
   }
 
   function updateNavBadges() {
-    const round = activeRound();
-    const mine = meals.filter(mealNeedsMe).length
-      + (round && !decisionVotes.some(vote => vote.round_id === round.id && vote.member_id === currentMember.id) ? 1 : 0)
-      + rulePolls.filter(poll => pollQuestions(poll.id).length && openQuestionCount(poll)).length;
+    const mine = meals.filter(mealNeedsMe).length + rotationTodoCount();
     $$('[data-view="dashboard"]').forEach(button => {
       let badge = button.querySelector('.nav-badge');
       if (!mine) {
@@ -831,7 +807,7 @@
     const completed = meals.filter(meal => meal.status === 'completed');
     $('#pendingList').innerHTML = pending.length
       ? pending.map(renderPendingCard).join('')
-      : '<div class="empty-state">Gerade ist nichts offen. Zeit für einen neuen Vorschlag!</div>';
+      : '<div class="empty-state">Gerade ist nichts offen.</div>';
     $('#completedCount').textContent = String(completed.length);
     $('#completedCountLabel').textContent = completed.length === 1 ? 'Fressung bisher' : 'Fressungen bisher';
     $('#pendingSummary').textContent = `${pending.length} offen`;
@@ -1169,58 +1145,6 @@
     void geocodeMissingMeals();
   }
 
-  function activeRound() {
-    return decisionRounds.find(round => round.status === 'voting') || null;
-  }
-
-  function lastProposerId() {
-    const last = meals.filter(meal => !isNeutralMeal(meal) && meal.creator_member_id)
-      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
-    return last?.creator_member_id || null;
-  }
-
-  function renderDecision() {
-    const round = activeRound();
-    const lastId = lastProposerId();
-    const roundVotes = round ? decisionVotes.filter(vote => vote.round_id === round.id) : [];
-    const myVote = roundVotes.find(vote => vote.member_id === currentMember.id);
-    const activeCount = members.filter(member => member.is_active).length;
-    const items = proposals.map(item => {
-      const mine = myVote?.saved_restaurant_id === item.id;
-      const action = round
-        ? `<button class="${mine ? 'secondary' : 'primary'}" data-action="vote" data-id="${escapeHtml(item.id)}">${mine ? 'Gewählt' : 'Dafür stimmen'}</button>`
-        : item.member_id === currentMember.id
-          ? `<button class="ghost subtle" data-action="unpropose-saved" data-id="${escapeHtml(item.id)}">Zurückziehen</button>`
-          : '';
-      return `<article class="pending decision-item${mine ? ' is-voted' : ''}" data-card-action="proposal-details" data-id="${escapeHtml(item.id)}">
-        <div class="pending-top"><div><h3 class="card-title-wrap"><button type="button" class="card-title" data-action="proposal-details" data-id="${escapeHtml(item.id)}">${escapeHtml(item.restaurant_name)}</button></h3><p class="meta">${escapeHtml(item.place || 'Ort nicht angegeben')}</p></div>${mine ? `<span class="status complete">${icon('check')}Deine Stimme</span>` : item.member_id === currentMember.id ? '<span class="status">Dein Vorschlag</span>' : ''}</div>
-        ${item.note ? `<p class="pending-note">${escapeHtml(item.note)}</p>` : ''}
-        ${action ? `<div class="pending-actions">${action}</div>` : ''}
-      </article>`;
-    }).join('');
-    let actions = '';
-    if (round) {
-      actions = `<button class="primary" data-action="finish-vote" data-id="${escapeHtml(round.id)}">Abstimmung beenden</button><button class="secondary" data-action="cancel-vote" data-id="${escapeHtml(round.id)}">Abstimmung abbrechen</button>`;
-    } else if (proposals.length) {
-      actions = `<button class="primary" id="openDecide" data-action="open-decide">${icon('check')}Für Fressung entscheiden</button>`;
-    }
-    $('#decisionSummary').textContent = round
-      ? `${roundVotes.length} von ${activeCount} Stimmen`
-      : `${proposals.length} ${proposals.length === 1 ? 'Vorschlag' : 'Vorschläge'}`;
-    $('#decisionList').innerHTML = proposals.length
-      ? items
-      : '<div class="empty-state">Noch keine Vorschläge. Schlag ein Restaurant vor oder nimm eins von deiner Merkliste.</div>';
-    $('#decisionHint').textContent = round
-      ? (myVote ? 'Du hast abgestimmt. Du kannst deine Stimme noch ändern.' : 'Abstimmung läuft. Tipp auf deinen Favoriten.')
-      : 'Vorschläge aus den Merklisten der Gruppe';
-    $('#decisionActions').innerHTML = actions;
-    const lastMember = memberById(lastId);
-    $('#decideRandomHint').textContent = lastMember
-      ? `${lastMember.display_name} war zuletzt dran und wird bei der Zufallsauswahl ausgenommen.`
-      : 'Alle Vorschläge sind im Lostopf.';
-    $('#startVote').disabled = proposals.length < 2;
-  }
-
   // ---- Kontaktdaten: „Jetzt anrufen“, Website, Öffnungszeiten ----
   // Gespeichert pro Restaurant („Name|Ort“), damit Vorschlag, Merkliste und Fressung dieselben Daten teilen.
   function normalizeContactPart(value) {
@@ -1471,7 +1395,7 @@
 
   function contactItemByKey(key) {
     return meals.find(meal => contactKey(meal) === key)
-      || proposals.find(entry => contactKey(entry) === key)
+      || rotationEntries().find(entry => entry.restaurant_name && contactKey(entry) === key)
       || savedRestaurants.find(entry => contactKey(entry) === key)
       || null;
   }
@@ -1484,38 +1408,23 @@
     });
   }
 
-  function openProposalDetails(id, opener) {
-    const item = proposals.find(entry => entry.id === id);
-    if (!item) return;
-    const link = validMapsUrl(item.maps_url);
-    $('#proposalTitle').textContent = item.restaurant_name;
-    $('#proposalBody').innerHTML = `
-      <p><b>Ort</b><br>${escapeHtml(item.place || 'Ort nicht angegeben')}</p>
-      <p class="small">${item.member_id === currentMember.id ? 'Das ist dein Vorschlag.' : 'Wer das vorgeschlagen hat, wird erst nach der Entscheidung gezeigt.'}</p>
-      <p><b>Notiz</b><br>${item.note ? escapeHtml(item.note) : '<span class="small">Keine Notiz hinterlegt.</span>'}</p>
-      ${link ? `<p><a class="maps-link" href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">Kartenlink öffnen ↗</a></p>` : ''}
-      ${renderContactBlock(item, {prominent: true})}`;
-    openModal('proposalModal', opener);
-    ensureContact(item);
-  }
-
   async function cancelMeal(meal) {
     const neutral = isNeutralMeal(meal);
     const question = neutral
       ? `Neutrale Fressung „${meal.restaurant_name}“ wirklich abbrechen? Sie wird gelöscht.`
       : `Fressung „${meal.restaurant_name}“ wirklich abbrechen? Das Restaurant landet wieder auf deiner Merkliste.`;
     if (!window.confirm(question)) return;
-    await runDecision('cancel_waiting_meal', {p_meal_id: meal.id, p_actor_member_id: currentMember.id},
+    await runAction('cancel_waiting_meal', {p_meal_id: meal.id, p_actor_member_id: currentMember.id},
       neutral ? 'Fressung abgebrochen.' : 'Fressung abgebrochen. Das Restaurant liegt wieder auf deiner Merkliste.',
       'Fressung konnte nicht abgebrochen werden');
   }
 
-  async function runDecision(rpcName, args, successMessage, failureMessage) {
+  async function runAction(rpcName, args, successMessage, failureMessage) {
     try {
       const {error} = await supabase.rpc(rpcName, args);
       if (error) throw new Error(databaseErrorMessage(failureMessage, error));
       await refreshAndRender();
-      toast(successMessage);
+      if (successMessage) toast(successMessage, {brief: true});
       return true;
     } catch (error) {
       toast(error.message, {error: true});
@@ -1523,317 +1432,546 @@
     }
   }
 
-  async function setProposed(id, proposed) {
-    const item = savedRestaurants.find(entry => entry.id === id && entry.member_id === currentMember.id);
-    if (!item || item.shared_at) return;
-    const replaced = proposed ? proposals.find(entry => entry.member_id === currentMember.id && entry.id !== item.id) : null;
-    try {
-      if (proposed && !item.note?.trim()) {
-        // Vorschläge brauchen eine Notiz für die Gruppe; ältere Merkliste-Einträge haben evtl. keine.
-        const note = window.prompt(`Notiz für die Gruppe zu „${item.restaurant_name}“: Warum müssen wir genau dort hin?`, '')?.trim();
-        if (!note) {
-          toast('Ein Vorschlag braucht eine Notiz für die Gruppe.', {error: true});
-          return;
-        }
-        const {error: noteError} = await supabase.from('saved_restaurants').update({note: note.slice(0, 2000)}).eq('id', item.id).eq('member_id', currentMember.id);
-        if (noteError) throw new Error(databaseErrorMessage('Notiz konnte nicht gespeichert werden', noteError));
+  // ---- Rotation ----
+  // Jede Person gibt pro Rotation einen Vorschlag ab (verdeckt, bis alle abgegeben haben).
+  // Danach wird gemeinsam live gezogen; die gezogene Person organisiert die Fressung.
+  // Alle Regeln prüft die Datenbank (Migration 20261210170000_rotation_draw.sql), die App zeigt sie nur an.
+
+  const REPORT_KINDS = {
+    no_table: {label: 'Kein Tisch oder Ruhetag', effect: name => `${name} kommt zurück in den Topf und behält den Vorschlag. Es wird neu gezogen.`},
+    closed: {label: 'Gibt es nicht mehr', effect: name => `${name} nennt sofort einen Ersatz und bleibt dran.`},
+    veto: {label: 'Passt nicht (Veto)', effect: name => `${name} macht einen neuen Vorschlag und bleibt dran.`}
+  };
+  const ROTATION_POLL_MS = 4000;
+  const ROTATION_REVEAL_KEY = 'connoisseure.revealed-draws';
+
+  function isMissingFunction(error) {
+    return ['PGRST202', '42883'].includes(error?.code) || /could not find the function|does not exist/i.test(String(error?.message || ''));
+  }
+
+  async function fetchRotation(memberId = currentMember?.id) {
+    if (!memberId) return;
+    const {data, error} = await supabase.rpc('get_rotation', {p_member_id: memberId});
+    if (error) {
+      if (isMissingFunction(error)) {
+        rotationAvailable = false;
+        rotationState = null;
+        return;
       }
-      const {error} = proposed
-        ? await supabase.rpc('propose_saved_restaurant', {p_saved_restaurant_id: item.id, p_member_id: currentMember.id})
-        : await supabase.from('saved_restaurants').update({proposed_at: null}).eq('id', item.id).eq('member_id', currentMember.id);
-      if (error) throw new Error(databaseErrorMessage('Vorschlag konnte nicht gespeichert werden', error));
-      await refreshAndRender();
-      toast(!proposed ? 'Vorschlag zurückgezogen.'
-        : replaced ? `Dein Vorschlag wurde durch „${item.restaurant_name}“ ersetzt.`
-        : 'Als Vorschlag für die nächste Fressung eingetragen.');
-    } catch (error) {
-      toast(error.message, {error: true});
+      throw new Error(databaseErrorMessage('Rotation konnte nicht geladen werden', error));
     }
+    rotationAvailable = true;
+    rotationState = data || null;
   }
 
-  async function startVote() {
-    closeModal('decideModal');
-    await runDecision('start_decision_vote', {p_member_id: currentMember.id},
-      'Abstimmung gestartet. Jetzt kann jeder abstimmen.', 'Abstimmung konnte nicht gestartet werden');
+  function rotationEntries() {
+    return rotationState?.entries || [];
   }
 
-  async function decideRandomly() {
-    closeModal('decideModal');
-    await runDecision('decide_randomly', {p_member_id: currentMember.id},
-      'Die Fressung wurde ausgelost und steht jetzt bei den ausstehenden Fressungen.', 'Zufallsauswahl fehlgeschlagen');
+  function myRotationEntry() {
+    return rotationEntries().find(entry => entry.member_id === currentMember?.id) || null;
   }
 
-  // ---- Regel-Abstimmungen ----
-  // Fragen mit festen Optionen; jede Person hat pro Frage eine änderbare Stimme.
-  // Ergebnisse einer Frage sieht man erst nach der eigenen Stimme (oder wenn die Abstimmung geschlossen ist).
-
-  function isMissingRelation(error) {
-    return ['42P01', 'PGRST205', 'PGRST200'].includes(error?.code)
-      || /does not exist|schema cache|could not find the table/i.test(String(error?.message || ''));
+  function rotationEntryForMeal(mealId) {
+    return mealId ? rotationEntries().find(entry => entry.meal_id === mealId) || null : null;
   }
 
-  async function fetchRulePolls() {
-    if (!rulePollsAvailable) return;
-    const [pollsResult, questionsResult, optionsResult, votesResult, commentsResult] = await Promise.all([
-      supabase.from('rule_polls').select('id,title,description,status,created_at,closed_at,closed_by_member_id').order('created_at', {ascending: false}),
-      supabase.from('rule_poll_questions').select('id,poll_id,position,section,code,title,description').order('position', {ascending: true}),
-      supabase.from('rule_poll_options').select('id,question_id,position,label,body').order('position', {ascending: true}),
-      supabase.from('rule_poll_votes').select('question_id,member_id,option_id,voted_at'),
-      supabase.from('rule_poll_comments').select('id,question_id,member_id,body,created_at').order('created_at', {ascending: true})
-    ]);
-    const results = [pollsResult, questionsResult, optionsResult, votesResult, commentsResult];
-    const failed = results.find(result => result.error);
-    if (failed) {
-      // Ohne Migration läuft die App einfach ohne Regel-Abstimmungen weiter.
-      if (isMissingRelation(failed.error)) {
-        rulePollsAvailable = false;
-        rulePolls = ruleQuestions = ruleOptions = ruleVotes = ruleComments = [];
-      }
-      return;
-    }
-    const sortByPosition = (left, right) => left.position - right.position;
-    rulePolls = pollsResult.data || [];
-    ruleQuestions = (questionsResult.data || []).slice().sort(sortByPosition);
-    ruleOptions = (optionsResult.data || []).slice().sort(sortByPosition);
-    ruleVotes = votesResult.data || [];
-    ruleComments = commentsResult.data || [];
+  function activeMemberCount() {
+    return members.filter(member => member.is_active).length;
   }
 
-  function pollQuestions(pollId) {
-    return ruleQuestions.filter(question => question.poll_id === pollId);
+  function reportMajority() {
+    return Math.floor(activeMemberCount() / 2) + 1;
   }
 
-  function questionOptions(questionId) {
-    return ruleOptions.filter(option => option.question_id === questionId);
+  function minAttendance() {
+    return rotationState?.min_attendance || Math.min(4, Math.max(1, activeMemberCount()));
   }
 
-  function myRuleVote(questionId) {
-    return ruleVotes.find(vote => vote.question_id === questionId && vote.member_id === currentMember.id) || null;
+  // Darf ich gerade einen Vorschlag abgeben? Neu (3a) und als Ersatz (1b/1c) immer.
+  // Den eigenen Vorschlag im Topf nur einmal pro Rotation ändern (goldenes Ticket).
+  function canSubmitEntry() {
+    const rotation = rotationState?.rotation;
+    if (!rotationAvailable || !rotation || rotation.status === 'finished') return false;
+    const mine = myRotationEntry();
+    if (!mine || mine.state === 'replace') return true;
+    return canUseTicket(mine);
   }
 
-  function openQuestionCount(poll, memberId = currentMember.id) {
-    if (poll.status !== 'open') return 0;
-    return pollQuestions(poll.id).filter(question => !ruleVotes.some(vote => vote.question_id === question.id && vote.member_id === memberId)).length;
+  function canUseTicket(entry) {
+    return entry?.state === 'pot' && !entry.ticket_used && !openDraw();
   }
 
-  function visibleRulePolls() {
-    // Offene Abstimmungen immer; geschlossene noch 30 Tage, damit man das Ergebnis findet.
-    const recent = Date.now() - 30 * 24 * 60 * 60 * 1000;
-    return rulePolls
-      .filter(poll => pollQuestions(poll.id).length && (poll.status === 'open' || new Date(poll.closed_at || poll.created_at).getTime() >= recent))
-      .sort((left, right) => (left.status === 'open' ? 0 : 1) - (right.status === 'open' ? 0 : 1) || new Date(right.created_at) - new Date(left.created_at));
+  function ticketNote(entry) {
+    if (entry.ticket_used) return 'Goldenes Ticket eingelöst. Dein Vorschlag bleibt fix, bis du dran bist.';
+    if (openDraw()) return 'Während der Ziehung kannst du nichts ändern.';
+    return 'Goldenes Ticket: Einmal pro Rotation kannst du deinen Vorschlag ändern.';
   }
 
-  function renderRulesTeaser() {
-    const polls = visibleRulePolls();
-    $('#rulesWrap').hidden = !polls.length;
-    if (!polls.length) {
-      $('#rulesTeaser').innerHTML = '';
-      return;
-    }
-    const activeMembers = members.filter(member => member.is_active);
-    $('#rulesTeaser').innerHTML = polls.map(poll => {
-      const total = pollQuestions(poll.id).length;
-      const open = openQuestionCount(poll);
-      const done = total - open;
-      const finished = activeMembers.filter(member => !openQuestionCount(poll, member.id)).map(member => member.id);
-      const percent = total ? Math.round(done / total * 100) : 0;
-      const closed = poll.status !== 'open';
-      const state = closed
-        ? 'Abstimmung beendet'
-        : open ? `Du hast ${done} von ${total} Fragen beantwortet` : `${icon('check')}Du hast alle ${total} Fragen beantwortet`;
-      const label = closed ? 'Ergebnis ansehen' : open === total ? 'Jetzt abstimmen' : open ? 'Weiter abstimmen' : 'Ansehen';
-      return `<article class="pending rule-teaser${open ? ' needs-me' : ''}" data-card-action="open-rules" data-id="${escapeHtml(poll.id)}">
-        <div class="pending-top"><div><h3 class="card-title-wrap"><button type="button" class="card-title" data-action="open-rules" data-id="${escapeHtml(poll.id)}">${escapeHtml(poll.title)}</button></h3><p class="meta">${total} Fragen · ${closed ? 'geschlossen' : `${finished.length} von ${activeMembers.length} sind fertig`}</p></div>${closed ? `<span class="status complete">${icon('check')}Beendet</span>` : '<span class="status running">Läuft</span>'}</div>
-        ${closed ? '' : `<div class="pending-progress">${avatarStack(finished)}<div class="progress-line" aria-hidden="true"><i style="width:${percent}%"></i></div></div>`}
-        <div class="pending-foot"><span class="small pending-state-text">${state}</span><div class="pending-actions"><button class="${open ? 'primary' : 'secondary'}" data-action="open-rules" data-id="${escapeHtml(poll.id)}">${label}</button></div></div>
-      </article>`;
-    }).join('');
+  function currentTurn() {
+    return rotationEntries().find(entry => entry.state === 'drawn' || entry.state === 'replace') || null;
   }
 
-  function ruleResultsVisible(poll, question) {
-    return poll.status !== 'open' || Boolean(myRuleVote(question.id));
+  function openDraw() {
+    return rotationState?.draw?.status === 'open' ? rotationState.draw : null;
   }
 
-  function renderRuleQuestion(poll, question) {
-    const options = questionOptions(question.id);
-    const votes = ruleVotes.filter(vote => vote.question_id === question.id);
-    const mine = myRuleVote(question.id);
-    const showResults = ruleResultsVisible(poll, question);
-    const closed = poll.status !== 'open';
-    const counts = new Map(options.map(option => [option.id, votes.filter(vote => vote.option_id === option.id).length]));
-    const top = Math.max(0, ...counts.values());
-    const leaders = top ? options.filter(option => counts.get(option.id) === top) : [];
-    const optionHtml = options.map(option => {
-      const count = counts.get(option.id);
-      const voters = votes.filter(vote => vote.option_id === option.id).map(vote => vote.member_id);
-      const chosen = mine?.option_id === option.id;
-      const leading = showResults && leaders.length && leaders.some(leader => leader.id === option.id);
-      const percent = votes.length ? Math.round(count / votes.length * 100) : 0;
-      const badge = leading ? `<span class="rule-lead">${leaders.length > 1 ? 'Gleichstand' : closed ? 'Ergebnis' : 'Vorne'}</span>` : '';
-      return `<button type="button" class="rule-option${chosen ? ' is-chosen' : ''}${leading ? ' is-leading' : ''}" data-action="rule-vote" data-question="${escapeHtml(question.id)}" data-option="${escapeHtml(option.id)}" aria-pressed="${chosen}" ${closed ? 'disabled' : ''}>
-        <span class="rule-option-label">${escapeHtml(option.label)}</span>
-        <span class="rule-option-body">${escapeHtml(option.body)}${badge}
-          ${showResults ? `<span class="rule-option-result"><span class="progress-line" aria-hidden="true"><i style="width:${percent}%"></i></span><span class="rule-option-count">${count} ${count === 1 ? 'Stimme' : 'Stimmen'}</span>${avatarStack(voters, 4)}</span>` : ''}
-        </span>
-      </button>`;
-    }).join('');
-    const comments = ruleComments.filter(comment => comment.question_id === question.id);
-    const commentHtml = comments.map(comment => {
-      const author = memberById(comment.member_id);
-      const own = comment.member_id === currentMember.id;
-      return `<li class="rule-comment">${memberAvatar(author, 'avatar avatar-sm')}<div><p class="rule-comment-head"><strong>${escapeHtml(author?.display_name || 'Unbekannt')}</strong> <span class="small">${escapeHtml(relativeTime(comment.created_at))}</span></p><p class="rule-comment-body">${escapeHtml(comment.body)}</p>${own && !closed ? `<button type="button" class="link rule-comment-delete" data-action="rule-comment-delete" data-id="${escapeHtml(comment.id)}">Löschen</button>` : ''}</div></li>`;
-    }).join('');
-    const hint = closed
-      ? `${votes.length} ${votes.length === 1 ? 'Stimme' : 'Stimmen'}`
+  function rotationTodoCount() {
+    const rotation = rotationState?.rotation;
+    if (!rotation || !currentMember || rotation.status === 'finished') return 0;
+    const mine = myRotationEntry();
+    const draw = openDraw();
+    return (!mine ? 1 : 0)
+      + (mine?.state === 'replace' ? 1 : 0)
+      + (draw && !draw.present.includes(currentMember.id) ? 1 : 0)
+      + (rotationState.reports || []).filter(report => !report.votes.some(vote => vote.member_id === currentMember.id)).length;
+  }
+
+  function restaurantKey(name) {
+    return String(name || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  }
+
+  function memberName(id) {
+    return memberById(id)?.display_name || 'Jemand';
+  }
+
+  function memberChips(ids, {done = () => false, doneLabel = ''} = {}) {
+    return `<ul class="member-chips">${ids.map(id => {
+      const member = memberById(id);
+      if (!member) return '';
+      const isDone = done(id);
+      return `<li class="member-chip${isDone ? ' is-done' : ''}">${memberAvatar(member, 'avatar avatar-sm')}<span>${escapeHtml(member.display_name)}</span>${isDone && doneLabel ? `<span class="small" role="img" aria-label="${doneLabel}">${icon('check')}</span>` : ''}</li>`;
+    }).join('')}</ul>`;
+  }
+
+  function restaurantLine(entry) {
+    const link = validMapsUrl(entry.maps_url);
+    return `${escapeHtml(entry.place || 'Ort nicht angegeben')}${link ? ` · <a class="maps-link" href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">Karte ↗</a>` : ''}`;
+  }
+
+  function renderCollecting(rotation) {
+    const active = members.filter(member => member.is_active);
+    const submitted = new Set(rotationEntries().map(entry => entry.member_id));
+    const mine = myRotationEntry();
+    const missing = active.filter(member => !submitted.has(member.id));
+    const overdue = rotation.submit_until && Date.now() >= deadlineTime(rotation.submit_until);
+    const deadline = `<div class="rotation-deadline${overdue ? ' is-overdue' : ''}"><p>${rotation.submit_until
+      ? overdue
+        ? `<b>Frist abgelaufen</b> (${escapeHtml(formatDrawDate(rotation.submit_until))}). Es fehlen noch: ${missing.map(member => escapeHtml(member.display_name)).join(', ')}.`
+        : `<b>Vorschläge bis ${escapeHtml(formatDrawDate(rotation.submit_until))}, 20 Uhr</b>`
+      : 'Noch keine Frist für die Vorschläge.'}</p><button class="link" data-action="rotation-deadline">${rotation.submit_until ? 'Frist ändern' : 'Frist festlegen'}</button></div>`;
+    const own = mine?.state === 'done'
+      ? `<div class="rotation-cta"><p>Du warst in dieser Rotation schon dran: <b>${escapeHtml(mine.restaurant_name)}</b>.</p></div>`
       : mine
-        ? `${votes.length} ${votes.length === 1 ? 'Stimme' : 'Stimmen'} · Tipp auf eine andere Option, um umzustimmen.`
-        : 'Die Ergebnisse siehst du nach deiner Stimme.';
-    const commentField = `rule-comment-${question.id}`;
-    return `<article class="card rule-question${mine || closed ? '' : ' is-open'}" id="rule-q-${escapeHtml(question.id)}" aria-labelledby="rule-title-${escapeHtml(question.id)}">
-      <div class="rule-question-head"><span class="rule-code">${escapeHtml(question.code)}</span><h3 id="rule-title-${escapeHtml(question.id)}">${escapeHtml(question.title)}</h3></div>
-      ${question.description ? `<p class="rule-question-desc">${escapeHtml(question.description)}</p>` : ''}
-      <div class="rule-options" role="group" aria-labelledby="rule-title-${escapeHtml(question.id)}">${optionHtml}</div>
-      <div class="rule-question-foot"><span class="small">${hint}</span>${mine && !closed ? `<button type="button" class="link" data-action="rule-clear" data-question="${escapeHtml(question.id)}">Stimme zurücknehmen</button>` : ''}</div>
-      <details class="rule-comments">
-        <summary>${icon('chevron')}Anmerkungen${comments.length ? ` <span class="count">${comments.length}</span>` : ''}</summary>
-        ${comments.length ? `<ul class="rule-comment-list">${commentHtml}</ul>` : '<p class="small">Noch keine Anmerkungen.</p>'}
-        ${closed ? '' : `<div class="field rule-comment-form"><label for="${escapeHtml(commentField)}">Deine Anmerkung</label><textarea id="${escapeHtml(commentField)}" maxlength="1000" placeholder="Idee, Einwand oder eine weitere Option …"></textarea><button type="button" class="secondary" data-action="rule-comment" data-question="${escapeHtml(question.id)}">Anmerkung senden</button></div>`}
-      </details>
+      ? `<article class="pending rotation-own">
+          <div class="pending-top"><div><span class="eyebrow">Dein Vorschlag · nur du siehst ihn</span><h3>${escapeHtml(mine.restaurant_name)}</h3><p class="meta">${restaurantLine(mine)}</p></div></div>
+          ${mine.note ? `<p class="pending-note">${escapeHtml(mine.note)}</p>` : ''}
+          <div class="pending-foot"><span class="small rotation-ticket${mine.ticket_used ? ' is-used' : ''}">${escapeHtml(ticketNote(mine))}</span>${canUseTicket(mine) ? '<div class="pending-actions"><button class="secondary" data-action="rotation-submit">Ändern</button></div>' : ''}</div>
+        </article>`
+      : `<div class="rotation-cta needs-me"><p>Du hast noch keinen Vorschlag abgegeben. Nur Restaurants, die ihr noch nicht kennt.</p><button class="primary" data-action="rotation-submit">${icon('plus')}Vorschlag abgeben</button></div>`;
+    return `${deadline}${memberChips(active.map(member => member.id), {done: id => submitted.has(id), doneLabel: 'abgegeben'})}${own}`;
+  }
+
+  function renderReport(report, turn) {
+    const kind = REPORT_KINDS[report.kind];
+    const yes = report.votes.filter(vote => vote.agree).map(vote => vote.member_id);
+    const no = report.votes.filter(vote => !vote.agree).map(vote => vote.member_id);
+    const myVote = report.votes.find(vote => vote.member_id === currentMember.id);
+    const name = memberName(turn.member_id);
+    const actions = report.reported_by === currentMember.id
+      ? `<button class="ghost subtle" data-action="report-withdraw" data-id="${escapeHtml(report.id)}">Meldung zurückziehen</button>`
+      : `<button class="${myVote?.agree ? 'secondary is-chosen' : 'primary'}" data-action="report-vote" data-id="${escapeHtml(report.id)}" data-agree="true" aria-pressed="${Boolean(myVote?.agree)}">Stimmt</button><button class="secondary${myVote && !myVote.agree ? ' is-chosen' : ''}" data-action="report-vote" data-id="${escapeHtml(report.id)}" data-agree="false" aria-pressed="${Boolean(myVote && !myVote.agree)}">Stimmt nicht</button>`;
+    return `<div class="rotation-report${myVote ? '' : ' needs-me'}">
+      <p><b>${escapeHtml(memberName(report.reported_by))} meldet: ${escapeHtml(kind.label)}.</b> ${escapeHtml(kind.effect(name))}</p>
+      <div class="pending-progress">${avatarStack(yes)}<span class="small">${yes.length} von ${reportMajority()} Zustimmungen nötig${no.length ? ` · ${no.length} dagegen` : ''}</span></div>
+      <div class="pending-actions">${actions}</div>
+    </div>`;
+  }
+
+  function renderTurn(turn) {
+    const meal = mealById(turn.meal_id);
+    const mine = turn.member_id === currentMember.id;
+    const name = memberName(turn.member_id);
+    const report = (rotationState.reports || []).find(entry => entry.entry_id === turn.id);
+    // Frisch gezogen: Der Name läuft einmal kurz durch, dann steht das Ergebnis (bei allen gleich).
+    const reveal = pendingReveal();
+    const fresh = reveal?.entry.id === turn.id && turn.state === 'drawn';
+    let text = '';
+    let actions = '';
+    if (turn.state === 'replace') {
+      text = mine ? 'Dein Vorschlag geht nicht. Nenn einen Ersatz, du bleibst dran.' : `${escapeHtml(name)} nennt einen Ersatz und bleibt dran.`;
+      if (mine) actions = `<button class="primary" data-action="rotation-submit">${icon('plus')}Ersatz eintragen</button>`;
+    } else if (meal?.status === 'running') {
+      text = 'Die Fressung läuft gerade.';
+    } else {
+      text = mine ? 'Du organisierst und reservierst. Starte die Fressung, wenn ihr da seid.' : `${escapeHtml(name)} organisiert und reserviert.`;
+      if (!report) {
+        actions = `${mine ? '<button class="secondary" data-action="rotation-skip">Ich kann nicht</button>' : ''}<button class="ghost subtle" data-action="rotation-report" data-id="${escapeHtml(turn.id)}">Geht nicht …</button>`;
+      }
+    }
+    const title = turn.state === 'replace'
+      ? `<h3>Ersatz gesucht</h3><p class="meta">vorher: ${escapeHtml(turn.restaurant_name)}</p>`
+      : `<h3 class="card-title-wrap">${meal ? `<button type="button" class="card-title" data-action="open-meal" data-id="${escapeHtml(meal.id)}">${escapeHtml(turn.restaurant_name)}</button>` : escapeHtml(turn.restaurant_name)}</h3><p class="meta">${restaurantLine(turn)}</p>${fresh && reveal.done && reveal.skipped ? `<p class="small">${reveal.skipped}× neu gezogen, weil jemand länger weg ist</p>` : ''}`;
+    const eyebrow = fresh && !reveal.done ? '…' : mine ? 'Du bist dran' : `${escapeHtml(name)} ist dran`;
+    return `<article class="pending rotation-turn${mine && turn.state === 'replace' ? ' needs-me' : ''}${fresh ? ' is-fresh' : ''}"${meal && turn.state !== 'replace' ? ` data-card-action="open-meal" data-id="${escapeHtml(meal.id)}"` : ''}>
+      <div class="pending-top"><div class="rotation-who">${memberAvatar(memberById(turn.member_id))}<div><span class="eyebrow"${fresh ? ' id="drawRevealName" aria-live="polite"' : ''}>${eyebrow}</span>${title}</div></div></div>
+      <div class="pending-foot"><span class="small pending-state-text">${text}</span>${actions ? `<div class="pending-actions">${actions}</div>` : ''}</div>
+      ${report ? renderReport(report, turn) : ''}
     </article>`;
   }
 
-  function renderRulePoll(poll) {
-    const questions = pollQuestions(poll.id);
-    const activeMembers = members.filter(member => member.is_active);
-    const total = questions.length;
-    const open = openQuestionCount(poll);
-    const closed = poll.status !== 'open';
-    const shown = ruleFilter === 'open' && !closed
-      ? questions.filter(question => !myRuleVote(question.id) || ruleRecentlyAnswered.has(question.id))
-      : questions;
-    const sections = [];
-    shown.forEach(question => {
-      const last = sections[sections.length - 1];
-      if (last?.name === question.section) last.questions.push(question);
-      else sections.push({name: question.section, questions: [question]});
-    });
-    const participation = activeMembers.map(member => {
-      const answered = total - openQuestionCount({...poll, status: 'open'}, member.id);
-      return `<li class="rule-member${answered === total ? ' is-done' : ''}">${memberAvatar(member, 'avatar avatar-sm')}<span>${escapeHtml(member.display_name)}</span><span class="small">${answered === total ? `${icon('check')}fertig` : `${answered}/${total}`}</span></li>`;
-    }).join('');
-    const closedBy = memberById(poll.closed_by_member_id);
-    return `<section class="rule-poll" aria-labelledby="rule-poll-${escapeHtml(poll.id)}">
-      <div class="card rule-poll-head">
-        <div class="card-head"><div><h2 id="rule-poll-${escapeHtml(poll.id)}">${escapeHtml(poll.title)}</h2><span class="small">${closed ? `Beendet ${escapeHtml(relativeTime(poll.closed_at))}${closedBy ? ` von ${escapeHtml(closedBy.display_name)}` : ''}` : open ? `Noch ${open} von ${total} Fragen offen für dich` : `Du hast alle ${total} Fragen beantwortet`}</span></div>${closed ? `<span class="status complete">${icon('check')}Beendet</span>` : '<span class="status running">Läuft</span>'}</div>
-        ${poll.description ? `<p class="rule-poll-desc">${escapeHtml(poll.description)}</p>` : ''}
-        <ul class="rule-members" aria-label="Wer hat wie viele Fragen beantwortet">${participation}</ul>
-      </div>
-      ${closed ? '' : `<div class="view-tabs rule-filter" role="group" aria-label="Fragen filtern"><button type="button" class="view-tab${ruleFilter === 'all' ? ' active' : ''}" data-action="rule-filter" data-id="all" aria-pressed="${ruleFilter === 'all'}">Alle Fragen</button><button type="button" class="view-tab${ruleFilter === 'open' ? ' active' : ''}" data-action="rule-filter" data-id="open" aria-pressed="${ruleFilter === 'open'}">Offen für mich<span class="view-tab-count">${open}</span></button></div>`}
-      ${sections.length
-        ? sections.map(section => `<div class="rule-section"><h2 class="rule-section-title">${escapeHtml(section.name)}</h2><div class="rule-question-list">${section.questions.map(question => renderRuleQuestion(poll, question)).join('')}</div></div>`).join('')
-        : '<div class="empty-state">Du hast alle Fragen beantwortet. Unter „Alle Fragen“ siehst du die Ergebnisse.</div>'}
-      <div class="rule-poll-actions">${closed
-        ? `<button type="button" class="secondary" data-action="rule-poll-status" data-id="${escapeHtml(poll.id)}" data-open="true">Abstimmung wieder öffnen</button>`
-        : `<button type="button" class="secondary" data-action="rule-poll-status" data-id="${escapeHtml(poll.id)}" data-open="false">Abstimmung beenden</button><span class="small">Beendet die Abstimmung für alle. Danach sind alle Ergebnisse sichtbar.</span>`}</div>
-    </section>`;
+  function formatDrawDate(value) {
+    return new Date(`${value}T12:00:00`).toLocaleDateString('de-DE', {weekday: 'short', day: 'numeric', month: 'long'});
   }
 
-  function renderRules() {
-    const polls = visibleRulePolls();
-    $('#rulesContent').innerHTML = polls.length
-      ? polls.map(renderRulePoll).join('')
-      : `<div class="empty-state">${rulePollsAvailable ? 'Gerade gibt es keine Regel-Abstimmung.' : 'Regel-Abstimmungen sind noch nicht eingerichtet. Dafür muss die Migration für Regel-Abstimmungen in Supabase ausgeführt werden.'}</div>`;
+  // Die Frist endet am gewählten Tag um 20 Uhr (wie die Erinnerungen in der Datenbank).
+  function deadlineTime(value) {
+    return new Date(`${value}T20:00:00`).getTime();
   }
 
-  function renderRuleParts() {
-    renderRulesTeaser();
-    renderRules();
-    updateNavBadges();
+  function todayIso() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   }
 
-  // Nach einem Neuaufbau den Fokus auf dasselbe Bedienelement zurücksetzen.
-  function restoreRuleFocus(selector, fallbackSelector) {
-    const target = (selector && $(selector)) || (fallbackSelector && $(fallbackSelector));
-    if (target?.getClientRects().length) target.focus({preventScroll: true});
-  }
-
-  async function runRuleAction(rpcName, args, failureMessage, {success, focus, fallbackFocus} = {}) {
-    try {
-      const {error} = await supabase.rpc(rpcName, args);
-      if (error) throw new Error(databaseErrorMessage(failureMessage, error));
-      await fetchRulePolls();
-      renderRuleParts();
-      restoreRuleFocus(focus, fallbackFocus);
-      if (success) toast(success, {brief: true});
-      return true;
-    } catch (error) {
-      toast(error.message, {error: true});
-      return false;
+  function renderDrawArea(rotation) {
+    const draw = openDraw();
+    const needed = minAttendance();
+    if (rotation.paused) {
+      return `<div class="rotation-draw is-paused"><p><b>Pause.</b> Der Topf ist eingefroren. Danach geht es weiter, wo ihr aufgehört habt.</p><div class="pending-actions"><button class="primary" data-action="rotation-pause" data-paused="false">Weitermachen</button></div></div>`;
     }
+    if (draw) {
+      const present = draw.present.includes(currentMember.id);
+      const enough = draw.present.length >= needed;
+      const main = !present
+        ? `<button class="primary" data-action="draw-join" data-id="${escapeHtml(draw.id)}">${icon('check')}Bin dabei</button>`
+        : enough
+          ? `<button class="primary" data-action="draw-perform" data-id="${escapeHtml(draw.id)}">Jetzt ziehen</button>`
+          : '';
+      const secondary = present
+        ? `<button class="ghost subtle" data-action="draw-leave" data-id="${escapeHtml(draw.id)}">Doch nicht dabei</button>`
+        : '';
+      return `<div class="rotation-draw is-live${present ? '' : ' needs-me'}" aria-live="polite">
+        <p><b>Live-Ziehung</b> · ${draw.present.length} von mindestens ${needed} dabei</p>
+        ${memberChips(draw.present)}
+        <p class="small">${enough ? (present ? 'Ihr seid genug. Wer zieht, tippt auf „Jetzt ziehen“. Alle sehen dasselbe Ergebnis.' : 'Ihr seid genug. Tipp auf „Bin dabei“, wenn du auch da bist.') : `Gezogen wird erst, wenn mindestens ${needed} dabei sind.`}</p>
+        <div class="pending-actions">${main}${secondary}<button class="ghost subtle" data-action="draw-cancel" data-id="${escapeHtml(draw.id)}">Ziehung abbrechen</button></div>
+      </div>`;
+    }
+    const waitDate = rotation.next_draw_on && rotation.next_draw_on > todayIso() ? rotation.next_draw_on : null;
+    return `<div class="rotation-draw">
+      <p>${waitDate ? `<b>Nächste Ziehung: ${escapeHtml(formatDrawDate(waitDate))}.</b> ` : rotation.next_draw_on ? '<b>Heute wird gezogen.</b> ' : ''}Gezogen wird nur gemeinsam, z. B. beim Treffen. Ab ${needed} Leuten.</p>
+      <div class="pending-actions">${waitDate ? '' : '<button class="primary" data-action="draw-open">Live-Ziehung starten</button>'}<button class="ghost subtle" data-action="draw-date">${rotation.next_draw_on ? 'Termin ändern' : 'Termin festlegen'}</button></div>
+    </div>`;
   }
 
-  async function castRuleVote(button) {
-    const questionId = button.dataset.question;
-    const optionId = button.dataset.option;
-    if (myRuleVote(questionId)?.option_id === optionId) return;
-    $$(`#rule-q-${CSS.escape(questionId)} .rule-option`).forEach(option => { option.disabled = true; });
-    ruleRecentlyAnswered.add(questionId);
-    await runRuleAction('cast_rule_poll_vote', {p_question_id: questionId, p_member_id: currentMember.id, p_option_id: optionId},
-      'Stimme konnte nicht gespeichert werden',
-      {success: 'Stimme gespeichert.', focus: `.rule-option[data-option="${CSS.escape(optionId)}"]`});
-    $$(`#rule-q-${CSS.escape(questionId)} .rule-option`).forEach(option => { option.disabled = false; });
+  function renderPot(rotation) {
+    const entries = rotationEntries();
+    const pot = entries.filter(entry => entry.state === 'pot');
+    const done = entries.filter(entry => entry.state === 'done');
+    const mine = myRotationEntry();
+    const row = entry => `<li class="pot-item${entry.state === 'done' ? ' is-done' : ''}">${memberAvatar(memberById(entry.member_id), 'avatar avatar-sm')}<div><b>${escapeHtml(entry.restaurant_name)}</b><span class="small">${escapeHtml(memberName(entry.member_id))} · ${escapeHtml(entry.place || '')}${entry.away ? ' · länger weg' : ''}</span></div>${entry.state === 'done' ? icon('check') : ''}</li>`;
+    const awayToggle = mine?.state === 'pot'
+      ? `<button class="link" data-action="rotation-away" data-away="${mine.away ? 'false' : 'true'}">${mine.away ? 'Bin wieder da' : 'Bin länger weg'}</button>`
+      : '';
+    const pauseToggle = !rotation.paused && !openDraw() ? '<button class="link" data-action="rotation-pause" data-paused="true">Pause einlegen</button>' : '';
+    const ticket = mine?.state === 'pot'
+      ? `<div class="rotation-ticket-row"><p class="small rotation-ticket${mine.ticket_used ? ' is-used' : ''}">Dein Vorschlag: <b>${escapeHtml(mine.restaurant_name)}</b>. ${escapeHtml(ticketNote(mine))}</p>${canUseTicket(mine) ? '<button class="secondary" data-action="rotation-submit">Ändern</button>' : ''}</div>`
+      : '';
+    return `<div class="rotation-pot">
+      <h3>Im Topf <span class="count">${pot.length}</span></h3>
+      ${ticket}
+      ${pot.length ? `<ul class="pot-list">${pot.map(row).join('')}</ul>` : '<p class="small">Der Topf ist leer.</p>'}
+      ${done.length ? `<details class="pot-done"><summary>${icon('chevron')}Schon dran gewesen <span class="count">${done.length}</span></summary><ul class="pot-list">${done.map(row).join('')}</ul></details>` : ''}
+      ${awayToggle || pauseToggle ? `<div class="rotation-links">${awayToggle}${pauseToggle}</div>` : ''}
+    </div>`;
   }
 
-  async function addRuleComment(button) {
-    const questionId = button.dataset.question;
-    const field = $(`#rule-comment-${CSS.escape(questionId)}`);
-    const body = field?.value.trim();
-    if (!body) {
-      toast('Schreib erst eine Anmerkung.', {error: true});
-      field?.focus();
+  function renderRotation() {
+    const wrap = $('#rotationWrap');
+    if (rotationAvailable && rotationState && (!rotationState.rotation || rotationState.rotation.status === 'finished')) {
+      const last = rotationState.rotation;
+      $('#rotationTitle').textContent = 'Rotation';
+      $('#rotationSummary').hidden = true;
+      $('#rotationHint').textContent = last ? `Rotation ${last.number} ist durch. Alle waren dran.` : 'Noch keine Rotation.';
+      $('#rotationContent').innerHTML = `<div class="rotation-cta"><p>Startet die nächste Runde und legt fest, bis wann alle ihren Vorschlag abgeben.</p><button class="primary" data-action="rotation-start">${icon('plus')}Neue Rotation starten</button></div>`;
       return;
     }
-    button.disabled = true;
-    const saved = await runRuleAction('add_rule_poll_comment', {p_question_id: questionId, p_member_id: currentMember.id, p_body: body.slice(0, 1000)},
-      'Anmerkung konnte nicht gespeichert werden', {success: 'Anmerkung gespeichert.', focus: `#rule-q-${CSS.escape(questionId)} .rule-comments summary`});
-    if (saved) {
-      const details = $(`#rule-q-${CSS.escape(questionId)} .rule-comments`);
-      if (details) details.open = true;
-    } else {
-      button.disabled = false;
+    if (!rotationAvailable || !rotationState?.rotation) {
+      $('#rotationSummary').hidden = true;
+      $('#rotationHint').textContent = '';
+      $('#rotationContent').innerHTML = '<div class="empty-state">Die Rotation ist noch nicht eingerichtet. Dafür muss die Migration für die Rotation in Supabase ausgeführt werden.</div>';
+      return;
+    }
+    const rotation = rotationState.rotation;
+    const entries = rotationEntries();
+    $('#rotationTitle').textContent = `Rotation ${rotation.number}`;
+    $('#rotationSummary').hidden = false;
+    wrap.classList.toggle('is-collecting', rotation.status === 'collecting');
+    if (rotation.status === 'collecting') {
+      $('#rotationSummary').textContent = `${entries.length} von ${activeMemberCount()} abgegeben`;
+      $('#rotationHint').textContent = 'Vorschläge bleiben verdeckt, bis alle abgegeben haben. Dann kann gezogen werden.';
+      $('#rotationContent').innerHTML = renderCollecting(rotation);
+      return;
+    }
+    const done = entries.filter(entry => entry.state === 'done').length;
+    $('#rotationSummary').textContent = `${done} von ${entries.length} erledigt`;
+    $('#rotationHint').textContent = 'Wer gezogen wird, organisiert die nächste Fressung.';
+    const turn = currentTurn();
+    const mine = myRotationEntry();
+    const join = !mine
+      ? `<div class="rotation-cta needs-me"><p>Du bist neu dabei. Gib einen Vorschlag ab, dann kommst du direkt in den Topf.</p><button class="primary" data-action="rotation-submit">${icon('plus')}Vorschlag abgeben</button></div>`
+      : '';
+    $('#rotationContent').innerHTML = `${join}${turn ? renderTurn(turn) : renderDrawArea(rotation)}${renderPot(rotation)}`;
+    playReveal();
+  }
+
+  // ---- Auflösung der Ziehung: Alle, die die App öffnen, sehen einmal dieselbe kurze Auflösung. ----
+  function revealedDraws() {
+    try {
+      return JSON.parse(localStorage.getItem(ROTATION_REVEAL_KEY) || '[]');
+    } catch {
+      return [];
     }
   }
 
-  async function setRulePollStatus(button) {
-    const open = button.dataset.open === 'true';
-    const question = open
-      ? 'Abstimmung wieder öffnen? Dann kann wieder abgestimmt werden.'
-      : 'Abstimmung für alle beenden? Danach kann niemand mehr abstimmen, und alle Ergebnisse werden sichtbar.';
-    if (!window.confirm(question)) return;
-    await runRuleAction('set_rule_poll_status', {p_poll_id: button.dataset.id, p_member_id: currentMember.id, p_open: open},
-      open ? 'Abstimmung konnte nicht geöffnet werden' : 'Abstimmung konnte nicht beendet werden',
-      {success: open ? 'Abstimmung wieder geöffnet.' : 'Abstimmung beendet.', focus: '#rulesTitle'});
+  function pendingReveal() {
+    const draw = rotationState?.draw;
+    if (draw?.status !== 'done' || !draw.drawn_entry_id) return null;
+    if (rotationReveal?.drawId === draw.id) return rotationReveal;
+    if (revealedDraws().includes(draw.id)) return null;
+    const entry = rotationEntries().find(item => item.id === draw.drawn_entry_id);
+    if (!entry) return null;
+    const pool = rotationEntries().filter(item => item.state === 'pot' || item.id === entry.id);
+    rotationReveal = {drawId: draw.id, entry, pool, skipped: (draw.skipped_entry_ids || []).length, done: false};
+    return rotationReveal;
   }
 
-  function openRules(pollId) {
-    ruleRecentlyAnswered.clear();
-    renderRules();
-    setView('rules');
-    if (pollId) $(`#rule-poll-${CSS.escape(pollId)}`)?.scrollIntoView({block: 'start'});
+  function playReveal() {
+    const reveal = rotationReveal;
+    if (!reveal || reveal.done || reveal.playing) return;
+    const finish = () => {
+      reveal.done = true;
+      reveal.playing = false;
+      localStorage.setItem(ROTATION_REVEAL_KEY, JSON.stringify([...revealedDraws(), reveal.drawId].slice(-20)));
+      renderRotation();
+    };
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || reveal.pool.length < 2) {
+      finish();
+      return;
+    }
+    reveal.playing = true;
+    const names = reveal.pool.map(item => memberName(item.member_id));
+    let step = 0;
+    const total = 14;
+    const tick = () => {
+      const target = $('#drawRevealName');
+      if (!target) {
+        finish();
+        return;
+      }
+      target.textContent = names[step % names.length].toUpperCase();
+      step += 1;
+      if (step >= total) finish();
+      else setTimeout(tick, 60 + step * 12);
+    };
+    tick();
+  }
+
+  // Während einer Live-Ziehung schauen alle Geräte alle paar Sekunden nach dem Stand.
+  function stopRotationPoll() {
+    clearTimeout(rotationPollTimer);
+    rotationPollTimer = null;
+  }
+
+  function scheduleRotationPoll() {
+    stopRotationPoll();
+    const report = (rotationState?.reports || []).length;
+    if (!openDraw() && !report) return;
+    rotationPollTimer = setTimeout(async () => {
+      if (document.hidden || !currentMember) {
+        scheduleRotationPoll();
+        return;
+      }
+      const before = JSON.stringify(rotationState);
+      const drawBefore = rotationState?.draw?.status;
+      try {
+        await fetchRotation();
+      } catch {
+        // Nächster Versuch beim nächsten Takt.
+      }
+      if (JSON.stringify(rotationState) !== before) {
+        if (drawBefore === 'open' && rotationState?.draw?.status !== 'open') await refreshAndRender();
+        else {
+          renderRotation();
+          updateNavBadges();
+        }
+      }
+      scheduleRotationPoll();
+    }, ROTATION_POLL_MS);
+  }
+
+  function openReportModal(entryId, opener) {
+    const entry = rotationEntries().find(item => item.id === entryId);
+    if (!entry) return;
+    const name = memberName(entry.member_id);
+    $('#reportTitle').textContent = `${entry.restaurant_name} geht nicht`;
+    $('#reportOptions').innerHTML = Object.entries(REPORT_KINDS).map(([key, kind]) => `<button type="button" class="report-option" data-action="report-kind" data-kind="${key}" data-id="${escapeHtml(entry.id)}"><b>${escapeHtml(kind.label)}</b><span class="small">${escapeHtml(kind.effect(name))}</span></button>`).join('');
+    $('#reportHint').textContent = `Die Gruppe bestätigt per Mehrheit (${reportMajority()} von ${activeMemberCount()}). Du stimmst automatisch zu.`;
+    openModal('reportModal', opener);
+  }
+
+  // Ein Datums-Dialog für drei Zwecke: Ziehungstermin, Frist einer neuen Rotation, Frist ändern.
+  const DATE_MODES = {
+    draw: {title: 'Ziehungstermin', label: 'Gezogen wird am', description: 'Z. B. zwei Wochen vor der nächsten Fressung. Vorher kann nicht gezogen werden.', save: 'Speichern', clear: 'Termin entfernen'},
+    start: {title: 'Neue Rotation starten', label: 'Vorschläge bis', description: 'Bis 20 Uhr an diesem Tag gibt jede Person einen Vorschlag ab. Wer noch fehlt, wird 2 Tage, 1 Tag und 2 Stunden vorher erinnert.', save: 'Rotation starten', clear: ''},
+    deadline: {title: 'Frist für Vorschläge', label: 'Vorschläge bis', description: 'Bis 20 Uhr an diesem Tag soll jede Person einen Vorschlag abgeben. Wer noch fehlt, wird 2 Tage, 1 Tag und 2 Stunden vorher erinnert.', save: 'Speichern', clear: 'Frist entfernen'}
+  };
+  let dateModalMode = 'draw';
+
+  function plusDaysIso(days) {
+    const date = new Date();
+    date.setDate(date.getDate() + days);
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  }
+
+  function openDateModal(mode, opener) {
+    dateModalMode = mode;
+    const config = DATE_MODES[mode];
+    const rotation = rotationState?.rotation;
+    const current = mode === 'draw' ? rotation?.next_draw_on : mode === 'deadline' ? rotation?.submit_until : null;
+    $('#drawDateTitle').textContent = config.title;
+    $('#drawDateLabel').textContent = config.label;
+    $('#drawDateDescription').textContent = config.description;
+    $('#saveDrawDate').textContent = config.save;
+    $('#drawDate').value = current || (mode === 'start' ? plusDaysIso(7) : '');
+    $('#drawDate').min = todayIso();
+    $('#clearDrawDate').textContent = config.clear;
+    $('#clearDrawDate').hidden = !config.clear || !current;
+    openModal('drawDateModal', opener);
+  }
+
+  async function saveDrawDate(clear = false) {
+    const value = clear ? null : $('#drawDate').value || null;
+    if (!clear && !value) {
+      toast('Wähl ein Datum aus.', {error: true});
+      return;
+    }
+    if (value && value < todayIso()) {
+      toast('Das Datum muss heute oder später sein.', {error: true});
+      return;
+    }
+    closeModal('drawDateModal');
+    const me = currentMember.id;
+    if (dateModalMode === 'start') {
+      await runAction('start_rotation', {p_member_id: me, p_submit_until: value},
+        `Rotation gestartet. Vorschläge bis ${formatDrawDate(value)}.`, 'Rotation konnte nicht gestartet werden');
+    } else if (dateModalMode === 'deadline') {
+      await runAction('set_rotation_submit_until', {p_member_id: me, p_submit_until: value},
+        value ? `Vorschläge bis ${formatDrawDate(value)}.` : 'Frist entfernt.', 'Frist konnte nicht gespeichert werden');
+    } else {
+      await runAction('set_rotation_draw_date', {p_member_id: me, p_date: value},
+        value ? `Ziehung am ${formatDrawDate(value)}.` : 'Termin entfernt.', 'Termin konnte nicht gespeichert werden');
+    }
+  }
+
+  async function submitRotationEntry({restaurant, place, mapsUrl, note}) {
+    const before = myRotationEntry();
+    const statusBefore = rotationState?.rotation?.status;
+    const {error} = await supabase.rpc('submit_rotation_entry', {
+      p_member_id: currentMember.id,
+      p_restaurant_name: restaurant,
+      p_place: place,
+      p_maps_url: mapsUrl || null,
+      p_note: note
+    });
+    if (error) throw new Error(databaseErrorMessage('Vorschlag konnte nicht gespeichert werden', error));
+    await refreshAndRender();
+    if (before?.state === 'replace') return 'Ersatz eingetragen. Die Fressung steht bei den ausstehenden Fressungen.';
+    if (before?.state === 'pot') return 'Vorschlag geändert. Dein goldenes Ticket ist eingelöst.';
+    if (statusBefore === 'collecting' && rotationState?.rotation?.status === 'running') return 'Alle haben abgegeben. Die Rotation startet!';
+    if (statusBefore === 'running') return 'Vorschlag abgegeben. Du bist im Topf.';
+    return before ? 'Vorschlag geändert.' : 'Vorschlag abgegeben. Er bleibt verdeckt, bis alle abgegeben haben.';
+  }
+
+  async function proposeSavedRestaurant(id) {
+    const item = savedRestaurants.find(entry => entry.id === id && entry.member_id === currentMember.id);
+    if (!item || !canSubmitEntry()) return;
+    let note = item.note?.trim();
+    if (!note) {
+      // Vorschläge brauchen eine Notiz für die Gruppe; Merkliste-Einträge haben evtl. keine.
+      note = window.prompt(`Notiz für die Gruppe zu „${item.restaurant_name}“: Warum müssen wir genau dort hin?`, '')?.trim();
+      if (!note) {
+        toast('Ein Vorschlag braucht eine Notiz für die Gruppe.', {error: true});
+        return;
+      }
+    }
+    const mine = myRotationEntry();
+    if (mine && mine.state !== 'replace' && !window.confirm(`Deinen Vorschlag „${mine.restaurant_name}“ durch „${item.restaurant_name}“ ersetzen? Das löst dein goldenes Ticket ein, danach bleibt er fix, bis du dran bist.`)) return;
+    try {
+      toast(await submitRotationEntry({restaurant: item.restaurant_name, place: item.place, mapsUrl: item.maps_url, note: note.slice(0, 2000)}));
+    } catch (error) {
+      toast(error.message, {error: true});
+    }
+  }
+
+  async function performDraw(button) {
+    button.disabled = true;
+    const ok = await runAction('perform_rotation_draw', {p_member_id: currentMember.id, p_draw_id: button.dataset.id}, '', 'Ziehung fehlgeschlagen');
+    if (!ok) button.disabled = false;
+  }
+
+  function handleRotationAction(action, target) {
+    const me = currentMember.id;
+    if (action === 'rotation-submit') openCreateModal({currentTarget: target}, 'proposal');
+    if (action === 'rotation-skip' && window.confirm('Du kannst nicht? Dann kommst du zurück in den Topf, behältst deinen Vorschlag, und es wird neu gezogen.')) {
+      void runAction('skip_rotation_turn', {p_member_id: me}, 'Du bist zurück im Topf. Beim nächsten Treffen wird neu gezogen.', 'Das hat nicht geklappt');
+    }
+    if (action === 'rotation-report') openReportModal(target.dataset.id, target);
+    if (action === 'report-kind') {
+      closeModal('reportModal');
+      void runAction('report_rotation_entry', {p_member_id: me, p_entry_id: target.dataset.id, p_kind: target.dataset.kind},
+        'Gemeldet. Jetzt muss die Mehrheit zustimmen.', 'Meldung konnte nicht gespeichert werden');
+    }
+    if (action === 'report-vote') {
+      void runAction('vote_rotation_report', {p_member_id: me, p_report_id: target.dataset.id, p_agree: target.dataset.agree === 'true'},
+        'Stimme gespeichert.', 'Stimme konnte nicht gespeichert werden');
+    }
+    if (action === 'report-withdraw') void runAction('withdraw_rotation_report', {p_member_id: me, p_report_id: target.dataset.id}, 'Meldung zurückgezogen.', 'Meldung konnte nicht zurückgezogen werden');
+    if (action === 'draw-open') void runAction('open_rotation_draw', {p_member_id: me}, 'Live-Ziehung offen. Alle, die da sind, tippen auf „Bin dabei“.', 'Ziehung konnte nicht geöffnet werden');
+    if (action === 'draw-join') void runAction('join_rotation_draw', {p_member_id: me, p_draw_id: target.dataset.id, p_present: true}, 'Du bist dabei.', 'Das hat nicht geklappt');
+    if (action === 'draw-leave') void runAction('join_rotation_draw', {p_member_id: me, p_draw_id: target.dataset.id, p_present: false}, '', 'Das hat nicht geklappt');
+    if (action === 'draw-cancel' && window.confirm('Live-Ziehung abbrechen?')) void runAction('cancel_rotation_draw', {p_member_id: me, p_draw_id: target.dataset.id}, 'Ziehung abgebrochen.', 'Ziehung konnte nicht abgebrochen werden');
+    if (action === 'draw-perform') void performDraw(target);
+    if (action === 'draw-date') openDateModal('draw', target);
+    if (action === 'rotation-start') openDateModal('start', target);
+    if (action === 'rotation-deadline') openDateModal('deadline', target);
+    if (action === 'rotation-away') {
+      const away = target.dataset.away === 'true';
+      void runAction('set_rotation_away', {p_member_id: me, p_away: away},
+        away ? 'Wirst du gezogen, wird neu gezogen. Du bleibst im Topf.' : 'Willkommen zurück. Du kannst wieder gezogen werden.', 'Das hat nicht geklappt');
+    }
+    if (action === 'rotation-pause') {
+      const paused = target.dataset.paused === 'true';
+      if (paused && !window.confirm('Pause einlegen? Der Topf bleibt eingefroren, bis ihr weitermacht.')) return;
+      void runAction('set_rotation_paused', {p_member_id: me, p_paused: paused}, paused ? 'Pause. Der Topf ist eingefroren.' : 'Weiter geht’s.', 'Das hat nicht geklappt');
+    }
   }
 
   function renderSavedRestaurants() {
     const saved = savedRestaurants.filter(item => item.member_id === currentMember.id);
+    const mine = myRotationEntry();
+    const inRotation = item => mine && mine.state !== 'replace' && restaurantKey(mine.restaurant_name) === restaurantKey(item.restaurant_name);
+    const canPropose = canSubmitEntry();
     $('#savedRestaurantsList').innerHTML = saved.length
-      ? saved.map(item => `<article class="card saved-card${item.proposed_at && !item.shared_at ? ' is-proposed' : ''}">
-          <div><div class="saved-title"><h2>${escapeHtml(item.restaurant_name)}</h2>${item.shared_at ? `<span class="status complete">${icon('check')}Geteilt</span>` : item.proposed_at ? '<span class="status running">Vorgeschlagen</span>' : ''}</div>
+      ? saved.map(item => `<article class="card saved-card${inRotation(item) ? ' is-proposed' : ''}">
+          <div><div class="saved-title"><h2>${escapeHtml(item.restaurant_name)}</h2>${item.shared_at ? `<span class="status complete">${icon('check')}Geteilt</span>` : inRotation(item) ? '<span class="status running">In der Rotation</span>' : ''}</div>
             <p class="meta">${escapeHtml(item.place || 'Ort nicht angegeben')}${validMapsUrl(item.maps_url) ? ` · <a class="maps-link" href="${escapeHtml(validMapsUrl(item.maps_url))}" target="_blank" rel="noopener noreferrer">Karte ↗</a>` : ''}</p>
             ${item.note ? `<p class="saved-note">${escapeHtml(item.note)}</p>` : ''}
           </div>
-          <div class="saved-actions">${item.shared_at
+          <div class="saved-actions">${item.shared_at || inRotation(item) || !canPropose
             ? ''
-            : `<button class="${item.proposed_at ? 'secondary' : 'primary'}" data-action="${item.proposed_at ? 'unpropose-saved' : 'propose-saved'}" data-id="${escapeHtml(item.id)}" ${activeRound() ? 'disabled' : ''}>${item.proposed_at ? 'Vorschlag zurückziehen' : 'Vorschlagen'}</button>`}
+            : `<button class="primary" data-action="propose-saved" data-id="${escapeHtml(item.id)}">${mine?.state === 'replace' ? 'Als Ersatz nehmen' : 'Für die Rotation vorschlagen'}</button>`}
             <button class="ghost subtle" data-action="delete-saved" data-id="${escapeHtml(item.id)}">Löschen</button>
           </div>
         </article>`).join('')
@@ -2332,12 +2470,14 @@
     });
   }
 
-  function openRating(meal, opener, rater = currentMember) {
+  function openRating(meal, opener, rater = currentMember, guestToken = null) {
     selectedMealId = meal.id;
     ratingMember = rater;
+    // Gäste sind keine aktiven Mitglieder: ihre Bewertung läuft über den Gastlink-Token (ohne Foto).
+    ratingGuestToken = rater.is_guest ? guestToken : null;
     ratingValues = {};
     clearRatingPhoto();
-    $('#ratingPhotoField').hidden = !photoFeatureAvailable;
+    $('#ratingPhotoField').hidden = !photoFeatureAvailable || Boolean(rater.is_guest);
     $('#ratingTitle').textContent = rater.is_guest ? `${rater.display_name} bewertet ${meal.restaurant_name}` : `${meal.restaurant_name} bewerten`;
     $('#ratingGuestNote').hidden = !rater.is_guest;
     $('#ratingGuestNote').textContent = rater.is_guest ? `Gastbewertung: ${rater.display_name} bewertet auf deinem Handy. Die Bewertung zählt in den Restaurant-Score, aber nicht in Leaderboard und Mitgliederstatistik.` : '';
@@ -2371,7 +2511,7 @@
       const thumb = photoThumbPath(review.photo_path);
       return `<button type="button" class="review-photo" data-action="open-photo" data-id="${escapeHtml(review.photo_path)}" data-photo-list="meal:${escapeHtml(meal.id)}" aria-label="${escapeHtml(label)} vergrößern"><img data-photo-path="${escapeHtml(review.photo_path)}"${thumb ? ` data-thumb-path="${escapeHtml(thumb)}"` : ''} alt="${escapeHtml(label)}" loading="lazy" decoding="async"></button>`;
     }
-    if (photoFeatureAvailable && (review.member_id === currentMember?.id || member.is_guest)) {
+    if (photoFeatureAvailable && review.member_id === currentMember?.id) {
       return `<button type="button" class="secondary review-photo-add" data-action="add-photo" data-id="${escapeHtml(meal.id)}" data-member="${escapeHtml(review.member_id)}">${icon('camera')}Foto hinzufügen</button>`;
     }
     return '';
@@ -2447,7 +2587,7 @@
     $('#detailContent').innerHTML = `<header class="detail-head">
         <div class="detail-head-main"><div class="detail-status">${mealStatus(meal)}<span class="small">${escapeHtml(meal.status === 'completed' ? formatDate(meal.completed_at || meal.created_at) : `${isNeutralMeal(meal) ? 'Angelegt' : 'Vorgeschlagen'} ${relativeTime(meal.created_at)}`)}</span></div>
           <h1 class="headline" id="detailsTitle" tabindex="-1">${escapeHtml(meal.restaurant_name)}</h1>
-          <p class="meta">${location} · ${isNeutralMeal(meal) ? 'neutrale Fressung' : `vorgeschlagen von ${escapeHtml(creator.display_name)}`}</p>
+          <p class="meta">${location} · ${isNeutralMeal(meal) ? 'neutrale Fressung' : rotationEntryForMeal(meal.id) ? `gezogen · ${escapeHtml(creator.display_name)} organisiert` : `vorgeschlagen von ${escapeHtml(creator.display_name)}`}</p>
           ${meal.note ? `<p class="detail-note">${escapeHtml(meal.note)}</p>` : ''}
           ${renderContactBlock(meal, {prominent: meal.status === 'waiting'})}
           ${primaryAction ? `<div class="detail-actions">${primaryAction}</div>` : ''}
@@ -2560,9 +2700,8 @@
     $('#dashboard > .topbar .eyebrow').textContent = date;
     $('#dashboard .headline').textContent = `Hallo, ${currentMember.display_name.split(/\s+/)[0]}.`;
     renderDashboard();
-    renderDecision();
-    renderRulesTeaser();
-    renderRules();
+    renderRotation();
+    scheduleRotationPoll();
     renderHistory();
     renderPhotoGallery();
     renderMapView();
@@ -2585,9 +2724,13 @@
     selectedMealId = meal.id;
     const selectedIds = new Set(mealParticipants(meal.id).map(participant => participant.member_id));
     selectedIds.add(meal.creator_member_id || currentMember.id);
+    const fromRotation = Boolean(rotationEntryForMeal(meal.id));
+    $('#startDescription').textContent = fromRotation
+      ? `Wähle aus, wer dabei ist. Mindestens ${minAttendance()} müssen dabei sein, sonst verschiebt die Fressung.`
+      : 'Wähle aus, wer tatsächlich dabei war.';
     $('#memberPicker').innerHTML = members.filter(member => member.is_active).map(member => `
-      <label class="member-option"><input type="checkbox" value="${escapeHtml(member.id)}" ${selectedIds.has(member.id) ? 'checked' : ''}>
-        ${memberAvatar(member)}<span><b>${escapeHtml(member.display_name)}</b><small class="small">${member.id === meal.creator_member_id && !isNeutralMeal(meal) ? 'Ersteller' : member.id === currentMember.id && isNeutralMeal(meal) ? 'Startet Fressung' : ''}</small></span>
+      <label class="member-option"><input type="checkbox" value="${escapeHtml(member.id)}" ${selectedIds.has(member.id) ? 'checked' : ''}${fromRotation && member.id === meal.creator_member_id ? ' disabled' : ''}>
+        ${memberAvatar(member)}<span><b>${escapeHtml(member.display_name)}</b><small class="small">${member.id === meal.creator_member_id && !isNeutralMeal(meal) ? (fromRotation ? 'Gezogen, muss dabei sein' : 'Ersteller') : member.id === currentMember.id && isNeutralMeal(meal) ? 'Startet Fressung' : ''}</small></span>
       </label>`).join('');
     startGuestNames = [];
     $('#startGuestName').value = '';
@@ -2660,6 +2803,7 @@
     $('#guestLinkTitle').textContent = `Gastlink für ${guest.display_name}`;
     $('#guestLinkUrl').value = url;
     $('#guestLinkModal').dataset.member = guest.id;
+    $('#guestLinkModal').dataset.token = token;
     $('#guestLinkModal').dataset.url = url;
     $('#guestLinkModal').dataset.name = guest.display_name;
     $('#shareGuestLink').hidden = typeof navigator.share !== 'function';
@@ -2726,8 +2870,25 @@
     }
   }
 
-  function openCreateModal(event, mode = 'proposal') {
-    setCreateMode(mode);
+  function openCreateModal(event, mode) {
+    const proposal = $('#createMode-proposal');
+    const allowed = canSubmitEntry();
+    proposal.disabled = !allowed;
+    proposal.closest('.mode-option').classList.toggle('is-disabled', !allowed);
+    proposal.closest('.mode-option').querySelector('.small').textContent = !rotationAvailable
+      ? 'Die Rotation ist noch nicht eingerichtet'
+      : allowed ? CREATE_MODES[0].hint
+      : myRotationEntry()?.ticket_used ? 'Goldenes Ticket eingelöst, dein Vorschlag ist fix' : 'Dein Vorschlag ist schon im Topf';
+    const requested = typeof mode === 'string' ? mode : 'proposal';
+    setCreateMode(requested === 'proposal' && !allowed ? 'saved' : requested);
+    const mine = myRotationEntry();
+    if (requested === 'proposal' && allowed && mine && mine.state !== 'replace' && !$('#restaurant').value) {
+      // Ändern: bisherigen Vorschlag vorausfüllen.
+      $('#restaurant').value = mine.restaurant_name || '';
+      $('#mealPlace').value = mine.place || '';
+      $('#mapsUrl').value = mine.maps_url || '';
+      $('#note').value = mine.note || '';
+    }
     openModal('createModal', event?.currentTarget);
   }
 
@@ -2748,18 +2909,26 @@
 
   function updateCreateMode() {
     const mode = createMode();
-    $('#createTitle').textContent = mode === 'saved' ? 'Restaurant merken' : mode === 'proposal' ? 'Fressung vorschlagen' : 'Fressung anlegen';
+    const mine = myRotationEntry();
+    const replacing = mine?.state === 'replace';
+    $('#createTitle').textContent = mode === 'saved' ? 'Restaurant merken' : mode === 'proposal' ? (replacing ? 'Ersatz nennen' : 'Vorschlag für die Rotation') : mode === 'direct' ? 'Sonder-Fressung anlegen' : 'Fressung anlegen';
     const noteRequired = createNoteRequired();
     $('#noteLabel').textContent = noteRequired ? 'Notiz für die Gruppe' : 'Notiz (optional)';
     $('#note').required = noteRequired;
-    $('#saveCreate').textContent = mode === 'saved' ? 'Auf Merkliste speichern' : mode === 'neutral' ? 'Neutrale Fressung anlegen' : mode === 'direct' ? 'Fressung anlegen' : 'Vorschlagen';
+    $('#saveCreate').textContent = mode === 'saved' ? 'Auf Merkliste speichern' : mode === 'neutral' ? 'Neutrale Fressung anlegen' : mode === 'direct' ? 'Sonder-Fressung anlegen' : replacing ? 'Ersatz eintragen' : mine ? 'Vorschlag ändern' : 'Vorschlag abgeben';
     $('#createDescription').textContent = mode === 'saved'
       ? 'Nur du siehst den Eintrag, bis du ihn vorschlägst.'
       : mode === 'neutral'
         ? 'Jede aktive Person kann die Fressung starten.'
         : mode === 'direct'
-        ? 'Die Fressung steht sofort bei den ausstehenden Fressungen und du startest sie.'
-        : 'Pro Person gibt es einen Vorschlag. Ein bisheriger wird ersetzt.';
+        ? 'Läuft außerhalb der Rotation und zählt dort nicht. Du startest sie.'
+        : replacing
+          ? 'Dein Ersatz wird sofort die anstehende Fressung. Du bleibst dran.'
+          : mine
+            ? 'Das löst dein goldenes Ticket ein: Danach bleibt dein Vorschlag fix, bis du dran bist.'
+            : rotationState?.rotation?.status === 'running'
+              ? 'Du kommst direkt in den laufenden Topf. Nur Restaurants, die ihr noch nicht kennt.'
+              : 'Bleibt verdeckt, bis alle abgegeben haben. Nur Restaurants, die ihr noch nicht kennt.';
   }
 
   function clearCreateForm() {
@@ -2767,7 +2936,7 @@
     $('#mealPlace').value = '';
     $('#mapsUrl').value = '';
     $('#note').value = '';
-    setCreateMode('proposal');
+    setCreateMode(canSubmitEntry() ? 'proposal' : 'saved');
     resetRestaurantSearch();
   }
 
@@ -2777,6 +2946,10 @@
     const participantIds = $$('#memberPicker input:checked').map(input => input.value);
     if (!participantIds.length) {
       toast('Wähle mindestens eine teilnehmende Person aus.', {error: true});
+      return;
+    }
+    if (rotationEntryForMeal(meal.id) && participantIds.length < minAttendance()) {
+      toast(`Mindestens ${minAttendance()} müssen dabei sein. Sonst verschiebt die Fressung.`, {error: true});
       return;
     }
     const button = $('#confirmStart');
@@ -2831,20 +3004,21 @@
     let photoPath = null;
     let photoWarning = '';
     try {
-      if (ratingPhoto) {
+      if (ratingPhoto && !rater.is_guest) {
         setMessage($('#ratingModal .modal-message'), 'Foto wird hochgeladen …', {status: true});
         photoPath = await uploadRatingPhoto(meal, ratingPhoto, rater.id);
         setMessage($('#ratingModal .modal-message'), '');
       }
-      const {error} = await supabase.rpc('submit_meal_rating', {
-        p_meal_id: meal.id,
-        p_member_id: rater.id,
+      const values = {
         p_food: ratingValues.food,
         p_service: ratingValues.service,
         p_ambience: ratingValues.ambience,
         p_value_for_money: ratingValues.value_for_money,
         p_comment: comment
-      });
+      };
+      const {error} = rater.is_guest
+        ? await supabase.rpc('submit_guest_rating', {p_token: ratingGuestToken, ...values})
+        : await supabase.rpc('submit_meal_rating', {p_meal_id: meal.id, p_member_id: rater.id, ...values});
       if (error) {
         if (photoPath) await removeUploadedPhoto(photoPath);
         throw new Error(databaseErrorMessage('Bewertung konnte nicht gespeichert werden', error));
@@ -2892,33 +3066,26 @@
     button.disabled = true;
     try {
       const mode = createMode();
-      if (mode === 'proposal' || mode === 'saved') {
-        const {data: created, error} = await supabase.from('saved_restaurants').insert({
+      if (mode === 'proposal') {
+        const message = await submitRotationEntry({restaurant, place, mapsUrl, note: $('#note').value.trim()});
+        closeModal('createModal');
+        clearCreateForm();
+        toast(message);
+        return;
+      }
+      if (mode === 'saved') {
+        const {error} = await supabase.from('saved_restaurants').insert({
           member_id: currentMember.id,
           restaurant_name: restaurant,
           place,
           maps_url: mapsUrl || null,
           note: $('#note').value.trim() || null
-        }).select('id').single();
+        });
         if (error) throw new Error(databaseErrorMessage('Restaurant konnte nicht auf der Merkliste gespeichert werden', error));
-        if (mode === 'proposal') {
-          const {error: proposeError} = await supabase.rpc('propose_saved_restaurant', {
-            p_saved_restaurant_id: created.id,
-            p_member_id: currentMember.id
-          });
-          if (proposeError) {
-            closeModal('createModal');
-            clearCreateForm();
-            await refreshAndRender();
-            throw new Error(databaseErrorMessage('Das Restaurant liegt auf deiner Merkliste, konnte aber nicht vorgeschlagen werden', proposeError));
-          }
-        }
         closeModal('createModal');
         clearCreateForm();
         await refreshAndRender();
-        toast(mode === 'proposal'
-          ? 'Vorschlag eingetragen und auf deiner Merkliste gespeichert.'
-          : 'Restaurant auf deiner Merkliste gespeichert. Nur du siehst es.');
+        toast('Restaurant auf deiner Merkliste gespeichert. Nur du siehst es.');
         return;
       }
       const {error} = await supabase.from('meals').insert({
@@ -2936,7 +3103,7 @@
       await refreshAndRender();
       toast(mode === 'neutral'
         ? 'Neutrale Fressung angelegt. Jedes aktive Mitglied kann sie starten.'
-        : 'Fressung angelegt. Du kannst sie jetzt starten.');
+        : 'Sonder-Fressung angelegt. Du kannst sie jetzt starten.');
     } catch (error) {
       toast(error.message, {error: true});
     } finally {
@@ -3032,35 +3199,8 @@
       $('#reviewPhotoInput').click();
     }
     if (action === 'delete-saved') void deleteSavedRestaurant(target.dataset.id);
-    if (action === 'propose-saved') void setProposed(target.dataset.id, true);
-    if (action === 'unpropose-saved') void setProposed(target.dataset.id, false);
-    if (action === 'proposal-details') openProposalDetails(target.dataset.id, target);
-    if (action === 'open-decide') openModal('decideModal', target);
-    if (action === 'vote') void runDecision('cast_decision_vote', {p_round_id: activeRound()?.id, p_member_id: currentMember.id, p_saved_restaurant_id: target.dataset.id}, 'Deine Stimme wurde gespeichert.', 'Stimme konnte nicht gespeichert werden');
-    if (action === 'finish-vote') void runDecision('finish_decision_vote', {p_round_id: target.dataset.id, p_member_id: currentMember.id}, 'Abstimmung beendet. Die Fressung steht bei den ausstehenden Fressungen.', 'Abstimmung konnte nicht beendet werden');
-    if (action === 'open-rules') openRules(target.dataset.id);
-    if (action === 'rule-vote') void castRuleVote(target);
-    if (action === 'rule-clear') {
-      ruleRecentlyAnswered.delete(target.dataset.question);
-      void runRuleAction('clear_rule_poll_vote', {p_question_id: target.dataset.question, p_member_id: currentMember.id},
-        'Stimme konnte nicht zurückgenommen werden', {success: 'Stimme zurückgenommen.', focus: `#rule-q-${CSS.escape(target.dataset.question)} .rule-option`, fallbackFocus: '#rulesTitle'});
-    }
-    if (action === 'rule-comment') void addRuleComment(target);
-    if (action === 'rule-comment-delete') {
-      const comment = ruleComments.find(entry => entry.id === target.dataset.id);
-      if (comment && window.confirm('Deine Anmerkung löschen?')) {
-        void runRuleAction('delete_rule_poll_comment', {p_comment_id: comment.id, p_member_id: currentMember.id},
-          'Anmerkung konnte nicht gelöscht werden', {success: 'Anmerkung gelöscht.', focus: `#rule-q-${CSS.escape(comment.question_id)} .rule-comments summary`});
-      }
-    }
-    if (action === 'rule-filter' && ['all', 'open'].includes(target.dataset.id)) {
-      ruleFilter = target.dataset.id;
-      ruleRecentlyAnswered.clear();
-      renderRules();
-      restoreRuleFocus(`.rule-filter [data-id="${ruleFilter}"]`);
-    }
-    if (action === 'rule-poll-status') void setRulePollStatus(target);
-    if (action === 'cancel-vote') void runDecision('cancel_decision_vote', {p_round_id: target.dataset.id, p_member_id: currentMember.id}, 'Abstimmung abgebrochen.', 'Abstimmung konnte nicht abgebrochen werden');
+    if (action === 'propose-saved') void proposeSavedRestaurant(target.dataset.id);
+    handleRotationAction(action, target);
   }
 
   function bindUi() {
@@ -3139,7 +3279,7 @@
       const meal = mealById(selectedMealId);
       const guest = memberById($('#guestLinkModal').dataset.member);
       closeModal('guestLinkModal');
-      if (meal && guest.is_guest) openRating(meal, null, guest);
+      if (meal && guest.is_guest) openRating(meal, null, guest, $('#guestLinkModal').dataset.token);
     });
     $('#guestName').addEventListener('keydown', event => {
       if (event.key === 'Enter') { event.preventDefault(); void saveGuest(); }
@@ -3176,8 +3316,8 @@
       }
     });
     $('#openCreate').addEventListener('click', openCreateModal);
-    $('#startVote').addEventListener('click', () => void startVote());
-    $('#decideRandom').addEventListener('click', () => void decideRandomly());
+    $('#saveDrawDate').addEventListener('click', () => void saveDrawDate());
+    $('#clearDrawDate').addEventListener('click', () => void saveDrawDate(true));
     $('#openSaveRestaurant').addEventListener('click', event => openCreateModal(event, 'saved'));
     $$('[data-close]').forEach(button => button.addEventListener('click', () => closeModal(button.dataset.close)));
     $('#toast').addEventListener('click', hideToast);
