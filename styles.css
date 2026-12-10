@@ -601,3 +601,21 @@ h2 { font-size: 18px; }
 
 /* OSM-Standardkacheln sind recht bunt: etwas entsättigt und aufgehellt passen sie zur App und die Pins stechen hervor. */
 .restaurant-map .leaflet-tile-pane { filter: saturate(.55) brightness(1.03) contrast(.95); }
+
+/* Kontakt: „Jetzt anrufen“, Website, Öffnungszeiten */
+.contact-block { display: grid; gap: 8px; margin-top: 14px; max-width: 640px; }
+.call-btn, .call-link { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; border-radius: 7px; font-weight: 650; text-decoration: none; }
+.call-btn { justify-self: start; padding: 8px 18px 8px 14px; background: var(--sage-dark); color: white; line-height: 1.2; }
+.call-btn span { display: grid; text-align: left; }
+.call-btn small { font-size: 12px; font-weight: 500; opacity: .85; }
+.call-link { min-width: 44px; padding: 10px 14px; border: 1px solid var(--line); background: #efeee7; color: var(--sage-dark); line-height: 1.35; }
+.call-btn .icon, .call-link .icon { width: 18px; height: 18px; flex-basis: 18px; }
+.contact-rows { display: grid; gap: 4px; }
+.contact-row { display: flex; align-items: flex-start; gap: 8px; min-width: 0; font-size: 14px; }
+.contact-row .icon { width: 16px; height: 16px; flex-basis: 16px; margin-top: 3px; color: var(--muted); }
+.contact-row a { min-width: 0; }
+.contact-hours span { color: var(--ink); }
+.contact-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.contact-foot .contact-edit { margin-left: -12px; }
+.contact-status + .contact-edit { margin-left: 0; }
+#proposalBody .contact-block { margin-top: 6px; }
