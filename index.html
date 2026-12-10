@@ -158,7 +158,7 @@
   <dialog class="modal-backdrop" id="drawDateModal" aria-labelledby="drawDateTitle" aria-describedby="drawDateDescription">
     <div class="modal">
       <div class="modal-head"><div><h2 id="drawDateTitle">Ziehungstermin</h2><p class="small" id="drawDateDescription">Z. B. zwei Wochen vor der nächsten Fressung. Vorher kann nicht gezogen werden.</p></div><button class="close" data-close="drawDateModal" aria-label="Dialog schließen"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
-      <div class="modal-body"><div class="field"><label for="drawDate" id="drawDateLabel">Datum</label><input id="drawDate" type="date"></div><button class="link" id="clearDrawDate" type="button">Termin entfernen</button></div>
+      <div class="modal-body"><div class="date-time-fields"><div class="field"><label for="drawDate" id="drawDateLabel">Datum</label><input id="drawDate" type="date"></div><div class="field" id="drawTimeField" hidden><label for="drawTime">Uhrzeit</label><input id="drawTime" type="time" value="20:00"></div></div><button class="link" id="clearDrawDate" type="button">Termin entfernen</button></div>
       <div class="modal-footer"><p class="auth-message modal-message" role="alert" hidden></p><div class="modal-actions"><button class="secondary" data-close="drawDateModal">Abbrechen</button><button class="primary" id="saveDrawDate">Speichern</button></div></div>
     </div>
   </dialog>

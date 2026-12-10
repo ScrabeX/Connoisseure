@@ -144,10 +144,11 @@ async function handle(type: string, id: string | null) {
       const missing = (active ?? []).map((member) => member.id).filter((memberId) => !submitted.has(memberId));
       if (!missing.length) return { sent: 0 };
       const left = stage === '2h' ? 'Noch 2 Stunden' : stage === '1d' ? 'Noch 1 Tag' : 'Noch 2 Tage';
-      const day = new Date(`${rotation.submit_until}T12:00:00Z`).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long', timeZone: 'UTC' });
+      const deadline = new Date(rotation.submit_until);
+      const day = `${deadline.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long', timeZone: 'Europe/Berlin' })}, ${deadline.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' })} Uhr`;
       return send(await subscriptionsFor('rotation', { only: missing }), () => ({
         title: `${left} für deinen Vorschlag`,
-        body: `Rotation ${rotation.number}: Vorschläge bis ${day}, 20 Uhr. Du hast noch keinen abgegeben.`,
+        body: `Rotation ${rotation.number}: Vorschläge bis ${day}. Du hast noch keinen abgegeben.`,
         url: './#dashboard',
         tag: `rotation-deadline-${rotation.id}`,
       }));
