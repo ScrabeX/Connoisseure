@@ -1590,6 +1590,100 @@ async function rateAll(page, value) {
     } finally { await context.close(); }
   });
 
+  const rulePollData = () => {
+    const db = data();
+    db.rule_polls = [{id: 'poll-1', title: 'Fressungs-Rotation: Ausnahmefälle', description: 'Stimmt ab, wie wir mit Ausnahmefällen umgehen.', status: 'open', created_at: '2026-12-10T12:00:00Z', closed_at: null, closed_by_member_id: null}];
+    db.rule_poll_questions = [
+      {id: 'q-1a', poll_id: 'poll-1', position: 1, section: '1. Vorschlag ist nicht machbar', code: '1a', title: 'Kein Tisch frei oder Ruhetag am Wunschtermin', description: 'Ein vorübergehendes Problem.'},
+      {id: 'q-1b', poll_id: 'poll-1', position: 2, section: '1. Vorschlag ist nicht machbar', code: '1b', title: 'Restaurant gibt es nicht mehr', description: null},
+      {id: 'q-5', poll_id: 'poll-1', position: 3, section: '5. Kein Vorschlag abgegeben', code: '5', title: 'Jemand verpasst die Frist', description: null}
+    ];
+    db.rule_poll_options = db.rule_poll_questions.flatMap(question => ['A', 'B', 'C'].map((label, index) => ({
+      id: `${question.id}-${label}`, question_id: question.id, position: index + 1, label,
+      body: `Option ${label}: ${'Eine ausführliche Regel mit WortOhneTrennzeichenDasSehrLangIst '.repeat(index + 1)}`
+    })));
+    db.rule_poll_votes = [{question_id: 'q-1a', member_id: 'm2', option_id: 'q-1a-B', voted_at: '2026-12-10T12:00:00Z'},
+      {question_id: 'q-1a', member_id: 'm3', option_id: 'q-1a-B', voted_at: '2026-12-10T12:00:00Z'}];
+    db.rule_poll_comments = [{id: 'c-1', question_id: 'q-1a', member_id: 'm2', body: 'Ich finde, der Vorschlag sollte bleiben.', created_at: '2026-12-10T12:00:00Z'}];
+    return db;
+  };
+  for (const width of [320, 390, 1440]) {
+    await check(`rule poll: vote, change, clear, comment, filter and close at ${width}px`, async () => {
+      const {page, context} = await open({width, db: rulePollData()});
+      page.on('dialog', dialog => dialog.accept());
+      try {
+        await page.locator('#rulesWrap:not([hidden]) .rule-teaser.needs-me').waitFor();
+        assert.match(await page.locator('#rulesTeaser').innerText(), /0 von 3 Fragen beantwortet/);
+        await page.locator('#rulesTeaser [data-action="open-rules"].primary').click();
+        await page.locator('#rules.active').waitFor();
+        assert.equal(await page.evaluate(() => location.hash), '#rules');
+        const q1 = page.locator('#rule-q-q-1a');
+        assert.equal(await q1.locator('.rule-option-result').count(), 0, 'results stay hidden before own vote');
+        await geometry(page, `rules before vote ${width}`);
+        await q1.locator('[data-option="q-1a-A"]').click();
+        await q1.locator('[data-option="q-1a-A"][aria-pressed="true"]').waitFor();
+        assert.equal(await q1.locator('.rule-option-result').count(), 3, 'results visible after own vote');
+        assert.match(await q1.locator('[data-option="q-1a-B"]').innerText(), /2 Stimmen/);
+        assert.match(await q1.locator('[data-option="q-1a-B"] .rule-lead').innerText(), /Vorne/);
+        await q1.locator('[data-option="q-1a-B"]').click();
+        await q1.locator('[data-option="q-1a-B"][aria-pressed="true"]').waitFor();
+        assert.match(await q1.locator('[data-option="q-1a-B"]').innerText(), /3 Stimmen/);
+        const votes = await page.evaluate(() => window.__fixture.db.rule_poll_votes.filter(vote => vote.member_id === 'm1'));
+        assert.deepEqual(votes.map(vote => vote.option_id), ['q-1a-B']);
+        await geometry(page, `rules after vote ${width}`);
+        await screenshot(page, `rules-${width}`);
+
+        await q1.locator('[data-action="rule-clear"]').click();
+        await q1.locator('.rule-option[aria-pressed="true"]').waitFor({state: 'detached'});
+        assert.equal(await q1.locator('.rule-option-result').count(), 0);
+
+        await q1.locator('.rule-comments summary').click();
+        await q1.locator('textarea').fill('Neue Idee: Termin verschieben, aber höchstens einmal.');
+        await q1.locator('[data-action="rule-comment"]').click();
+        await q1.locator('.rule-comment', {hasText: 'höchstens einmal'}).waitFor();
+        assert.equal(await q1.locator('.rule-comments').evaluate(element => element.open), true);
+        assert.equal(await q1.locator('.rule-comment').filter({hasText: 'Ich finde'}).locator('[data-action="rule-comment-delete"]').count(), 0, 'only own comments are deletable');
+        await geometry(page, `rules comments ${width}`);
+        await q1.locator('.rule-comment', {hasText: 'höchstens einmal'}).locator('[data-action="rule-comment-delete"]').click();
+        await q1.locator('.rule-comment', {hasText: 'höchstens einmal'}).waitFor({state: 'detached'});
+
+        await page.locator('#rule-q-q-1b [data-option="q-1b-C"]').click();
+        await page.locator('#rule-q-q-1b [data-option="q-1b-C"][aria-pressed="true"]').waitFor();
+        await page.locator('.rule-filter [data-id="open"]').click();
+        assert.deepEqual(await page.locator('.rule-question').evaluateAll(list => list.map(element => element.id)), ['rule-q-q-1a', 'rule-q-q-5']);
+        await page.locator('#rule-q-q-5 [data-option="q-5-A"]').click();
+        await page.locator('#rule-q-q-5 [data-option="q-5-A"][aria-pressed="true"]').waitFor();
+        assert.equal(await page.locator('#rule-q-q-5').count(), 1, 'just answered question stays visible in the open filter');
+
+        await page.locator('[data-action="rule-poll-status"][data-open="false"]').click();
+        await page.locator('.rule-poll .status.complete').waitFor();
+        assert.equal(await page.locator('.rule-option:not(:disabled)').count(), 0, 'closed poll accepts no votes');
+        assert.equal(await page.locator('#rule-q-q-1a .rule-option-result').count(), 3, 'closed poll shows all results');
+        assert.equal(await page.locator('.rule-filter').count(), 0);
+        await page.locator('[data-action="rule-poll-status"][data-open="true"]').click();
+        await page.locator('.rule-poll .status.running').waitFor();
+
+        await page.locator('#rules .back-btn').click();
+        await page.locator('#dashboard.active').waitFor();
+        assert.match(await page.locator('#rulesTeaser').innerText(), /2 von 3 Fragen beantwortet/);
+        assert.deepEqual(pageErrors, []);
+      } finally { await context.close(); }
+    });
+  }
+
+  await check('rule poll is hidden without its migration and the app keeps working', async () => {
+    const {page, context} = await open({width: 390, db: rulePollData(), options: {noRulePolls: true}});
+    try {
+      await page.locator('#pendingList .pending').first().waitFor();
+      assert.equal(await page.locator('#rulesWrap').isHidden(), true);
+      await page.evaluate(() => { location.hash = '#rules'; });
+      await page.reload();
+      await page.locator('body.is-authenticated').waitFor();
+      assert.match(await page.locator('#rulesContent').innerText(), /noch nicht eingerichtet/);
+      assert.deepEqual(pageErrors, []);
+    } finally { await context.close(); }
+  });
+
   await check('HTML selectors, unique IDs, labels and Pages relative assets', async () => {
     const {page, context} = await open();
     try {
