@@ -16,8 +16,8 @@
   const APP_VERSION = new URL(document.currentScript?.src || window.location.href).searchParams.get('v');
   const PULL_REFRESH_THRESHOLD = 70;
   const PULL_REFRESH_MAX = 110;
-  const VIEW_IDS = new Set(['dashboard', 'history', 'map', 'photos', 'saved', 'stats', 'details']);
-  const VIEW_LABELS = {dashboard: 'Dashboard', history: 'Historie', map: 'Karte', photos: 'Fotos', saved: 'Merkliste', stats: 'Statistik'};
+  const VIEW_IDS = new Set(['dashboard', 'history', 'map', 'photos', 'saved', 'stats', 'rules', 'details']);
+  const VIEW_LABELS = {dashboard: 'Dashboard', history: 'Historie', map: 'Karte', photos: 'Fotos', saved: 'Merkliste', stats: 'Statistik', rules: 'Regeln'};
   // Karte: Leaflet wird erst geladen, wenn jemand die Karte öffnet (SRI-gesichert vom CDN).
   const LEAFLET_JS = {url: 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js', integrity: 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo='};
   const LEAFLET_CSS = {url: 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css', integrity: 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY='};
@@ -92,6 +92,14 @@
   let proposals = [];
   let decisionRounds = [];
   let decisionVotes = [];
+  let rulePolls = [];
+  let ruleQuestions = [];
+  let ruleOptions = [];
+  let ruleVotes = [];
+  let ruleComments = [];
+  let rulePollsAvailable = true;
+  let ruleFilter = 'all';
+  const ruleRecentlyAnswered = new Set();
   let participants = [];
   let ratings = [];
   let selectedMealId = null;
@@ -309,6 +317,7 @@
 
   async function fetchWorkspaceData(memberId = currentMember?.id) {
     const contactsRequest = fetchRestaurantContacts();
+    const rulePollsLoaded = fetchRulePolls().catch(() => {});
     const [mealsResult, participantsResult, ratingsResult, savedRestaurantsResult, proposalsResult, roundsResult, votesResult] = await Promise.all([
       fetchMeals(),
       supabase.from('meal_participants')
@@ -342,6 +351,7 @@
     proposals = proposalsResult.data || [];
     decisionRounds = roundsResult.data || [];
     decisionVotes = votesResult.data || [];
+    await rulePollsLoaded;
     await contactsRequest;
   }
 
@@ -399,6 +409,7 @@
       proposals = [];
       decisionRounds = [];
       decisionVotes = [];
+      rulePolls = ruleQuestions = ruleOptions = ruleVotes = ruleComments = [];
       showAuth();
       return;
     }
@@ -451,6 +462,7 @@
 
   function navOwner(viewId) {
     if (viewId === 'map' || viewId === 'photos') return 'history';
+    if (viewId === 'rules') return 'dashboard';
     if (viewId !== 'details') return viewId;
     return mealById(selectedMealId)?.status === 'completed' ? 'history' : 'dashboard';
   }
@@ -767,7 +779,8 @@
   function updateNavBadges() {
     const round = activeRound();
     const mine = meals.filter(mealNeedsMe).length
-      + (round && !decisionVotes.some(vote => vote.round_id === round.id && vote.member_id === currentMember.id) ? 1 : 0);
+      + (round && !decisionVotes.some(vote => vote.round_id === round.id && vote.member_id === currentMember.id) ? 1 : 0)
+      + rulePolls.filter(poll => pollQuestions(poll.id).length && openQuestionCount(poll)).length;
     $$('[data-view="dashboard"]').forEach(button => {
       let badge = button.querySelector('.nav-badge');
       if (!mine) {
@@ -1525,6 +1538,266 @@
       'Die Fressung wurde ausgelost und steht jetzt bei den ausstehenden Fressungen.', 'Zufallsauswahl fehlgeschlagen');
   }
 
+  // ---- Regel-Abstimmungen ----
+  // Fragen mit festen Optionen; jede Person hat pro Frage eine änderbare Stimme.
+  // Ergebnisse einer Frage sieht man erst nach der eigenen Stimme (oder wenn die Abstimmung geschlossen ist).
+
+  function isMissingRelation(error) {
+    return ['42P01', 'PGRST205', 'PGRST200'].includes(error?.code)
+      || /does not exist|schema cache|could not find the table/i.test(String(error?.message || ''));
+  }
+
+  async function fetchRulePolls() {
+    if (!rulePollsAvailable) return;
+    const [pollsResult, questionsResult, optionsResult, votesResult, commentsResult] = await Promise.all([
+      supabase.from('rule_polls').select('id,title,description,status,created_at,closed_at,closed_by_member_id').order('created_at', {ascending: false}),
+      supabase.from('rule_poll_questions').select('id,poll_id,position,section,code,title,description').order('position', {ascending: true}),
+      supabase.from('rule_poll_options').select('id,question_id,position,label,body').order('position', {ascending: true}),
+      supabase.from('rule_poll_votes').select('question_id,member_id,option_id,voted_at'),
+      supabase.from('rule_poll_comments').select('id,question_id,member_id,body,created_at').order('created_at', {ascending: true})
+    ]);
+    const results = [pollsResult, questionsResult, optionsResult, votesResult, commentsResult];
+    const failed = results.find(result => result.error);
+    if (failed) {
+      // Ohne Migration läuft die App einfach ohne Regel-Abstimmungen weiter.
+      if (isMissingRelation(failed.error)) {
+        rulePollsAvailable = false;
+        rulePolls = ruleQuestions = ruleOptions = ruleVotes = ruleComments = [];
+      }
+      return;
+    }
+    const sortByPosition = (left, right) => left.position - right.position;
+    rulePolls = pollsResult.data || [];
+    ruleQuestions = (questionsResult.data || []).slice().sort(sortByPosition);
+    ruleOptions = (optionsResult.data || []).slice().sort(sortByPosition);
+    ruleVotes = votesResult.data || [];
+    ruleComments = commentsResult.data || [];
+  }
+
+  function pollQuestions(pollId) {
+    return ruleQuestions.filter(question => question.poll_id === pollId);
+  }
+
+  function questionOptions(questionId) {
+    return ruleOptions.filter(option => option.question_id === questionId);
+  }
+
+  function myRuleVote(questionId) {
+    return ruleVotes.find(vote => vote.question_id === questionId && vote.member_id === currentMember.id) || null;
+  }
+
+  function openQuestionCount(poll, memberId = currentMember.id) {
+    if (poll.status !== 'open') return 0;
+    return pollQuestions(poll.id).filter(question => !ruleVotes.some(vote => vote.question_id === question.id && vote.member_id === memberId)).length;
+  }
+
+  function visibleRulePolls() {
+    // Offene Abstimmungen immer; geschlossene noch 30 Tage, damit man das Ergebnis findet.
+    const recent = Date.now() - 30 * 24 * 60 * 60 * 1000;
+    return rulePolls
+      .filter(poll => pollQuestions(poll.id).length && (poll.status === 'open' || new Date(poll.closed_at || poll.created_at).getTime() >= recent))
+      .sort((left, right) => (left.status === 'open' ? 0 : 1) - (right.status === 'open' ? 0 : 1) || new Date(right.created_at) - new Date(left.created_at));
+  }
+
+  function renderRulesTeaser() {
+    const polls = visibleRulePolls();
+    $('#rulesWrap').hidden = !polls.length;
+    if (!polls.length) {
+      $('#rulesTeaser').innerHTML = '';
+      return;
+    }
+    const activeMembers = members.filter(member => member.is_active);
+    $('#rulesTeaser').innerHTML = polls.map(poll => {
+      const total = pollQuestions(poll.id).length;
+      const open = openQuestionCount(poll);
+      const done = total - open;
+      const finished = activeMembers.filter(member => !openQuestionCount(poll, member.id)).map(member => member.id);
+      const percent = total ? Math.round(done / total * 100) : 0;
+      const closed = poll.status !== 'open';
+      const state = closed
+        ? 'Abstimmung beendet'
+        : open ? `Du hast ${done} von ${total} Fragen beantwortet` : `${icon('check')}Du hast alle ${total} Fragen beantwortet`;
+      const label = closed ? 'Ergebnis ansehen' : open === total ? 'Jetzt abstimmen' : open ? 'Weiter abstimmen' : 'Ansehen';
+      return `<article class="pending rule-teaser${open ? ' needs-me' : ''}" data-card-action="open-rules" data-id="${escapeHtml(poll.id)}">
+        <div class="pending-top"><div><h3 class="card-title-wrap"><button type="button" class="card-title" data-action="open-rules" data-id="${escapeHtml(poll.id)}">${escapeHtml(poll.title)}</button></h3><p class="meta">${total} Fragen · ${closed ? 'geschlossen' : `${finished.length} von ${activeMembers.length} sind fertig`}</p></div>${closed ? `<span class="status complete">${icon('check')}Beendet</span>` : '<span class="status running">Läuft</span>'}</div>
+        ${closed ? '' : `<div class="pending-progress">${avatarStack(finished)}<div class="progress-line" aria-hidden="true"><i style="width:${percent}%"></i></div></div>`}
+        <div class="pending-foot"><span class="small pending-state-text">${state}</span><div class="pending-actions"><button class="${open ? 'primary' : 'secondary'}" data-action="open-rules" data-id="${escapeHtml(poll.id)}">${label}</button></div></div>
+      </article>`;
+    }).join('');
+  }
+
+  function ruleResultsVisible(poll, question) {
+    return poll.status !== 'open' || Boolean(myRuleVote(question.id));
+  }
+
+  function renderRuleQuestion(poll, question) {
+    const options = questionOptions(question.id);
+    const votes = ruleVotes.filter(vote => vote.question_id === question.id);
+    const mine = myRuleVote(question.id);
+    const showResults = ruleResultsVisible(poll, question);
+    const closed = poll.status !== 'open';
+    const counts = new Map(options.map(option => [option.id, votes.filter(vote => vote.option_id === option.id).length]));
+    const top = Math.max(0, ...counts.values());
+    const leaders = top ? options.filter(option => counts.get(option.id) === top) : [];
+    const optionHtml = options.map(option => {
+      const count = counts.get(option.id);
+      const voters = votes.filter(vote => vote.option_id === option.id).map(vote => vote.member_id);
+      const chosen = mine?.option_id === option.id;
+      const leading = showResults && leaders.length && leaders.some(leader => leader.id === option.id);
+      const percent = votes.length ? Math.round(count / votes.length * 100) : 0;
+      const badge = leading ? `<span class="rule-lead">${leaders.length > 1 ? 'Gleichstand' : closed ? 'Ergebnis' : 'Vorne'}</span>` : '';
+      return `<button type="button" class="rule-option${chosen ? ' is-chosen' : ''}${leading ? ' is-leading' : ''}" data-action="rule-vote" data-question="${escapeHtml(question.id)}" data-option="${escapeHtml(option.id)}" aria-pressed="${chosen}" ${closed ? 'disabled' : ''}>
+        <span class="rule-option-label">${escapeHtml(option.label)}</span>
+        <span class="rule-option-body">${escapeHtml(option.body)}${badge}
+          ${showResults ? `<span class="rule-option-result"><span class="progress-line" aria-hidden="true"><i style="width:${percent}%"></i></span><span class="rule-option-count">${count} ${count === 1 ? 'Stimme' : 'Stimmen'}</span>${avatarStack(voters, 4)}</span>` : ''}
+        </span>
+      </button>`;
+    }).join('');
+    const comments = ruleComments.filter(comment => comment.question_id === question.id);
+    const commentHtml = comments.map(comment => {
+      const author = memberById(comment.member_id);
+      const own = comment.member_id === currentMember.id;
+      return `<li class="rule-comment">${memberAvatar(author, 'avatar avatar-sm')}<div><p class="rule-comment-head"><strong>${escapeHtml(author?.display_name || 'Unbekannt')}</strong> <span class="small">${escapeHtml(relativeTime(comment.created_at))}</span></p><p class="rule-comment-body">${escapeHtml(comment.body)}</p>${own && !closed ? `<button type="button" class="link rule-comment-delete" data-action="rule-comment-delete" data-id="${escapeHtml(comment.id)}">Löschen</button>` : ''}</div></li>`;
+    }).join('');
+    const hint = closed
+      ? `${votes.length} ${votes.length === 1 ? 'Stimme' : 'Stimmen'}`
+      : mine
+        ? `${votes.length} ${votes.length === 1 ? 'Stimme' : 'Stimmen'} · Tipp auf eine andere Option, um umzustimmen.`
+        : 'Die Ergebnisse siehst du nach deiner Stimme.';
+    const commentField = `rule-comment-${question.id}`;
+    return `<article class="card rule-question${mine || closed ? '' : ' is-open'}" id="rule-q-${escapeHtml(question.id)}" aria-labelledby="rule-title-${escapeHtml(question.id)}">
+      <div class="rule-question-head"><span class="rule-code">${escapeHtml(question.code)}</span><h3 id="rule-title-${escapeHtml(question.id)}">${escapeHtml(question.title)}</h3></div>
+      ${question.description ? `<p class="rule-question-desc">${escapeHtml(question.description)}</p>` : ''}
+      <div class="rule-options" role="group" aria-labelledby="rule-title-${escapeHtml(question.id)}">${optionHtml}</div>
+      <div class="rule-question-foot"><span class="small">${hint}</span>${mine && !closed ? `<button type="button" class="link" data-action="rule-clear" data-question="${escapeHtml(question.id)}">Stimme zurücknehmen</button>` : ''}</div>
+      <details class="rule-comments">
+        <summary>${icon('chevron')}Anmerkungen${comments.length ? ` <span class="count">${comments.length}</span>` : ''}</summary>
+        ${comments.length ? `<ul class="rule-comment-list">${commentHtml}</ul>` : '<p class="small">Noch keine Anmerkungen.</p>'}
+        ${closed ? '' : `<div class="field rule-comment-form"><label for="${escapeHtml(commentField)}">Deine Anmerkung</label><textarea id="${escapeHtml(commentField)}" maxlength="1000" placeholder="Idee, Einwand oder eine weitere Option …"></textarea><button type="button" class="secondary" data-action="rule-comment" data-question="${escapeHtml(question.id)}">Anmerkung senden</button></div>`}
+      </details>
+    </article>`;
+  }
+
+  function renderRulePoll(poll) {
+    const questions = pollQuestions(poll.id);
+    const activeMembers = members.filter(member => member.is_active);
+    const total = questions.length;
+    const open = openQuestionCount(poll);
+    const closed = poll.status !== 'open';
+    const shown = ruleFilter === 'open' && !closed
+      ? questions.filter(question => !myRuleVote(question.id) || ruleRecentlyAnswered.has(question.id))
+      : questions;
+    const sections = [];
+    shown.forEach(question => {
+      const last = sections[sections.length - 1];
+      if (last?.name === question.section) last.questions.push(question);
+      else sections.push({name: question.section, questions: [question]});
+    });
+    const participation = activeMembers.map(member => {
+      const answered = total - openQuestionCount({...poll, status: 'open'}, member.id);
+      return `<li class="rule-member${answered === total ? ' is-done' : ''}">${memberAvatar(member, 'avatar avatar-sm')}<span>${escapeHtml(member.display_name)}</span><span class="small">${answered === total ? `${icon('check')}fertig` : `${answered}/${total}`}</span></li>`;
+    }).join('');
+    const closedBy = memberById(poll.closed_by_member_id);
+    return `<section class="rule-poll" aria-labelledby="rule-poll-${escapeHtml(poll.id)}">
+      <div class="card rule-poll-head">
+        <div class="card-head"><div><h2 id="rule-poll-${escapeHtml(poll.id)}">${escapeHtml(poll.title)}</h2><span class="small">${closed ? `Beendet ${escapeHtml(relativeTime(poll.closed_at))}${closedBy ? ` von ${escapeHtml(closedBy.display_name)}` : ''}` : open ? `Noch ${open} von ${total} Fragen offen für dich` : `Du hast alle ${total} Fragen beantwortet`}</span></div>${closed ? `<span class="status complete">${icon('check')}Beendet</span>` : '<span class="status running">Läuft</span>'}</div>
+        ${poll.description ? `<p class="rule-poll-desc">${escapeHtml(poll.description)}</p>` : ''}
+        <ul class="rule-members" aria-label="Wer hat wie viele Fragen beantwortet">${participation}</ul>
+      </div>
+      ${closed ? '' : `<div class="view-tabs rule-filter" role="group" aria-label="Fragen filtern"><button type="button" class="view-tab${ruleFilter === 'all' ? ' active' : ''}" data-action="rule-filter" data-id="all" aria-pressed="${ruleFilter === 'all'}">Alle Fragen</button><button type="button" class="view-tab${ruleFilter === 'open' ? ' active' : ''}" data-action="rule-filter" data-id="open" aria-pressed="${ruleFilter === 'open'}">Offen für mich<span class="view-tab-count">${open}</span></button></div>`}
+      ${sections.length
+        ? sections.map(section => `<div class="rule-section"><h2 class="rule-section-title">${escapeHtml(section.name)}</h2><div class="rule-question-list">${section.questions.map(question => renderRuleQuestion(poll, question)).join('')}</div></div>`).join('')
+        : '<div class="empty-state">Du hast alle Fragen beantwortet. Unter „Alle Fragen“ siehst du die Ergebnisse.</div>'}
+      <div class="rule-poll-actions">${closed
+        ? `<button type="button" class="secondary" data-action="rule-poll-status" data-id="${escapeHtml(poll.id)}" data-open="true">Abstimmung wieder öffnen</button>`
+        : `<button type="button" class="secondary" data-action="rule-poll-status" data-id="${escapeHtml(poll.id)}" data-open="false">Abstimmung beenden</button><span class="small">Beendet die Abstimmung für alle. Danach sind alle Ergebnisse sichtbar.</span>`}</div>
+    </section>`;
+  }
+
+  function renderRules() {
+    const polls = visibleRulePolls();
+    $('#rulesContent').innerHTML = polls.length
+      ? polls.map(renderRulePoll).join('')
+      : `<div class="empty-state">${rulePollsAvailable ? 'Gerade gibt es keine Regel-Abstimmung.' : 'Regel-Abstimmungen sind noch nicht eingerichtet. Dafür muss die Migration für Regel-Abstimmungen in Supabase ausgeführt werden.'}</div>`;
+  }
+
+  function renderRuleParts() {
+    renderRulesTeaser();
+    renderRules();
+    updateNavBadges();
+  }
+
+  // Nach einem Neuaufbau den Fokus auf dasselbe Bedienelement zurücksetzen.
+  function restoreRuleFocus(selector, fallbackSelector) {
+    const target = (selector && $(selector)) || (fallbackSelector && $(fallbackSelector));
+    if (target?.getClientRects().length) target.focus({preventScroll: true});
+  }
+
+  async function runRuleAction(rpcName, args, failureMessage, {success, focus, fallbackFocus} = {}) {
+    try {
+      const {error} = await supabase.rpc(rpcName, args);
+      if (error) throw new Error(databaseErrorMessage(failureMessage, error));
+      await fetchRulePolls();
+      renderRuleParts();
+      restoreRuleFocus(focus, fallbackFocus);
+      if (success) toast(success, {brief: true});
+      return true;
+    } catch (error) {
+      toast(error.message, {error: true});
+      return false;
+    }
+  }
+
+  async function castRuleVote(button) {
+    const questionId = button.dataset.question;
+    const optionId = button.dataset.option;
+    if (myRuleVote(questionId)?.option_id === optionId) return;
+    $$(`#rule-q-${CSS.escape(questionId)} .rule-option`).forEach(option => { option.disabled = true; });
+    ruleRecentlyAnswered.add(questionId);
+    await runRuleAction('cast_rule_poll_vote', {p_question_id: questionId, p_member_id: currentMember.id, p_option_id: optionId},
+      'Stimme konnte nicht gespeichert werden',
+      {success: 'Stimme gespeichert.', focus: `.rule-option[data-option="${CSS.escape(optionId)}"]`});
+    $$(`#rule-q-${CSS.escape(questionId)} .rule-option`).forEach(option => { option.disabled = false; });
+  }
+
+  async function addRuleComment(button) {
+    const questionId = button.dataset.question;
+    const field = $(`#rule-comment-${CSS.escape(questionId)}`);
+    const body = field?.value.trim();
+    if (!body) {
+      toast('Schreib erst eine Anmerkung.', {error: true});
+      field?.focus();
+      return;
+    }
+    button.disabled = true;
+    const saved = await runRuleAction('add_rule_poll_comment', {p_question_id: questionId, p_member_id: currentMember.id, p_body: body.slice(0, 1000)},
+      'Anmerkung konnte nicht gespeichert werden', {success: 'Anmerkung gespeichert.', focus: `#rule-q-${CSS.escape(questionId)} .rule-comments summary`});
+    if (saved) {
+      const details = $(`#rule-q-${CSS.escape(questionId)} .rule-comments`);
+      if (details) details.open = true;
+    } else {
+      button.disabled = false;
+    }
+  }
+
+  async function setRulePollStatus(button) {
+    const open = button.dataset.open === 'true';
+    const question = open
+      ? 'Abstimmung wieder öffnen? Dann kann wieder abgestimmt werden.'
+      : 'Abstimmung für alle beenden? Danach kann niemand mehr abstimmen, und alle Ergebnisse werden sichtbar.';
+    if (!window.confirm(question)) return;
+    await runRuleAction('set_rule_poll_status', {p_poll_id: button.dataset.id, p_member_id: currentMember.id, p_open: open},
+      open ? 'Abstimmung konnte nicht geöffnet werden' : 'Abstimmung konnte nicht beendet werden',
+      {success: open ? 'Abstimmung wieder geöffnet.' : 'Abstimmung beendet.', focus: '#rulesTitle'});
+  }
+
+  function openRules(pollId) {
+    ruleRecentlyAnswered.clear();
+    renderRules();
+    setView('rules');
+    if (pollId) $(`#rule-poll-${CSS.escape(pollId)}`)?.scrollIntoView({block: 'start'});
+  }
+
   function renderSavedRestaurants() {
     const saved = savedRestaurants.filter(item => item.member_id === currentMember.id);
     $('#savedRestaurantsList').innerHTML = saved.length
@@ -2253,6 +2526,8 @@
     $('#dashboard .headline').textContent = `Hallo, ${currentMember.display_name.split(/\s+/)[0]}.`;
     renderDashboard();
     renderDecision();
+    renderRulesTeaser();
+    renderRules();
     renderHistory();
     renderPhotoGallery();
     renderMapView();
@@ -2571,6 +2846,28 @@
     if (action === 'open-decide') openModal('decideModal', target);
     if (action === 'vote') void runDecision('cast_decision_vote', {p_round_id: activeRound()?.id, p_member_id: currentMember.id, p_saved_restaurant_id: target.dataset.id}, 'Deine Stimme wurde gespeichert.', 'Stimme konnte nicht gespeichert werden');
     if (action === 'finish-vote') void runDecision('finish_decision_vote', {p_round_id: target.dataset.id, p_member_id: currentMember.id}, 'Abstimmung beendet. Die Fressung steht bei den ausstehenden Fressungen.', 'Abstimmung konnte nicht beendet werden');
+    if (action === 'open-rules') openRules(target.dataset.id);
+    if (action === 'rule-vote') void castRuleVote(target);
+    if (action === 'rule-clear') {
+      ruleRecentlyAnswered.delete(target.dataset.question);
+      void runRuleAction('clear_rule_poll_vote', {p_question_id: target.dataset.question, p_member_id: currentMember.id},
+        'Stimme konnte nicht zurückgenommen werden', {success: 'Stimme zurückgenommen.', focus: `#rule-q-${CSS.escape(target.dataset.question)} .rule-option`, fallbackFocus: '#rulesTitle'});
+    }
+    if (action === 'rule-comment') void addRuleComment(target);
+    if (action === 'rule-comment-delete') {
+      const comment = ruleComments.find(entry => entry.id === target.dataset.id);
+      if (comment && window.confirm('Deine Anmerkung löschen?')) {
+        void runRuleAction('delete_rule_poll_comment', {p_comment_id: comment.id, p_member_id: currentMember.id},
+          'Anmerkung konnte nicht gelöscht werden', {success: 'Anmerkung gelöscht.', focus: `#rule-q-${CSS.escape(comment.question_id)} .rule-comments summary`});
+      }
+    }
+    if (action === 'rule-filter' && ['all', 'open'].includes(target.dataset.id)) {
+      ruleFilter = target.dataset.id;
+      ruleRecentlyAnswered.clear();
+      renderRules();
+      restoreRuleFocus(`.rule-filter [data-id="${ruleFilter}"]`);
+    }
+    if (action === 'rule-poll-status') void setRulePollStatus(target);
     if (action === 'cancel-vote') void runDecision('cancel_decision_vote', {p_round_id: target.dataset.id, p_member_id: currentMember.id}, 'Abstimmung abgebrochen.', 'Abstimmung konnte nicht abgebrochen werden');
   }
 

@@ -2,7 +2,7 @@
   'use strict';
   const options = window.__fixtureOptions || {};
   const db = structuredClone(window.__fixtureData);
-  for (const table of ['decision_rounds', 'decision_votes', 'restaurant_contacts']) db[table] ||= [];
+  for (const table of ['decision_rounds', 'decision_votes', 'restaurant_contacts', 'rule_polls', 'rule_poll_questions', 'rule_poll_options', 'rule_poll_votes', 'rule_poll_comments']) db[table] ||= [];
   db.saved_restaurants.forEach(entry => { entry.proposed_at ??= null; });
   const calls = [];
   let authListener;
@@ -35,6 +35,7 @@
           if (errors[table]) return result(null, {message: errors[table]});
           if (options.noPhotoColumn && columns.includes('photo_path')) return result(null, {code: '42703', message: 'column ratings.photo_path does not exist'});
           if (options.noContactsTable && table === 'restaurant_contacts') return result(null, {code: '42P01', message: 'relation "public.restaurant_contacts" does not exist'});
+          if (options.noRulePolls && table.startsWith('rule_poll')) return result(null, {code: 'PGRST205', message: `Could not find the table 'public.${table}' in the schema cache`});
           if (options.noLocationColumns && columns.includes('latitude')) return result(null, {code: '42703', message: 'column meals.latitude does not exist'});
           if (inserted) {
             const entry = {id: `fixture-${db[table].length + 1}`, created_at: new Date().toISOString(), ...inserted};
@@ -216,6 +217,44 @@
         const winner = openProposals().find(entry => entry.member_id !== last);
         if (running() || !winner) return result(null, {message: 'No eligible proposals.'});
         return result(createFromProposal(winner));
+      }
+      const ruleQuestionOpen = questionId => {
+        const question = db.rule_poll_questions.find(entry => entry.id === questionId);
+        return question && db.rule_polls.find(poll => poll.id === question.poll_id)?.status === 'open';
+      };
+      if (name === 'cast_rule_poll_vote') {
+        if (!ruleQuestionOpen(args.p_question_id) || !db.rule_poll_options.some(entry => entry.id === args.p_option_id && entry.question_id === args.p_question_id)) {
+          return result(null, {message: 'This poll is closed or the option does not belong to the question.'});
+        }
+        db.rule_poll_votes = db.rule_poll_votes.filter(vote => !(vote.question_id === args.p_question_id && vote.member_id === args.p_member_id));
+        db.rule_poll_votes.push({question_id: args.p_question_id, member_id: args.p_member_id, option_id: args.p_option_id, voted_at: new Date().toISOString()});
+        return result(null);
+      }
+      if (name === 'clear_rule_poll_vote') {
+        if (!ruleQuestionOpen(args.p_question_id)) return result(null, {message: 'This poll is closed.'});
+        db.rule_poll_votes = db.rule_poll_votes.filter(vote => !(vote.question_id === args.p_question_id && vote.member_id === args.p_member_id));
+        return result(null);
+      }
+      if (name === 'add_rule_poll_comment') {
+        const body = String(args.p_body || '').trim();
+        if (!ruleQuestionOpen(args.p_question_id) || !body) return result(null, {message: 'Cannot comment.'});
+        const id = `comment-${db.rule_poll_comments.length + 1}`;
+        db.rule_poll_comments.push({id, question_id: args.p_question_id, member_id: args.p_member_id, body, created_at: new Date().toISOString()});
+        return result(id);
+      }
+      if (name === 'delete_rule_poll_comment') {
+        const comment = db.rule_poll_comments.find(entry => entry.id === args.p_comment_id && entry.member_id === args.p_member_id);
+        if (!comment) return result(null, {message: 'Only your own comments can be deleted.'});
+        db.rule_poll_comments = db.rule_poll_comments.filter(entry => entry !== comment);
+        return result(null);
+      }
+      if (name === 'set_rule_poll_status') {
+        const poll = db.rule_polls.find(entry => entry.id === args.p_poll_id);
+        if (!poll) return result(null, {message: 'Poll was not found.'});
+        Object.assign(poll, args.p_open
+          ? {status: 'open', closed_at: null, closed_by_member_id: null}
+          : {status: 'closed', closed_at: new Date().toISOString(), closed_by_member_id: args.p_member_id});
+        return result(null);
       }
       if (name === 'start_meal') {
         if (!meal || meal.creator_member_id !== args.p_actor_member_id || meal.status !== 'waiting') {
