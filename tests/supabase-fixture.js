@@ -121,6 +121,19 @@
         return created.id;
       };
       const running = () => db.decision_rounds.find(round => round.status === 'voting');
+      if (name === 'save_push_subscription') {
+        db.push_subscriptions = db.push_subscriptions || [];
+        const existing = db.push_subscriptions.find(entry => entry.endpoint === args.p_endpoint);
+        const events = args.p_events || existing?.events || ['meal_created', 'vote_started', 'rating_needed', 'meal_completed'];
+        db.push_subscriptions = db.push_subscriptions.filter(entry => entry.endpoint !== args.p_endpoint);
+        db.push_subscriptions.push({endpoint: args.p_endpoint, member_id: args.p_member_id, events});
+        return result(events);
+      }
+      if (name === 'delete_push_subscription') {
+        db.push_subscriptions = (db.push_subscriptions || []).filter(entry => entry.endpoint !== args.p_endpoint);
+        return result(null);
+      }
+      if (name === 'send_push_test') return result(null);
       if (name === 'set_meal_rating_photo') {
         const rating = db.ratings.find(entry => entry.meal_id === args.p_meal_id && entry.member_id === args.p_member_id);
         if (!storageObjects.has(args.p_photo_path) || !args.p_photo_path.startsWith(`${args.p_meal_id}/${args.p_member_id}-`)) return result(null, {message: 'Invalid photo path.'});

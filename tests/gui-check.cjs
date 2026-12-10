@@ -105,6 +105,9 @@ async function open({width = 390, db = data(), options = {}, member = 'm1', stor
     if (url.hostname === 'cdn.jsdelivr.net') {
       return route.fulfill({contentType: 'application/javascript', body: await fs.readFile(path.join(__dirname, 'supabase-fixture.js'), 'utf8')});
     }
+    if (url.hostname.endsWith('.supabase.co') && url.pathname === '/functions/v1/push') {
+      return route.fulfill({contentType: 'application/json', headers: {'Access-Control-Allow-Origin': '*'}, body: JSON.stringify({publicKey: 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U'})});
+    }
     if (url.hostname === 'nominatim.openstreetmap.org') {
       searches.push({url: url.href, at: Date.now()});
       const status = url.searchParams.get('q').includes('429') ? 429 : url.searchParams.get('q').includes('503') ? 503 : 200;
@@ -188,10 +191,13 @@ async function rateAll(page, value) {
 (async () => {
   await fs.mkdir(screenshots, {recursive: true});
   server = http.createServer(async (request, response) => {
-    const files = {'/Connoisseure/': 'index.html', '/Connoisseure/app.js': 'app.js', '/Connoisseure/styles.css': 'styles.css', '/Connoisseure/chevron.svg': 'chevron.svg'};
+    const files = {'/Connoisseure/': 'index.html', '/Connoisseure/app.js': 'app.js', '/Connoisseure/styles.css': 'styles.css', '/Connoisseure/chevron.svg': 'chevron.svg',
+      '/Connoisseure/sw.js': 'sw.js', '/Connoisseure/manifest.webmanifest': 'manifest.webmanifest',
+      '/Connoisseure/icons/icon-192.png': 'icons/icon-192.png', '/Connoisseure/icons/icon-512.png': 'icons/icon-512.png',
+      '/Connoisseure/icons/apple-touch-icon.png': 'icons/apple-touch-icon.png', '/Connoisseure/icons/badge-96.png': 'icons/badge-96.png'};
     const file = files[new URL(request.url, 'http://localhost').pathname];
     if (!file) { response.writeHead(404); response.end(); return; }
-    response.setHeader('Content-Type', file.endsWith('.js') ? 'application/javascript' : file.endsWith('.css') ? 'text/css' : file.endsWith('.svg') ? 'image/svg+xml' : 'text/html');
+    response.setHeader('Content-Type', file.endsWith('.js') ? 'application/javascript' : file.endsWith('.css') ? 'text/css' : file.endsWith('.svg') ? 'image/svg+xml' : file.endsWith('.png') ? 'image/png' : file.endsWith('.webmanifest') ? 'application/manifest+json' : 'text/html');
     response.end(await fs.readFile(path.join(root, file)));
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -1169,6 +1175,94 @@ async function rateAll(page, value) {
       await page.locator('#pendingList [data-card-action][data-id="running"] [data-action="rate"]').click();
       await page.locator('#ratingModal[open]').waitFor();
       assert.ok(await page.locator('#dashboard.active').count(), 'buttons inside a card keep their own action');
+      await closeDialog(page);
+      assert.deepEqual(pageErrors, []);
+    } finally { await context.close(); }
+  });
+
+  await check('push notifications: opt in per event, test, switch off, open from notification', async () => {
+    const {page, context} = await open();
+    try {
+      // Push-Dienst des Browsers simulieren (Headless-Chromium hat keinen).
+      await page.evaluate(async () => {
+        const registration = await navigator.serviceWorker.ready;
+        let subscription = null;
+        const fake = {
+          endpoint: 'https://push.example/device-1',
+          toJSON: () => ({endpoint: fake.endpoint, keys: {p256dh: 'p256', auth: 'auth'}}),
+          unsubscribe: async () => { subscription = null; return true; }
+        };
+        Object.defineProperty(registration, 'pushManager', {configurable: true, value: {
+          getSubscription: async () => subscription,
+          subscribe: async options => { window.__subscribeKeyLength = options.applicationServerKey.length; subscription = fake; return fake; }
+        }});
+        Object.defineProperty(Notification, 'permission', {configurable: true, get: () => window.__permission || 'default'});
+        Notification.requestPermission = async () => { window.__permission = 'granted'; return 'granted'; };
+      });
+      const sw = await fs.readFile(path.join(root, 'sw.js'), 'utf8');
+      assert.ok(!/addEventListener\(['"]fetch/.test(sw), 'service worker must not intercept fetches (update check relies on the network)');
+      const manifest = JSON.parse(await fs.readFile(path.join(root, 'manifest.webmanifest'), 'utf8'));
+      assert.equal(manifest.display, 'standalone');
+      for (const iconEntry of manifest.icons) await fs.access(path.join(root, iconEntry.src));
+
+      const openNotify = async () => {
+        await page.click('.account-menu summary');
+        await page.click('.mobile-header [data-account-action="notifications"]');
+        await page.locator('#notifyModal[open]').waitFor();
+      };
+      await openNotify();
+      assert.match(await page.textContent('#notifyStatus'), /Aus/);
+      assert.equal(await page.locator('#notifyEvents input:checked').count(), 4);
+      await screenshot(page, 'push-settings-off');
+      await page.locator('#notifyEvents input[value="meal_completed"]').uncheck();
+      await page.click('#notifySave');
+      await page.locator('#notifyModal').waitFor({state: 'hidden'});
+      assert.equal(await page.textContent('#toastMessage'), 'Benachrichtigungen sind an.');
+      assert.equal(await page.evaluate(() => window.__subscribeKeyLength), 65);
+      const save = await page.evaluate(() => window.__fixture.calls.find(call => call.rpc === 'save_push_subscription'));
+      assert.deepEqual(save.args.p_events, ['meal_created', 'vote_started', 'rating_needed']);
+      assert.equal(save.args.p_member_id, 'm1');
+      assert.equal(save.args.p_endpoint, 'https://push.example/device-1');
+
+      await openNotify();
+      assert.match(await page.textContent('#notifyStatus'), /An auf diesem Gerät/);
+      assert.equal(await page.locator('#notifyEvents input[value="meal_completed"]:checked').count(), 0);
+      assert.equal(await page.textContent('#notifySave'), 'Speichern');
+      await screenshot(page, 'push-settings-on');
+      await page.click('#notifyTest');
+      await page.locator('#notifyModal').waitFor({state: 'hidden'});
+      assert.ok(await page.evaluate(() => window.__fixture.calls.some(call => call.rpc === 'send_push_test' && call.args.p_endpoint === 'https://push.example/device-1')));
+
+      await openNotify();
+      await page.click('#notifyDisable');
+      await page.locator('#notifyModal').waitFor({state: 'hidden'});
+      assert.ok(await page.evaluate(() => window.__fixture.calls.some(call => call.rpc === 'delete_push_subscription')));
+      await openNotify();
+      assert.match(await page.textContent('#notifyStatus'), /Aus/);
+      await closeDialog(page);
+
+      // Tipp auf eine Benachrichtigung, während die App offen ist.
+      await page.evaluate(() => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', {data: {type: 'open-url', url: `${location.origin}${location.pathname}#details/completed`}})));
+      await page.locator('#details.active').waitFor();
+      assert.ok(page.url().endsWith('#details/completed'));
+      assert.deepEqual(pageErrors, []);
+    } finally { await context.close(); }
+  });
+
+  await check('push notifications explain the home-screen requirement in iPhone Safari', async () => {
+    const {page, context} = await open();
+    try {
+      // Safari-Tab auf dem iPhone: kein PushManager, nicht im Home-Bildschirm-Modus.
+      await page.evaluate(() => {
+        Object.defineProperty(navigator, 'userAgent', {configurable: true, value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'});
+        delete window.PushManager;
+      });
+      await page.click('.account-menu summary');
+      await page.click('.mobile-header [data-account-action="notifications"]');
+      await page.locator('#notifyModal[open]').waitFor();
+      assert.match(await page.textContent('#notifyStatus'), /Home-Bildschirm/);
+      assert.ok(await page.locator('#notifySave').isHidden());
+      assert.ok(await page.locator('#notifyEvents').isHidden());
       await closeDialog(page);
       assert.deepEqual(pageErrors, []);
     } finally { await context.close(); }
