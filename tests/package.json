@@ -2,7 +2,8 @@
   "name": "connoisseure-ui-checks",
   "private": true,
   "scripts": {
-    "check": "node gui-check.cjs"
+    "check": "node gui-check.cjs",
+    "preview": "node preview.cjs"
   },
   "devDependencies": {
     "leaflet": "^1.9.4",
