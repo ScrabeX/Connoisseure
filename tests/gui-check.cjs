@@ -1632,15 +1632,18 @@ async function rateAll(page, value) {
       const replacement = await page.evaluate(() => window.__fixture.db.meals.find(meal => meal.restaurant_name === 'Ersatzlokal'));
       assert.equal(replacement.creator_member_id, 'm1', 'the person stays up with the replacement (1c)');
 
-      // Kein Tisch: zurück in den Topf, behält den Vorschlag.
+      // Kein Tisch meldet nur, wer dran ist (oder wer zieht); das gilt sofort, ohne Abstimmung.
+      await changeMember(page, 'm2');
+      await content.locator('[data-action="rotation-report"]').click();
+      await page.locator('#reportModal[open]').waitFor();
+      assert.equal(await page.locator('[data-action="report-kind"][data-kind="no_table"]').count(), 0, 'others can only veto');
+      assert.equal(await page.locator('[data-action="report-kind"][data-kind="veto"]').count(), 1);
+      await closeDialog(page);
+      await changeMember(page, 'm1');
       await content.locator('[data-action="rotation-report"]').click();
       await page.locator('[data-action="report-kind"][data-kind="no_table"]').click();
-      for (const member of ['m2', 'm3', 'm4']) {
-        await changeMember(page, member);
-        await content.locator('[data-action="report-vote"][data-agree="true"]').click();
-        await page.waitForFunction(id => !window.__fixture.db.rotation_reports.find(report => report.id === id)?.votes.every(vote => vote.member_id !== document.querySelector('#memberSelect').value), 'report-2');
-      }
       await content.locator('.rotation-draw').waitFor();
+      assert.equal(await page.evaluate(() => window.__fixture.db.rotation_reports.filter(report => report.status === 'open').length), 0, 'no vote for no table');
       const entry = await page.evaluate(() => window.__fixture.db.rotation_entries.find(item => item.member_id === 'm1'));
       assert.equal(entry.state, 'pot');
       assert.equal(entry.restaurant_name, 'Ersatzlokal');

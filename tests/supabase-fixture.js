@@ -305,6 +305,13 @@
           const meal = db.meals.find(item => item.id === entry?.meal_id);
           if (entry?.state !== 'drawn' || meal?.status !== 'waiting') return fail('Melden geht nur, solange die gezogene Fressung noch nicht gestartet ist.');
           if (db.rotation_reports.some(report => report.entry_id === entry.id && report.status === 'open')) return fail('Dazu läuft schon eine Meldung.');
+          if (args.p_kind !== 'veto') {
+            if (me !== entry.member_id && !drawers().includes(me)) return fail('Kein Tisch oder „gibt es nicht mehr“ meldet die Person, die dran ist. Du kannst ein Veto einlegen.');
+            db.rotation_reports.push({id: `report-${db.rotation_reports.length + 1}`, entry_id: entry.id, kind: args.p_kind, reported_by: me, status: 'accepted', created_at: now(), votes: []});
+            release(entry, args.p_kind === 'no_table' ? 'pot' : 'replace');
+            if (args.p_kind === 'no_table') entry.late = true;
+            return result(null);
+          }
           const report = {id: `report-${db.rotation_reports.length + 1}`, entry_id: entry.id, kind: args.p_kind, reported_by: me, status: 'open', created_at: now(), votes: [{member_id: me, agree: true}]};
           db.rotation_reports.push(report);
           resolve(report);

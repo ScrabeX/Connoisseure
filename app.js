@@ -1445,7 +1445,7 @@
   // Alle Regeln prüft die Datenbank (Migration 20261210170000_rotation_draw.sql), die App zeigt sie nur an.
 
   const REPORT_KINDS = {
-    no_table: {label: 'Kein Tisch oder Ruhetag', effect: name => `${name} kommt zurück in den Topf und behält den Vorschlag. Es wird neu gezogen.`},
+    no_table: {label: 'Kein Tisch oder Ruhetag', effect: name => `${name} kommt zurück in den Topf, setzt bei der nächsten Ziehung aus und behält den Vorschlag. Es wird neu gezogen.`},
     closed: {label: 'Gibt es nicht mehr', effect: name => `${name} nennt sofort einen Ersatz und bleibt dran.`},
     veto: {label: 'Passt nicht (Veto)', effect: name => `${name} macht einen neuen Vorschlag und bleibt dran.`}
   };
@@ -1811,8 +1811,12 @@
     if (!entry) return;
     const name = memberName(entry.member_id);
     $('#reportTitle').textContent = `${entry.restaurant_name} geht nicht`;
-    $('#reportOptions').innerHTML = Object.entries(REPORT_KINDS).map(([key, kind]) => `<button type="button" class="report-option" data-action="report-kind" data-kind="${key}" data-id="${escapeHtml(entry.id)}"><b>${escapeHtml(kind.label)}</b><span class="small">${escapeHtml(kind.effect(name))}</span></button>`).join('');
-    $('#reportHint').textContent = `Die Gruppe bestätigt per Mehrheit (${reportMajority()} von ${activeMemberCount()}). Du stimmst automatisch zu.`;
+    // Kein Tisch und „gibt es nicht mehr“ meldet die Person, die dran ist (oder wer zieht); das gilt sofort.
+    const instant = entry.member_id === currentMember.id || canDrawRotation();
+    $('#reportOptions').innerHTML = Object.entries(REPORT_KINDS).filter(([key]) => instant || key === 'veto').map(([key, kind]) => `<button type="button" class="report-option" data-action="report-kind" data-kind="${key}" data-id="${escapeHtml(entry.id)}"><b>${escapeHtml(kind.label)}</b><span class="small">${escapeHtml(kind.effect(name))}</span></button>`).join('');
+    $('#reportHint').textContent = instant
+      ? `Kein Tisch und „gibt es nicht mehr“ gelten sofort. Ein Veto bestätigt die Gruppe per Mehrheit (${reportMajority()} von ${activeMemberCount()}).`
+      : `Die Gruppe bestätigt per Mehrheit (${reportMajority()} von ${activeMemberCount()}). Du stimmst automatisch zu. Kein Tisch meldet ${name} selbst.`;
     openModal('reportModal', opener);
   }
 
