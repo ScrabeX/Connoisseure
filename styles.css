@@ -439,7 +439,7 @@ html.standalone, html.standalone body { overscroll-behavior-y: none; }
 .photo-comment { margin: 0; font-size: 14px; color: #dedcd2; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .photo-comment[hidden], .photo-open-meal[hidden] { display: none; }
 .photo-open-meal { justify-self: start; background: #ffffff14; color: #f4f2ea; border-color: #ffffff2e; }
-@media (hover: none), (pointer: coarse) { .photo-nav { display: none; } }
+@media (hover: none) { .photo-nav { display: none; } }
 @media (max-width: 599px) {
   .view-tabs { display: flex; }
   .view-tab { flex: 1 1 0; }

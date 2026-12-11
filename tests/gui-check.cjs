@@ -789,8 +789,11 @@ async function rateAll(page, value) {
         assert.match(await page.locator('#photoMeta').textContent(), /4\. Oktober 2026/);
         await geometry(page, `photo viewer ${width}`, {dialog: true});
         await screenshot(page, `${width}-photo-viewer`);
+        // Pfeile nur bei Geräten mit Maus. Ob der Testbrowser „hover: none“ emuliert, hängt von Version/Headless-Modus ab
+        // (GitHub Actions emuliert es nicht), deshalb wird gegen die tatsächliche Media-Query geprüft.
+        const touchOnly = await page.evaluate(() => matchMedia('(hover: none)').matches);
+        assert.equal(await page.locator('#photoNext').isHidden(), touchOnly, 'touch devices swipe instead of arrow buttons');
         if (width < 1024) {
-          assert.ok(await page.locator('#photoNext').isHidden(), 'touch devices swipe instead of arrow buttons');
           await page.locator('#photoTrack').evaluate(track => { track.scrollLeft = track.clientWidth; });
         } else {
           await page.locator('#photoNext').click();
