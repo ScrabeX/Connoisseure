@@ -1783,8 +1783,8 @@
   // Ein Datums-Dialog für drei Zwecke: Ziehungstermin, Frist einer neuen Rotation, Frist ändern.
   const DATE_MODES = {
     draw: {title: 'Ziehungstermin', label: 'Gezogen wird am', description: 'Z. B. zwei Wochen vor der nächsten Fressung. Vorher kann nicht gezogen werden.', save: 'Speichern', clear: 'Termin entfernen'},
-    start: {title: 'Neue Rotation starten', label: 'Vorschläge bis', description: 'Bis dahin gibt jede Person einen Vorschlag ab. Wer noch fehlt, wird 2 Tage, 1 Tag und 2 Stunden vorher erinnert.', save: 'Rotation starten', clear: '', withTime: true},
-    deadline: {title: 'Frist für Vorschläge', label: 'Vorschläge bis', description: 'Bis dahin soll jede Person einen Vorschlag abgeben. Wer noch fehlt, wird 2 Tage, 1 Tag und 2 Stunden vorher erinnert.', save: 'Speichern', clear: 'Frist entfernen', withTime: true}
+    start: {title: 'Neue Rotation starten', label: 'Vorschläge bis', description: 'Bis dahin gibt jede Person einen Vorschlag ab. Wer noch fehlt, wird 2 Tage, 1 Tag, 2 Stunden, 1 Stunde und 30 Minuten vorher erinnert.', save: 'Rotation starten', clear: '', withTime: true},
+    deadline: {title: 'Frist für Vorschläge', label: 'Vorschläge bis', description: 'Bis dahin soll jede Person einen Vorschlag abgeben. Wer noch fehlt, wird 2 Tage, 1 Tag, 2 Stunden, 1 Stunde und 30 Minuten vorher erinnert.', save: 'Speichern', clear: 'Frist entfernen', withTime: true}
   };
   let dateModalMode = 'draw';
 

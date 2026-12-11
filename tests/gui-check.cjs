@@ -1743,7 +1743,7 @@ async function rateAll(page, value) {
       await content.locator('[data-action="rotation-deadline"]').click();
       await page.locator('#drawDateModal[open]').waitFor();
       assert.equal(await page.locator('#drawDateTitle').innerText(), 'Frist für Vorschläge');
-      assert.match(await page.locator('#drawDateDescription').innerText(), /2 Tage, 1 Tag und 2 Stunden vorher erinnert/);
+      assert.match(await page.locator('#drawDateDescription').innerText(), /2 Tage, 1 Tag, 2 Stunden, 1 Stunde und 30 Minuten vorher erinnert/);
       assert.equal(await page.inputValue('#drawDate'), await page.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 7); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }), 'one week from today by default');
       assert.equal(await page.inputValue('#drawTime'), '20:00', '20:00 by default');
       await page.fill('#drawDate', '2099-12-20');

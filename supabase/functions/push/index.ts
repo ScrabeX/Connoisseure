@@ -132,7 +132,7 @@ async function handle(type: string, id: string | null) {
       }));
     }
     case 'rotation_deadline': {
-      // id = "<rotation>:<2d|1d|2h>"; erinnert nur, wer noch keinen Vorschlag abgegeben hat.
+      // id = "<rotation>:<2d|1d|2h|1h|30m>"; erinnert nur, wer noch keinen Vorschlag abgegeben hat.
       const [rotationId, stage] = (id ?? '').split(':');
       const { data: rotation } = await supabase.from('rotations').select('id,number,status,submit_until').eq('id', rotationId).maybeSingle();
       if (!rotation || rotation.status !== 'collecting' || !rotation.submit_until) return { sent: 0 };
@@ -143,7 +143,8 @@ async function handle(type: string, id: string | null) {
       const submitted = new Set((entries ?? []).map((entry) => entry.member_id));
       const missing = (active ?? []).map((member) => member.id).filter((memberId) => !submitted.has(memberId));
       if (!missing.length) return { sent: 0 };
-      const left = stage === '2h' ? 'Noch 2 Stunden' : stage === '1d' ? 'Noch 1 Tag' : 'Noch 2 Tage';
+      const labels: Record<string, string> = { '30m': 'Noch 30 Minuten', '1h': 'Noch 1 Stunde', '2h': 'Noch 2 Stunden', '1d': 'Noch 1 Tag' };
+      const left = labels[stage] ?? 'Noch 2 Tage';
       const deadline = new Date(rotation.submit_until);
       const day = `${deadline.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long', timeZone: 'Europe/Berlin' })}, ${deadline.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' })} Uhr`;
       return send(await subscriptionsFor('rotation', { only: missing }), () => ({
