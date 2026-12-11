@@ -1,6 +1,6 @@
 # Connoisseure
 
-Statisches Frontend. `index.html`, `styles.css`, `app.js` und das lokale Auswahlpfeil-Icon `chevron.svg` liegen im Repository-Root; ein Build-Schritt ist nicht erforderlich. Die Oberfläche verwendet lokale SVG-Icons und die selbst gehosteten Schriften Inter Tight (Überschriften) und Inter (Text) aus `fonts/` (SIL Open Font License), ohne zusätzliche UI-CDNs.
+Statisches Frontend. `index.html`, `styles.css`, `app.js` und das lokale Auswahlpfeil-Icon `chevron.svg` liegen im Repository-Root; ein Build-Schritt ist nicht erforderlich. Die Oberfläche verwendet lokale SVG-Icons und die selbst gehosteten Schriften Bricolage Grotesque (Überschriften), Inter (Text) und Fraunces kursiv (Plädoyers, Zitate) aus `fonts/` (SIL Open Font License), ohne zusätzliche UI-CDNs.
 
 ## Bedienung
 
