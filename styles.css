@@ -653,6 +653,7 @@ h2 { font-size: 18px; }
 .contact-row .icon { width: 16px; height: 16px; flex-basis: 16px; margin-top: 3px; color: var(--muted); }
 .contact-row a { min-width: 0; }
 .contact-hours span { color: var(--ink); }
+.contact-retry { justify-self: start; margin-left: -12px; }
 @media (max-width: 599px) {
   .rotation-cta button, .rotation-draw .pending-actions { justify-self: stretch; }
   .rotation-draw .pending-actions button { flex: 1 1 auto; }
