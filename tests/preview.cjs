@@ -16,8 +16,8 @@ const {chromium} = require('playwright');
 const root = path.resolve(__dirname, '..');
 const blankTile = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=', 'base64');
 const servedFiles = ['index.html', 'app.js', 'styles.css', 'chevron.svg', 'manifest.webmanifest',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/badge-96.png'];
-const contentTypes = {'.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json'};
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/badge-96.png', 'fonts/inter-tight.woff2', 'fonts/inter.woff2'];
+const contentTypes = {'.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json'};
 
 const names = ['Tom', 'Bea', 'Lucas', 'Cerell', 'Peer', 'Sophie', 'Daniel'];
 const idOf = name => `m${names.indexOf(name) + 1}`;
@@ -53,7 +53,7 @@ function baseData() {
   const potEntries = Object.entries(proposals).map(([name, proposal]) => ({id: `entry-${idOf(name)}`, rotation_id: 'rot-1', member_id: idOf(name),
     ...proposal, state: 'pot', away: name === 'Daniel', meal_id: null, drawn_at: null, submitted_at: daysFromNow(-90)}));
   return {
-    members: names.map((display_name, index) => ({id: `m${index + 1}`, display_name, is_active: true, created_at: daysFromNow(-400)})),
+    members: names.map((display_name, index) => ({id: `m${index + 1}`, display_name, is_active: true, can_draw: display_name === 'Cerell', created_at: daysFromNow(-400)})),
     meals,
     meal_participants: participants,
     ratings,
@@ -77,7 +77,7 @@ function drawLucas(db) {
 }
 
 const scenarios = {
-  gezogen: {hint: 'Lucas ist gezogen, die Fressung wartet auf den Start. Tipp: Über „Vorname wechseln“ zu Lucas wechseln, dann siehst du „Fressung starten“.', build() {
+  gezogen: {hint: 'Lucas ist gezogen, die Fressung wartet auf den Start. „Fressung beginnen“ als Tom zeigt nur einen Hinweis; über „Vorname wechseln“ zu Lucas wechseln, dann startet sie wirklich.', build() {
     const db = baseData();
     drawLucas(db);
     return db;
@@ -90,7 +90,7 @@ const scenarios = {
     db.ratings.push({meal_id: meal.id, member_id: idOf('Bea'), food: 4.5, service: 4, ambience: 5, value_for_money: 3.5, comment: 'Die Butter!', rated_at: daysFromNow(0)});
     return db;
   }},
-  ziehen: {hint: 'Niemand ist dran, es kann gezogen werden. Für die Live-Ziehung braucht es 4 Leute: nacheinander über „Vorname wechseln“ als andere „Bin dabei“ tippen.', build: baseData},
+  ziehen: {hint: 'Niemand ist dran, es kann gezogen werden. Ziehen darf nur Cerell: über „Vorname wechseln“ zu Cerell wechseln.', build: baseData},
   sammeln: {hint: 'Neue Rotation: Bea, Lucas und Peer haben schon abgegeben, du (Tom) noch nicht.', build() {
     const db = baseData();
     const deadline = new Date(daysFromNow(5));
@@ -99,6 +99,12 @@ const scenarios = {
     db.rotation_entries = db.rotation_entries.filter(entry => entry.state === 'done').concat(['Bea', 'Lucas', 'Peer'].map(name => ({
       id: `entry-2-${idOf(name)}`, rotation_id: 'rot-2', member_id: idOf(name), restaurant_name: `Tipp von ${name}`, place: 'Berlin', maps_url: null,
       note: 'Verdeckt bis alle abgegeben haben.', state: 'pot', away: false, meal_id: null, drawn_at: null, submitted_at: daysFromNow(-1)})));
+    return db;
+  }},
+  abgegeben: {hint: 'Wie „sammeln“, aber du (Tom) hast schon abgegeben: Die Karte zeigt deinen Vorschlag mit Plädoyer und goldenem Ticket.', build() {
+    const db = scenarios.sammeln.build();
+    db.rotation_entries.push({id: `entry-2-${idOf('Tom')}`, rotation_id: 'rot-2', member_id: idOf('Tom'), ...proposals.Tom,
+      state: 'pot', away: false, ticket_used: false, meal_id: null, drawn_at: null, submitted_at: daysFromNow(0)});
     return db;
   }},
   neu: {hint: 'Alle waren dran, die Rotation ist vorbei. Jetzt kann eine neue Rotation gestartet werden.', build() {
