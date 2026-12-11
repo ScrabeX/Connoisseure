@@ -18,7 +18,22 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Die Umgebung github-pages lässt nur main deployen (Repo-Einstellung, nur Admins können sie ändern).
+  # Ein Push auf dev startet deshalb den Deploy auf main, der dev unter /dev/ mitbaut.
+  # Per GITHUB_TOKEN ausgelöste workflow_dispatch-Events starten neue Läufe, andere Events nicht.
+  trigger-deploy-from-dev:
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Start deploy on main
+        run: gh workflow run deploy-pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   deploy:
+    if: github.ref == 'refs/heads/main'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
