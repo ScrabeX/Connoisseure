@@ -48,6 +48,20 @@
       <button class="secondary" id="failedLogout" type="button" hidden>Abmelden</button>
     </div>
   </section>
+  <section class="auth-screen guest-screen" id="guestScreen" aria-labelledby="guestPageTitle" hidden>
+    <div class="auth-card">
+      <div class="brand">Connoisseure<span>.</span></div>
+      <div class="eyebrow guest-eyebrow" id="guestEyebrow">Gastkritik</div>
+      <h1 id="guestPageTitle">Einen Moment …</h1>
+      <p class="intro" id="guestIntro">Der Gastlink wird geprüft.</p>
+      <div id="guestForm" hidden>
+        <div class="rating-list" id="guestRatingList"></div>
+        <div class="field comment-field"><label for="guestComment">Dein Kommentar</label><textarea id="guestComment" required maxlength="2000" placeholder="Was ist dir im Gedächtnis geblieben?"></textarea></div>
+        <p class="auth-message" id="guestMessage" role="alert" hidden></p>
+        <button class="primary" id="submitGuestRating" type="button">Bewertung abschicken</button>
+      </div>
+    </div>
+  </section>
   <section class="auth-screen" id="memberScreen" aria-labelledby="memberTitle" hidden>
     <div class="auth-card">
       <div class="eyebrow">Dein Profil auf diesem Gerät</div>
@@ -165,14 +179,28 @@
   <dialog class="modal-backdrop" id="startModal" aria-labelledby="startTitle" aria-describedby="startDescription startWarning">
     <div class="modal">
       <div class="modal-head"><div><h2 id="startTitle">Fressung starten</h2><p class="small" id="startDescription">Wähle aus, wer tatsächlich dabei war.</p></div><button class="close" data-close="startModal" aria-label="Dialog schließen"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
-      <div class="modal-body"><div class="member-picker" id="memberPicker"></div></div>
-      <div class="modal-footer"><p class="small start-warning" id="startWarning">Nach dem Start lässt sich die Liste nicht mehr ändern. Nur wer ausgewählt ist, kann bewerten.</p><p class="auth-message modal-message" role="alert" hidden></p><div class="modal-actions"><button class="secondary" data-close="startModal">Abbrechen</button><button class="primary" id="confirmStart">Fressung starten</button></div></div>
+      <div class="modal-body"><div class="member-picker" id="memberPicker"></div><div class="field guest-field" id="startGuestField"><label for="startGuestName">Gäste <span class="small">(optional, einmalig dabei)</span></label><div class="guest-input-row"><input id="startGuestName" type="text" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="Name des Gasts"><button type="button" class="secondary" id="addStartGuest"><svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg>Hinzufügen</button></div><div class="guest-chips" id="startGuestList" hidden></div></div></div>
+      <div class="modal-footer"><p class="small start-warning" id="startWarning">Nach dem Start lassen sich nur noch Gäste hinzufügen. Nur wer ausgewählt ist, kann bewerten.</p><p class="auth-message modal-message" role="alert" hidden></p><div class="modal-actions"><button class="secondary" data-close="startModal">Abbrechen</button><button class="primary" id="confirmStart">Fressung starten</button></div></div>
+    </div>
+  </dialog>
+  <dialog class="modal-backdrop" id="guestModal" aria-labelledby="guestTitle" aria-describedby="guestDescription">
+    <div class="modal">
+      <div class="modal-head"><div><h2 id="guestTitle">Gast hinzufügen</h2><p class="small" id="guestDescription">Für Leute, die einmalig dabei sind. Sie bekommen einen Gastlink und bewerten auf ihrem eigenen Handy, ohne PIN. Sie werden kein Mitglied und erscheinen nicht im Leaderboard.</p></div><button class="close" data-close="guestModal" aria-label="Dialog schließen"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+      <div class="modal-body"><div class="field"><label for="guestName">Name des Gasts</label><input id="guestName" type="text" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="z. B. Lukas"></div></div>
+      <div class="modal-footer"><p class="auth-message modal-message" role="alert" hidden></p><div class="modal-actions"><button class="secondary" data-close="guestModal">Abbrechen</button><button class="primary" id="saveGuest">Hinzufügen</button></div></div>
+    </div>
+  </dialog>
+  <dialog class="modal-backdrop" id="guestLinkModal" aria-labelledby="guestLinkTitle" aria-describedby="guestLinkDescription">
+    <div class="modal">
+      <div class="modal-head"><div><h2 id="guestLinkTitle">Gastlink</h2><p class="small" id="guestLinkDescription">Schick den Link an den Gast. Damit bewertet er auf seinem eigenen Handy, ohne PIN, nur diese Fressung.</p></div><button class="close" data-close="guestLinkModal" aria-label="Dialog schließen"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+      <div class="modal-body"><div class="field"><label for="guestLinkUrl">Link</label><input id="guestLinkUrl" type="url" readonly></div><button type="button" class="link rate-here" id="rateGuestHere">Stattdessen hier auf meinem Handy bewerten</button></div>
+      <div class="modal-footer"><p class="auth-message modal-message" role="status" hidden></p><div class="modal-actions"><button class="secondary" id="copyGuestLink">Link kopieren</button><button class="primary" id="shareGuestLink">Link teilen</button></div></div>
     </div>
   </dialog>
   <dialog class="modal-backdrop" id="ratingModal" aria-labelledby="ratingTitle" aria-describedby="ratingDescription">
     <div class="modal">
       <div class="modal-head"><div><h2 id="ratingTitle">Fressung bewerten</h2><p class="small" id="ratingDescription">Tipp links auf einen Stern für einen halben Punkt.</p></div><button class="close" data-close="ratingModal" aria-label="Dialog schließen"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
-      <div class="modal-body"><div class="rating-list"></div><div class="field comment-field"><label for="ratingComment">Dein Kommentar</label><textarea id="ratingComment" required placeholder="Was ist dir im Gedächtnis geblieben?"></textarea></div><div class="field photo-field" id="ratingPhotoField"><span class="field-label" id="ratingPhotoLabel">Foto <span class="small">(optional, eins pro Bewertung)</span></span><input class="visually-hidden" type="file" id="ratingPhoto" accept="image/*" tabindex="-1" aria-labelledby="ratingPhotoLabel"><button type="button" class="secondary photo-pick" id="pickRatingPhoto"><svg class="icon" aria-hidden="true"><use href="#icon-camera"/></svg>Foto auswählen</button><div class="photo-preview" id="ratingPhotoPreview" hidden><img id="ratingPhotoPreviewImage" alt="Vorschau deines Fotos"><div class="photo-preview-info"><span class="small" id="ratingPhotoInfo"></span><button type="button" class="link" id="removeRatingPhoto">Foto entfernen</button></div></div></div><p class="small creator-note" id="ratingCreatorNote" hidden>Du hast die Fressung vorgeschlagen: Deine Bewertung ist sichtbar, zählt aber nicht in den Restaurant-Durchschnitt.</p></div>
+      <div class="modal-body"><p class="small guest-note" id="ratingGuestNote" hidden></p><div class="rating-list"></div><div class="field comment-field"><label for="ratingComment">Dein Kommentar</label><textarea id="ratingComment" required placeholder="Was ist dir im Gedächtnis geblieben?"></textarea></div><div class="field photo-field" id="ratingPhotoField"><span class="field-label" id="ratingPhotoLabel">Foto <span class="small">(optional, eins pro Bewertung)</span></span><input class="visually-hidden" type="file" id="ratingPhoto" accept="image/*" tabindex="-1" aria-labelledby="ratingPhotoLabel"><button type="button" class="secondary photo-pick" id="pickRatingPhoto"><svg class="icon" aria-hidden="true"><use href="#icon-camera"/></svg>Foto auswählen</button><div class="photo-preview" id="ratingPhotoPreview" hidden><img id="ratingPhotoPreviewImage" alt="Vorschau deines Fotos"><div class="photo-preview-info"><span class="small" id="ratingPhotoInfo"></span><button type="button" class="link" id="removeRatingPhoto">Foto entfernen</button></div></div></div><p class="small creator-note" id="ratingCreatorNote" hidden>Du hast die Fressung vorgeschlagen: Deine Bewertung ist sichtbar, zählt aber nicht in den Restaurant-Durchschnitt.</p></div>
       <div class="modal-footer"><p class="auth-message modal-message" role="alert" hidden></p><div class="modal-actions"><button class="secondary" data-close="ratingModal">Abbrechen</button><button class="primary" id="saveRating">Bewertung speichern</button></div></div>
     </div>
   </dialog>
