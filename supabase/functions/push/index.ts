@@ -113,8 +113,8 @@ async function handle(type: string, id: string | null) {
       if (fromRotation?.length) return { sent: 0 };
       const creator = await memberName(meal.creator_member_id);
       return send(await subscriptionsFor('meal_created', { except: meal.creator_member_id }), () => ({
-        title: 'Neue Fressung',
-        body: creator ? `${creator} hat ${meal.restaurant_name} angelegt.` : `${meal.restaurant_name} steht an.`,
+        title: '🍕 Bonusrunde!',
+        body: `${creator ?? 'Jemand'} hat eine Extra-Fressung im ${meal.restaurant_name} angelegt.`,
         url: `./#details/${meal.id}`,
         tag: `meal-${meal.id}`,
       }));
@@ -125,14 +125,14 @@ async function handle(type: string, id: string | null) {
       const { data: rotation } = await supabase.from('rotations').select('id,number').eq('id', id ?? '').maybeSingle();
       if (!rotation) return { sent: 0 };
       return send(await subscriptionsFor('rotation'), () => ({
-        title: `Rotation ${rotation.number}: Vorschläge gesucht`,
-        body: 'Gib deinen Vorschlag ab. Er bleibt verdeckt, bis alle abgegeben haben.',
+        title: `🍽 Rotation ${rotation.number} ist eröffnet!`,
+        body: 'Her mit deinem Geheimtipp. Keiner sieht ihn, bis alle abgegeben haben.',
         url: './#dashboard',
         tag: `rotation-${rotation.id}`,
       }));
     }
     case 'rotation_deadline': {
-      // id = "<rotation>:<2d|1d|2h>"; erinnert nur, wer noch keinen Vorschlag abgegeben hat.
+      // id = "<rotation>:<2d|1d|2h|1h|30m>"; erinnert nur, wer noch keinen Vorschlag abgegeben hat.
       const [rotationId, stage] = (id ?? '').split(':');
       const { data: rotation } = await supabase.from('rotations').select('id,number,status,submit_until').eq('id', rotationId).maybeSingle();
       if (!rotation || rotation.status !== 'collecting' || !rotation.submit_until) return { sent: 0 };
@@ -143,12 +143,19 @@ async function handle(type: string, id: string | null) {
       const submitted = new Set((entries ?? []).map((entry) => entry.member_id));
       const missing = (active ?? []).map((member) => member.id).filter((memberId) => !submitted.has(memberId));
       if (!missing.length) return { sent: 0 };
-      const left = stage === '2h' ? 'Noch 2 Stunden' : stage === '1d' ? 'Noch 1 Tag' : 'Noch 2 Tage';
       const deadline = new Date(rotation.submit_until);
-      const day = `${deadline.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long', timeZone: 'Europe/Berlin' })}, ${deadline.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' })} Uhr`;
+      const until = `${deadline.toLocaleDateString('de-DE', { weekday: 'short', timeZone: 'Europe/Berlin' })}, ${deadline.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' })} Uhr`;
+      const texts: Record<string, [string, string]> = {
+        '2d': ['⏳ Noch 2 Tage, Feinschmecker', `Dein Vorschlag fehlt noch. Bis ${until}.`],
+        '1d': ['🕰 Morgen ist Schluss', `Ohne Vorschlag kein Losglück. Bis ${until}.`],
+        '2h': ['🔥 Noch 2 Stunden!', 'Der Topf wartet auf dich.'],
+        '1h': ['🚨 Noch 1 Stunde!', 'Jetzt aber hopp, Restaurant rein.'],
+        '30m': ['😱 30 Minuten!', 'Letzte Chance, sonst entscheiden die anderen.'],
+      };
+      const [title, body] = texts[stage] ?? texts['2d'];
       return send(await subscriptionsFor('rotation', { only: missing }), () => ({
-        title: `${left} für deinen Vorschlag`,
-        body: `Rotation ${rotation.number}: Vorschläge bis ${day}. Du hast noch keinen abgegeben.`,
+        title,
+        body,
         url: './#dashboard',
         tag: `rotation-deadline-${rotation.id}`,
       }));
@@ -157,8 +164,8 @@ async function handle(type: string, id: string | null) {
       const { data: rotation } = await supabase.from('rotations').select('id,number').eq('id', id ?? '').maybeSingle();
       if (!rotation) return { sent: 0 };
       return send(await subscriptionsFor('rotation'), () => ({
-        title: `Rotation ${rotation.number} steht`,
-        body: 'Alle haben abgegeben. Die Vorschläge sind jetzt sichtbar, beim nächsten Treffen wird gezogen.',
+        title: '🎲 Der Topf ist voll!',
+        body: 'Alle Vorschläge sind drin und jetzt sichtbar. Bald wird gezogen.',
         url: './#dashboard',
         tag: `rotation-${rotation.id}`,
       }));
@@ -175,16 +182,18 @@ async function handle(type: string, id: string | null) {
       }));
     }
     case 'rotation_drawn': {
-      const { data: draw } = await supabase.from('rotation_draws').select('id,drawn_entry_id').eq('id', id ?? '').maybeSingle();
+      const { data: draw } = await supabase.from('rotation_draws').select('id,drawn_entry_id,drawn_by_member_id').eq('id', id ?? '').maybeSingle();
       if (!draw?.drawn_entry_id) return { sent: 0 };
       const { data: entry } = await supabase.from('rotation_entries').select('member_id,restaurant_name,meal_id').eq('id', draw.drawn_entry_id).maybeSingle();
       if (!entry) return { sent: 0 };
       const name = await memberName(entry.member_id);
-      return send(await subscriptionsFor('rotation'), (sub) => ({
-        title: sub.member_id === entry.member_id ? 'Du bist dran!' : `${name ?? 'Jemand'} ist dran`,
+      // Wer gezogen hat, sieht das Ergebnis schon in der App; es sei denn, die Person hat sich selbst gezogen.
+      const except = draw.drawn_by_member_id !== entry.member_id ? draw.drawn_by_member_id : null;
+      return send(await subscriptionsFor('rotation', { except }), (sub) => ({
+        title: sub.member_id === entry.member_id ? '🎉 Du bist dran!' : `🎯 ${name ?? 'Jemand'} hat’s getroffen!`,
         body: sub.member_id === entry.member_id
-          ? `${entry.restaurant_name} wurde gezogen. Du organisierst und reservierst.`
-          : `Gezogen: ${entry.restaurant_name}. ${name ?? 'Die Person'} organisiert und reserviert.`,
+          ? `${entry.restaurant_name} wurde gezogen. Ab ans Telefon und reservieren!`
+          : `Es geht ins ${entry.restaurant_name}. ${name ?? 'Die Person'} kümmert sich um den Tisch.`,
         url: entry.meal_id ? `./#details/${entry.meal_id}` : './#dashboard',
         tag: `draw-${draw.id}`,
       }));
@@ -194,10 +203,10 @@ async function handle(type: string, id: string | null) {
       if (!report) return { sent: 0 };
       const { data: entry } = await supabase.from('rotation_entries').select('restaurant_name').eq('id', report.entry_id).maybeSingle();
       const reporter = await memberName(report.reported_by_member_id);
-      const what = report.kind === 'no_table' ? 'kein Tisch / Ruhetag' : report.kind === 'closed' ? 'gibt es nicht mehr' : 'Veto';
+      const what = report.kind === 'no_table' ? 'hat Ruhetag oder keinen Tisch frei' : report.kind === 'closed' ? 'gibt es nicht mehr' : 'passt nicht';
       return send(await subscriptionsFor('rotation', { except: report.reported_by_member_id }), () => ({
-        title: 'Bitte bestätigen',
-        body: `${reporter ?? 'Jemand'} meldet für ${entry?.restaurant_name ?? 'die Fressung'}: ${what}.`,
+        title: '🤔 Kurz abstimmen, bitte',
+        body: `${reporter ?? 'Jemand'} sagt: ${entry?.restaurant_name ?? 'Das Restaurant'} ${what}. Stimmst du zu?`,
         url: './#dashboard',
         tag: `report-${report.id}`,
       }));
@@ -207,8 +216,8 @@ async function handle(type: string, id: string | null) {
       if (!meal) return { sent: 0 };
       const { data: participants } = await supabase.from('meal_participants').select('member_id').eq('meal_id', meal.id);
       return send(await subscriptionsFor('rating_needed', { only: (participants ?? []).map((p) => p.member_id) }), () => ({
-        title: 'Zeit zu bewerten',
-        body: `${meal.restaurant_name} ist gestartet. Gib deine Bewertung ab.`,
+        title: '🍴 Messer gewetzt?',
+        body: `${meal.restaurant_name} läuft. Zeig, was für ein Kritiker du bist.`,
         url: `./#details/${meal.id}`,
         tag: `rate-${meal.id}`,
       }));
@@ -217,8 +226,8 @@ async function handle(type: string, id: string | null) {
       const { data: meal } = await supabase.from('meals').select('id,restaurant_name').eq('id', id ?? '').maybeSingle();
       if (!meal) return { sent: 0 };
       return send(await subscriptionsFor('meal_completed'), () => ({
-        title: 'Ergebnis ist da',
-        body: `Alle haben ${meal.restaurant_name} bewertet. Schau dir das Ergebnis an.`,
+        title: '🏆 Das Urteil ist gefallen!',
+        body: `Alle haben ${meal.restaurant_name} bewertet. Wie hat es abgeschnitten?`,
         url: `./#details/${meal.id}`,
         tag: `meal-${meal.id}`,
       }));
@@ -243,10 +252,10 @@ async function handle(type: string, id: string | null) {
       return send(subs, (sub) => {
         const open = openByMember.get(sub.member_id)!;
         return {
-          title: 'Noch nicht bewertet',
+          title: '👀 Da fehlt noch was …',
           body: open.length === 1
-            ? `${open[0].restaurant_name} wartet auf deine Bewertung.`
-            : `${open.length} Fressungen warten auf deine Bewertung.`,
+            ? `${open[0].restaurant_name} wartet auf dein Urteil.`
+            : `${open.length} Fressungen warten auf dein Urteil.`,
           url: open.length === 1 ? `./#details/${open[0].id}` : './#dashboard',
           tag: 'rating-reminder',
         };

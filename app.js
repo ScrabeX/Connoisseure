@@ -64,7 +64,7 @@
   const PUSH_KEY_STORAGE_KEY = 'connoisseure.push-public-key';
   const PUSH_EVENTS = [
     {key: 'meal_created', label: 'Neue Fressung', hint: 'Wenn jemand eine Fressung anlegt'},
-    {key: 'rotation', label: 'Rotation & Ziehung', hint: 'Neue Runde, Live-Ziehung, wer dran ist und Meldungen zum Bestätigen'},
+    {key: 'rotation', label: 'Rotation & Ziehung', hint: 'Neue Runde, wer gezogen wurde und Meldungen zum Bestätigen'},
     {key: 'rating_needed', label: 'Bewertung fällig', hint: 'Wenn eine Fressung mit dir startet, und abends eine Erinnerung, falls du noch nicht bewertet hast'},
     {key: 'meal_completed', label: 'Ergebnis da', hint: 'Wenn alle bewertet haben'}
   ];
@@ -1408,7 +1408,7 @@
 
   // ---- Rotation ----
   // Jede Person gibt pro Rotation einen Vorschlag ab (verdeckt, bis alle abgegeben haben).
-  // Danach wird gemeinsam live gezogen; die gezogene Person organisiert die Fressung.
+  // Danach zieht die ziehende Person (Cerell); die gezogene Person organisiert die Fressung.
   // Alle Regeln prüft die Datenbank (Migration 20261210170000_rotation_draw.sql), die App zeigt sie nur an.
 
   const REPORT_KINDS = {
@@ -1473,12 +1473,11 @@
   }
 
   function canUseTicket(entry) {
-    return entry?.state === 'pot' && !entry.ticket_used && !openDraw();
+    return entry?.state === 'pot' && !entry.ticket_used;
   }
 
   function ticketNote(entry) {
     if (entry.ticket_used) return 'Goldenes Ticket eingelöst. Dein Vorschlag bleibt fix, bis du dran bist.';
-    if (openDraw()) return 'Während der Ziehung kannst du nichts ändern.';
     return 'Goldenes Ticket: Einmal pro Rotation kannst du deinen Vorschlag ändern.';
   }
 
@@ -1486,18 +1485,21 @@
     return rotationEntries().find(entry => entry.state === 'drawn' || entry.state === 'replace') || null;
   }
 
-  function openDraw() {
-    return rotationState?.draw?.status === 'open' ? rotationState.draw : null;
+  // Ziehen dürfen nur die Ziehenden (members.can_draw), ohne dass andere dabei sein müssen.
+  function rotationDrawers() {
+    return rotationState?.drawers || [];
+  }
+
+  function canDrawRotation() {
+    return Boolean(currentMember) && rotationDrawers().includes(currentMember.id);
   }
 
   function rotationTodoCount() {
     const rotation = rotationState?.rotation;
     if (!rotation || !currentMember || rotation.status === 'finished') return 0;
     const mine = myRotationEntry();
-    const draw = openDraw();
     return (!mine ? 1 : 0)
       + (mine?.state === 'replace' ? 1 : 0)
-      + (draw && !draw.present.includes(currentMember.id) ? 1 : 0)
       + (rotationState.reports || []).filter(report => !report.votes.some(vote => vote.member_id === currentMember.id)).length;
   }
 
@@ -1610,33 +1612,19 @@
   }
 
   function renderDrawArea(rotation) {
-    const draw = openDraw();
-    const needed = minAttendance();
     if (rotation.paused) {
       return `<div class="rotation-draw is-paused"><p><b>Pause.</b> Der Topf ist eingefroren. Danach geht es weiter, wo ihr aufgehört habt.</p><div class="pending-actions"><button class="primary" data-action="rotation-pause" data-paused="false">Weitermachen</button></div></div>`;
     }
-    if (draw) {
-      const present = draw.present.includes(currentMember.id);
-      const enough = draw.present.length >= needed;
-      const main = !present
-        ? `<button class="primary" data-action="draw-join" data-id="${escapeHtml(draw.id)}">${icon('check')}Bin dabei</button>`
-        : enough
-          ? `<button class="primary" data-action="draw-perform" data-id="${escapeHtml(draw.id)}">Jetzt ziehen</button>`
-          : '';
-      const secondary = present
-        ? `<button class="ghost subtle" data-action="draw-leave" data-id="${escapeHtml(draw.id)}">Doch nicht dabei</button>`
-        : '';
-      return `<div class="rotation-draw is-live${present ? '' : ' needs-me'}" aria-live="polite">
-        <p><b>Live-Ziehung</b> · ${draw.present.length} von mindestens ${needed} dabei</p>
-        ${memberChips(draw.present)}
-        <p class="small">${enough ? (present ? 'Ihr seid genug. Wer zieht, tippt auf „Jetzt ziehen“. Alle sehen dasselbe Ergebnis.' : 'Ihr seid genug. Tipp auf „Bin dabei“, wenn du auch da bist.') : `Gezogen wird erst, wenn mindestens ${needed} dabei sind.`}</p>
-        <div class="pending-actions">${main}${secondary}<button class="ghost subtle" data-action="draw-cancel" data-id="${escapeHtml(draw.id)}">Ziehung abbrechen</button></div>
-      </div>`;
-    }
     const waitDate = rotation.next_draw_on && rotation.next_draw_on > todayIso() ? rotation.next_draw_on : null;
+    const mayDraw = canDrawRotation();
+    const drawerNames = rotationDrawers().map(memberName).join(' oder ') || 'die ziehende Person';
+    const prefix = waitDate ? `<b>Nächste Ziehung: ${escapeHtml(formatDrawDate(waitDate))}.</b> ` : rotation.next_draw_on ? '<b>Heute wird gezogen.</b> ' : '';
+    const text = mayDraw
+      ? 'Du ziehst, auch wenn sonst niemand dabei ist. Die anderen bekommen danach eine Push-Nachricht, wer dran ist.'
+      : `Gezogen wird von ${escapeHtml(drawerNames)}. Du bekommst eine Push-Nachricht, wer dran ist.`;
     return `<div class="rotation-draw">
-      <p>${waitDate ? `<b>Nächste Ziehung: ${escapeHtml(formatDrawDate(waitDate))}.</b> ` : rotation.next_draw_on ? '<b>Heute wird gezogen.</b> ' : ''}Gezogen wird nur gemeinsam, z. B. beim Treffen. Ab ${needed} Leuten.</p>
-      <div class="pending-actions">${waitDate ? '' : '<button class="primary" data-action="draw-open">Live-Ziehung starten</button>'}<button class="ghost subtle" data-action="draw-date">${rotation.next_draw_on ? 'Termin ändern' : 'Termin festlegen'}</button></div>
+      <p>${prefix}${text}</p>
+      <div class="pending-actions">${mayDraw && !waitDate ? '<button class="primary" data-action="draw-now">Jetzt ziehen</button>' : ''}<button class="ghost subtle" data-action="draw-date">${rotation.next_draw_on ? 'Termin ändern' : 'Termin festlegen'}</button></div>
     </div>`;
   }
 
@@ -1645,11 +1633,11 @@
     const pot = entries.filter(entry => entry.state === 'pot');
     const done = entries.filter(entry => entry.state === 'done');
     const mine = myRotationEntry();
-    const row = entry => `<li class="pot-item${entry.state === 'done' ? ' is-done' : ''}">${memberAvatar(memberById(entry.member_id), 'avatar avatar-sm')}<div><b>${escapeHtml(entry.restaurant_name)}</b><span class="small">${escapeHtml(memberName(entry.member_id))} · ${escapeHtml(entry.place || '')}${entry.away ? ' · länger weg' : ''}</span></div>${entry.state === 'done' ? icon('check') : ''}</li>`;
+    const row = entry => `<li class="pot-item${entry.state === 'done' ? ' is-done' : ''}">${memberAvatar(memberById(entry.member_id), 'avatar avatar-sm')}<div><b>${escapeHtml(entry.restaurant_name)}</b><span class="small">${escapeHtml(memberName(entry.member_id))} · ${escapeHtml(entry.place || '')}${entry.away ? ' · länger weg' : ''}${entry.late ? ' · erst ab der nächsten Ziehung' : ''}</span></div>${entry.state === 'done' ? icon('check') : ''}</li>`;
     const awayToggle = mine?.state === 'pot'
       ? `<button class="link" data-action="rotation-away" data-away="${mine.away ? 'false' : 'true'}">${mine.away ? 'Bin wieder da' : 'Bin länger weg'}</button>`
       : '';
-    const pauseToggle = !rotation.paused && !openDraw() ? '<button class="link" data-action="rotation-pause" data-paused="true">Pause einlegen</button>' : '';
+    const pauseToggle = !rotation.paused ? '<button class="link" data-action="rotation-pause" data-paused="true">Pause einlegen</button>' : '';
     const ticket = mine?.state === 'pot'
       ? `<div class="rotation-ticket-row"><p class="small rotation-ticket${mine.ticket_used ? ' is-used' : ''}">Dein Vorschlag: <b>${escapeHtml(mine.restaurant_name)}</b>. ${escapeHtml(ticketNote(mine))}</p>${canUseTicket(mine) ? '<button class="secondary" data-action="rotation-submit">Ändern</button>' : ''}</div>`
       : '';
@@ -1694,8 +1682,11 @@
     $('#rotationHint').textContent = 'Wer gezogen wird, organisiert die nächste Fressung.';
     const turn = currentTurn();
     const mine = myRotationEntry();
+    const late = rotation.submit_until && Date.now() >= new Date(rotation.submit_until).getTime();
     const join = !mine
-      ? `<div class="rotation-cta needs-me"><p>Du bist neu dabei. Gib einen Vorschlag ab, dann kommst du direkt in den Topf.</p><button class="primary" data-action="rotation-submit">${icon('plus')}Vorschlag abgeben</button></div>`
+      ? `<div class="rotation-cta needs-me"><p>${late
+        ? 'Die Frist ist vorbei. Du kannst noch nachreichen: Dein Vorschlag zählt dann als goldenes Ticket und kommt erst nach der nächsten Ziehung in den Topf.'
+        : 'Du bist neu dabei. Gib einen Vorschlag ab, dann kommst du direkt in den Topf.'}</p><button class="primary" data-action="rotation-submit">${icon('plus')}Vorschlag abgeben</button></div>`
       : '';
     $('#rotationContent').innerHTML = `${join}${turn ? renderTurn(turn) : renderDrawArea(rotation)}${renderPot(rotation)}`;
     playReveal();
@@ -1753,7 +1744,7 @@
     tick();
   }
 
-  // Während einer Live-Ziehung schauen alle Geräte alle paar Sekunden nach dem Stand.
+  // Solange über eine Meldung abgestimmt wird, schauen alle Geräte alle paar Sekunden nach dem Stand.
   function stopRotationPoll() {
     clearTimeout(rotationPollTimer);
     rotationPollTimer = null;
@@ -1762,25 +1753,21 @@
   function scheduleRotationPoll() {
     stopRotationPoll();
     const report = (rotationState?.reports || []).length;
-    if (!openDraw() && !report) return;
+    if (!report) return;
     rotationPollTimer = setTimeout(async () => {
       if (document.hidden || !currentMember) {
         scheduleRotationPoll();
         return;
       }
       const before = JSON.stringify(rotationState);
-      const drawBefore = rotationState?.draw?.status;
       try {
         await fetchRotation();
       } catch {
         // Nächster Versuch beim nächsten Takt.
       }
       if (JSON.stringify(rotationState) !== before) {
-        if (drawBefore === 'open' && rotationState?.draw?.status !== 'open') await refreshAndRender();
-        else {
-          renderRotation();
-          updateNavBadges();
-        }
+        renderRotation();
+        updateNavBadges();
       }
       scheduleRotationPoll();
     }, ROTATION_POLL_MS);
@@ -1799,8 +1786,8 @@
   // Ein Datums-Dialog für drei Zwecke: Ziehungstermin, Frist einer neuen Rotation, Frist ändern.
   const DATE_MODES = {
     draw: {title: 'Ziehungstermin', label: 'Gezogen wird am', description: 'Z. B. zwei Wochen vor der nächsten Fressung. Vorher kann nicht gezogen werden.', save: 'Speichern', clear: 'Termin entfernen'},
-    start: {title: 'Neue Rotation starten', label: 'Vorschläge bis', description: 'Bis dahin gibt jede Person einen Vorschlag ab. Wer noch fehlt, wird 2 Tage, 1 Tag und 2 Stunden vorher erinnert.', save: 'Rotation starten', clear: '', withTime: true},
-    deadline: {title: 'Frist für Vorschläge', label: 'Vorschläge bis', description: 'Bis dahin soll jede Person einen Vorschlag abgeben. Wer noch fehlt, wird 2 Tage, 1 Tag und 2 Stunden vorher erinnert.', save: 'Speichern', clear: 'Frist entfernen', withTime: true}
+    start: {title: 'Neue Rotation starten', label: 'Vorschläge bis', description: 'Bis dahin gibt jede Person einen Vorschlag ab. Wer noch fehlt, wird 2 Tage, 1 Tag, 2 Stunden, 1 Stunde und 30 Minuten vorher erinnert.', save: 'Rotation starten', clear: '', withTime: true},
+    deadline: {title: 'Frist für Vorschläge', label: 'Vorschläge bis', description: 'Bis dahin soll jede Person einen Vorschlag abgeben. Wer noch fehlt, wird 2 Tage, 1 Tag, 2 Stunden, 1 Stunde und 30 Minuten vorher erinnert.', save: 'Speichern', clear: 'Frist entfernen', withTime: true}
   };
   let dateModalMode = 'draw';
 
@@ -1909,9 +1896,10 @@
     }
   }
 
-  async function performDraw(button) {
+  async function drawRotation(button) {
+    if (!window.confirm('Jetzt ziehen? Das Ergebnis gilt sofort, alle anderen bekommen eine Push-Nachricht.')) return;
     button.disabled = true;
-    const ok = await runAction('perform_rotation_draw', {p_member_id: currentMember.id, p_draw_id: button.dataset.id}, '', 'Ziehung fehlgeschlagen');
+    const ok = await runAction('draw_rotation', {p_member_id: currentMember.id}, '', 'Ziehung fehlgeschlagen');
     if (!ok) button.disabled = false;
   }
 
@@ -1932,11 +1920,7 @@
         'Stimme gespeichert.', 'Stimme konnte nicht gespeichert werden');
     }
     if (action === 'report-withdraw') void runAction('withdraw_rotation_report', {p_member_id: me, p_report_id: target.dataset.id}, 'Meldung zurückgezogen.', 'Meldung konnte nicht zurückgezogen werden');
-    if (action === 'draw-open') void runAction('open_rotation_draw', {p_member_id: me}, 'Live-Ziehung offen. Alle, die da sind, tippen auf „Bin dabei“.', 'Ziehung konnte nicht geöffnet werden');
-    if (action === 'draw-join') void runAction('join_rotation_draw', {p_member_id: me, p_draw_id: target.dataset.id, p_present: true}, 'Du bist dabei.', 'Das hat nicht geklappt');
-    if (action === 'draw-leave') void runAction('join_rotation_draw', {p_member_id: me, p_draw_id: target.dataset.id, p_present: false}, '', 'Das hat nicht geklappt');
-    if (action === 'draw-cancel' && window.confirm('Live-Ziehung abbrechen?')) void runAction('cancel_rotation_draw', {p_member_id: me, p_draw_id: target.dataset.id}, 'Ziehung abgebrochen.', 'Ziehung konnte nicht abgebrochen werden');
-    if (action === 'draw-perform') void performDraw(target);
+    if (action === 'draw-now') void drawRotation(target);
     if (action === 'draw-date') openDateModal('draw', target);
     if (action === 'rotation-start') openDateModal('start', target);
     if (action === 'rotation-deadline') openDateModal('deadline', target);

@@ -1482,7 +1482,7 @@ async function rateAll(page, value) {
   const rotationData = ({status = 'collecting', submitted = ['m2', 'm3', 'm4', 'm5', 'm6'], drawn = null} = {}) => {
     const db = data();
     const names = ['Cerell', 'Tom', 'Lucas', 'Peer', 'Rune', 'Sophie', 'Daniel'];
-    db.members = names.map((display_name, index) => ({id: `m${index + 1}`, display_name, is_active: true, created_at: '2026-10-01T12:00:00Z'}));
+    db.members = names.map((display_name, index) => ({id: `m${index + 1}`, display_name, is_active: true, can_draw: display_name === 'Cerell', created_at: '2026-10-01T12:00:00Z'}));
     db.meals = [makeMeal('completed', 'completed', 'm1', 'Mamas Küche')];
     db.meal_participants = [{meal_id: 'completed', member_id: 'm1'}, {meal_id: 'completed', member_id: 'm2'}];
     db.ratings = [makeReview('completed', 'm2', [4, 4, 4, 4], 'Gut')];
@@ -1537,7 +1537,8 @@ async function rateAll(page, value) {
         await page.fill('#note', 'Dann geht’s los');
         await page.click('#saveCreate');
         await page.locator('#toastMessage', {hasText: 'Die Rotation startet'}).waitFor();
-        await content.locator('[data-action="draw-open"]').waitFor();
+        await content.locator('.rotation-draw', {hasText: 'Gezogen wird von Cerell'}).waitFor();
+        assert.equal(await content.locator('[data-action="draw-now"]').count(), 0, 'only Cerell can draw');
         assert.match(await content.innerText(), /Geheimtipp von Tom/, 'proposals are visible once everyone submitted');
         assert.match(await content.innerText(), /Ramen Jun/);
         assert.match(await page.locator('#rotationSummary').innerText(), /0 von 7 erledigt/);
@@ -1547,28 +1548,24 @@ async function rateAll(page, value) {
       } finally { await context.close(); }
     });
 
-    await check(`rotation: live draw needs four people, skips who is away and shows everyone the result at ${width}px`, async () => {
+    await check(`rotation: only Cerell draws, without anyone else present, skips who is away and shows everyone the result at ${width}px`, async () => {
       const db = rotationData({status: 'running', submitted: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7']});
       db.rotation_entries.find(entry => entry.member_id === 'm5').away = true;
-      const {page, context} = await open({width, db, options: {drawOrder: ['m5', 'm3']}});
+      const {page, context} = await open({width, db, options: {drawOrder: ['m5', 'm3']}, member: 'm2'});
       try {
         const content = page.locator('#rotationContent');
         assert.match(await content.innerText(), /Geheimtipp von Rune[\s\S]*länger weg/);
-        await content.locator('[data-action="draw-open"]').click();
-        await content.locator('.rotation-draw.is-live').waitFor();
-        assert.match(await content.innerText(), /1 von mindestens 4 dabei/);
-        assert.equal(await content.locator('[data-action="draw-perform"]').count(), 0, 'no draw with fewer than four');
-        await geometry(page, `rotation lobby ${width}`);
-        await rotationShot(page, `rotation-lobby-${width}`);
-        for (const member of ['m2', 'm3']) {
-          await changeMember(page, member);
-          await content.locator('[data-action="draw-join"]').click();
-          await content.locator('[data-action="draw-leave"]').waitFor();
-        }
-        await changeMember(page, 'm4');
-        assert.equal(await content.locator('.rotation-draw.needs-me').count(), 1, 'whoever has not joined is asked to');
-        await content.locator('[data-action="draw-join"]').click();
-        await content.locator('[data-action="draw-perform"]').click();
+        await content.locator('.rotation-draw', {hasText: 'Gezogen wird von Cerell'}).waitFor();
+        assert.equal(await content.locator('[data-action="draw-now"]').count(), 0, 'others cannot draw');
+        await changeMember(page, 'm1');
+        await content.locator('.rotation-draw', {hasText: 'Du ziehst'}).waitFor();
+        await geometry(page, `rotation draw ${width}`);
+        await rotationShot(page, `rotation-draw-cerell-${width}`);
+        page.once('dialog', dialog => dialog.dismiss());
+        await content.locator('[data-action="draw-now"]').click();
+        assert.equal(await page.evaluate(() => window.__fixture.db.rotation_draws.length), 0, 'cancelling the confirm draws nothing');
+        page.once('dialog', dialog => dialog.accept());
+        await content.locator('[data-action="draw-now"]').click();
         await content.locator('.rotation-turn.is-fresh', {hasText: '1× neu gezogen'}).waitFor();
         assert.match(await content.locator('.rotation-turn').innerText(), /Lucas ist dran[\s\S]*Geheimtipp von Lucas[\s\S]*1× neu gezogen/i);
         await geometry(page, `rotation reveal ${width}`);
@@ -1641,7 +1638,7 @@ async function rateAll(page, value) {
         await content.locator('[data-action="report-vote"][data-agree="true"]').click();
         await page.waitForFunction(id => !window.__fixture.db.rotation_reports.find(report => report.id === id)?.votes.every(vote => vote.member_id !== document.querySelector('#memberSelect').value), 'report-2');
       }
-      await content.locator('[data-action="draw-open"]').waitFor();
+      await content.locator('.rotation-draw').waitFor();
       const entry = await page.evaluate(() => window.__fixture.db.rotation_entries.find(item => item.member_id === 'm1'));
       assert.equal(entry.state, 'pot');
       assert.equal(entry.restaurant_name, 'Ersatzlokal');
@@ -1655,7 +1652,7 @@ async function rateAll(page, value) {
       const content = page.locator('#rotationContent');
       page.once('dialog', dialog => dialog.accept());
       await content.locator('[data-action="rotation-skip"]').click();
-      await content.locator('[data-action="draw-open"]').waitFor();
+      await content.locator('[data-action="draw-now"]').waitFor();
       assert.equal(await page.evaluate(() => window.__fixture.db.rotation_entries.find(item => item.member_id === 'm1').state), 'pot', 'short-notice absence goes back into the pot (2a)');
       await content.locator('[data-action="rotation-away"][data-away="true"]').click();
       await content.locator('[data-action="rotation-away"][data-away="false"]').waitFor();
@@ -1665,7 +1662,7 @@ async function rateAll(page, value) {
       await page.fill('#drawDate', '2099-01-15');
       await page.click('#saveDrawDate');
       await content.getByText('Nächste Ziehung').waitFor();
-      assert.equal(await content.locator('[data-action="draw-open"]').count(), 0, 'no draw before the fixed date (7a)');
+      assert.equal(await content.locator('[data-action="draw-now"]').count(), 0, 'no draw before the fixed date (7a)');
       page.once('dialog', dialog => dialog.accept());
       await content.locator('[data-action="rotation-pause"][data-paused="true"]').click();
       await content.locator('.rotation-draw.is-paused').waitFor();
@@ -1727,7 +1724,7 @@ async function rateAll(page, value) {
     } finally { await context.close(); }
   });
 
-  await check('rotation 1 counts who already hosted; deadline can be set and shows who is missing once overdue', async () => {
+  await check('rotation 1 counts who already hosted; deadline can be set; once it passes the rotation starts without who is missing', async () => {
     const db = rotationData({submitted: ['m2', 'm3']});
     db.rotation_entries.push(
       {id: 'entry-m1', rotation_id: 'rot-1', member_id: 'm1', restaurant_name: 'Mamas Küche', place: 'Berlin', maps_url: null, note: 'War super', state: 'done', away: false, meal_id: 'completed', drawn_at: '2026-10-01T12:00:00Z', submitted_at: '2026-10-01T12:00:00Z'},
@@ -1746,7 +1743,7 @@ async function rateAll(page, value) {
       await content.locator('[data-action="rotation-deadline"]').click();
       await page.locator('#drawDateModal[open]').waitFor();
       assert.equal(await page.locator('#drawDateTitle').innerText(), 'Frist für Vorschläge');
-      assert.match(await page.locator('#drawDateDescription').innerText(), /2 Tage, 1 Tag und 2 Stunden vorher erinnert/);
+      assert.match(await page.locator('#drawDateDescription').innerText(), /2 Tage, 1 Tag, 2 Stunden, 1 Stunde und 30 Minuten vorher erinnert/);
       assert.equal(await page.inputValue('#drawDate'), await page.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 7); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }), 'one week from today by default');
       assert.equal(await page.inputValue('#drawTime'), '20:00', '20:00 by default');
       await page.fill('#drawDate', '2099-12-20');
@@ -1760,11 +1757,28 @@ async function rateAll(page, value) {
       assert.equal(await page.inputValue('#drawDate'), '2099-12-20');
       await closeDialog(page);
       await rotationShot(page, 'rotation-1-deadline');
-      await page.evaluate(() => { window.__fixture.db.rotations[0].submit_until = '2020-01-01'; });
-      await changeMember(page, 'm2');
-      await content.locator('.rotation-deadline.is-overdue').waitFor();
-      assert.match(await content.locator('.rotation-deadline').innerText(), /Frist abgelaufen[\s\S]*Es fehlen noch: Peer, Rune, Sophie\./);
+      // Frist vorbei: Die Rotation startet ohne die Fehlenden; wer nachreicht, löst sein goldenes Ticket ein
+      // und kommt erst nach der nächsten Ziehung in den Topf.
+      await page.evaluate(() => { window.__fixture.db.rotations[0].submit_until = '2020-01-01T10:00:00Z'; });
+      await changeMember(page, 'm4');
+      await content.locator('.rotation-cta.needs-me', {hasText: 'Die Frist ist vorbei'}).waitFor();
+      assert.match(await page.locator('#rotationSummary').innerText(), /von 4 erledigt/, 'the rotation started without who is missing');
       await geometry(page, 'rotation overdue');
+      await content.locator('[data-action="rotation-submit"]').first().click();
+      await page.fill('#restaurant', 'Nachzügler-Tipp');
+      await page.fill('#mealPlace', 'Berlin');
+      await page.fill('#note', 'Zu spät, aber gut');
+      await page.click('#saveCreate');
+      await content.locator('.pot-item', {hasText: 'erst ab der nächsten Ziehung'}).waitFor();
+      const late = await page.evaluate(() => window.__fixture.db.rotation_entries.find(entry => entry.member_id === 'm4'));
+      assert.equal(late.late, true);
+      assert.equal(late.ticket_used, true, 'a late proposal uses the golden ticket');
+      await changeMember(page, 'm1');
+      page.once('dialog', dialog => dialog.accept());
+      await content.locator('[data-action="draw-now"]').click();
+      await content.locator('.rotation-turn').waitFor();
+      assert.notEqual(await page.evaluate(() => window.__fixture.db.meals.find(meal => meal.status === 'waiting')?.creator_member_id), 'm4', 'the late person is not in this draw');
+      assert.equal(await page.evaluate(() => window.__fixture.db.rotation_entries.find(entry => entry.member_id === 'm4').late), false, 'but in the next one');
       assert.deepEqual(pageErrors, []);
     } finally { await context.close(); }
   });
