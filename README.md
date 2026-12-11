@@ -39,6 +39,16 @@ Für den Restaurant-Score, Gruppen-Durchschnitt und das Leaderboard wird **Essen
 
 Goldene Fokusrahmen werden nicht verwendet. Bei Tastaturbedienung markieren dezente Unterstreichungen beziehungsweise Hintergrundtöne den aktiven Control; automatischer Fokus, Mausklicks und Touch erzeugen keine zusätzlichen Markierungsrahmen. Formularränder und die Auswahl der Teilnehmenden bleiben erhalten.
 
+## Testen vor dem Release
+
+Neue Features gehen nicht mehr direkt nach `main`, sondern so:
+
+1. **Feature-Branch → PR nach `dev`.** Bei jedem PR laufen automatisch die GUI-Checks (Workflow **GUI-Checks**, alle Ansichten bei 320–1440 px, alle Testfälle, Overflow, Tippflächen, Fehler). Ist ein Check rot, lässt GitHub den Merge nicht zu. Screenshots aller Ansichten liegen beim Workflow-Lauf unter **Artifacts → screenshots**.
+2. **`dev` anklicken:** Jeder Push auf `dev` landet unter <https://scrabex.github.io/Connoisseure/dev/>. Diese Testversion nutzt keine echte Datenbank: Supabase ist durch Testdaten ersetzt (`tests/scenarios.js`, Fixture `tests/supabase-fixture.js`), es geht kein Push raus. Oben wählt man den Testfall (Vorschläge sammeln, Ticket, Ziehung, gezogen, Veto, Fressung läuft, bewertet, Rotation durch, neue Gruppe). Änderungen bleiben auf dem Gerät gespeichert, **Neu** setzt den Fall zurück. Mit `?fall=<name>` lässt sich ein Fall direkt verlinken.
+3. **Release:** PR `dev` → `main`. Erst der Merge nach `main` geht live.
+
+Datenbank-Migrationen laufen weiterhin direkt gegen das echte Supabase-Projekt; die dev-Version prüft nur die Oberfläche. Neue RPCs müssen deshalb auch in `tests/supabase-fixture.js` nachgebaut werden, sonst bricht die dev-Version mit „Unexpected fixture RPC“ ab.
+
 ## Lokale Oberflächenprüfung
 
 ### Website lokal im Browser ansehen
@@ -88,7 +98,7 @@ Beim Deploy hängt der Workflow die Commit-ID als Version an `styles.css` und `a
 
 Die Projektseite ist anschließend unter `https://scrabex.github.io/Connoisseure/` erreichbar. Das Frontend verwendet derzeit keine root-absoluten Asset- oder Navigationspfade und funktioniert daher auch unter dem Repository-Unterpfad.
 
-Der Pages-Workflow veröffentlicht nur Änderungen auf `main`; Pushes auf `dev` aktualisieren die öffentliche Projektseite nicht.
+Der Pages-Workflow veröffentlicht `main` im Wurzelverzeichnis und `dev` als Testversion unter `/dev/` (siehe „Testen vor dem Release“). `.github/scripts/build-pages.sh` baut beide.
 
 ## Supabase
 

@@ -1,0 +1,50 @@
+name: GUI-Checks
+
+# Läuft bei jedem Pull Request und jedem Push auf main/dev.
+# Ist ein Check rot, lässt GitHub den Merge nach main/dev nicht zu (Branch-Schutz).
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - dev
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gui-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gui-checks:
+    name: GUI-Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+      - name: Syntax
+        run: node --check app.js && node --check tests/supabase-fixture.js && node --check tests/scenarios.js && node --check demo/demo.js && bash -n .github/scripts/build-pages.sh
+      - name: Install Playwright
+        run: |
+          npm ci --prefix tests
+          npx --prefix tests playwright install --with-deps chromium
+      - name: Run GUI checks
+        working-directory: tests
+        env:
+          BROWSER_CHANNEL: chromium
+          SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
+        run: node gui-check.cjs
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/screenshots
+          retention-days: 14
