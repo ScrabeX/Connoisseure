@@ -276,7 +276,9 @@
           const no = report.votes.filter(vote => !vote.agree).length;
           if (yes >= needed) {
             report.status = 'accepted';
-            release(db.rotation_entries.find(entry => entry.id === report.entry_id), report.kind === 'no_table' ? 'pot' : 'replace');
+            const reported = db.rotation_entries.find(entry => entry.id === report.entry_id);
+            release(reported, report.kind === 'no_table' ? 'pot' : 'replace');
+            if (report.kind === 'no_table') reported.late = true;
             return 'accepted';
           }
           if (no > activeIds().length - needed) { report.status = 'rejected'; return 'rejected'; }
@@ -338,8 +340,9 @@
           if (rotation.paused) return fail('Der Topf ist gerade eingefroren.');
           if (entries().some(entry => ['drawn', 'replace'].includes(entry.state))) return fail('Die aktuelle Fressung steht noch aus.');
           // Deterministisch: options.drawOrder legt die Reihenfolge fest, sonst der erste im Topf.
-          const pot = entries().filter(entry => entry.state === 'pot' && !entry.late);
-          if (!pot.length) return fail('Der Topf ist leer.');
+          const all = entries().filter(entry => entry.state === 'pot');
+          if (!all.length) return fail('Der Topf ist leer.');
+          const pot = all.some(entry => !entry.late) ? all.filter(entry => !entry.late) : all;
           const order = (options.drawOrder || []).map(id => pot.find(entry => entry.member_id === id)).filter(Boolean).concat(pot);
           const skipped = [];
           const picked = order.find(entry => { if (entry.away) { if (!skipped.includes(entry.id)) skipped.push(entry.id); return false; } return true; });

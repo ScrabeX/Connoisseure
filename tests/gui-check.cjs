@@ -1764,6 +1764,14 @@ async function rateAll(page, value) {
       const entry = await page.evaluate(() => window.__fixture.db.rotation_entries.find(item => item.member_id === 'm1'));
       assert.equal(entry.state, 'pot');
       assert.equal(entry.restaurant_name, 'Ersatzlokal');
+      assert.equal(entry.late, true, 'no table: not in the very next draw');
+      await content.locator('.pot-item', {hasText: 'erst ab der nächsten Ziehung'}).waitFor();
+      await changeMember(page, 'm1');
+      page.once('dialog', dialog => dialog.accept());
+      await content.locator('[data-action="draw-now"]').click();
+      await page.waitForFunction(() => window.__fixture.db.rotation_draws.some(draw => draw.status === 'done'));
+      const redrawn = await page.evaluate(() => { const db = window.__fixture.db; const draw = db.rotation_draws.find(item => item.status === 'done'); return db.rotation_entries.find(item => item.id === draw.drawn_entry_id).member_id; });
+      assert.notEqual(redrawn, 'm1', 'the reported person is not drawn again right away');
       assert.deepEqual(pageErrors, []);
     } finally { await context.close(); }
   });
