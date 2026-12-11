@@ -34,7 +34,6 @@
           if (table === 'members' && !inserted) await wait(options.membersDelay || 0);
           if (errors[table]) return result(null, {message: errors[table]});
           if (options.noPhotoColumn && columns.includes('photo_path')) return result(null, {code: '42703', message: 'column ratings.photo_path does not exist'});
-          if (options.noGuestColumn && columns.includes('is_guest')) return result(null, {code: '42703', message: 'column members.is_guest does not exist'});
           if (options.noContactsTable && table === 'restaurant_contacts') return result(null, {code: '42P01', message: 'relation "public.restaurant_contacts" does not exist'});
           if (options.noLocationColumns && columns.includes('latitude')) return result(null, {code: '42703', message: 'column meals.latitude does not exist'});
           if (inserted) {
@@ -116,12 +115,6 @@
       calls.push({rpc: name, args});
       if (errors[name]) return result(null, {message: errors[name]});
       const meal = db.meals.find(entry => entry.id === args.p_meal_id);
-      const guestLink = (mealId, memberId) => {
-        db.meal_guest_links ||= [];
-        let link = db.meal_guest_links.find(entry => entry.meal_id === mealId && entry.member_id === memberId);
-        if (!link) db.meal_guest_links.push(link = {token: crypto.randomUUID(), meal_id: mealId, member_id: memberId});
-        return link.token;
-      };
       if (name === 'save_push_subscription') {
         db.push_subscriptions = db.push_subscriptions || [];
         const existing = db.push_subscriptions.find(entry => entry.endpoint === args.p_endpoint);
@@ -149,52 +142,6 @@
         if (options.noLocationColumns) return result(null, {code: 'PGRST202', message: 'Could not find the function public.set_meal_location'});
         if (!meal || meal.status !== 'completed') return result(null, {message: 'Meal was not found.'});
         if (meal.latitude == null) Object.assign(meal, {latitude: args.p_latitude, longitude: args.p_longitude});
-        return result(null);
-      }
-      if (name === 'add_meal_guest') {
-        const key = value => value.trim().toLowerCase();
-        const guestName = (args.p_display_name || '').replace(/\s+/g, ' ').trim();
-        if (!meal || meal.status !== 'running') return result(null, {message: 'Guests can only be added to a running meal.'});
-        if (!guestName) return result(null, {message: 'Guest name must be 1 to 60 characters.'});
-        if (db.members.some(entry => !entry.is_guest && key(entry.display_name) === key(guestName))) return result(null, {message: 'A member with this name already exists.'});
-        let guest = db.members.find(entry => entry.is_guest && key(entry.display_name) === key(guestName));
-        if (!guest) {
-          guest = {id: `guest-${db.members.length + 1}`, display_name: guestName, is_active: false, is_guest: true, created_at: new Date().toISOString()};
-          db.members.push(guest);
-        }
-        if (db.meal_participants.some(entry => entry.meal_id === meal.id && entry.member_id === guest.id)) return result(null, {message: 'This guest is already part of the meal.'});
-        db.meal_participants.push({meal_id: meal.id, member_id: guest.id});
-        return result([{guest_id: guest.id, link_token: guestLink(meal.id, guest.id)}]);
-      }
-      if (name === 'meal_guest_link') {
-        const guest = db.members.find(entry => entry.id === args.p_guest_id && entry.is_guest);
-        if (!meal || meal.status !== 'running' || !guest || !db.meal_participants.some(entry => entry.meal_id === meal.id && entry.member_id === guest.id)) {
-          return result(null, {message: 'Guest is not part of this running meal.'});
-        }
-        return result(guestLink(meal.id, guest.id));
-      }
-      if (name === 'guest_meal') {
-        const link = (db.meal_guest_links || []).find(entry => entry.token === args.p_token);
-        if (!link) return result(null);
-        const linkedMeal = db.meals.find(entry => entry.id === link.meal_id);
-        const guest = db.members.find(entry => entry.id === link.member_id);
-        return result({guest_name: guest.display_name, restaurant_name: linkedMeal.restaurant_name, place: linkedMeal.place, status: linkedMeal.status,
-          has_rated: db.ratings.some(entry => entry.meal_id === link.meal_id && entry.member_id === link.member_id)});
-      }
-      if (name === 'submit_guest_rating') {
-        const link = (db.meal_guest_links || []).find(entry => entry.token === args.p_token);
-        if (!link) return result(null, {message: 'Guest link is not valid.'});
-        const linkedMeal = db.meals.find(entry => entry.id === link.meal_id);
-        if (linkedMeal.status !== 'running') return result(null, {message: 'Meal is not running anymore.'});
-        if (db.ratings.some(entry => entry.meal_id === link.meal_id && entry.member_id === link.member_id)) return result(null, {message: 'Already rated.'});
-        if (!args.p_comment?.trim()) return result(null, {message: 'A comment is required.'});
-        db.ratings.push({meal_id: link.meal_id, member_id: link.member_id, rated_at: new Date().toISOString(),
-          food: args.p_food, service: args.p_service, ambience: args.p_ambience, value_for_money: args.p_value_for_money, comment: args.p_comment.trim()});
-        const selected = db.meal_participants.filter(entry => entry.meal_id === linkedMeal.id);
-        if (selected.every(entry => db.ratings.some(review => review.meal_id === linkedMeal.id && review.member_id === entry.member_id))) {
-          linkedMeal.status = 'completed';
-          linkedMeal.completed_at = new Date().toISOString();
-        }
         return result(null);
       }
       if (name === 'set_meal_rating_photo') {
