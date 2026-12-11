@@ -175,12 +175,14 @@ async function handle(type: string, id: string | null) {
       }));
     }
     case 'rotation_drawn': {
-      const { data: draw } = await supabase.from('rotation_draws').select('id,drawn_entry_id').eq('id', id ?? '').maybeSingle();
+      const { data: draw } = await supabase.from('rotation_draws').select('id,drawn_entry_id,drawn_by_member_id').eq('id', id ?? '').maybeSingle();
       if (!draw?.drawn_entry_id) return { sent: 0 };
       const { data: entry } = await supabase.from('rotation_entries').select('member_id,restaurant_name,meal_id').eq('id', draw.drawn_entry_id).maybeSingle();
       if (!entry) return { sent: 0 };
       const name = await memberName(entry.member_id);
-      return send(await subscriptionsFor('rotation'), (sub) => ({
+      // Wer gezogen hat, sieht das Ergebnis schon in der App; es sei denn, die Person hat sich selbst gezogen.
+      const except = draw.drawn_by_member_id !== entry.member_id ? draw.drawn_by_member_id : null;
+      return send(await subscriptionsFor('rotation', { except }), (sub) => ({
         title: sub.member_id === entry.member_id ? 'Du bist dran!' : `${name ?? 'Jemand'} ist dran`,
         body: sub.member_id === entry.member_id
           ? `${entry.restaurant_name} wurde gezogen. Du organisierst und reservierst.`

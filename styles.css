@@ -609,7 +609,6 @@ h2 { font-size: 18px; }
 .rotation-cta p, .rotation-draw p { margin: 0; }
 .rotation-cta.needs-me, .rotation-draw.needs-me { border-color: #9db5a2; box-shadow: 0 0 0 1px #9db5a2, 0 6px 18px #243e2f12; }
 .rotation-cta button, .rotation-draw .pending-actions { justify-self: start; }
-.rotation-draw.is-live { background: #f3f6f1; }
 .rotation-draw.is-paused { background: #f8f3e7; }
 .rotation-report { display: grid; gap: 10px; margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: #f8f3e7; }
 .rotation-report p { margin: 0; font-size: 14px; }
