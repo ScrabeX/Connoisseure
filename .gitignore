@@ -1,2 +1,10 @@
-tests/node_modules/
+node_modules/
 tests/screenshots/
+
+# Lokale Einstellungen
+.claude/
+.DS_Store
+Thumbs.db
+*.log
+.env
+.env.*
