@@ -1633,7 +1633,7 @@
     const pot = entries.filter(entry => entry.state === 'pot');
     const done = entries.filter(entry => entry.state === 'done');
     const mine = myRotationEntry();
-    const row = entry => `<li class="pot-item${entry.state === 'done' ? ' is-done' : ''}">${memberAvatar(memberById(entry.member_id), 'avatar avatar-sm')}<div><b>${escapeHtml(entry.restaurant_name)}</b><span class="small">${escapeHtml(memberName(entry.member_id))} · ${escapeHtml(entry.place || '')}${entry.away ? ' · länger weg' : ''}</span></div>${entry.state === 'done' ? icon('check') : ''}</li>`;
+    const row = entry => `<li class="pot-item${entry.state === 'done' ? ' is-done' : ''}">${memberAvatar(memberById(entry.member_id), 'avatar avatar-sm')}<div><b>${escapeHtml(entry.restaurant_name)}</b><span class="small">${escapeHtml(memberName(entry.member_id))} · ${escapeHtml(entry.place || '')}${entry.away ? ' · länger weg' : ''}${entry.late ? ' · erst ab der nächsten Ziehung' : ''}</span></div>${entry.state === 'done' ? icon('check') : ''}</li>`;
     const awayToggle = mine?.state === 'pot'
       ? `<button class="link" data-action="rotation-away" data-away="${mine.away ? 'false' : 'true'}">${mine.away ? 'Bin wieder da' : 'Bin länger weg'}</button>`
       : '';
@@ -1682,8 +1682,11 @@
     $('#rotationHint').textContent = 'Wer gezogen wird, organisiert die nächste Fressung.';
     const turn = currentTurn();
     const mine = myRotationEntry();
+    const late = rotation.submit_until && Date.now() >= new Date(rotation.submit_until).getTime();
     const join = !mine
-      ? `<div class="rotation-cta needs-me"><p>Du bist neu dabei. Gib einen Vorschlag ab, dann kommst du direkt in den Topf.</p><button class="primary" data-action="rotation-submit">${icon('plus')}Vorschlag abgeben</button></div>`
+      ? `<div class="rotation-cta needs-me"><p>${late
+        ? 'Die Frist ist vorbei. Du kannst noch nachreichen: Dein Vorschlag zählt dann als goldenes Ticket und kommt erst nach der nächsten Ziehung in den Topf.'
+        : 'Du bist neu dabei. Gib einen Vorschlag ab, dann kommst du direkt in den Topf.'}</p><button class="primary" data-action="rotation-submit">${icon('plus')}Vorschlag abgeben</button></div>`
       : '';
     $('#rotationContent').innerHTML = `${join}${turn ? renderTurn(turn) : renderDrawArea(rotation)}${renderPot(rotation)}`;
     playReveal();
