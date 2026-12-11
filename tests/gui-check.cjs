@@ -1688,8 +1688,9 @@ async function rateAll(page, value) {
 
       // Kein Tisch meldet nur, wer dran ist (oder wer zieht); das gilt sofort, ohne Abstimmung.
       const openReport = async () => {
-        await hero.locator('.next-meal-title .card-title').click();
-        await hero.locator('.next-meal-more summary').click();
+        // Die Karte bleibt beim Namenswechsel umgedreht; nur umdrehen/aufklappen, wenn nötig.
+        if (!(await hero.locator('.next-meal-flip.is-flipped').count())) await hero.locator('.next-meal-title .card-title').click();
+        if (!(await hero.locator('[data-action="rotation-report"]').isVisible())) await hero.locator('.next-meal-more summary').click();
         await hero.locator('[data-action="rotation-report"]').click();
         await page.locator('#reportModal[open]').waitFor();
       };
@@ -1707,7 +1708,7 @@ async function rateAll(page, value) {
       assert.equal(entry.state, 'pot');
       assert.equal(entry.restaurant_name, 'Ersatzlokal');
       assert.equal(entry.late, true, 'no table: not in the very next draw');
-      await content.locator('.pot-item', {hasText: 'erst ab der nächsten Ziehung'}).waitFor();
+      await content.locator('.pot-card', {hasText: 'erst ab der nächsten Ziehung'}).waitFor();
       await changeMember(page, 'm1');
       page.once('dialog', dialog => dialog.accept());
       await content.locator('[data-action="draw-now"]').click();
@@ -2098,8 +2099,8 @@ async function rateAll(page, value) {
   await check('dev build replaces Supabase with test data, keeps its own storage and switches test cases', async () => {
     const {execFileSync} = require('node:child_process');
     const site = await fs.mkdtemp(path.join(os.tmpdir(), 'connoisseure-dev-build-'));
-    for (const entry of ['index.html', 'app.js', 'styles.css', 'chevron.svg', 'sw.js', 'manifest.webmanifest', 'icons', 'demo', 'tests/scenarios.js', 'tests/supabase-fixture.js']) {
-      await fs.cp(path.join(root, entry), path.join(site, entry), {recursive: true});
+    for (const entry of ['index.html', 'app.js', 'styles.css', 'chevron.svg', 'sw.js', 'manifest.webmanifest', 'icons', 'fonts', 'demo', 'tests/scenarios.js', 'tests/supabase-fixture.js']) {
+      await fs.cp(path.join(root, entry), path.join(site, entry), {recursive: true}).catch(error => { if (error.code !== 'ENOENT') throw error; });
     }
     execFileSync('bash', [path.join(root, '.github/scripts/build-pages.sh'), site, 'testsha', 'dev']);
     const devServer = http.createServer(async (request, response) => {
