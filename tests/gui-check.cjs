@@ -1724,7 +1724,7 @@ async function rateAll(page, value) {
     } finally { await context.close(); }
   });
 
-  await check('rotation 1 counts who already hosted; deadline can be set and shows who is missing once overdue', async () => {
+  await check('rotation 1 counts who already hosted; deadline can be set; once it passes the rotation starts without who is missing', async () => {
     const db = rotationData({submitted: ['m2', 'm3']});
     db.rotation_entries.push(
       {id: 'entry-m1', rotation_id: 'rot-1', member_id: 'm1', restaurant_name: 'Mamas Küche', place: 'Berlin', maps_url: null, note: 'War super', state: 'done', away: false, meal_id: 'completed', drawn_at: '2026-10-01T12:00:00Z', submitted_at: '2026-10-01T12:00:00Z'},
@@ -1757,11 +1757,28 @@ async function rateAll(page, value) {
       assert.equal(await page.inputValue('#drawDate'), '2099-12-20');
       await closeDialog(page);
       await rotationShot(page, 'rotation-1-deadline');
-      await page.evaluate(() => { window.__fixture.db.rotations[0].submit_until = '2020-01-01'; });
-      await changeMember(page, 'm2');
-      await content.locator('.rotation-deadline.is-overdue').waitFor();
-      assert.match(await content.locator('.rotation-deadline').innerText(), /Frist abgelaufen[\s\S]*Es fehlen noch: Peer, Rune, Sophie\./);
+      // Frist vorbei: Die Rotation startet ohne die Fehlenden; wer nachreicht, löst sein goldenes Ticket ein
+      // und kommt erst nach der nächsten Ziehung in den Topf.
+      await page.evaluate(() => { window.__fixture.db.rotations[0].submit_until = '2020-01-01T10:00:00Z'; });
+      await changeMember(page, 'm4');
+      await content.locator('.rotation-cta.needs-me', {hasText: 'Die Frist ist vorbei'}).waitFor();
+      assert.match(await page.locator('#rotationSummary').innerText(), /von 4 erledigt/, 'the rotation started without who is missing');
       await geometry(page, 'rotation overdue');
+      await content.locator('[data-action="rotation-submit"]').first().click();
+      await page.fill('#restaurant', 'Nachzügler-Tipp');
+      await page.fill('#mealPlace', 'Berlin');
+      await page.fill('#note', 'Zu spät, aber gut');
+      await page.click('#saveCreate');
+      await content.locator('.pot-item', {hasText: 'erst ab der nächsten Ziehung'}).waitFor();
+      const late = await page.evaluate(() => window.__fixture.db.rotation_entries.find(entry => entry.member_id === 'm4'));
+      assert.equal(late.late, true);
+      assert.equal(late.ticket_used, true, 'a late proposal uses the golden ticket');
+      await changeMember(page, 'm1');
+      page.once('dialog', dialog => dialog.accept());
+      await content.locator('[data-action="draw-now"]').click();
+      await content.locator('.rotation-turn').waitFor();
+      assert.notEqual(await page.evaluate(() => window.__fixture.db.meals.find(meal => meal.status === 'waiting')?.creator_member_id), 'm4', 'the late person is not in this draw');
+      assert.equal(await page.evaluate(() => window.__fixture.db.rotation_entries.find(entry => entry.member_id === 'm4').late), false, 'but in the next one');
       assert.deepEqual(pageErrors, []);
     } finally { await context.close(); }
   });

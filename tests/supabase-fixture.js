@@ -183,7 +183,8 @@
           entries.forEach(entry => {
             if (entry.state === 'drawn' && db.meals.find(item => item.id === entry.meal_id)?.status === 'completed') entry.state = 'done';
           });
-          if (rotation.status === 'collecting' && activeIds().every(id => entries.some(entry => entry.member_id === id))) {
+          const overdue = rotation.submit_until && Date.now() >= new Date(rotation.submit_until).getTime();
+          if (rotation.status === 'collecting' && ((overdue && entries.some(entry => entry.state === 'pot')) || activeIds().every(id => entries.some(entry => entry.member_id === id)))) {
             rotation.status = 'running';
             rotation.started_at = now();
           } else if (rotation.status === 'running' && !entries.some(entry => ['pot', 'drawn', 'replace'].includes(entry.state))) {
@@ -252,7 +253,8 @@
           if (entries().some(entry => entry.member_id !== me && key(entry.restaurant_name) === newKey)) return fail('Dieses Restaurant hat schon jemand vorgeschlagen. Such dir bitte ein anderes aus.');
           const fields = {restaurant_name: args.p_restaurant_name, place: args.p_place, maps_url: args.p_maps_url, note: args.p_note};
           if (!own) {
-            db.rotation_entries.push({id: `entry-${me}-${db.rotation_entries.length + 1}`, rotation_id: rotation.id, member_id: me, state: 'pot', away: false, ticket_used: false, meal_id: null, drawn_at: null, submitted_at: now(), ...fields});
+            const late = Boolean(rotation.submit_until && Date.now() >= new Date(rotation.submit_until).getTime());
+            db.rotation_entries.push({id: `entry-${me}-${db.rotation_entries.length + 1}`, rotation_id: rotation.id, member_id: me, state: 'pot', away: false, ticket_used: late, late, meal_id: null, drawn_at: null, submitted_at: now(), ...fields});
           } else {
             if (own.state === 'pot') own.ticket_used = true;
             Object.assign(own, fields);
@@ -283,13 +285,14 @@
           if (rotation.paused) return fail('Der Topf ist gerade eingefroren.');
           if (entries().some(entry => ['drawn', 'replace'].includes(entry.state))) return fail('Die aktuelle Fressung steht noch aus.');
           // Deterministisch: options.drawOrder legt die Reihenfolge fest, sonst der erste im Topf.
-          const pot = entries().filter(entry => entry.state === 'pot');
+          const pot = entries().filter(entry => entry.state === 'pot' && !entry.late);
           if (!pot.length) return fail('Der Topf ist leer.');
           const order = (options.drawOrder || []).map(id => pot.find(entry => entry.member_id === id)).filter(Boolean).concat(pot);
           const skipped = [];
           const picked = order.find(entry => { if (entry.away) { if (!skipped.includes(entry.id)) skipped.push(entry.id); return false; } return true; });
           if (!picked) return fail('Alle im Topf sind gerade länger weg.');
           createMeal(picked);
+          entries().forEach(entry => { entry.late = false; });
           db.rotation_draws.push({id: `draw-${db.rotation_draws.length + 1}`, rotation_id: rotation.id, status: 'done', opened_by: me, opened_at: now(),
             drawn_by: me, drawn_entry_id: picked.id, skipped_entry_ids: skipped, closed_at: now()});
           return result(picked.id);
