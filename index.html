@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#244b3e">
+  <meta name="theme-color" content="#f5f2ee">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Connoisseure">
@@ -14,10 +14,15 @@
 </head>
 <body>
   <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <symbol id="icon-rotate" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></symbol><symbol id="icon-cutlery" viewBox="0 0 24 24"><path d="M5 3v5a3 3 0 0 0 6 0V3M8 3v18"/><path d="M18 21V3c-2.5 1.5-4 4-4 8v2h4"/></symbol>
-    <symbol id="icon-history" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/><path d="M12 7v5l3 2"/></symbol>
-    <symbol id="icon-bookmark" viewBox="0 0 24 24"><path d="M6 4.75A1.75 1.75 0 0 1 7.75 3h8.5A1.75 1.75 0 0 1 18 4.75V21l-6-4-6 4z"/></symbol>
-    <symbol id="icon-stats" viewBox="0 0 24 24"><path d="M4 20V10m8 10V4m8 16v-7"/></symbol>
+    <symbol id="icon-rotate" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/></symbol><symbol id="icon-cutlery" viewBox="0 0 24 24"><path d="M5 3v5a3 3 0 0 0 6 0V3M8 3v18"/><path d="M18 21V3c-2.5 1.5-4 4-4 8v2h4"/></symbol>
+    <symbol id="icon-history" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="icon-cloche" viewBox="0 0 24 24"><path d="M3 19h18M5 19a7 7 0 0 1 14 0M12 12V9.5M10 9.5h4"/></symbol>
+    <symbol id="icon-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
+    <symbol id="icon-pencil" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></symbol>
+    <symbol id="icon-calendar" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></symbol>
+    <symbol id="icon-ticket" viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 0 0 4v0a2 2 0 0 1 0 4v2h18v-2a2 2 0 0 1 0-4 2 2 0 0 1 0-4V6H3z"/><path d="M15 6v12" stroke-dasharray="2 2"/></symbol>
+    <symbol id="icon-bookmark" viewBox="0 0 24 24"><path d="M7 3.5h10a1 1 0 0 1 1 1V20l-6-4-6 4V4.5a1 1 0 0 1 1-1z"/></symbol>
+    <symbol id="icon-stats" viewBox="0 0 24 24"><path d="M5 20v-7M12 20V5M19 20V10"/></symbol>
     <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
     <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
@@ -36,8 +41,7 @@
   </svg>
   <section class="auth-screen" id="authScreen" aria-labelledby="authTitle">
     <div class="auth-card">
-      <div class="brand">Connoisseure<span>.</span></div>
-      <div class="tagline">boch boch boch boch</div>
+      <div class="brand-lockup"><svg class="logo" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="17" fill="#b8502f"/><path d="M8 23h18" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/><path class="logo-lid" d="M10 23a7 7 0 0 1 14 0M17 16v-3M15 13h4" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg><div><div class="brand">Connoisseure</div><div class="tagline">boch boch boch boch</div></div></div>
       <h1 id="authTitle">Anmelden</h1>
       <p class="intro">Melde dich mit dem gemeinsamen Gruppen-PIN an.</p>
       <form id="loginForm">
@@ -66,9 +70,9 @@
   </section>
   <div class="app">
     <aside class="sidebar">
-      <div class="brand">Connoisseure<span>.</span></div><div class="tagline">boch boch boch boch</div>
+      <div class="brand-lockup"><svg class="logo" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="17" fill="#b8502f"/><path d="M8 23h18" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/><path class="logo-lid" d="M10 23a7 7 0 0 1 14 0M17 16v-3M15 13h4" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg><div><div class="brand">Connoisseure</div><div class="tagline">boch boch boch boch</div></div></div>
       <nav class="nav" aria-label="Hauptnavigation">
-        <button class="active" data-view="dashboard"><svg class="icon" aria-hidden="true"><use href="#icon-cutlery"/></svg>Fressung</button>
+        <button class="active" data-view="dashboard"><svg class="icon" aria-hidden="true"><use href="#icon-cloche"/></svg>Fressung</button>
         <button data-view="history"><svg class="icon" aria-hidden="true"><use href="#icon-history"/></svg>Historie</button>
         <button data-view="saved"><svg class="icon" aria-hidden="true"><use href="#icon-bookmark"/></svg>Merkliste</button>
         <button data-view="stats"><svg class="icon" aria-hidden="true"><use href="#icon-stats"/></svg>Statistik</button>
@@ -76,9 +80,9 @@
       <div class="profile"></div>
     </aside>
     <header class="mobile-header">
-      <div><div class="brand">Connoisseure<span>.</span></div><div class="tagline">boch boch boch boch</div></div>
+      <div class="brand-lockup"><svg class="logo" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="17" fill="#b8502f"/><path d="M8 23h18" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/><path class="logo-lid" d="M10 23a7 7 0 0 1 14 0M17 16v-3M15 13h4" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg><div><div class="brand">Connoisseure</div><div class="tagline">boch boch boch boch</div></div></div>
       <details class="account-menu">
-        <summary aria-label="Mitglied und Konto"><svg class="icon" aria-hidden="true"><use href="#icon-user"/></svg></summary>
+        <summary aria-label="Mitglied und Konto"><span class="account-avatar" id="accountAvatar"><svg class="icon" aria-hidden="true"><use href="#icon-user"/></svg></span></summary>
         <div class="profile"></div>
       </details>
     </header>
@@ -87,7 +91,7 @@
         <div class="topbar dashboard-top"><div><div class="eyebrow">Deine Gruppe</div><h1 class="headline" id="dashboardTitle" tabindex="-1">Schön, dich zu sehen.</h1><p class="intro">Lasset die Fressung beginnen</p></div></div>
         <div class="next-meal-wrap" id="nextMeal"></div>
         <div class="pending-wrap" id="pendingWrap"><div class="section-head"><h2 id="pendingTitle">Ausstehende Fressungen</h2><span class="count" id="pendingSummary">0 offen</span></div><div class="pending-list" id="pendingList"></div></div>
-        <div class="pending-wrap rotation" id="rotationWrap"><div class="section-head"><div><h2 id="rotationTitle">Rotation</h2><span class="small" id="rotationHint"></span></div><span class="count" id="rotationSummary" hidden></span></div><div class="rotation-content" id="rotationContent"></div></div>
+        <section class="pending-wrap rotation pot-section" id="rotationWrap" aria-labelledby="rotationTitle"><div class="pot-head"><span class="pot-mascot" id="rotationMascot"></span><div class="pot-title"><h2 id="rotationTitle">Der Topf</h2><p class="pot-quote" id="rotationQuote"></p></div><div class="pot-round"><span id="rotationRound"></span><span class="small" id="rotationSummary" hidden></span></div></div><div class="rotation-content" id="rotationContent"></div></section>
         <div class="card more-actions"><button class="link" id="openSpecialMeal" type="button">Sonder-Fressung anlegen<span class="small">Außerhalb der Rotation, z. B. zum Geburtstag</span></button></div>
       </section>
       <section id="history" class="view" aria-labelledby="historyTitle">
@@ -119,27 +123,23 @@
       </section>
       <section id="stats" class="view" aria-labelledby="statsTitle">
         <h1 class="headline" id="statsTitle" tabindex="-1">Statistik</h1>
-        <p class="intro">Zahlen, die schmecken. Gezählt werden nur abgeschlossene Fressungen, ohne die Bewertung des Erstellers.</p>
-        <div class="summary stats-summary">
-          <div class="stat is-key"><strong id="statsGroupAverage">—</strong><span>Ø der Gruppe</span></div>
-          <div class="stat is-key"><strong id="statsPersonalRank">—</strong><span id="statsPersonalAverage">dein Platz</span></div>
-          <div class="stat"><strong id="statsMeals">0</strong><span>abgeschlossene Fressungen</span></div>
-          <div class="stat"><strong id="statsRatings">0</strong><span>abgegebene Bewertungen</span></div>
-          <div class="stat"><strong id="statsRestaurants">0</strong><span>entdeckte Restaurants</span></div>
+        <p class="intro">Gezählt werden nur abgeschlossene Fressungen, ohne die Bewertung des Erstellers.</p>
+        <div class="stats-key">
+          <div class="stats-tile"><span class="eyebrow">Gruppenschnitt</span><strong id="statsGroupAverage">—</strong><span class="small" id="statsGroupMeta">Noch keine Fressung</span></div>
+          <div class="stats-tile is-rank"><span class="eyebrow">Dein Platz</span><span class="stats-rank-line"><strong id="statsPersonalRank">—</strong><span id="statsRankOf"></span></span><span class="small" id="statsPersonalAverage">Noch ohne bewerteten Vorschlag</span></div>
         </div>
-        <div class="grid">
-          <div class="card"><div class="card-head"><div><h2>Leaderboard</h2><span class="small">Ø-Score eurer Empfehlungen</span></div></div><div id="leaderboardList"></div></div>
-          <div class="card"><div class="card-head"><div><h2>Beste Fressungen</h2><span class="small">Nach Restaurant-Score</span></div></div><div id="topMeals"></div></div>
-        </div>
-        <div class="card stats-category-card"><div class="card-head"><div><h2>Gruppen-Ø nach Kategorie</h2><span class="small">Ohne Erstellerbewertungen · Essen x3 gewichtet im Restaurant-Score</span></div></div><div id="categoryStats" class="stats-categories"></div></div>
-        <div class="card stats-members-card"><div class="card-head"><div><h2>Statistik pro Person</h2><span class="small">Ø Restaurant-Score der eigenen Empfehlungen, bewertet von den anderen. Essen zählt dreifach, jede Fressung gleich viel.</span></div></div><div id="memberStats" class="member-stats"></div></div>
+        <ul class="stats-counts" aria-label="Zahlen"><li><b id="statsMeals">0</b> Fressungen</li><li><b id="statsRatings">0</b> Bewertungen</li><li><b id="statsRestaurants">0</b> Restaurants</li></ul>
+        <section class="stats-block" aria-labelledby="leaderboardTitle"><h2 id="leaderboardTitle">Wer sucht am besten aus?</h2><p class="small">Durchschnittsnote der eigenen Vorschläge, bewertet von den anderen. Essen zählt dreifach.</p><div class="stats-panel" id="leaderboardList"></div></section>
+        <section class="stats-block" aria-labelledby="topMealsTitle"><h2 id="topMealsTitle">Die besten Fressungen</h2><div id="topMeals" class="top-meals"></div></section>
+        <section class="stats-block" aria-labelledby="categoryTitle"><h2 id="categoryTitle">Nach Kategorie</h2><p class="small">Gruppenschnitt, 0 bis 5 Sterne</p><div id="categoryStats" class="stats-panel stats-categories"></div></section>
+        <section class="stats-block" aria-labelledby="strictTitle"><div class="stats-block-head"><div><h2 id="strictTitle">Wer bewertet wie streng?</h2><p class="small">Durchschnitt der Noten, die jede Person vergibt</p></div><span class="stats-pott" id="statsPott" aria-hidden="true"></span></div><div id="memberStats" class="stats-panel strictness"></div></section>
       </section>
       <section id="details" class="view" aria-labelledby="detailsTitle"><button class="ghost back-btn" id="detailBack" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg><span id="detailBackLabel">Fressung</span></button><div id="detailContent"></div></section>
       <footer class="osm-footer small">Kartendaten © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap-Mitwirkende</a>.</footer>
     </main>
   </div>
   <nav class="bottom-nav" aria-label="Hauptnavigation">
-    <button class="active" data-view="dashboard"><svg class="icon" aria-hidden="true"><use href="#icon-cutlery"/></svg>Fressung</button>
+    <button class="active" data-view="dashboard"><svg class="icon" aria-hidden="true"><use href="#icon-cloche"/></svg>Fressung</button>
     <button data-view="history"><svg class="icon" aria-hidden="true"><use href="#icon-history"/></svg>Historie</button>
     <button data-view="saved"><svg class="icon" aria-hidden="true"><use href="#icon-bookmark"/></svg>Merkliste</button>
     <button data-view="stats"><svg class="icon" aria-hidden="true"><use href="#icon-stats"/></svg>Statistik</button>
@@ -165,11 +165,25 @@
       <div class="modal-footer"><p class="auth-message modal-message" role="alert" hidden></p><div class="modal-actions"><button class="secondary" data-close="drawDateModal">Abbrechen</button><button class="primary" id="saveDrawDate">Speichern</button></div></div>
     </div>
   </dialog>
-  <dialog class="modal-backdrop" id="ticketModal" aria-labelledby="ticketTitle" aria-describedby="ticketDescription">
-    <div class="modal">
-      <div class="modal-head"><div><div class="eyebrow">Goldenes Ticket</div><h2 id="ticketTitle">Vorschlag wirklich ändern?</h2></div><button class="close" data-close="ticketModal" aria-label="Dialog schließen"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
-      <div class="modal-body"><p id="ticketDescription">Das geht nur einmal in der ganzen Rotation. Danach bleibt dein Vorschlag fix, bis du dran bist.</p></div>
-      <div class="modal-footer"><div class="modal-actions"><button class="secondary" data-close="ticketModal" data-modal-initial-focus>Abbrechen</button><button class="primary" id="redeemTicket">Ticket einlösen</button></div></div>
+  <dialog class="modal-backdrop ticket-sheet" id="ticketModal" aria-labelledby="ticketTitle" aria-describedby="ticketDescription">
+    <div class="modal ticket-stage">
+      <div class="ticket-top"><button class="close" data-close="ticketModal" aria-label="Dialog schließen"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+      <div class="ticket-area" id="ticketSwipe">
+        <div class="ticket-float">
+          <div class="ticket-big" role="img" aria-label="Goldenes Ticket, gilt einmal pro Rotation">
+            <div class="ticket-half is-left"><span class="ticket-round" id="ticketRound">Rotation</span><b>Goldenes<br>Ticket</b><span>Gilt einmal: Vorschlag tauschen</span></div>
+            <div class="ticket-half is-right"><svg class="ticket-star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.7 6.3.9-4.55 4.45 1.07 6.25L12 17.1l-5.62 2.95 1.07-6.25L2.9 9.4l6.3-.9z"/></svg><b>1×</b></div>
+            <span class="ticket-cue" aria-hidden="true"><i></i></span>
+          </div>
+        </div>
+        <span class="ticket-cue-label" aria-hidden="true"><svg class="icon"><use href="#icon-chevron"/></svg>Mit dem Finger am Riss entlang wischen</span>
+      </div>
+      <div class="ticket-text">
+        <div class="eyebrow">Goldenes Ticket</div>
+        <h2 id="ticketTitle">Ticket zerreißen?</h2>
+        <p id="ticketDescription">Das geht nur einmal in der ganzen Rotation. Wisch mit dem Finger am Riss entlang, dann fliegt dein Los <b id="ticketRestaurant"></b> aus dem Topf. Danach bleibt dein neuer Vorschlag fix, bis du dran bist.</p>
+      </div>
+      <div class="ticket-actions"><button class="ticket-cancel" data-close="ticketModal" data-modal-initial-focus>Doch nicht</button><button class="ticket-redeem" id="redeemTicket">Ohne Wischen einlösen</button></div>
     </div>
   </dialog>
   <dialog class="modal-backdrop" id="startModal" aria-labelledby="startTitle" aria-describedby="startDescription startWarning">
@@ -182,7 +196,7 @@
   <dialog class="modal-backdrop" id="ratingModal" aria-labelledby="ratingTitle" aria-describedby="ratingDescription">
     <div class="modal">
       <div class="modal-head"><div><h2 id="ratingTitle">Fressung bewerten</h2><p class="small" id="ratingDescription">Tipp links auf einen Stern für einen halben Punkt.</p></div><button class="close" data-close="ratingModal" aria-label="Dialog schließen"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
-      <div class="modal-body"><div class="rating-list"></div><div class="field comment-field"><label for="ratingComment">Dein Kommentar</label><textarea id="ratingComment" required placeholder="Was ist dir im Gedächtnis geblieben?"></textarea></div><div class="field photo-field" id="ratingPhotoField"><span class="field-label" id="ratingPhotoLabel">Foto <span class="small">(optional, eins pro Bewertung)</span></span><input class="visually-hidden" type="file" id="ratingPhoto" accept="image/*" tabindex="-1" aria-labelledby="ratingPhotoLabel"><button type="button" class="secondary photo-pick" id="pickRatingPhoto"><svg class="icon" aria-hidden="true"><use href="#icon-camera"/></svg>Foto auswählen</button><div class="photo-preview" id="ratingPhotoPreview" hidden><img id="ratingPhotoPreviewImage" alt="Vorschau deines Fotos"><div class="photo-preview-info"><span class="small" id="ratingPhotoInfo"></span><button type="button" class="link" id="removeRatingPhoto">Foto entfernen</button></div></div></div><p class="small creator-note" id="ratingCreatorNote" hidden>Du hast die Fressung vorgeschlagen: Deine Bewertung ist sichtbar, zählt aber nicht in den Restaurant-Durchschnitt.</p></div>
+      <div class="modal-body"><div class="rating-mood" id="ratingMood"></div><p class="small rating-hint">Tipp links auf einen Stern für einen halben Punkt.</p><div class="rating-list"></div><div class="field comment-field"><label for="ratingComment">Dein Kommentar</label><textarea id="ratingComment" required placeholder="Was ist dir im Gedächtnis geblieben?"></textarea></div><div class="field photo-field" id="ratingPhotoField"><span class="field-label" id="ratingPhotoLabel">Foto <span class="small">(optional, eins pro Bewertung)</span></span><input class="visually-hidden" type="file" id="ratingPhoto" accept="image/*" tabindex="-1" aria-labelledby="ratingPhotoLabel"><button type="button" class="secondary photo-pick" id="pickRatingPhoto"><svg class="icon" aria-hidden="true"><use href="#icon-camera"/></svg>Foto auswählen</button><div class="photo-preview" id="ratingPhotoPreview" hidden><img id="ratingPhotoPreviewImage" alt="Vorschau deines Fotos"><div class="photo-preview-info"><span class="small" id="ratingPhotoInfo"></span><button type="button" class="link" id="removeRatingPhoto">Foto entfernen</button></div></div></div><p class="small creator-note" id="ratingCreatorNote" hidden>Du hast die Fressung vorgeschlagen: Deine Bewertung ist sichtbar, zählt aber nicht in den Restaurant-Durchschnitt.</p></div>
       <div class="modal-footer"><p class="auth-message modal-message" role="alert" hidden></p><div class="modal-actions"><button class="secondary" data-close="ratingModal">Abbrechen</button><button class="primary" id="saveRating">Bewertung speichern</button></div></div>
     </div>
   </dialog>

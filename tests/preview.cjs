@@ -16,7 +16,7 @@ const {chromium} = require('playwright');
 const root = path.resolve(__dirname, '..');
 const blankTile = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=', 'base64');
 const servedFiles = ['index.html', 'app.js', 'styles.css', 'chevron.svg', 'manifest.webmanifest',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/badge-96.png', 'fonts/inter-tight.woff2', 'fonts/inter.woff2'];
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/badge-96.png', 'fonts/bricolage-grotesque.woff2', 'fonts/inter.woff2', 'fonts/fraunces-italic.woff2'];
 const contentTypes = {'.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json'};
 
 const names = ['Tom', 'Bea', 'Lucas', 'Cerell', 'Peer', 'Sophie', 'Daniel'];

@@ -171,7 +171,7 @@ async function geometry(page, label, {dialog = false} = {}) {
     const viewport = document.documentElement.clientWidth;
     const overflowing = [...scope.querySelectorAll('*')].filter(element => {
       // Die Foto-Leiste im Vollbild scrollt absichtlich seitlich (Wischen).
-      if (!visible(element) || element.matches('svg, svg *, .star-fill, .photo-track, .photo-track *, .leaflet-container, .leaflet-container *')) return false;
+      if (!visible(element) || element.matches('.visually-hidden, .visually-hidden *, svg, svg *, .star-fill, .photo-track, .photo-track *, .leaflet-container, .leaflet-container *')) return false;
       const box = element.getBoundingClientRect();
       const textControl = element.matches('input, textarea, select');
       const inline = getComputedStyle(element).display === 'inline';
@@ -230,7 +230,7 @@ async function rateAll(page, value) {
       '/Connoisseure/sw.js': 'sw.js', '/Connoisseure/manifest.webmanifest': 'manifest.webmanifest',
       '/Connoisseure/icons/icon-192.png': 'icons/icon-192.png', '/Connoisseure/icons/icon-512.png': 'icons/icon-512.png',
       '/Connoisseure/icons/apple-touch-icon.png': 'icons/apple-touch-icon.png', '/Connoisseure/icons/badge-96.png': 'icons/badge-96.png',
-      '/Connoisseure/fonts/inter-tight.woff2': 'fonts/inter-tight.woff2', '/Connoisseure/fonts/inter.woff2': 'fonts/inter.woff2'};
+      '/Connoisseure/fonts/bricolage-grotesque.woff2': 'fonts/bricolage-grotesque.woff2', '/Connoisseure/fonts/inter.woff2': 'fonts/inter.woff2', '/Connoisseure/fonts/fraunces-italic.woff2': 'fonts/fraunces-italic.woff2'};
     const file = files[new URL(request.url, 'http://localhost').pathname];
     if (!file) { response.writeHead(404); response.end(); return; }
     response.setHeader('Content-Type', file.endsWith('.js') ? 'application/javascript' : file.endsWith('.css') ? 'text/css' : file.endsWith('.svg') ? 'image/svg+xml' : file.endsWith('.png') ? 'image/png' : file.endsWith('.woff2') ? 'font/woff2' : file.endsWith('.webmanifest') ? 'application/manifest+json' : 'text/html');
@@ -556,8 +556,8 @@ async function rateAll(page, value) {
       assert.match(await page.locator('.detail-reviews').textContent(), /Restaurant-Ø \(Essen x3 gewichtet\): 3,0/);
       assert.equal(await page.locator('.creator-badge').count(), 0);
       await navigate(page, 'stats');
-      const personalRecommendations = page.locator('.member-stat-card').filter({hasText: longName}).locator('.member-stat-metric').first();
-      assert.match(await personalRecommendations.textContent(), /1/);
+      const personalRecommendations = page.locator('.rank').filter({hasText: longName}).locator('.rank-info .small');
+      assert.match(await personalRecommendations.textContent(), /^1 Vorschlag\b/);
     } finally { await context.close(); }
   });
 
@@ -872,7 +872,7 @@ async function rateAll(page, value) {
       };
       try {
         assert.match(await page.locator('#pendingList').textContent(), /2 von 3 Bewertungen/);
-        assert.equal(await page.locator('#statsGroupAverage').textContent(), '1,3 ★');
+        assert.equal(await page.locator('#statsGroupAverage').textContent(), '1,3');
         await openDetails();
         await reviewsHidden();
         assert.match(await details.textContent(), /Bewertungen werden sichtbar, sobald du selbst bewertet hast/);
@@ -931,15 +931,15 @@ async function rateAll(page, value) {
   await check('completed-only statistics, tied ranks, no external score and history/navigation', async () => {
     const {page, context} = await open();
     try {
-      assert.equal(await page.locator('#statsGroupAverage').textContent(), '1,3 ★');
-      assert.equal(await page.locator('#statsPersonalRank').textContent(), '#1');
+      assert.equal(await page.locator('#statsGroupAverage').textContent(), '1,3');
+      assert.equal(await page.locator('#statsPersonalRank').textContent(), '1.');
       assert.deepEqual(await page.locator('.rank-num').allTextContents(), ['1', '1']);
       assert.deepEqual((await page.locator('#topMeals [data-action="details"]').evaluateAll(buttons => buttons.map(button => button.dataset.id))).sort(), ['completed', 'tied'], 'meals without a score are not ranked');
       assert.match(await page.locator('.unranked').textContent(), /Noch ohne bewertete Empfehlung/);
       await navigate(page, 'stats');
       assert.equal(await page.locator('#statsMeals').textContent(), '3');
       assert.equal(await page.locator('#statsRatings').textContent(), '4');
-      assert.deepEqual(await page.locator('.stats-category-value').allTextContents(), ['0,0 ★', '0,5 ★', '5,0 ★', '2,5 ★']);
+      assert.deepEqual(await page.locator('.stats-category-value').allTextContents(), ['0,0', '0,5', '5,0', '2,5']);
       await navigate(page, 'history');
       assert.equal(await page.locator('.history-card').count(), 3);
       await page.locator('#history [data-action="details"][data-id="solo"]').click();
@@ -978,11 +978,11 @@ async function rateAll(page, value) {
       makeReview('c', 'm1', [4, 4, 4, 4]), makeReview('b', 'm1', [5, 5, 5, 5])];
     const {page, context} = await open({db});
     try {
-      assert.equal(await page.locator('#statsGroupAverage').textContent(), '3,3 ★');
-      assert.match(await page.locator('#statsPersonalAverage').textContent(), /Ø 3,0/);
+      assert.equal(await page.locator('#statsGroupAverage').textContent(), '3,3');
+      assert.match(await page.locator('#statsPersonalAverage').textContent(), /im Schnitt 3,0/);
       assert.deepEqual(await page.locator('.rank-num').allTextContents(), ['1', '2']);
       await navigate(page, 'stats');
-      assert.deepEqual(await page.locator('.stats-category-value').allTextContents(), Array(4).fill('2,4 ★'));
+      assert.deepEqual(await page.locator('.stats-category-value').allTextContents(), Array(4).fill('2,4'));
     } finally { await context.close(); }
   });
 
@@ -994,8 +994,8 @@ async function rateAll(page, value) {
       makeReview('balanced', 'm3', [2, 2, 2, 2])];
     const {page, context} = await open({db});
     try {
-      assert.equal(await page.locator('#statsGroupAverage').textContent(), '2,5 ★');
-      assert.deepEqual((await page.locator('.rank-score').allTextContents()).slice(0, 2), ['3,0 ★', '2,0 ★']);
+      assert.equal(await page.locator('#statsGroupAverage').textContent(), '2,5');
+      assert.deepEqual((await page.locator('.rank-score').allTextContents()).slice(0, 2), ['3,0', '2,0']);
       await navigate(page, 'stats');
       assert.deepEqual(await page.locator('#topMeals [data-action="details"]').evaluateAll(buttons => buttons.map(button => button.dataset.id)), ['food-favorite', 'balanced'], 'best meals come first');
       await page.locator('#topMeals [data-action="details"][data-id="food-favorite"]').click();
@@ -1594,7 +1594,7 @@ async function rateAll(page, value) {
         await hero.locator('.next-meal-flip:not(.is-flipped)').waitFor();
         assert.equal(await page.locator('#pendingList').getByText('Geheimtipp von Lucas').count(), 0, 'the drawn meal is shown once, as the hero');
         await content.locator('[data-action="pot-view"][data-pot-view="drawn"]').click();
-        await content.locator('.drawn-item', {hasText: 'Geheimtipp von Lucas'}).getByText('Geplant').waitFor();
+        await content.locator('.drawn-item', {hasText: 'Geheimtipp von Lucas'}).getByText('Dran', {exact: true}).waitFor();
         await content.locator('[data-action="pot-view"][data-pot-view="pot"]').click();
         assert.match(await content.locator('.pot-cards').innerText(), /länger weg/, 'who is away has no chance in the pot');
         await geometry(page, `rotation reveal ${width}`);
@@ -1784,7 +1784,7 @@ async function rateAll(page, value) {
       const own = content.locator('.rotation-own');
       const back = hero.locator('.next-meal-flip.is-flipped .next-meal-back');
       await own.waitFor();
-      assert.equal(await own.locator('.ticket-btn').count(), 0, 'before the first draw the front shows no ticket');
+      assert.equal(await own.locator('.ticket-row-btn').count(), 0, 'before the first draw the front shows no ticket');
       await hero.locator('.next-meal-title .card-title').click();
       assert.doesNotMatch(await back.innerText(), /Ticket/, 'changing before the first draw has nothing to do with the ticket');
       await geometry(page, 'rotation change free');
@@ -1816,7 +1816,7 @@ async function rateAll(page, value) {
       await changeMember(page, 'm3');
       const row = content.locator('.rotation-ticket-row');
       await row.filter({hasText: 'Geheimtipp von Lucas'}).waitFor();
-      assert.equal(await row.locator('.ticket-btn').innerText(), 'Ändern');
+      assert.match(await row.locator('.ticket-row-btn').innerText(), /Dein Los tauschen/);
       assert.doesNotMatch(await row.innerText(), /Einmal pro Rotation kannst/, 'the rule is explained in the warning, not on the card');
       await rotationShot(page, 'rotation-ticket-running');
       await row.locator('[data-action="rotation-submit"]').click();
@@ -1826,6 +1826,24 @@ async function rateAll(page, value) {
       await rotationShot(page, 'rotation-ticket-warning');
       await closeDialog(page);
       assert.equal(await page.locator('#createModal[open]').count(), 0, 'cancelling the warning keeps the proposal');
+      // Wischen am Riss: ein kurzer Zug federt zurück, ein langer zerreißt das Ticket und öffnet das Formular.
+      await row.locator('[data-action="rotation-submit"]').click();
+      await page.locator('#ticketModal[open]').waitFor();
+      const tear = await page.locator('#ticketSwipe .ticket-big').boundingBox();
+      const swipe = async distance => {
+        await page.mouse.move(tear.x + tear.width * .7, tear.y + 20);
+        await page.mouse.down();
+        await page.mouse.move(tear.x + tear.width * .7, tear.y + 20 + distance, {steps: 6});
+        await page.mouse.up();
+      };
+      await swipe(40);
+      assert.equal(await page.locator('#ticketModal.is-torn').count(), 0, 'a short swipe springs back');
+      assert.equal(await page.locator('#ticketModal[open]').count(), 1);
+      await swipe(160);
+      await page.locator('#createModal[open]').waitFor();
+      assert.match(await page.locator('#createDescription').innerText(), /goldenes Ticket/);
+      await closeDialog(page);
+      assert.match(await row.innerText(), /Dein Los tauschen/, 'closing the form without saving keeps the ticket');
       await row.locator('[data-action="rotation-submit"]').click();
       await page.emulateMedia({reducedMotion: 'no-preference'});
       await page.click('#redeemTicket');
@@ -1932,13 +1950,9 @@ async function rateAll(page, value) {
       assert.match(await hero.innerText(), /Rotation 1 ist durch[\s\S]*Alle waren dran/i);
       assert.match(await page.locator('#rotationContent').innerText(), /Geheimtipp von Tom/, 'the finished rotation shows how it went');
       assert.equal(await page.evaluate(() => window.__fixture.db.rotations[0].status), 'finished');
-      await hero.locator('.next-meal-title .card-title').click();
-      const awards = hero.locator('.next-meal-flip.is-flipped .next-meal-back');
-      assert.match(await awards.innerText(), /Rotation 1 · 2 Fressungen · Ø 3,5 ★[\s\S]*Bestes Essen\s+Mamas Küche\s*4,0 ★[\s\S]*Schlusslicht\s+Geheimtipp von Lucas\s*3,0 ★[\s\S]*Strengste Kritik\s+Cerell\s*3,0 ★[\s\S]*Großzügigste Kritik\s+Tom\s*4,0 ★/);
+      // Die Auszeichnungen stehen direkt vorn auf der kupfernen Karte.
+      assert.match(await hero.innerText(), /2 Fressungen · Ø 3,5 ★[\s\S]*Bestes Essen\s+Mamas Küche\s*4,0 ★[\s\S]*Schlusslicht\s+Geheimtipp von Lucas\s*3,0 ★[\s\S]*Strengste Kritik\s+Cerell\s*3,0 ★[\s\S]*Großzügigste Kritik\s+Tom\s*4,0 ★/);
       await geometry(page, 'rotation finished awards');
-      await rotationShot(page, 'rotation-finished-awards');
-      await hero.locator('.next-meal-turn').click();
-      await hero.locator('.next-meal-flip:not(.is-flipped)').waitFor();
       await rotationShot(page, 'rotation-finished');
       await content.locator('[data-action="rotation-start"]').click();
       await page.locator('#drawDateModal[open]').waitFor();
@@ -1950,7 +1964,7 @@ async function rateAll(page, value) {
       await page.fill('#drawDate', '2099-01-10');
       await page.click('#saveDrawDate');
       await content.locator('[data-action="rotation-submit"]').waitFor();
-      assert.match(await page.locator('#rotationTitle').innerText(), /Rotation 2/);
+      assert.match(await page.locator('#rotationRound').innerText(), /Rotation 2/);
       assert.match(await content.innerText(), /Vorschläge bis/);
       assert.match(await page.locator('#rotationSummary').innerText(), /0 von 7 abgegeben/);
       assert.deepEqual(pageErrors, []);
