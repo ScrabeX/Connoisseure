@@ -20,7 +20,8 @@ concurrency:
 jobs:
   gui-checks:
     name: GUI-Checks
-    runs-on: ubuntu-latest
+    # Playwright 1.58 unterstützt ubuntu-latest (26.04) noch nicht.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
