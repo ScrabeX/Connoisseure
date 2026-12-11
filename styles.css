@@ -594,27 +594,6 @@ h2 { font-size: 18px; }
 /* OSM-Standardkacheln sind recht bunt: etwas entsättigt und aufgehellt passen sie zur App und die Pins stechen hervor. */
 .restaurant-map .leaflet-tile-pane { filter: saturate(.55) brightness(1.03) contrast(.95); }
 
-/* Gastkritiker */
-.guest-badge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: #e8eef3; color: #3d5566; font-size: 11px; font-weight: 650; vertical-align: 1px; }
-.history-result-person-title .guest-badge { margin-left: 0; }
-.member-info b .guest-badge { display: inline-block; }
-.guest-rate-btn { min-height: 44px; padding: 0 12px; font-size: 13px; }
-.add-guest-btn { width: 100%; margin-top: 10px; justify-content: center; border: 1px dashed var(--line); }
-.guest-field { margin-top: 16px; }
-.guest-input-row { display: flex; gap: 8px; }
-.guest-input-row input { flex: 1; min-width: 0; }
-.guest-input-row button { flex: 0 0 auto; }
-.guest-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.guest-chip { display: inline-flex; align-items: center; gap: 2px; padding-left: 12px; border-radius: 999px; background: #e8eef3; color: #3d5566; font-weight: 600; font-size: 14px; }
-.guest-chip-remove { width: 44px; height: 44px; padding: 0; background: transparent; color: inherit; border: 0; }
-.guest-note { margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; background: #e8eef3; color: #3d5566; }
-.guest-screen .guest-eyebrow { margin-top: 20px; }
-.guest-screen h1 { margin-top: 6px; }
-.guest-screen .rating-list { margin-top: 16px; }
-.guest-screen #submitGuestRating { width: 100%; margin-top: 16px; }
-.guest-screen .auth-message { margin-top: 12px; }
-.rate-here { margin-top: 12px; width: 100%; }
-
 /* ---- Rotation ---- */
 .rotation-content { display: grid; gap: 12px; }
 .section-head .small { display: block; }
