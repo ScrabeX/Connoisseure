@@ -1,9 +1,13 @@
 name: Deploy static site to GitHub Pages
 
+# Veröffentlicht beide Branches in einer Seite:
+#   main -> https://scrabex.github.io/Connoisseure/      (echte App)
+#   dev  -> https://scrabex.github.io/Connoisseure/dev/  (Testversion mit Testdaten, ohne echte Datenbank)
 on:
   push:
     branches:
       - main
+      - dev
   workflow_dispatch:
 
 permissions:
@@ -26,16 +30,24 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-      - name: Add cache-busting version to assets
+        with:
+          fetch-depth: 0
+      - name: Assemble main and dev
         run: |
-          sed -i "s|href=\"./styles.css\"|href=\"./styles.css?v=${GITHUB_SHA}\"|; s|src=\"./app.js\"|src=\"./app.js?v=${GITHUB_SHA}\"|" index.html
-          grep -q "app.js?v=${GITHUB_SHA}" index.html && grep -q "styles.css?v=${GITHUB_SHA}" index.html
+          mkdir -p _site
+          git archive origin/main | tar -x -C _site
+          .github/scripts/build-pages.sh _site "$(git rev-parse origin/main)"
+          if git rev-parse --verify --quiet origin/dev >/dev/null; then
+            mkdir -p _site/dev
+            git archive origin/dev | tar -x -C _site/dev
+            .github/scripts/build-pages.sh _site/dev "$(git rev-parse origin/dev)" dev
+          fi
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: _site
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

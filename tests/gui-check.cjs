@@ -789,8 +789,11 @@ async function rateAll(page, value) {
         assert.match(await page.locator('#photoMeta').textContent(), /4\. Oktober 2026/);
         await geometry(page, `photo viewer ${width}`, {dialog: true});
         await screenshot(page, `${width}-photo-viewer`);
+        // Pfeile nur bei Geräten mit Maus. Ob der Testbrowser „hover: none“ emuliert, hängt von Version/Headless-Modus ab
+        // (GitHub Actions emuliert es nicht), deshalb wird gegen die tatsächliche Media-Query geprüft.
+        const touchOnly = await page.evaluate(() => matchMedia('(hover: none)').matches);
+        assert.equal(await page.locator('#photoNext').isHidden(), touchOnly, 'touch devices swipe instead of arrow buttons');
         if (width < 1024) {
-          assert.ok(await page.locator('#photoNext').isHidden(), 'touch devices swipe instead of arrow buttons');
           await page.locator('#photoTrack').evaluate(track => { track.scrollLeft = track.clientWidth; });
         } else {
           await page.locator('#photoNext').click();
@@ -1928,6 +1931,104 @@ async function rateAll(page, value) {
       assert.equal(local['ramen jun|berlin'].phone, '+49 30 1234567');
       assert.deepEqual(pageErrors, []);
     } finally { await context.close(); }
+  });
+
+  // Realistische Testdaten (tests/scenarios.js, dieselben wie in der dev-Version): jeder Fall muss auf
+  // iPhone-, Tablet- und Desktop-Breite ohne Fehler, Überlauf oder zu kleine Tippflächen durch alle Ansichten kommen.
+  const {scenarios} = require('./scenarios.js');
+  for (const scenario of Object.values(scenarios)) {
+    for (const width of [320, 390, 1024]) {
+      await check(`test data "${scenario.key}" renders every view without errors at ${width}px`, async () => {
+        const {db, options} = scenario.build();
+        const errorsBefore = pageErrors.length;
+        const {page, context} = await open({width, db, options, member: scenario.member});
+        try {
+          await page.locator('#dashboard.active').waitFor();
+          const views = [['dashboard'], ['history'], ['saved'], ['stats'], ['history', '#photos'], ['history', '#map']];
+          for (const [view, hash] of views) {
+            if (hash) await page.evaluate(target => { location.hash = target; }, hash);
+            else await navigate(page, view);
+            await page.locator(`#${hash ? hash.slice(1) : view}.active`).waitFor();
+            await page.waitForTimeout(50);
+            await geometry(page, `${scenario.key} ${hash || view} ${width}`);
+            if (width === 390) await screenshot(page, `testdaten-${scenario.key}-${(hash || view).replace('#', '')}`);
+          }
+          const openMeal = db.meals.find(meal => meal.status !== 'completed') || db.meals[0];
+          if (openMeal) {
+            await page.evaluate(id => { location.hash = `#details/${id}`; }, openMeal.id);
+            await page.locator('#details.active').waitFor();
+            await page.waitForTimeout(50);
+            await geometry(page, `${scenario.key} details ${width}`);
+            if (width === 390) await screenshot(page, `testdaten-${scenario.key}-details`);
+          }
+          assert.deepEqual(pageErrors.slice(errorsBefore), [], 'page errors');
+        } finally { await context.close(); }
+      });
+    }
+  }
+
+  await check('dev build replaces Supabase with test data, keeps its own storage and switches test cases', async () => {
+    const {execFileSync} = require('node:child_process');
+    const site = await fs.mkdtemp(path.join(os.tmpdir(), 'connoisseure-dev-build-'));
+    for (const entry of ['index.html', 'app.js', 'styles.css', 'chevron.svg', 'sw.js', 'manifest.webmanifest', 'icons', 'demo', 'tests/scenarios.js', 'tests/supabase-fixture.js']) {
+      await fs.cp(path.join(root, entry), path.join(site, entry), {recursive: true});
+    }
+    execFileSync('bash', [path.join(root, '.github/scripts/build-pages.sh'), site, 'testsha', 'dev']);
+    const devServer = http.createServer(async (request, response) => {
+      const file = path.join(site, decodeURIComponent(new URL(request.url, 'http://localhost').pathname.replace(/^\/Connoisseure\/dev\//, '')) || 'index.html');
+      try {
+        const body = await fs.readFile(file.endsWith(path.sep) ? path.join(file, 'index.html') : file);
+        response.setHeader('Content-Type', file.endsWith('.js') ? 'application/javascript' : file.endsWith('.css') ? 'text/css' : file.endsWith('.svg') ? 'image/svg+xml' : 'text/html');
+        response.end(body);
+      } catch { response.writeHead(404); response.end(); }
+    });
+    await new Promise(resolve => devServer.listen(0, '127.0.0.1', resolve));
+    const context = await browser.newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true, reducedMotion: 'reduce'});
+    const external = [];
+    await context.route('**/*', route => {
+      const url = new URL(route.request().url());
+      if (url.hostname === '127.0.0.1') return route.continue();
+      external.push(url.href);
+      return route.abort();
+    });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    try {
+      const base = `http://127.0.0.1:${devServer.address().port}/Connoisseure/dev/`;
+      await page.addInitScript(() => { if (!localStorage.getItem('connoisseure.member-id')) localStorage.setItem('connoisseure.member-id', 'echte-id'); });
+      await page.goto(`${base}?fall=gezogen`);
+      await page.locator('body.is-authenticated').waitFor();
+      await page.locator('.demo-bar').waitFor();
+      assert.equal(await page.locator('#demoScenario').inputValue(), 'gezogen');
+      assert.match(await page.locator('#dashboard').innerText(), /Brasserie Colette/);
+      assert.equal(new URL(page.url()).search, '', 'Testfall-Parameter wird aus der Adresse entfernt');
+      const stored = await page.evaluate(() => Object.getOwnPropertyDescriptor(window, 'localStorage').value.getItem.call(null, 'connoisseure.member-id'));
+      assert.equal(stored, 'm4');
+      await Promise.all([page.waitForEvent('load'), page.selectOption('#demoScenario', 'sammeln')]);
+      await page.locator('body.is-authenticated').waitFor();
+      assert.equal(await page.locator('#demoScenario').inputValue(), 'sammeln');
+      assert.match(await page.locator('.demo-bar p').innerText(), /Frist in 5 Tagen/);
+      assert.match(await page.locator('#dashboard').innerText(), /Vorschlag/);
+      // Änderungen bleiben nach dem Neuladen erhalten, „Neu“ setzt den Testfall zurück.
+      await page.evaluate(() => { window.__fixture.db.members[0].display_name = 'Tommy'; });
+      await page.reload();
+      await page.locator('body.is-authenticated').waitFor();
+      assert.equal(await page.evaluate(() => window.__fixture.db.members[0].display_name), 'Tommy');
+      await Promise.all([page.waitForEvent('load'), page.click('#demoReset')]);
+      await page.locator('body.is-authenticated').waitFor();
+      assert.equal(await page.evaluate(() => window.__fixture.db.members[0].display_name), 'Tom');
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.screenshot({path: path.join(screenshots, 'dev-build-oben.png')});
+      await geometry(page, 'dev build 390');
+      await screenshot(page, 'dev-build-sammeln');
+      assert.ok(!external.some(url => url.includes('supabase')), `Supabase darf in dev nicht geladen werden: ${external.join(', ')}`);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+      await new Promise(resolve => devServer.close(resolve));
+      await fs.rm(site, {recursive: true, force: true});
+    }
   });
 
   await check('HTML selectors, unique IDs, labels and Pages relative assets', async () => {
