@@ -14,7 +14,7 @@
 </head>
 <body>
   <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <symbol id="icon-rotate" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></symbol><symbol id="icon-cutlery" viewBox="0 0 24 24"><path d="M5 3v5a3 3 0 0 0 6 0V3M8 3v18"/><path d="M18 21V3c-2.5 1.5-4 4-4 8v2h4"/></symbol>
+    <symbol id="icon-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10H3Z"/><path d="M9 20v-7h6v7"/></symbol>
     <symbol id="icon-history" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/><path d="M12 7v5l3 2"/></symbol>
     <symbol id="icon-bookmark" viewBox="0 0 24 24"><path d="M6 4.75A1.75 1.75 0 0 1 7.75 3h8.5A1.75 1.75 0 0 1 18 4.75V21l-6-4-6 4z"/></symbol>
     <symbol id="icon-stats" viewBox="0 0 24 24"><path d="M4 20V10m8 10V4m8 16v-7"/></symbol>
@@ -68,7 +68,7 @@
     <aside class="sidebar">
       <div class="brand">Connoisseure<span>.</span></div><div class="tagline">boch boch boch boch</div>
       <nav class="nav" aria-label="Hauptnavigation">
-        <button class="active" data-view="dashboard"><svg class="icon" aria-hidden="true"><use href="#icon-cutlery"/></svg>Fressung</button>
+        <button class="active" data-view="dashboard"><svg class="icon" aria-hidden="true"><use href="#icon-home"/></svg>Dashboard</button>
         <button data-view="history"><svg class="icon" aria-hidden="true"><use href="#icon-history"/></svg>Historie</button>
         <button data-view="saved"><svg class="icon" aria-hidden="true"><use href="#icon-bookmark"/></svg>Merkliste</button>
         <button data-view="stats"><svg class="icon" aria-hidden="true"><use href="#icon-stats"/></svg>Statistik</button>
@@ -84,16 +84,19 @@
     </header>
     <main class="main" id="mainContent">
       <section id="dashboard" class="view active" aria-labelledby="dashboardTitle">
-        <div class="topbar dashboard-top"><div><div class="eyebrow">Deine Gruppe</div><h1 class="headline" id="dashboardTitle" tabindex="-1">Schön, dich zu sehen.</h1><p class="intro">Lasset die Fressung beginnen</p></div></div>
-        <div class="next-meal-wrap" id="nextMeal"></div>
-        <div class="pending-wrap" id="pendingWrap"><div class="section-head"><h2 id="pendingTitle">Ausstehende Fressungen</h2><span class="count" id="pendingSummary">0 offen</span></div><div class="pending-list" id="pendingList"></div></div>
+        <div class="topbar dashboard-top"><div><div class="eyebrow">Deine Gruppe</div><h1 class="headline" id="dashboardTitle" tabindex="-1">Schön, dich zu sehen.</h1><p class="intro">Lasset die Fressung beginnen</p></div><button class="primary" id="openCreate"><svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg>Fressung vorschlagen</button></div>
+        <div class="pending-wrap"><div class="section-head"><h2>Ausstehende Fressungen</h2><span class="count" id="pendingSummary">0 offen</span></div><div class="pending-list" id="pendingList"></div></div>
         <div class="pending-wrap rotation" id="rotationWrap"><div class="section-head"><div><h2 id="rotationTitle">Rotation</h2><span class="small" id="rotationHint"></span></div><span class="count" id="rotationSummary" hidden></span></div><div class="rotation-content" id="rotationContent"></div></div>
-        <div class="card more-actions"><button class="link" id="openSpecialMeal" type="button">Sonder-Fressung anlegen<span class="small">Außerhalb der Rotation, z. B. zum Geburtstag</span></button></div>
+        <div class="summary dashboard-summary">
+          <button type="button" class="stat stat-link" data-view-link="history"><strong id="completedCount">0</strong><span id="completedCountLabel">Fressungen bisher</span></button>
+          <button type="button" class="stat stat-link" data-view-link="stats"><strong id="dashboardGroupAverage">—</strong><span>Ø der Gruppe</span></button>
+          <button type="button" class="stat stat-link" data-view-link="stats"><strong id="dashboardPersonalRank">—</strong><span id="dashboardPersonalAverage">dein Platz</span></button>
+        </div>
+        <div class="grid"></div>
       </section>
       <section id="history" class="view" aria-labelledby="historyTitle">
         <div class="topbar"><div><h1 class="headline" id="historyTitle" tabindex="-1">Historie</h1><p class="intro" id="historyIntro">Eure kulinarische Zeitreise. Hier landen alle fertig bewerteten Fressungen.</p></div></div>
         <div id="historyTabs"></div>
-        <div class="card history-activity"><div class="card-head"><h2>Aktivität</h2></div><div class="activity-list" id="activityList"></div></div>
         <div class="history-grid"></div>
       </section>
       <section id="photos" class="view" aria-labelledby="photosTitle">
@@ -120,26 +123,20 @@
       <section id="stats" class="view" aria-labelledby="statsTitle">
         <h1 class="headline" id="statsTitle" tabindex="-1">Statistik</h1>
         <p class="intro">Zahlen, die schmecken. Gezählt werden nur abgeschlossene Fressungen, ohne die Bewertung des Erstellers.</p>
-        <div class="summary stats-summary">
-          <div class="stat is-key"><strong id="statsGroupAverage">—</strong><span>Ø der Gruppe</span></div>
-          <div class="stat is-key"><strong id="statsPersonalRank">—</strong><span id="statsPersonalAverage">dein Platz</span></div>
+        <div class="summary">
           <div class="stat"><strong id="statsMeals">0</strong><span>abgeschlossene Fressungen</span></div>
           <div class="stat"><strong id="statsRatings">0</strong><span>abgegebene Bewertungen</span></div>
           <div class="stat"><strong id="statsRestaurants">0</strong><span>entdeckte Restaurants</span></div>
         </div>
-        <div class="grid">
-          <div class="card"><div class="card-head"><div><h2>Leaderboard</h2><span class="small">Ø-Score eurer Empfehlungen</span></div></div><div id="leaderboardList"></div></div>
-          <div class="card"><div class="card-head"><div><h2>Beste Fressungen</h2><span class="small">Nach Restaurant-Score</span></div></div><div id="topMeals"></div></div>
-        </div>
         <div class="card stats-category-card"><div class="card-head"><div><h2>Gruppen-Ø nach Kategorie</h2><span class="small">Ohne Erstellerbewertungen · Essen x3 gewichtet im Restaurant-Score</span></div></div><div id="categoryStats" class="stats-categories"></div></div>
         <div class="card stats-members-card"><div class="card-head"><div><h2>Statistik pro Person</h2><span class="small">Ø Restaurant-Score der eigenen Empfehlungen, bewertet von den anderen. Essen zählt dreifach, jede Fressung gleich viel.</span></div></div><div id="memberStats" class="member-stats"></div></div>
       </section>
-      <section id="details" class="view" aria-labelledby="detailsTitle"><button class="ghost back-btn" id="detailBack" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg><span id="detailBackLabel">Fressung</span></button><div id="detailContent"></div></section>
+      <section id="details" class="view" aria-labelledby="detailsTitle"><button class="ghost back-btn" id="detailBack" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg><span id="detailBackLabel">Dashboard</span></button><div id="detailContent"></div></section>
       <footer class="osm-footer small">Kartendaten © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap-Mitwirkende</a>.</footer>
     </main>
   </div>
   <nav class="bottom-nav" aria-label="Hauptnavigation">
-    <button class="active" data-view="dashboard"><svg class="icon" aria-hidden="true"><use href="#icon-cutlery"/></svg>Fressung</button>
+    <button class="active" data-view="dashboard"><svg class="icon" aria-hidden="true"><use href="#icon-home"/></svg>Dashboard</button>
     <button data-view="history"><svg class="icon" aria-hidden="true"><use href="#icon-history"/></svg>Historie</button>
     <button data-view="saved"><svg class="icon" aria-hidden="true"><use href="#icon-bookmark"/></svg>Merkliste</button>
     <button data-view="stats"><svg class="icon" aria-hidden="true"><use href="#icon-stats"/></svg>Statistik</button>
@@ -163,13 +160,6 @@
       <div class="modal-head"><div><h2 id="drawDateTitle">Ziehungstermin</h2><p class="small" id="drawDateDescription">Z. B. zwei Wochen vor der nächsten Fressung. Vorher kann nicht gezogen werden.</p></div><button class="close" data-close="drawDateModal" aria-label="Dialog schließen"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
       <div class="modal-body"><div class="date-time-fields"><div class="field"><label for="drawDate" id="drawDateLabel">Datum</label><input id="drawDate" type="date"></div><div class="field" id="drawTimeField" hidden><label for="drawTime">Uhrzeit</label><input id="drawTime" type="time" value="20:00"></div></div><button class="link" id="clearDrawDate" type="button">Termin entfernen</button></div>
       <div class="modal-footer"><p class="auth-message modal-message" role="alert" hidden></p><div class="modal-actions"><button class="secondary" data-close="drawDateModal">Abbrechen</button><button class="primary" id="saveDrawDate">Speichern</button></div></div>
-    </div>
-  </dialog>
-  <dialog class="modal-backdrop" id="ticketModal" aria-labelledby="ticketTitle" aria-describedby="ticketDescription">
-    <div class="modal">
-      <div class="modal-head"><div><div class="eyebrow">Goldenes Ticket</div><h2 id="ticketTitle">Vorschlag wirklich ändern?</h2></div><button class="close" data-close="ticketModal" aria-label="Dialog schließen"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
-      <div class="modal-body"><p id="ticketDescription">Das geht nur einmal in der ganzen Rotation. Danach bleibt dein Vorschlag fix, bis du dran bist.</p></div>
-      <div class="modal-footer"><div class="modal-actions"><button class="secondary" data-close="ticketModal" data-modal-initial-focus>Abbrechen</button><button class="primary" id="redeemTicket">Ticket einlösen</button></div></div>
     </div>
   </dialog>
   <dialog class="modal-backdrop" id="startModal" aria-labelledby="startTitle" aria-describedby="startDescription startWarning">
