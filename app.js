@@ -5,8 +5,6 @@
   const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_mHQon-OPIGD1PaF9NP-nTw_4dL7C5CR';
   const GROUP_EMAIL = 'connoisseur.pro@gmx.de';
   const MEMBER_STORAGE_KEY = 'connoisseure.member-id';
-  // Ein Plädoyer passt so in die Hero-Karte; die Datenbank erlaubt mehr.
-  const NOTE_MAX_LENGTH = 200;
   const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search';
   const NOMINATIM_REQUEST_INTERVAL = 1000;
   const NOMINATIM_CACHE_TTL = 24 * 60 * 60 * 1000;
@@ -19,8 +17,7 @@
   const PULL_REFRESH_THRESHOLD = 70;
   const PULL_REFRESH_MAX = 110;
   const VIEW_IDS = new Set(['dashboard', 'history', 'map', 'photos', 'saved', 'stats', 'details']);
-  // Der Reiter „Fressung“ heißt intern weiter „dashboard“, weil Push-Benachrichtigungen auf #dashboard verlinken.
-  const VIEW_LABELS = {dashboard: 'Fressung', history: 'Historie', map: 'Karte', photos: 'Fotos', saved: 'Merkliste', stats: 'Statistik'};
+  const VIEW_LABELS = {dashboard: 'Dashboard', history: 'Historie', map: 'Karte', photos: 'Fotos', saved: 'Merkliste', stats: 'Statistik'};
   // Karte: Leaflet wird erst geladen, wenn jemand die Karte öffnet (SRI-gesichert vom CDN).
   const LEAFLET_JS = {url: 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js', integrity: 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo='};
   const LEAFLET_CSS = {url: 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css', integrity: 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY='};
@@ -42,12 +39,18 @@
     {key: 'ok', min: 2.5, label: 'ab 2,5'},
     {key: 'low', min: -Infinity, label: 'darunter'}
   ];
+  const CREATE_MODES = [
+    {value: 'proposal', label: 'Für die Rotation', hint: 'Dein Vorschlag für den Topf, verdeckt bis alle abgegeben haben'},
+    {value: 'saved', label: 'Nur merken', hint: 'Privat auf deiner Merkliste, niemand sonst sieht es'},
+    {value: 'direct', label: 'Sonder-Fressung', hint: 'Z. B. Geburtstag, außerhalb der Rotation'},
+    {value: 'neutral', label: 'Neutral', hint: 'Ohne persönlichen Vorschlag und ohne Statistik'}
+  ];
   const SEARCH_HINT = 'Ab drei Buchstaben erscheinen Vorschläge. „Suchen“ sucht zusätzlich gründlicher.';
   const CATEGORY_DEFS = [
-    {key: 'food', label: 'Essen', award: 'Bestes Essen', weight: 3},
-    {key: 'service', label: 'Service', award: 'Bester Service'},
-    {key: 'ambience', label: 'Ambiente', award: 'Bestes Ambiente'},
-    {key: 'value_for_money', label: 'Preis-Leistung', award: 'Beste Preis-Leistung'}
+    {key: 'food', label: 'Essen', weight: 3},
+    {key: 'service', label: 'Service'},
+    {key: 'ambience', label: 'Ambiente'},
+    {key: 'value_for_money', label: 'Preis-Leistung'}
   ];
   const PHOTO_BUCKET = 'rating-photos';
   const PHOTO_MAX_SIDE = 1600;
@@ -241,7 +244,7 @@
   function updateProfile() {
     if (!currentMember) return;
     $$('.profile').forEach(profile => {
-      profile.innerHTML = `${memberAvatar(currentMember)}<div class="profile-info"><strong>${escapeHtml(currentMember.display_name)}</strong><div class="small">Team Connoisseure</div></div><div class="account-actions">${renderRotationAccountActions()}<button type="button" data-account-action="notifications">Benachrichtigungen</button><button type="button" data-account-action="change">Vorname wechseln</button><button type="button" data-account-action="logout">Abmelden</button></div>`;
+      profile.innerHTML = `${memberAvatar(currentMember)}<div class="profile-info"><strong>${escapeHtml(currentMember.display_name)}</strong><div class="small">Team Connoisseure</div></div><div class="account-actions"><button type="button" data-account-action="notifications">Benachrichtigungen</button><button type="button" data-account-action="change">Vorname wechseln</button><button type="button" data-account-action="logout">Abmelden</button></div>`;
     });
   }
 
@@ -610,11 +613,6 @@
     return memberIds.length ? `<span class="avatar-stack" aria-hidden="true">${shown}${more}</span>` : '';
   }
 
-  function renderProgress(avatarIds, doneCount, total) {
-    const percent = total ? Math.round(doneCount / total * 100) : 0;
-    return `<div class="pending-progress">${avatarStack(avatarIds)}<div class="progress-line" aria-hidden="true"><i style="width:${percent}%"></i></div></div>`;
-  }
-
   function cardTitle(meal, tag = 'h3') {
     return `<${tag} class="card-title-wrap"><button type="button" class="card-title" data-action="details" data-id="${escapeHtml(meal.id)}">${escapeHtml(meal.restaurant_name)}</button></${tag}>`;
   }
@@ -645,21 +643,9 @@
     return `${category.label}${weight > 1 ? ` <span class="rating-weight" title="${weight}-fach gewichtet">x${weight}</span>` : ''}`;
   }
 
-  function renderRatingSummary(reviews) {
-    return `<div class="rating-summary">${CATEGORY_DEFS.map(category => {
-      const values = reviews.map(review => Number(review[category.key])).filter(Number.isFinite);
-      const average = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
-      return `<div><b>${average === null ? '—' : `${formatScore(average)} ★`}</b>${renderCategoryLabel(category)}</div>`;
-    }).join('')}</div>`;
-  }
-
-  // In Scores zählt die eigene Bewertung der vorschlagenden Person nicht, außer bei neutralen Fressungen.
-  function countedRatings(meal) {
-    return mealRatings(meal.id).filter(rating => isNeutralMeal(meal) || rating.member_id !== meal.creator_member_id);
-  }
-
   function mealScore(meal) {
-    const externalScores = countedRatings(meal)
+    const externalScores = mealRatings(meal.id)
+      .filter(rating => isNeutralMeal(meal) || rating.member_id !== meal.creator_member_id)
       .map(rating => {
         const values = CATEGORY_DEFS.map(category => Number(rating[category.key]));
         return values.every(Number.isFinite)
@@ -723,13 +709,14 @@
         ? `${icon('check')}Du hast bewertet · ${ratedCount} von ${selectedParticipants.length} Bewertungen`
         : `Du warst nicht dabei · ${ratedCount} von ${selectedParticipants.length} bewertet`;
     }
+    const percent = selectedParticipants.length ? Math.round(ratedCount / selectedParticipants.length * 100) : 0;
     const place = meal.place ? escapeHtml(meal.place) : 'Ort nicht angegeben';
     const note = meal.note ? `<p class="pending-note">${escapeHtml(meal.note)}</p>` : '';
     const needsMe = mealNeedsMe(meal);
     return `<article class="pending ${meal.status === 'running' ? 'started' : 'waiting'}${needsMe ? ' needs-me' : ''}" data-card-action="details" data-id="${escapeHtml(meal.id)}">
       <div class="pending-top"><div>${cardTitle(meal)}<p class="meta">${place} · ${neutral ? 'neutrale Fressung' : `von ${escapeHtml(creator.display_name)}${fromRotation ? ' · gezogen' : ''}`}</p></div>${mealStatus(meal)}</div>
       ${note}
-      ${meal.status === 'running' ? renderProgress(selectedParticipants.map(participant => participant.member_id), ratedCount, selectedParticipants.length) : ''}
+      ${meal.status === 'running' ? `<div class="pending-progress">${avatarStack(selectedParticipants.map(participant => participant.member_id))}<div class="progress-line" aria-hidden="true"><i style="width:${percent}%"></i></div></div>` : ''}
       <div class="pending-foot"><span class="small pending-state-text">${state}</span>${action ? `<div class="pending-actions">${action}</div>` : ''}</div>
     </article>`;
   }
@@ -740,7 +727,7 @@
       : `<span class="score-badge" role="img" aria-label="${formatScore(score)} von 5 Sternen">${icon('star')}${formatScore(score)}</span>`;
   }
 
-  function renderMealRow(meal) {
+  function renderLatestMeal(meal) {
     const creator = isNeutralMeal(meal) ? null : memberById(meal.creator_member_id);
     const score = mealScore(meal);
     return `<article class="meal" data-card-action="details" data-id="${escapeHtml(meal.id)}">
@@ -815,14 +802,30 @@
 
   function renderDashboard() {
     const order = meal => (mealNeedsMe(meal) ? 0 : 2) + (meal.status === 'running' ? 0 : 1);
-    const heroMealId = heroTurn()?.meal.id;
-    const pending = meals.filter(meal => meal.status !== 'completed' && meal.id !== heroMealId)
+    const pending = meals.filter(meal => meal.status !== 'completed')
       .sort((left, right) => order(left) - order(right) || new Date(right.created_at) - new Date(left.created_at));
-    // Ohne offene Fressung zeigt der Reiter nur die Rotation (Vorschläge sammeln oder ziehen).
-    $('#pendingWrap').hidden = !pending.length;
-    $('#pendingTitle').textContent = heroMealId ? 'Weitere offene Fressungen' : 'Ausstehende Fressungen';
-    $('#pendingList').innerHTML = pending.map(renderPendingCard).join('');
+    const completed = meals.filter(meal => meal.status === 'completed');
+    $('#pendingList').innerHTML = pending.length
+      ? pending.map(renderPendingCard).join('')
+      : '<div class="empty-state">Gerade ist nichts offen.</div>';
+    $('#completedCount').textContent = String(completed.length);
+    $('#completedCountLabel').textContent = completed.length === 1 ? 'Fressung bisher' : 'Fressungen bisher';
     $('#pendingSummary').textContent = `${pending.length} offen`;
+    $('#pendingSummary').hidden = !pending.length;
+
+    const grid = $('#dashboard .grid');
+    grid.innerHTML = `<div class="card">
+      <div class="card-head"><h2>Letzte Fressungen</h2><button class="link" data-view-link="history">Alle ${icon('chevron')}</button></div>
+      <div id="latestMeals"></div>
+    </div><div class="side-stack">
+      <div class="card activity"><div class="card-head"><h2>Aktivität</h2></div><div class="activity-list" id="activityList"></div></div>
+      <div class="card"><div class="card-head"><div><h2>Leaderboard</h2><span class="small">Ø-Score eurer Empfehlungen</span></div></div><div id="leaderboardList"></div></div>
+    </div>`;
+    const latest = completed.slice().sort((a, b) => new Date(b.completed_at || b.created_at) - new Date(a.completed_at || a.created_at)).slice(0, 3);
+    $('#latestMeals').innerHTML = latest.length ? latest.map(renderLatestMeal).join('') : '<div class="empty-state">Noch keine abgeschlossenen Fressungen.</div>';
+    const activity = activityEvents().slice(0, 6);
+    $('#activityList').innerHTML = activity.length ? activity.map(renderActivity).join('') : '<div class="empty-state">Noch keine Aktivität vorhanden.</div>';
+    renderStatistics();
   }
 
   function renderHistory() {
@@ -832,8 +835,6 @@
     $('#history .history-grid').innerHTML = completed.length
       ? completed.map(renderHistoryCard).join('')
       : '<div class="empty-state">Noch keine abgeschlossenen Fressungen. Sobald alle Teilnehmenden bewertet haben, erscheint die Fressung hier.</div>';
-    const activity = activityEvents().slice(0, 6);
-    $('#activityList').innerHTML = activity.length ? activity.map(renderActivity).join('') : '<div class="empty-state">Noch keine Aktivität vorhanden.</div>';
   }
 
   // ---- Karte der besuchten Restaurants ----
@@ -949,7 +950,7 @@
     const missingWrap = $('#mapMissing');
     missingWrap.hidden = !missing.length || searching;
     if (!missingWrap.hidden) {
-      $('#mapMissingList').innerHTML = missing.map(renderMealRow).join('');
+      $('#mapMissingList').innerHTML = missing.map(renderLatestMeal).join('');
       $('#mapMissingCount').textContent = String(missing.length);
     }
     if (restaurantMap) renderMapMarkers(places);
@@ -1360,7 +1361,6 @@
       contactLookups.delete(key);
       refreshContactBlocks(key);
       renderDashboard();
-      renderNextMeal();
     })();
     contactLookups.set(key, lookup);
   }
@@ -1489,30 +1489,22 @@
   }
 
   // Darf ich gerade einen Vorschlag abgeben? Neu (3a) und als Ersatz (1b/1c) immer.
-  // Beim Sammeln beliebig oft ändern, danach nur einmal pro Rotation (goldenes Ticket).
+  // Den eigenen Vorschlag im Topf nur einmal pro Rotation ändern (goldenes Ticket).
   function canSubmitEntry() {
     const rotation = rotationState?.rotation;
     if (!rotationAvailable || !rotation || rotation.status === 'finished') return false;
     const mine = myRotationEntry();
     if (!mine || mine.state === 'replace') return true;
-    return changeIsFree(mine) || canUseTicket(mine);
-  }
-
-  // Vor der ersten Ziehung ist der Topf noch leer: Ändern kostet kein Ticket.
-  function changeIsFree(entry) {
-    return entry?.state === 'pot' && rotationState?.rotation?.status === 'collecting';
+    return canUseTicket(mine);
   }
 
   function canUseTicket(entry) {
-    return entry?.state === 'pot' && !entry.ticket_used && rotationState?.rotation?.status === 'running';
+    return entry?.state === 'pot' && !entry.ticket_used;
   }
-
-  // Solange das Ticket gilt, steht statt einer Erklärung der Ticket-Knopf da; die Regel nennt der Hinweis danach.
-  const TICKET_BUTTON = '<button class="ticket-btn" data-action="rotation-submit">Ändern</button>';
 
   function ticketNote(entry) {
     if (entry.ticket_used) return 'Goldenes Ticket eingelöst. Dein Vorschlag bleibt fix, bis du dran bist.';
-    return '';
+    return 'Goldenes Ticket: Einmal pro Rotation kannst du deinen Vorschlag ändern.';
   }
 
   function currentTurn() {
@@ -1559,172 +1551,27 @@
     return `${escapeHtml(entry.place || 'Ort nicht angegeben')}${link ? ` · <a class="maps-link" href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">Karte ↗</a>` : ''}`;
   }
 
-  function deadlineOverdue(rotation) {
-    return Boolean(rotation.submit_until) && Date.now() >= new Date(rotation.submit_until).getTime();
-  }
-
   function renderCollecting(rotation) {
     const active = members.filter(member => member.is_active);
     const submitted = new Set(rotationEntries().map(entry => entry.member_id));
+    const mine = myRotationEntry();
     const missing = active.filter(member => !submitted.has(member.id));
-    const overdue = deadlineOverdue(rotation);
+    const overdue = rotation.submit_until && Date.now() >= new Date(rotation.submit_until).getTime();
     const deadline = `<div class="rotation-deadline${overdue ? ' is-overdue' : ''}"><p>${rotation.submit_until
       ? overdue
         ? `<b>Frist abgelaufen</b> (${escapeHtml(formatDeadline(rotation.submit_until))}). Es fehlen noch: ${missing.map(member => escapeHtml(member.display_name)).join(', ')}.`
         : `<b>Vorschläge bis ${escapeHtml(formatDeadline(rotation.submit_until))}</b>`
       : 'Noch keine Frist für die Vorschläge.'}</p><button class="link" data-action="rotation-deadline">${rotation.submit_until ? 'Frist ändern' : 'Frist festlegen'}</button></div>`;
-    return `${deadline}${memberChips(active.map(member => member.id), {done: id => submitted.has(id), doneLabel: 'abgegeben'})}`;
-  }
-
-  // ---- Hero-Karten aller Phasen: Kopfzeile, Titel, Inhalt, Buttons. Mit `flip` dreht sich die Karte auf Tipp um. ----
-  function renderHeroCard({classes = '', attributes = '', top, title, body = '', progress = '', actions = '', flip = null}) {
-    const flipped = Boolean(flip) && flippedHeroKey === flip.key;
-    const flipKey = flip ? escapeHtml(flip.key) : '';
-    // Der sichtbare Titel gehört in den Namen des Knopfs, sonst hören Screenreader nur „… zeigen“.
-    const heading = flip
-      ? `<button type="button" class="card-title" data-action="flip-hero" data-flip-key="${flipKey}" aria-label="${title}${/[.?!]$/.test(title) ? ' ' : ': '}${flip.hint}">${title}</button>`
-      : title;
-    const front = `<article class="next-meal${classes ? ` ${classes}` : ''}"${attributes}${flip ? ` data-card-action="flip-hero" data-flip-key="${flipKey}"${flipped ? ' inert' : ''}` : ''}>
-      <div class="next-meal-top">${top}</div>
-      <h2 class="next-meal-title">${heading}</h2>
-      ${body}
-      ${progress || actions ? `<div class="next-meal-foot">${progress}${actions ? `<div class="next-meal-actions">${actions}</div>` : ''}</div>` : ''}
-    </article>`;
-    if (!flip) return front;
-    return `<div class="next-meal-flip${flipped ? ' is-flipped' : ''}">${front}<article class="next-meal-back" data-card-action="flip-hero" data-flip-key="${flipKey}" aria-label="${flip.label}"${flipped ? '' : ' inert'}>
-      <div class="next-meal-back-head"><span class="next-meal-kicker">${flip.kicker}</span><h2 class="next-meal-back-title">${flip.title}</h2></div>
-      <button type="button" class="pill-btn is-icon next-meal-turn" data-action="flip-hero" data-flip-key="${flipKey}" aria-label="Karte zurückdrehen">${icon('rotate')}</button>
-      ${flip.body}
-    </article></div>`;
-  }
-
-  function renderRotationHero() {
-    if (!rotationAvailable || !rotationState || !currentMember) return '';
-    const rotation = rotationState.rotation;
-    if (!rotation || rotation.status === 'finished') return renderNewRotationHero(rotation);
-    if (rotation.status === 'collecting') return renderCollectingHero(rotation);
-    const turn = currentTurn();
-    return turn ? renderTurn(turn) : renderDrawArea(rotation);
-  }
-
-  function renderCollectingHero(rotation) {
-    const mine = myRotationEntry();
-    const deadline = !rotation.submit_until ? ''
-      : deadlineOverdue(rotation) ? '<span class="status waiting">Frist abgelaufen</span>'
-      : `<span class="status running">bis ${escapeHtml(new Date(rotation.submit_until).toLocaleDateString('de-DE', {weekday: 'short', day: 'numeric', month: 'short'}))}</span>`;
-    const submittedIds = rotationEntries().map(entry => entry.member_id);
-    const progress = `${renderProgress(submittedIds, submittedIds.length, activeMemberCount())}<p class="next-meal-state">${submittedIds.length} von ${activeMemberCount()} abgegeben</p>`;
-    const flip = savedIdeasFlip(rotation);
-    if (mine?.state === 'done') {
-      return renderHeroCard({top: `<span class="eyebrow">Vorschläge sammeln</span>${deadline}`, title: 'Lehn dich zurück.',
-        body: `<p class="next-meal-state">Du warst in dieser Rotation schon dran: <b>${escapeHtml(mine.restaurant_name)}</b>.</p>`, progress, flip});
-    }
-    if (mine) {
-      const note = ticketNote(mine);
-      return renderHeroCard({classes: 'rotation-own', top: `<span class="eyebrow">Dein Vorschlag</span>${deadline}`, title: escapeHtml(mine.restaurant_name),
-        body: `<p class="meta">${restaurantLine(mine)}</p>${renderPlea(mine.note, mine.member_id)}${note ? `<p class="next-meal-state">${escapeHtml(note)}</p>` : ''}`, progress, flip});
-    }
-    return renderHeroCard({classes: 'needs-me', top: `<span class="eyebrow">Vorschläge sammeln</span>${deadline}`, title: 'Dein Vorschlag fehlt noch.',
-      body: '<p class="next-meal-state">Nur Restaurants, die ihr noch nicht kennt.</p>', progress,
-      actions: `<button class="pill-btn" data-action="rotation-submit">${icon('plus')}Vorschlag abgeben</button>`, flip});
-  }
-
-  // Rückseite beim Sammeln: Ideen aus der eigenen Merkliste, die die Gruppe noch nicht kennt.
-  function savedIdeasFlip(rotation) {
-    const known = new Set(meals.map(meal => restaurantKey(meal.restaurant_name)));
-    const mine = myRotationEntry();
-    const saved = savedRestaurants.filter(item => item.member_id === currentMember.id);
-    const ideas = saved
-      .filter(item => !item.shared_at && !known.has(restaurantKey(item.restaurant_name)) && restaurantKey(item.restaurant_name) !== restaurantKey(mine?.restaurant_name))
-      .sort((left, right) => String(right.created_at).localeCompare(String(left.created_at)));
-    const propose = canSubmitEntry() ? (mine ? 'Tauschen' : 'Vorschlagen') : '';
-    const list = ideas.length
-      ? `<ul class="hero-ideas">${ideas.slice(0, 3).map(item => `<li><div><b>${escapeHtml(item.restaurant_name)}</b><span class="small">${escapeHtml(item.place || 'Ort nicht angegeben')}</span></div>${propose ? `<button type="button" class="secondary" data-action="propose-saved" data-id="${escapeHtml(item.id)}">${propose}</button>` : ''}</li>`).join('')}</ul>`
-      : `<p class="small">${saved.length ? 'Auf deiner Merkliste steht nichts, was ihr noch nicht kennt.' : 'Merk dir Restaurants, die ihr noch nicht kennt, dann stehen sie hier.'}</p>`;
-    const change = changeIsFree(mine)
-      ? '<button type="button" class="secondary hero-change-btn" data-action="rotation-submit">Andere Fressung vorschlagen</button>'
-      : '';
-    return {key: `collect:${rotation.id}`, hint: change ? 'Vorschlag ändern oder Ideen aus deiner Merkliste zeigen' : 'Ideen aus deiner Merkliste zeigen',
-      label: change ? 'Vorschlag ändern und Ideen aus deiner Merkliste' : 'Ideen aus deiner Merkliste',
-      kicker: `Rotation ${rotation.number} · Vorschläge`, title: 'Aus deiner Merkliste',
-      body: `${list}<button type="button" class="link hero-back-link" data-action="open-saved">${ideas.length > 3 ? `Alle ${ideas.length} in der Merkliste` : 'Zur Merkliste'}${icon('arrow')}</button>${change}`};
-  }
-
-  // Rückseite vor der Ziehung: Nachlese der zuletzt abgeschlossenen Fressung.
-  function lastMealFlip(rotation) {
-    const [meal] = meals.filter(item => item.status === 'completed')
-      .sort((left, right) => new Date(mealPhotoDate(right)) - new Date(mealPhotoDate(left)));
-    if (!meal) return null;
-    const score = mealScore(meal);
-    const photos = mealPhotos(meal).slice(0, 3);
-    const restaurant = escapeHtml(meal.restaurant_name);
-    const host = isNeutralMeal(meal) ? 'neutrale Fressung' : `bei ${escapeHtml(memberName(meal.creator_member_id))}`;
-    return {key: `draw:${rotation.id}`, hint: 'Nachlese zeigen', label: `Nachlese zu ${restaurant}`,
-      kicker: `Zuletzt · ${escapeHtml(formatDate(mealPhotoDate(meal), {day: 'numeric', month: 'long'}))} · ${host}`,
-      title: `${restaurant}${score === null ? '' : ` ${scoreBadge(score)}`}`,
-      body: `${score === null ? '' : renderRatingSummary(countedRatings(meal))}${photos.length ? renderPhotoGrid(photos, `meal:${meal.id}`) : ''}
-        <button type="button" class="link hero-back-link" data-action="open-meal" data-id="${escapeHtml(meal.id)}">Zur Fressung${icon('arrow')}</button>`};
-  }
-
-  // Rückseite nach der Runde: Auszeichnungen je Kategorie, Schlusslicht und wer am strengsten bewertet.
-  function roundAwardsFlip(rotation) {
-    const roundMeals = rotationEntries().map(entry => mealById(entry.meal_id)).filter(meal => meal?.status === 'completed');
-    const awards = roundAwards(roundMeals);
-    if (!awards.length) return null;
-    const scores = roundMeals.map(mealScore).filter(score => score !== null);
-    const average = scores.reduce((sum, score) => sum + score, 0) / scores.length;
-    return {key: `recap:${rotation.id}`, hint: 'Auszeichnungen zeigen', label: `Auszeichnungen der Rotation ${rotation.number}`,
-      kicker: `Rotation ${rotation.number} · ${roundMeals.length} ${roundMeals.length === 1 ? 'Fressung' : 'Fressungen'} · Ø ${formatScore(average)} ★`,
-      title: 'Auszeichnungen',
-      body: `<ul class="hero-awards">${awards.map(award => `<li><span class="small">${award.label}</span><span><b>${escapeHtml(award.name)}</b> <span class="hero-award-value">${formatScore(award.value)} ★</span></span></li>`).join('')}</ul>`};
-  }
-
-  // Gezählt wird wie beim Score: Die eigene Bewertung der vorschlagenden Person zählt nicht.
-  function roundAwards(roundMeals) {
-    const average = values => values.reduce((sum, value) => sum + value, 0) / values.length;
-    const rated = roundMeals.map(meal => ({meal, reviews: countedRatings(meal), score: mealScore(meal)})).filter(item => item.score !== null);
-    if (!rated.length) return [];
-    const awards = CATEGORY_DEFS.map(category => {
-      const [best] = rated
-        .map(item => ({...item, value: average(item.reviews.map(review => Number(review[category.key])).filter(Number.isFinite))}))
-        .filter(item => Number.isFinite(item.value))
-        .sort((left, right) => right.value - left.value || right.score - left.score);
-      return best && {label: category.award, name: best.meal.restaurant_name, value: best.value};
-    }).filter(Boolean);
-    const byScore = rated.slice().sort((left, right) => left.score - right.score);
-    const [lowest, highest] = [byScore[0], byScore[byScore.length - 1]];
-    if (lowest.score < highest.score) awards.push({label: 'Schlusslicht', name: lowest.meal.restaurant_name, value: lowest.score});
-    const given = new Map();
-    rated.forEach(({reviews}) => reviews.forEach(review => {
-      const values = CATEGORY_DEFS.map(category => Number(review[category.key]));
-      if (values.every(Number.isFinite)) given.set(review.member_id, [...(given.get(review.member_id) || []), weightedScore(values)]);
-    }));
-    const critics = [...given].map(([memberId, scores]) => ({name: memberName(memberId), value: average(scores)}))
-      .sort((left, right) => left.value - right.value || left.name.localeCompare(right.name, 'de'));
-    const [strictest, mildest] = [critics[0], critics[critics.length - 1]];
-    // Erst wenn sich die angezeigten Werte unterscheiden, gibt es eine strengste und eine großzügigste Kritik.
-    if (critics.length > 1 && formatScore(strictest.value) !== formatScore(mildest.value)) {
-      awards.push({label: 'Strengste Kritik', ...strictest}, {label: 'Großzügigste Kritik', ...mildest});
-    }
-    return awards;
-  }
-
-  function renderNewRotationHero(last) {
-    return renderHeroCard({top: `<span class="eyebrow">${last ? `Rotation ${last.number} ist durch` : 'Rotation'}</span><span class="status waiting">Wartet auf Start</span>`,
-      title: last ? 'Alle waren dran.' : 'Noch keine Rotation.',
-      body: `<p class="next-meal-state">Startet die nächste Runde und legt fest, bis wann alle ihren Vorschlag abgeben.</p>${last ? renderWinnerPanel() : ''}`,
-      actions: `<button class="pill-btn" data-action="rotation-start">${icon('plus')}Neue Rotation starten</button>`,
-      flip: last ? roundAwardsFlip(last) : null});
-  }
-
-  function renderWinnerPanel() {
-    const [winner] = drawnEntries()
-      .map(entry => ({entry, score: mealById(entry.meal_id) ? mealScore(mealById(entry.meal_id)) : null}))
-      .filter(({score}) => score !== null)
-      .sort((left, right) => right.score - left.score);
-    if (!winner) return '';
-    const {entry, score} = winner;
-    return `<div class="next-meal-panel"><span class="eyebrow">Sieger der Runde</span><div class="rotation-winner">${memberAvatar(memberById(entry.member_id))}<div><b>${escapeHtml(entry.restaurant_name)}</b><span class="small">Vorschlag von ${escapeHtml(memberName(entry.member_id))}</span></div>${scoreBadge(score)}</div></div>`;
+    const own = mine?.state === 'done'
+      ? `<div class="rotation-cta"><p>Du warst in dieser Rotation schon dran: <b>${escapeHtml(mine.restaurant_name)}</b>.</p></div>`
+      : mine
+      ? `<article class="pending rotation-own">
+          <div class="pending-top"><div><span class="eyebrow">Dein Vorschlag · nur du siehst ihn</span><h3>${escapeHtml(mine.restaurant_name)}</h3><p class="meta">${restaurantLine(mine)}</p></div></div>
+          ${mine.note ? `<p class="pending-note">${escapeHtml(mine.note)}</p>` : ''}
+          <div class="pending-foot"><span class="small rotation-ticket${mine.ticket_used ? ' is-used' : ''}">${escapeHtml(ticketNote(mine))}</span>${canUseTicket(mine) ? '<div class="pending-actions"><button class="secondary" data-action="rotation-submit">Ändern</button></div>' : ''}</div>
+        </article>`
+      : `<div class="rotation-cta needs-me"><p>Du hast noch keinen Vorschlag abgegeben. Nur Restaurants, die ihr noch nicht kennt.</p><button class="primary" data-action="rotation-submit">${icon('plus')}Vorschlag abgeben</button></div>`;
+    return `${deadline}${memberChips(active.map(member => member.id), {done: id => submitted.has(id), doneLabel: 'abgegeben'})}${own}`;
   }
 
   function renderReport(report, turn) {
@@ -1751,18 +1598,28 @@
     // Frisch gezogen: Der Name läuft einmal kurz durch, dann steht das Ergebnis (bei allen gleich).
     const reveal = pendingReveal();
     const fresh = reveal?.entry.id === turn.id && turn.state === 'drawn';
+    let text = '';
+    let actions = '';
+    if (turn.state === 'replace') {
+      text = mine ? 'Dein Vorschlag geht nicht. Nenn einen Ersatz, du bleibst dran.' : `${escapeHtml(name)} nennt einen Ersatz und bleibt dran.`;
+      if (mine) actions = `<button class="primary" data-action="rotation-submit">${icon('plus')}Ersatz eintragen</button>`;
+    } else if (meal?.status === 'running') {
+      text = 'Die Fressung läuft gerade.';
+    } else {
+      text = mine ? 'Du organisierst und reservierst. Starte die Fressung, wenn ihr da seid.' : `${escapeHtml(name)} organisiert und reserviert.`;
+      if (!report) {
+        actions = `${mine ? '<button class="secondary" data-action="rotation-skip">Ich kann nicht</button>' : ''}<button class="ghost subtle" data-action="rotation-report" data-id="${escapeHtml(turn.id)}">Geht nicht …</button>`;
+      }
+    }
+    const title = turn.state === 'replace'
+      ? `<h3>Ersatz gesucht</h3><p class="meta">vorher: ${escapeHtml(turn.restaurant_name)}</p>`
+      : `<h3 class="card-title-wrap">${meal ? `<button type="button" class="card-title" data-action="open-meal" data-id="${escapeHtml(meal.id)}">${escapeHtml(turn.restaurant_name)}</button>` : escapeHtml(turn.restaurant_name)}</h3><p class="meta">${restaurantLine(turn)}</p>${fresh && reveal.done && reveal.skipped ? `<p class="small">${reveal.skipped}× neu gezogen, weil jemand länger weg ist</p>` : ''}`;
     const eyebrow = fresh && !reveal.done ? '…' : mine ? 'Du bist dran' : `${escapeHtml(name)} ist dran`;
-    const top = `<div class="rotation-who">${memberAvatar(memberById(turn.member_id))}<span class="eyebrow"${fresh ? ' id="drawRevealName" aria-live="polite"' : ''}>${eyebrow}</span></div>`;
-    const card = turn.state === 'replace'
-      ? renderHeroCard({classes: `rotation-turn${mine ? ' needs-me' : ''}`, top, title: 'Ersatz gesucht',
-        body: `<p class="meta">vorher: ${escapeHtml(turn.restaurant_name)}</p><p class="next-meal-state">${mine ? 'Dein Vorschlag geht nicht. Nenn einen Ersatz, du bleibst dran.' : `${escapeHtml(name)} nennt einen Ersatz und bleibt dran.`}</p>`,
-        actions: mine ? `<button class="pill-btn" data-action="rotation-submit">${icon('plus')}Ersatz eintragen</button>` : ''})
-      // Gezogen, aber die Fressung ist (noch) nicht geladen; sonst übernimmt die Karte der nächsten Fressung.
-      : renderHeroCard({classes: `rotation-turn${fresh ? ' is-fresh' : ''}`, top,
-        title: meal ? `<button type="button" class="card-title" data-action="open-meal" data-id="${escapeHtml(meal.id)}">${escapeHtml(turn.restaurant_name)}</button>` : escapeHtml(turn.restaurant_name),
-        body: `<p class="meta">${restaurantLine(turn)}</p>${fresh && reveal.done && reveal.skipped ? `<p class="small">${reveal.skipped}× neu gezogen, weil jemand länger weg ist</p>` : ''}<p class="next-meal-state">${mine ? 'Du organisierst und reservierst.' : `${escapeHtml(name)} organisiert und reserviert.`}</p>`,
-        actions: report ? '' : `${mine ? '<button class="pill-btn is-quiet" data-action="rotation-skip">Ich kann nicht</button>' : ''}<button class="ghost subtle" data-action="rotation-report" data-id="${escapeHtml(turn.id)}">Geht nicht …</button>`});
-    return `${card}${report ? renderReport(report, turn) : ''}`;
+    return `<article class="pending rotation-turn${mine && turn.state === 'replace' ? ' needs-me' : ''}${fresh ? ' is-fresh' : ''}"${meal && turn.state !== 'replace' ? ` data-card-action="open-meal" data-id="${escapeHtml(meal.id)}"` : ''}>
+      <div class="pending-top"><div class="rotation-who">${memberAvatar(memberById(turn.member_id))}<div><span class="eyebrow"${fresh ? ' id="drawRevealName" aria-live="polite"' : ''}>${eyebrow}</span>${title}</div></div></div>
+      <div class="pending-foot"><span class="small pending-state-text">${text}</span>${actions ? `<div class="pending-actions">${actions}</div>` : ''}</div>
+      ${report ? renderReport(report, turn) : ''}
+    </article>`;
   }
 
   function formatDrawDate(value) {
@@ -1781,261 +1638,52 @@
   }
 
   function renderDrawArea(rotation) {
-    const entries = rotationEntries();
-    const nextTurn = `<span class="eyebrow">Zug ${entries.filter(entry => entry.state === 'done').length + 1} von ${entries.length}</span>`;
     if (rotation.paused) {
-      return renderHeroCard({classes: 'rotation-draw is-paused', top: `${nextTurn}<span class="status waiting">Pause</span>`, title: 'Der Topf ist eingefroren.',
-        body: `<p class="next-meal-state">Danach geht es weiter, wo ihr aufgehört habt.</p>${renderPotPanel()}`,
-        actions: '<button class="pill-btn" data-action="rotation-pause" data-paused="false">Weitermachen</button>', flip: lastMealFlip(rotation)});
+      return `<div class="rotation-draw is-paused"><p><b>Pause.</b> Der Topf ist eingefroren. Danach geht es weiter, wo ihr aufgehört habt.</p><div class="pending-actions"><button class="primary" data-action="rotation-pause" data-paused="false">Weitermachen</button></div></div>`;
     }
     const waitDate = rotation.next_draw_on && rotation.next_draw_on > todayIso() ? rotation.next_draw_on : null;
-    const dateLabel = rotation.next_draw_on ? 'Termin ändern' : 'Termin festlegen';
     const mayDraw = canDrawRotation();
     const drawerNames = rotationDrawers().map(memberName).join(' oder ') || 'die ziehende Person';
-    return renderHeroCard({classes: 'rotation-draw', top: `${nextTurn}${waitDate ? '' : `<span class="status waiting">${rotation.next_draw_on ? 'Heute' : 'Termin offen'}</span>`}`,
-      title: waitDate ? `Nächste Ziehung: ${escapeHtml(formatDrawDate(waitDate))}` : rotation.next_draw_on ? 'Heute wird gezogen.' : 'Wer ist als Nächstes dran?',
-      body: `<p class="next-meal-state">${mayDraw
-        ? 'Du ziehst, auch wenn sonst niemand dabei ist. Die anderen bekommen danach eine Push-Nachricht, wer dran ist.'
-        : `Gezogen wird von ${escapeHtml(drawerNames)}. Du bekommst eine Push-Nachricht, wer dran ist.`}</p>${renderPotPanel()}`,
-      // Wie bei der Fressungs-Karte: Hauptknopf mit Text, Nebenaktion als runder Icon-Knopf in derselben Zeile.
-      actions: mayDraw && !waitDate
-        ? `<button class="pill-btn" data-action="draw-now">${icon('arrow')}Jetzt ziehen</button><button class="pill-btn is-icon is-quiet" data-action="draw-date" aria-label="${dateLabel}" title="${dateLabel}">${icon('clock')}</button>`
-        : `<button class="pill-btn is-quiet" data-action="draw-date">${dateLabel}</button>`,
-      flip: lastMealFlip(rotation)});
+    const prefix = waitDate ? `<b>Nächste Ziehung: ${escapeHtml(formatDrawDate(waitDate))}.</b> ` : rotation.next_draw_on ? '<b>Heute wird gezogen.</b> ' : '';
+    const text = mayDraw
+      ? 'Du ziehst, auch wenn sonst niemand dabei ist. Die anderen bekommen danach eine Push-Nachricht, wer dran ist.'
+      : `Gezogen wird von ${escapeHtml(drawerNames)}. Du bekommst eine Push-Nachricht, wer dran ist.`;
+    return `<div class="rotation-draw">
+      <p>${prefix}${text}</p>
+      <div class="pending-actions">${mayDraw && !waitDate ? '<button class="primary" data-action="draw-now">Jetzt ziehen</button>' : ''}<button class="ghost subtle" data-action="draw-date">${rotation.next_draw_on ? 'Termin ändern' : 'Termin festlegen'}</button></div>
+    </div>`;
   }
 
-  function renderPotPanel() {
-    return renderMemberPanel('Noch im Topf', rotationEntries().filter(entry => entry.state === 'pot').map(entry => entry.member_id));
-  }
-
-  function renderMemberPanel(label, memberIds) {
-    return memberIds.length ? `<div class="next-meal-panel"><span class="eyebrow">${label}</span>${memberChips(memberIds)}</div>` : '';
-  }
-
-  function renderTicketRow(mine) {
-    return mine?.state === 'pot'
-      ? `<div class="rotation-ticket-row"><p class="small">Dein Vorschlag: <b>${escapeHtml(mine.restaurant_name)}</b>. ${escapeHtml(ticketNote(mine))}</p>${canUseTicket(mine) ? TICKET_BUTTON : ''}</div>`
-      : '';
-  }
-
-  function renderRotationAccountActions() {
-    const rotation = rotationAvailable ? rotationState?.rotation : null;
-    if (rotation?.status !== 'running') return '';
-    const mine = myRotationEntry();
-    const awayToggle = mine?.state === 'pot'
-      ? `<button type="button" data-action="rotation-away" data-away="${mine.away ? 'false' : 'true'}">${mine.away ? 'Bin wieder da' : 'Bin länger weg'}</button>`
-      : '';
-    const pauseToggle = !rotation.paused ? '<button type="button" data-action="rotation-pause" data-paused="true">Pause einlegen</button>' : '';
-    return `${awayToggle}${pauseToggle}`;
-  }
-
-  // ---- Nächste Fressung steht fest: Hero oben im Reiter, darunter der Topf mit den Reitern „Im Topf“ und „Gezogen“. ----
-  function heroTurn() {
-    const turn = currentTurn();
-    const meal = turn?.state === 'drawn' ? mealById(turn.meal_id) : null;
-    return meal && meal.status !== 'completed' ? {turn, meal} : null;
-  }
-
-  function rotationTurnLabel(entry) {
-    const entries = rotationEntries();
-    const turnNumber = entries
-      .filter(other => other.state === 'done' || other.id === entry.id)
-      .sort((left, right) => String(left.drawn_at || '').localeCompare(String(right.drawn_at || '')))
-      .indexOf(entry) + 1;
-    return `Rotation ${rotationState.rotation.number} · Zug ${turnNumber} von ${entries.length}`;
-  }
-
-  function renderPlea(note, memberId) {
-    const name = memberName(memberId);
-    return note
-      ? `<blockquote class="plea"><span class="eyebrow">${memberId === currentMember.id ? 'Dein Plädoyer' : `${escapeHtml(possessiveName(name))} Plädoyer`}</span><p>„${escapeHtml(note)}“</p></blockquote>`
-      : `<p class="plea-missing">${escapeHtml(name)} ist langweilig und hat kein Plädoyer geschrieben.</p>`;
-  }
-
-  function possessiveName(name) {
-    return /[sßxz]$/i.test(name) ? `${name}’` : `${name}s`;
-  }
-
-  function renderNextMealActions(meal, mine) {
-    const mealId = escapeHtml(meal.id);
-    if (meal.status === 'running') {
-      const selected = mealParticipants(meal.id);
-      const ratedCount = selected.filter(participant => memberRating(meal.id, participant.member_id)).length;
-      const canRate = selected.some(participant => participant.member_id === currentMember.id) && !memberRating(meal.id, currentMember.id);
-      return `${renderProgress(selected.map(participant => participant.member_id), ratedCount, selected.length)}
-        <p class="next-meal-state">Die Fressung läuft gerade · ${ratedCount} von ${selected.length} Bewertungen</p>
-        ${canRate ? `<div class="next-meal-actions"><button class="pill-btn" data-action="rate" data-id="${mealId}">${icon('star')}Jetzt bewerten</button></div>` : ''}`;
-    }
-    const phoneHref = telHref(contactFor(meal)?.phone);
-    const mapUrl = validMapsUrl(meal.maps_url);
-    // Für alle sichtbar, starten darf aber nur die organisierende Person (prüft auch start_meal).
-    return `<div class="next-meal-actions"><button class="pill-btn" data-action="${mine ? 'start' : 'start-not-organizer'}" data-id="${mealId}">${icon('arrow')}Fressung beginnen</button>`
-      + (phoneHref ? `<a class="pill-btn is-icon" href="${escapeHtml(phoneHref)}" aria-label="${escapeHtml(`${meal.restaurant_name} anrufen`)}" title="Anrufen">${icon('phone')}</a>` : '')
-      + (mapUrl ? `<a class="pill-btn is-icon is-quiet" href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Karte öffnen" title="Karte">${icon('pin')}</a>` : '')
-      + '</div>';
-  }
-
-  function renderNextMealProblems(turn, mine) {
-    const skip = mine
-      ? '<button class="secondary" data-action="rotation-skip">Ich kann nicht</button>'
-      : '';
-    return `<details class="next-meal-more"><summary>${icon('chevron')}Klappt etwas nicht?</summary>
-      <p class="small">${mine ? '„Ich kann nicht“: Du kommst zurück in den Topf, es wird neu gezogen. ' : ''}„Geht nicht“: kein Tisch, gibt es nicht mehr oder Veto. Die Mehrheit entscheidet.</p>
-      <div class="next-meal-more-actions">${skip}<button class="secondary" data-action="rotation-report" data-id="${escapeHtml(turn.id)}">Geht nicht …</button></div>
-    </details>`;
-  }
-
-  function renderNextMeal() {
-    // Neu zeichnen (z. B. wenn die Telefonnummer nachgeladen ist) soll „Klappt etwas nicht?“ nicht wieder zuklappen.
-    const problemsOpen = Boolean($('#nextMeal .next-meal-more')?.open);
-    const hero = heroTurn();
-    $('#nextMeal').innerHTML = hero ? renderMealHero(hero) : renderRotationHero();
-    if (problemsOpen && $('#nextMeal .next-meal-more')) $('#nextMeal .next-meal-more').open = true;
-    const card = $('#nextMeal .next-meal-flip');
-    // Eine Karte ohne Rückseite setzt zurück, damit die nächste wieder vorne anfängt.
-    if (!card) flippedHeroKey = null;
-    else if (card.classList.contains('is-flipped')) hydratePhotos(card);
-    else hintHeroFlip();
-  }
-
-  function renderMealHero({turn, meal}) {
-    const mine = turn.member_id === currentMember.id;
-    const name = memberName(turn.member_id);
-    const report = (rotationState.reports || []).find(entry => entry.entry_id === turn.id);
-    // Frisch gezogen: Der Name läuft einmal kurz durch, dann steht das Ergebnis (bei allen gleich).
-    const reveal = pendingReveal();
-    const fresh = reveal?.entry.id === turn.id;
-    const who = fresh && !reveal.done ? '…' : mine ? 'Du bist dran' : `${escapeHtml(name)} ist dran`;
-    const restaurant = escapeHtml(meal.restaurant_name);
-    const running = meal.status === 'running';
-    const card = renderHeroCard({classes: fresh ? 'is-fresh' : '',
-      top: `<div class="rotation-who">${memberAvatar(memberById(turn.member_id))}<span class="eyebrow"${fresh ? ' id="drawRevealName" aria-live="polite"' : ''}>${who}</span></div>${mealStatus(meal)}`,
-      title: restaurant,
-      body: `${fresh && reveal.done && reveal.skipped ? `<p class="small">${reveal.skipped}× neu gezogen, weil jemand länger weg ist</p>` : ''}${renderPlea(meal.note, turn.member_id)}`,
-      progress: renderNextMealActions(meal, mine),
-      // Rückseite: vor dem Start Ort und Kontakt, danach die Bewertungen (am Tisch braucht niemand mehr die Telefonnummer).
-      flip: {key: `meal:${meal.id}`, hint: running ? 'Bewertungen zeigen' : 'Details zeigen', label: `${running ? 'Bewertungen' : 'Details'} zu ${restaurant}`,
-        kicker: rotationTurnLabel(turn), title: restaurant,
-        body: running ? renderRatingsOverview(meal) : renderNextMealFacts(meal, report ? '' : renderNextMealProblems(turn, mine))}});
-    return `${card}${report ? renderReport(report, turn) : ''}`;
-  }
-
-  // Pro Person nur die Gesamtnote; Noten gelten wie auf der Detailseite erst nach der eigenen Bewertung (sonst nur, wer fertig ist).
-  function renderRatingsOverview(meal) {
-    const visible = canSeeMealReviews(meal);
-    const rows = mealParticipants(meal.id)
-      .map(participant => ({member: memberById(participant.member_id), review: memberRating(meal.id, participant.member_id)}))
-      .sort((left, right) => Boolean(right.review) - Boolean(left.review));
-    const state = review => !review ? '<span class="pending-state">Offen</span>'
-      : visible ? `<span class="review-total">${icon('star')}${formatScore(weightedScore(CATEGORY_DEFS.map(category => Number(review[category.key]))))}</span>`
-      : `<span class="check">${icon('check')}Fertig</span>`;
-    const list = `<ul class="hero-ratings">${rows.map(({member, review}) => `<li>${memberAvatar(member, 'avatar avatar-sm')}<b>${member.id === currentMember.id ? 'Du' : escapeHtml(member.display_name)}</b>${state(review)}</li>`).join('')}</ul>`;
-    if (visible) return `${list}<button type="button" class="link hero-back-link" data-action="open-meal" data-id="${escapeHtml(meal.id)}">Alle Bewertungen${icon('arrow')}</button>`;
-    const isParticipant = rows.some(({member}) => member.id === currentMember.id);
-    return `${list}<p class="small">${isParticipant ? 'Die Noten siehst du, sobald du selbst bewertet hast.' : 'Du warst nicht dabei. Die Noten siehst du nach Abschluss.'}</p>`;
-  }
-
-  // Welche Hero-Karte umgedreht ist, z. B. „meal:<id>“ oder „draw:<rotation>“. Wechselt die Phase, passt der Schlüssel nicht mehr.
-  let flippedHeroKey = null;
-  // Bis die Karte einmal umgedreht wurde, hebt sich die umgeknickte Ecke einmal pro Besuch kurz an.
-  const HERO_FLIP_LEARNED_KEY = 'connoisseure.hero-flip-learned';
-  let heroFlipHintShown = false;
-
-  function hintHeroFlip() {
-    if (heroFlipHintShown) return;
-    heroFlipHintShown = true;
-    try {
-      if (localStorage.getItem(HERO_FLIP_LEARNED_KEY)) return;
-    } catch { /* egal */ }
-    setTimeout(() => $('#nextMeal .next-meal')?.classList.add('hint-flip'), 1500);
-  }
-
-  function renderNextMealFacts(meal, problems) {
-    const mapUrl = validMapsUrl(meal.maps_url);
-    const place = mapUrl
-      ? `<a href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(`${meal.place || meal.restaurant_name} auf der Karte öffnen`)}">${escapeHtml(meal.place || 'Karte öffnen')} ↗</a>`
-      : `<span>${escapeHtml(meal.place || 'Kein Ort hinterlegt')}</span>`;
-    return `<div class="next-meal-facts"><div class="contact-row">${icon('pin')}${place}</div>${renderContactBlock(meal, {prominent: meal.status === 'waiting'})}</div>
-      ${problems}`;
-  }
-
-  function flipHeroCard(key) {
-    const card = $('#nextMeal .next-meal-flip');
-    if (!card || !key) return;
-    flippedHeroKey = flippedHeroKey === key ? null : key;
-    const flipped = Boolean(flippedHeroKey);
-    try { localStorage.setItem(HERO_FLIP_LEARNED_KEY, '1'); } catch { /* egal */ }
-    card.classList.toggle('is-flipped', flipped);
-    card.querySelector('.next-meal').inert = flipped;
-    card.querySelector('.next-meal-back').inert = !flipped;
-    card.querySelector(flipped ? '.next-meal-turn' : '.next-meal-title .card-title').focus({preventScroll: true});
-    // Die Rückseite bestimmt die Höhe der ganzen Karte: offen gelassen, würde sie die Vorderseite strecken.
-    if (!flipped) {
-      card.querySelectorAll('.next-meal-back details[open]').forEach(details => { details.open = false; });
-      return;
-    }
-    // Was nur die Rückseite braucht, lädt erst beim Umdrehen: Kontaktdaten der wartenden Fressung, Fotos der Nachlese.
-    const meal = key.startsWith('meal:') ? mealById(key.slice(5)) : null;
-    if (meal?.status === 'waiting') ensureContact(meal);
-    hydratePhotos(card);
-  }
-
-  let potView = 'pot';
-
-  function renderPotCard(entry) {
-    const name = escapeHtml(memberName(entry.member_id));
-    return `<article class="pot-card">
-      <div class="pot-card-head"><div><h3>${escapeHtml(entry.restaurant_name)}</h3><p class="meta">${restaurantLine(entry)}</p></div>${entry.away ? '<span class="pot-away">länger weg</span>' : ''}${entry.late ? '<span class="pot-away">erst ab der nächsten Ziehung</span>' : ''}</div>
-      ${entry.note ? `<p class="pot-card-note">${name}: „${escapeHtml(entry.note)}“</p>` : ''}
-      <div class="pot-card-foot">${memberAvatar(memberById(entry.member_id), 'avatar avatar-sm')}<span class="small">Vorschlag von ${name}</span></div>
-    </article>`;
-  }
-
-  function renderDrawnItem(entry) {
-    const meal = mealById(entry.meal_id);
-    const badge = entry.state === 'done'
-      ? (meal ? scoreBadge(mealScore(meal)) : '')
-      : `<span class="status running">${meal?.status === 'running' ? 'Läuft' : 'Geplant'}</span>`;
-    const title = meal
-      ? `<button type="button" class="card-title" data-action="open-meal" data-id="${escapeHtml(meal.id)}">${escapeHtml(entry.restaurant_name)}</button>`
-      : escapeHtml(entry.restaurant_name);
-    return `<li class="drawn-item"${meal ? ` data-card-action="open-meal" data-id="${escapeHtml(meal.id)}"` : ''}><div><h3 class="card-title-wrap">${title}</h3><span class="small">Vorschlag von ${escapeHtml(memberName(entry.member_id))}</span></div>${badge}</li>`;
-  }
-
-  function drawnEntries() {
-    return rotationEntries().filter(entry => entry.state === 'done' || entry.state === 'drawn')
-      .sort((left, right) => String(right.drawn_at || '').localeCompare(String(left.drawn_at || '')));
-  }
-
-  function renderPotTabs(rotation) {
+  function renderPot(rotation) {
     const entries = rotationEntries();
     const pot = entries.filter(entry => entry.state === 'pot');
-    const drawn = drawnEntries();
+    const done = entries.filter(entry => entry.state === 'done');
     const mine = myRotationEntry();
-    const tab = (key, label) => `<button type="button" role="tab" class="view-tab${potView === key ? ' active' : ''}" data-action="pot-view" data-pot-view="${key}" aria-selected="${potView === key}">${label}</button>`;
-    const panel = potView === 'drawn'
-      ? (drawn.length ? `<ul class="drawn-list">${drawn.map(renderDrawnItem).join('')}</ul>` : '<p class="small">Noch niemand gezogen.</p>')
-      : `${pot.length ? `<div class="pot-cards">${pot.map(renderPotCard).join('')}</div>` : '<p class="small">Der Topf ist leer.</p>'}${renderTicketRow(mine)}`;
-    return `<div class="pot-view">
-      <div class="view-tabs pot-tabs" role="tablist" aria-label="Topf">${tab('pot', `Im Topf (${pot.length})`)}${tab('drawn', `Gezogen (${drawn.length})`)}</div>
-      <div role="tabpanel">${panel}</div>
+    const row = entry => `<li class="pot-item${entry.state === 'done' ? ' is-done' : ''}">${memberAvatar(memberById(entry.member_id), 'avatar avatar-sm')}<div><b>${escapeHtml(entry.restaurant_name)}</b><span class="small">${escapeHtml(memberName(entry.member_id))} · ${escapeHtml(entry.place || '')}${entry.away ? ' · länger weg' : ''}${entry.late ? ' · erst ab der nächsten Ziehung' : ''}</span></div>${entry.state === 'done' ? icon('check') : ''}</li>`;
+    const awayToggle = mine?.state === 'pot'
+      ? `<button class="link" data-action="rotation-away" data-away="${mine.away ? 'false' : 'true'}">${mine.away ? 'Bin wieder da' : 'Bin länger weg'}</button>`
+      : '';
+    const pauseToggle = !rotation.paused ? '<button class="link" data-action="rotation-pause" data-paused="true">Pause einlegen</button>' : '';
+    const ticket = mine?.state === 'pot'
+      ? `<div class="rotation-ticket-row"><p class="small rotation-ticket${mine.ticket_used ? ' is-used' : ''}">Dein Vorschlag: <b>${escapeHtml(mine.restaurant_name)}</b>. ${escapeHtml(ticketNote(mine))}</p>${canUseTicket(mine) ? '<button class="secondary" data-action="rotation-submit">Ändern</button>' : ''}</div>`
+      : '';
+    return `<div class="rotation-pot">
+      <h3>Im Topf <span class="count">${pot.length}</span></h3>
+      ${ticket}
+      ${pot.length ? `<ul class="pot-list">${pot.map(row).join('')}</ul>` : '<p class="small">Der Topf ist leer.</p>'}
+      ${done.length ? `<details class="pot-done"><summary>${icon('chevron')}Schon dran gewesen <span class="count">${done.length}</span></summary><ul class="pot-list">${done.map(row).join('')}</ul></details>` : ''}
+      ${awayToggle || pauseToggle ? `<div class="rotation-links">${awayToggle}${pauseToggle}</div>` : ''}
     </div>`;
   }
 
   function renderRotation() {
-    renderNextMeal();
-    updateProfile();
     const wrap = $('#rotationWrap');
-    wrap.hidden = false;
     if (rotationAvailable && rotationState && (!rotationState.rotation || rotationState.rotation.status === 'finished')) {
-      // „Neue Rotation starten“ steht in der Hero-Karte; darunter, wie die letzte Rotation lief.
       const last = rotationState.rotation;
-      const drawn = drawnEntries();
-      wrap.hidden = !drawn.length;
-      $('#rotationTitle').textContent = last ? `Rotation ${last.number}` : 'Rotation';
+      $('#rotationTitle').textContent = 'Rotation';
       $('#rotationSummary').hidden = true;
-      $('#rotationHint').textContent = 'So lief die Runde.';
-      $('#rotationContent').innerHTML = `<ul class="drawn-list">${drawn.map(renderDrawnItem).join('')}</ul>`;
+      $('#rotationHint').textContent = last ? `Rotation ${last.number} ist durch. Alle waren dran.` : 'Noch keine Rotation.';
+      $('#rotationContent').innerHTML = `<div class="rotation-cta"><p>Startet die nächste Runde und legt fest, bis wann alle ihren Vorschlag abgeben.</p><button class="primary" data-action="rotation-start">${icon('plus')}Neue Rotation starten</button></div>`;
       return;
     }
     if (!rotationAvailable || !rotationState?.rotation) {
@@ -2058,6 +1706,7 @@
     const done = entries.filter(entry => entry.state === 'done').length;
     $('#rotationSummary').textContent = `${done} von ${entries.length} erledigt`;
     $('#rotationHint').textContent = 'Wer gezogen wird, organisiert die nächste Fressung.';
+    const turn = currentTurn();
     const mine = myRotationEntry();
     const late = rotation.submit_until && Date.now() >= new Date(rotation.submit_until).getTime();
     const join = !mine
@@ -2065,7 +1714,7 @@
         ? 'Die Frist ist vorbei. Du kannst noch nachreichen: Dein Vorschlag zählt dann als goldenes Ticket und kommt erst nach der nächsten Ziehung in den Topf.'
         : 'Du bist neu dabei. Gib einen Vorschlag ab, dann kommst du direkt in den Topf.'}</p><button class="primary" data-action="rotation-submit">${icon('plus')}Vorschlag abgeben</button></div>`
       : '';
-    $('#rotationContent').innerHTML = `${join}${renderPotTabs(rotation)}`;
+    $('#rotationContent').innerHTML = `${join}${turn ? renderTurn(turn) : renderDrawArea(rotation)}${renderPot(rotation)}`;
     playReveal();
   }
 
@@ -2245,10 +1894,8 @@
     });
     if (error) throw new Error(databaseErrorMessage('Vorschlag konnte nicht gespeichert werden', error));
     await refreshAndRender();
-    // Vom Kartenrücken aus geändert: Die Karte dreht sich zurück und zeigt den neuen Vorschlag.
-    if ($('#nextMeal .next-meal-flip.is-flipped')) flipHeroCard(flippedHeroKey);
     if (before?.state === 'replace') return 'Ersatz eingetragen. Die Fressung steht bei den ausstehenden Fressungen.';
-    if (before?.state === 'pot' && statusBefore === 'running') return 'Vorschlag geändert. Dein goldenes Ticket ist eingelöst.';
+    if (before?.state === 'pot') return 'Vorschlag geändert. Dein goldenes Ticket ist eingelöst.';
     if (statusBefore === 'collecting' && rotationState?.rotation?.status === 'running') return 'Alle haben abgegeben. Die Rotation startet!';
     if (statusBefore === 'running') return 'Vorschlag abgegeben. Du bist im Topf.';
     return before ? 'Vorschlag geändert.' : 'Vorschlag abgegeben. Er bleibt verdeckt, bis alle abgegeben haben.';
@@ -2267,10 +1914,9 @@
       }
     }
     const mine = myRotationEntry();
-    if (mine && mine.state !== 'replace' && !window.confirm(`Deinen Vorschlag „${mine.restaurant_name}“ durch „${item.restaurant_name}“ ersetzen?${changeIsFree(mine) ? '' : ' Das löst dein goldenes Ticket ein, danach bleibt er fix, bis du dran bist.'}`)) return;
+    if (mine && mine.state !== 'replace' && !window.confirm(`Deinen Vorschlag „${mine.restaurant_name}“ durch „${item.restaurant_name}“ ersetzen? Das löst dein goldenes Ticket ein, danach bleibt er fix, bis du dran bist.`)) return;
     try {
-      const message = await submitRotationEntry({restaurant: item.restaurant_name, place: item.place, mapsUrl: item.maps_url, note: note.slice(0, 2000)});
-      toast(message);
+      toast(await submitRotationEntry({restaurant: item.restaurant_name, place: item.place, mapsUrl: item.maps_url, note: note.slice(0, 2000)}));
     } catch (error) {
       toast(error.message, {error: true});
     }
@@ -2283,48 +1929,13 @@
     if (!ok) button.disabled = false;
   }
 
-  // Ändern kostet das goldene Ticket: erst warnen, dann zerreißt es, dann kommt das Formular.
-  function openProposal(opener) {
-    if (canUseTicket(myRotationEntry())) openModal('ticketModal', opener);
-    else openCreateModal({currentTarget: opener}, 'proposal');
-  }
-
-  async function redeemTicket() {
-    const opener = modalOpener;
-    const warning = $('#ticketModal');
-    // Erst den Schließen-Handler des Hinweises abwarten, sonst gibt er das Scrollen hinter dem Formular wieder frei.
-    const closed = new Promise(resolve => warning.addEventListener('close', resolve, {once: true}));
-    closeModal('ticketModal');
-    await closed;
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) await playTicketTear();
-    openCreateModal({currentTarget: opener}, 'proposal');
-  }
-
-  async function playTicketTear() {
-    const ticket = '<div class="golden-ticket" aria-hidden="true"><span>Connoisseure</span><b>Goldenes Ticket</b><span>Einmal pro Rotation</span></div>';
-    const dialog = document.createElement('dialog');
-    dialog.className = 'ticket-tear';
-    dialog.setAttribute('aria-label', 'Goldenes Ticket wird eingelöst');
-    dialog.innerHTML = `<div class="golden-ticket-flight">${ticket}${ticket}</div>`;
-    document.body.append(dialog);
-    dialog.showModal();
-    // Escape schließt den Dialog und bricht die Animationen ab; dann geht es direkt zum Formular.
-    await Promise.allSettled(dialog.getAnimations({subtree: true}).map(animation => animation.finished));
-    dialog.remove();
-  }
-
   function handleRotationAction(action, target) {
     const me = currentMember.id;
-    if (action === 'rotation-submit') openProposal(target);
+    if (action === 'rotation-submit') openCreateModal({currentTarget: target}, 'proposal');
     if (action === 'rotation-skip' && window.confirm('Du kannst nicht? Dann kommst du zurück in den Topf, behältst deinen Vorschlag, und es wird neu gezogen.')) {
       void runAction('skip_rotation_turn', {p_member_id: me}, 'Du bist zurück im Topf. Beim nächsten Treffen wird neu gezogen.', 'Das hat nicht geklappt');
     }
     if (action === 'rotation-report') openReportModal(target.dataset.id, target);
-    if (action === 'pot-view') {
-      potView = target.dataset.potView;
-      renderRotation();
-      $(`[data-action="pot-view"][data-pot-view="${potView}"]`)?.focus({preventScroll: true});
-    }
     if (action === 'report-kind') {
       closeModal('reportModal');
       void runAction('report_rotation_entry', {p_member_id: me, p_entry_id: target.dataset.id, p_kind: target.dataset.kind},
@@ -2939,7 +2550,11 @@
     const score = meal.status === 'completed' ? mealScore(meal) : null;
     const externalReviews = reviews.filter(review => isNeutralMeal(meal) || review.member_id !== meal.creator_member_id);
     const summaries = meal.status === 'completed' && externalReviews.length
-      ? `${renderRatingSummary(externalReviews)}<p class="small">Restaurant-Ø (Essen x3 gewichtet): ${score === null ? '—' : `${formatScore(score)} ★`}. ${isNeutralMeal(meal) ? 'Alle Teilnehmendenbewertungen zählen in die Durchschnitte.' : 'Erstellerbewertungen bleiben sichtbar, zählen aber nicht in die Durchschnitte.'}${mealHasGuests(meal) ? ' Gastbewertungen zählen mit.' : ''}</p>`
+      ? `<div class="rating-summary">${CATEGORY_DEFS.map(category => {
+        const values = externalReviews.map(review => Number(review[category.key])).filter(Number.isFinite);
+        const average = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+        return `<div><b>${average === null ? '—' : `${formatScore(average)} ★`}</b>${renderCategoryLabel(category)}</div>`;
+      }).join('')}</div><p class="small">Restaurant-Ø (Essen x3 gewichtet): ${score === null ? '—' : `${formatScore(score)} ★`}. ${isNeutralMeal(meal) ? 'Alle Teilnehmendenbewertungen zählen in die Durchschnitte.' : 'Erstellerbewertungen bleiben sichtbar, zählen aber nicht in die Durchschnitte.'}${mealHasGuests(meal) ? ' Gastbewertungen zählen mit.' : ''}</p>`
       : meal.status === 'completed'
         ? '<p class="small">Kein Restaurant-Durchschnitt verfügbar: Es gibt keine Bewertung von einem anderen Teilnehmenden.</p>'
         : hasRated
@@ -2976,7 +2591,7 @@
     $('#detailContent').innerHTML = `<header class="detail-head">
         <div class="detail-head-main"><div class="detail-status">${mealStatus(meal)}<span class="small">${escapeHtml(meal.status === 'completed' ? formatDate(meal.completed_at || meal.created_at) : `${isNeutralMeal(meal) ? 'Angelegt' : 'Vorgeschlagen'} ${relativeTime(meal.created_at)}`)}</span></div>
           <h1 class="headline" id="detailsTitle" tabindex="-1">${escapeHtml(meal.restaurant_name)}</h1>
-          <p class="meta">${location} · ${isNeutralMeal(meal) ? 'neutrale Fressung' : rotationEntryForMeal(meal.id) ? `${rotationTurnLabel(rotationEntryForMeal(meal.id))} · ${escapeHtml(creator.display_name)} organisiert` : `vorgeschlagen von ${escapeHtml(creator.display_name)}`}</p>
+          <p class="meta">${location} · ${isNeutralMeal(meal) ? 'neutrale Fressung' : rotationEntryForMeal(meal.id) ? `gezogen · ${escapeHtml(creator.display_name)} organisiert` : `vorgeschlagen von ${escapeHtml(creator.display_name)}`}</p>
           ${meal.note ? `<p class="detail-note">${escapeHtml(meal.note)}</p>` : ''}
           ${renderContactBlock(meal, {prominent: meal.status === 'waiting'})}
           ${primaryAction ? `<div class="detail-actions">${primaryAction}</div>` : ''}
@@ -3029,7 +2644,7 @@
     $('#statsMeals').textContent = String(completedMeals.length);
     $('#statsRatings').textContent = String(totalRatings);
     $('#statsRestaurants').textContent = String(restaurants.size);
-    $('#statsGroupAverage').textContent = mealScores.length
+    $('#dashboardGroupAverage').textContent = mealScores.length
       ? `${formatScore(mealScores.reduce((sum, score) => sum + score, 0) / mealScores.length)} ★`
       : '—';
 
@@ -3063,17 +2678,8 @@
       }).join('') + (unranked.length ? `<p class="small unranked">Noch ohne bewertete Empfehlung: ${unranked.map(person => escapeHtml(person.member.display_name)).join(', ')}</p>` : '')
       : '<div class="empty-state">Noch keine bewerteten Empfehlungen für das Leaderboard.</div>';
     const myStats = ranking.find(person => person.member.id === currentMember.id);
-    $('#statsPersonalRank').textContent = myStats?.rank ? `#${myStats.rank}` : '—';
-    $('#statsPersonalAverage').textContent = myStats?.rank ? `dein Platz · Ø ${formatScore(myStats.average)} ★` : 'dein Platz · Ø —';
-
-    const topMeals = completedMeals
-      .map(meal => ({meal, score: mealScore(meal)}))
-      .filter(entry => entry.score !== null)
-      .sort((left, right) => right.score - left.score)
-      .slice(0, 5);
-    $('#topMeals').innerHTML = topMeals.length
-      ? topMeals.map(entry => renderMealRow(entry.meal)).join('')
-      : '<div class="empty-state">Noch keine bewerteten Fressungen.</div>';
+    $('#dashboardPersonalRank').textContent = myStats?.rank ? `#${myStats.rank}` : '—';
+    $('#dashboardPersonalAverage').textContent = myStats?.rank ? `dein Platz · Ø ${formatScore(myStats.average)} ★` : 'dein Platz · Ø —';
 
     $('#categoryStats').innerHTML = completedMeals.length
       ? categoryTotals.map((category, index) => {
@@ -3101,7 +2707,6 @@
     renderRotation();
     scheduleRotationPoll();
     renderHistory();
-    renderStatistics();
     renderPhotoGallery();
     renderMapView();
     renderSavedRestaurants();
@@ -3269,55 +2874,65 @@
     }
   }
 
-  // Welcher Bildschirm es ist, entscheidet der Button: Vorschlag für die Rotation, Sonder-Fressung oder Merkliste.
-  let createModalMode = 'proposal';
-
   function openCreateModal(event, mode) {
-    createModalMode = mode;
-    updateCreateMode();
+    const proposal = $('#createMode-proposal');
+    const allowed = canSubmitEntry();
+    proposal.disabled = !allowed;
+    proposal.closest('.mode-option').classList.toggle('is-disabled', !allowed);
+    proposal.closest('.mode-option').querySelector('.small').textContent = !rotationAvailable
+      ? 'Die Rotation ist noch nicht eingerichtet'
+      : allowed ? CREATE_MODES[0].hint
+      : myRotationEntry()?.ticket_used ? 'Goldenes Ticket eingelöst, dein Vorschlag ist fix' : 'Dein Vorschlag ist schon im Topf';
+    const requested = typeof mode === 'string' ? mode : 'proposal';
+    setCreateMode(requested === 'proposal' && !allowed ? 'saved' : requested);
     const mine = myRotationEntry();
-    if (mode === 'proposal' && mine && mine.state !== 'replace' && !$('#restaurant').value) {
+    if (requested === 'proposal' && allowed && mine && mine.state !== 'replace' && !$('#restaurant').value) {
       // Ändern: bisherigen Vorschlag vorausfüllen.
       $('#restaurant').value = mine.restaurant_name || '';
       $('#mealPlace').value = mine.place || '';
       $('#mapsUrl').value = mine.maps_url || '';
       $('#note').value = mine.note || '';
-      updateNoteCount();
     }
     openModal('createModal', event?.currentTarget);
   }
 
   // Für alles, was die Gruppe sieht, ist die Notiz Pflicht; nur die private Merkliste nicht.
-  function updateNoteCount() {
-    $('#noteCount').textContent = `${$('#note').value.length}/${NOTE_MAX_LENGTH}`;
+  function createNoteRequired() {
+    return createMode() !== 'saved';
   }
 
-  function createNoteRequired() {
-    return createModalMode !== 'saved';
+  function createMode() {
+    return $('input[name="createMode"]:checked')?.value || 'proposal';
+  }
+
+  function setCreateMode(mode) {
+    const input = $(`input[name="createMode"][value="${mode}"]`);
+    if (input) input.checked = true;
+    updateCreateMode();
   }
 
   function updateCreateMode() {
-    const mode = createModalMode;
+    const mode = createMode();
     const mine = myRotationEntry();
     const replacing = mine?.state === 'replace';
-    $('#createTitle').textContent = mode === 'saved' ? 'Restaurant merken' : mode === 'direct' ? 'Sonder-Fressung anlegen' : replacing ? 'Ersatz nennen' : 'Vorschlag für die Rotation';
+    $('#createTitle').textContent = mode === 'saved' ? 'Restaurant merken' : mode === 'proposal' ? (replacing ? 'Ersatz nennen' : 'Vorschlag für die Rotation') : mode === 'direct' ? 'Sonder-Fressung anlegen' : 'Fressung anlegen';
     const noteRequired = createNoteRequired();
     $('#noteLabel').textContent = noteRequired ? 'Notiz für die Gruppe' : 'Notiz (optional)';
     $('#note').required = noteRequired;
-    $('#saveCreate').textContent = mode === 'saved' ? 'Auf Merkliste speichern' : mode === 'direct' ? 'Sonder-Fressung anlegen' : replacing ? 'Ersatz eintragen' : mine ? 'Vorschlag ändern' : 'Vorschlag abgeben';
+    $('#saveCreate').textContent = mode === 'saved' ? 'Auf Merkliste speichern' : mode === 'neutral' ? 'Neutrale Fressung anlegen' : mode === 'direct' ? 'Sonder-Fressung anlegen' : replacing ? 'Ersatz eintragen' : mine ? 'Vorschlag ändern' : 'Vorschlag abgeben';
     $('#createDescription').textContent = mode === 'saved'
       ? 'Nur du siehst den Eintrag, bis du ihn vorschlägst.'
-      : mode === 'direct'
+      : mode === 'neutral'
+        ? 'Jede aktive Person kann die Fressung starten.'
+        : mode === 'direct'
         ? 'Läuft außerhalb der Rotation und zählt dort nicht. Du startest sie.'
         : replacing
           ? 'Dein Ersatz wird sofort die anstehende Fressung. Du bleibst dran.'
-          : changeIsFree(mine)
-            ? 'Ersetzt deinen bisherigen Vorschlag.'
-            : mine
-              ? 'Das löst dein goldenes Ticket ein: Danach bleibt dein Vorschlag fix, bis du dran bist.'
-              : rotationState?.rotation?.status === 'running'
-                ? 'Du kommst direkt in den laufenden Topf. Nur Restaurants, die ihr noch nicht kennt.'
-                : 'Bleibt verdeckt, bis alle abgegeben haben. Nur Restaurants, die ihr noch nicht kennt.';
+          : mine
+            ? 'Das löst dein goldenes Ticket ein: Danach bleibt dein Vorschlag fix, bis du dran bist.'
+            : rotationState?.rotation?.status === 'running'
+              ? 'Du kommst direkt in den laufenden Topf. Nur Restaurants, die ihr noch nicht kennt.'
+              : 'Bleibt verdeckt, bis alle abgegeben haben. Nur Restaurants, die ihr noch nicht kennt.';
   }
 
   function clearCreateForm() {
@@ -3325,7 +2940,7 @@
     $('#mealPlace').value = '';
     $('#mapsUrl').value = '';
     $('#note').value = '';
-    updateNoteCount();
+    setCreateMode(canSubmitEntry() ? 'proposal' : 'saved');
     resetRestaurantSearch();
   }
 
@@ -3454,7 +3069,7 @@
     setMessage($('#createModal .modal-message'), '');
     button.disabled = true;
     try {
-      const mode = createModalMode;
+      const mode = createMode();
       if (mode === 'proposal') {
         const message = await submitRotationEntry({restaurant, place, mapsUrl, note: $('#note').value.trim()});
         closeModal('createModal');
@@ -3482,15 +3097,17 @@
         place,
         maps_url: mapsUrl || null,
         note: $('#note').value.trim() || null,
-        creator_member_id: currentMember.id,
-        is_neutral: false,
+        creator_member_id: mode === 'neutral' ? null : currentMember.id,
+        is_neutral: mode === 'neutral',
         status: 'waiting'
       });
       if (error) throw new Error(databaseErrorMessage('Fressung konnte nicht angelegt werden', error));
       closeModal('createModal');
       clearCreateForm();
       await refreshAndRender();
-      toast('Sonder-Fressung angelegt. Du kannst sie jetzt starten.');
+      toast(mode === 'neutral'
+        ? 'Neutrale Fressung angelegt. Jedes aktive Mitglied kann sie starten.'
+        : 'Sonder-Fressung angelegt. Du kannst sie jetzt starten.');
     } catch (error) {
       toast(error.message, {error: true});
     } finally {
@@ -3558,7 +3175,7 @@
     // Ganze Karten sind antippbar: Ein Tipp auf eine freie Stelle wirkt wie ein Tipp auf den Titel.
     // (Ein gestrecktes ::after im Titel-Button wird von iOS Safari auf den Button beschnitten.)
     let target = event.target.closest('[data-action]');
-    if (!target && !event.target.closest('a, input, textarea, select, label, details')) {
+    if (!target && !event.target.closest('a, input, textarea, select, label')) {
       const card = event.target.closest('[data-card-action]');
       target = card?.querySelector(`.card-title[data-action="${card.dataset.cardAction}"]`) || card;
     }
@@ -3566,8 +3183,6 @@
     const action = target.dataset.action || target.dataset.cardAction;
     const meal = mealById(target.dataset.id);
     if ((action === 'start' || action === 'detail-start') && meal) openStart(meal, target);
-    if (action === 'flip-hero') flipHeroCard(target.dataset.flipKey);
-    if (action === 'start-not-organizer' && meal) toast(`Digga, bist du ${memberName(rotationEntryForMeal(meal.id)?.member_id)}??? Nein, also starte doch nicht die Fressung!`);
     if (action === 'cancel-meal' && meal) void cancelMeal(meal);
     if ((action === 'rate' || action === 'detail-rate') && meal) openRating(meal, target);
     if (action === 'guest-rate' && meal) {
@@ -3589,7 +3204,6 @@
     }
     if (action === 'delete-saved') void deleteSavedRestaurant(target.dataset.id);
     if (action === 'propose-saved') void proposeSavedRestaurant(target.dataset.id);
-    if (action === 'open-saved') setView('saved');
     handleRotationAction(action, target);
   }
 
@@ -3694,9 +3308,9 @@
     bindPhotoViewer();
     $('#reviewPhotoInput').addEventListener('change', event => void addPhotoToOwnReview(mealById(selectedMealId), event.target.files?.[0]));
     $('#saveCreate').addEventListener('click', () => void createMeal());
+    $('#createModeGroup').addEventListener('change', updateCreateMode);
     $('#restaurantSearchButton').addEventListener('click', () => void searchOsmRestaurants());
     $('#restaurantSearchQuery').addEventListener('input', schedulePhotonAutocomplete);
-    $('#note').addEventListener('input', updateNoteCount);
     $('#restaurantSearchQuery').addEventListener('keydown', event => {
       if (event.key === 'Enter') {
         event.preventDefault();
@@ -3705,11 +3319,10 @@
         else void searchPhotonAutocomplete();
       }
     });
+    $('#openCreate').addEventListener('click', openCreateModal);
     $('#saveDrawDate').addEventListener('click', () => void saveDrawDate());
     $('#clearDrawDate').addEventListener('click', () => void saveDrawDate(true));
-    $('#redeemTicket').addEventListener('click', () => void redeemTicket());
     $('#openSaveRestaurant').addEventListener('click', event => openCreateModal(event, 'saved'));
-    $('#openSpecialMeal').addEventListener('click', event => openCreateModal(event, 'direct'));
     $$('[data-close]').forEach(button => button.addEventListener('click', () => closeModal(button.dataset.close)));
     $('#toast').addEventListener('click', hideToast);
     $('#detailBack').addEventListener('click', leaveDetails);
@@ -3751,10 +3364,7 @@
       const menu = $('.account-menu');
       if (!menu.contains(event.target)) menu.open = false;
       const accountAction = event.target.closest('[data-account-action]');
-      const menuRotationAction = event.target.closest('.account-menu [data-action]');
-      if (accountAction || menuRotationAction) menu.open = false;
-      // Der Button wird nach der Aktion neu gezeichnet; der Fokus soll nicht ins Leere fallen.
-      if (menuRotationAction) menu.querySelector('summary').focus();
+      if (accountAction) menu.open = false;
       if (accountAction?.dataset.accountAction === 'change') {
         accountReturnSelector = accountAction.closest('.sidebar')
           ? '.sidebar [data-account-action="change"]'
@@ -3772,6 +3382,7 @@
 
   function configureCreateForm() {
     $('#createModal .form-grid').innerHTML = `
+      <fieldset class="field full mode-picker" id="createModeGroup"><legend>Was möchtest du anlegen?</legend>${CREATE_MODES.map((mode, index) => `<label class="mode-option" data-create-mode="${mode.value}"><input type="radio" name="createMode" id="createMode-${mode.value}" value="${mode.value}"${index === 0 ? ' checked' : ''}><b>${mode.label}</b><span class="small">${mode.hint}</span></label>`).join('')}</fieldset>
       <section class="field full restaurant-search" aria-labelledby="restaurantSearchTitle">
         <div class="restaurant-search-header">
           <div><h3 id="restaurantSearchTitle">Wo soll es hingehen?</h3><p class="small">Such das Restaurant, Name, Ort und Kartenlink werden übernommen.</p></div>
@@ -3789,11 +3400,11 @@
           </div>
         </div>
         <p id="osmSearchAttribution" class="osm-attribution small">Live-Vorschläge: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap-Mitwirkende</a> · <a href="https://photon.komoot.io/" target="_blank" rel="noopener noreferrer">Photon</a>. <a href="https://nominatim.openstreetmap.org/" target="_blank" rel="noopener noreferrer">Nominatim</a> erreichst du über <strong>Suchen</strong>.</p>
-        <div class="field"><label for="restaurant">Restaurant</label><input id="restaurant" maxlength="160" placeholder="z. B. Ramen Jun" required></div>
-        <div class="field"><label for="mealPlace">Ort</label><input id="mealPlace" maxlength="200" placeholder="z. B. Berlin-Kreuzberg" required></div>
-        <div class="field"><label for="mapsUrl" id="mapsUrlLabel">OpenStreetMap-Link (optional)</label><input id="mapsUrl" type="url" placeholder="https://www.openstreetmap.org/..."></div>
-        <div class="field"><label for="note" id="noteLabel">Notiz für die Gruppe</label><textarea id="note" required maxlength="${NOTE_MAX_LENGTH}" aria-describedby="noteCount" placeholder="Warum müssen wir genau dort hin?"></textarea><span class="small note-count" id="noteCount">0/${NOTE_MAX_LENGTH}</span></div>
-      </section>`;
+      </div>
+      <div class="field"><label for="restaurant">Restaurant</label><input id="restaurant" maxlength="160" placeholder="z. B. Ramen Jun" required></div>
+      <div class="field"><label for="mealPlace">Ort</label><input id="mealPlace" maxlength="200" placeholder="z. B. Berlin-Kreuzberg" required></div>
+      <div class="field full"><label for="mapsUrl" id="mapsUrlLabel">OpenStreetMap-Link (optional)</label><input id="mapsUrl" type="url" placeholder="https://www.openstreetmap.org/..."></div>
+      <div class="field full"><label for="note" id="noteLabel">Notiz für die Gruppe</label><textarea id="note" required maxlength="2000" placeholder="Warum müssen wir genau dort hin?"></textarea></div>`;
   }
 
   function normalizedSearchQuery(query) {

@@ -301,7 +301,7 @@
           const newKey = key(args.p_restaurant_name);
           if (own?.state === 'done') return fail('Du warst in dieser Rotation schon dran.');
           if (own?.state === 'drawn') return fail('Du bist schon gezogen. Dein Vorschlag steht bei den ausstehenden Fressungen.');
-          if (own?.state === 'pot' && rotation.status === 'running' && own.ticket_used) return fail('Dein goldenes Ticket ist schon eingelöst. Dein Vorschlag bleibt fix, bis du dran bist.');
+          if (own?.state === 'pot' && own.ticket_used) return fail('Dein goldenes Ticket ist schon eingelöst. Dein Vorschlag bleibt fix, bis du dran bist.');
           if (db.meals.some(meal => key(meal.restaurant_name) === newKey)) return fail('Dort wart ihr schon. In die Rotation kommen nur Restaurants, die die Gruppe noch nicht kennt.');
           if (entries().some(entry => entry.member_id !== me && key(entry.restaurant_name) === newKey)) return fail('Dieses Restaurant hat schon jemand vorgeschlagen. Such dir bitte ein anderes aus.');
           const fields = {restaurant_name: args.p_restaurant_name, place: args.p_place, maps_url: args.p_maps_url, note: args.p_note};
@@ -309,7 +309,7 @@
             const late = Boolean(rotation.submit_until && Date.now() >= new Date(rotation.submit_until).getTime());
             db.rotation_entries.push({id: `entry-${me}-${db.rotation_entries.length + 1}`, rotation_id: rotation.id, member_id: me, state: 'pot', away: false, ticket_used: late, late, meal_id: null, drawn_at: null, submitted_at: now(), ...fields});
           } else {
-            if (own.state === 'pot' && rotation.status === 'running') own.ticket_used = true;
+            if (own.state === 'pot') own.ticket_used = true;
             Object.assign(own, fields);
             if (own.state === 'replace') createMeal(own);
           }
