@@ -7,7 +7,7 @@ index="$dir/index.html"
 # Cache-Busting: neue Version nach jedem Deploy sofort laden.
 sed -i "s|href=\"./styles.css\"|href=\"./styles.css?v=${sha}\"|; s|src=\"./app.js\"|src=\"./app.js?v=${sha}\"|" "$index"
 grep -q "app.js?v=${sha}" "$index" && grep -q "styles.css?v=${sha}" "$index"
-rm -rf "$dir/.git" "$dir/.github" "$dir/tests/node_modules" "$dir/node_modules" "$dir/.claude"
+rm -rf "$dir/.git" "$dir/.github" "$dir/tests/node_modules" "$dir/node_modules" "$dir/.claude" "$dir/CLAUDE.md"
 if [ "$mode" = dev ]; then
   # Supabase durch die Test-Fixture mit Testdaten ersetzen: keine echte Datenbank, kein Push.
   sed -i "s|<script src=\"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2\"></script>|<script src=\"./tests/scenarios.js?v=${sha}\"></script><script src=\"./demo/demo.js?v=${sha}\"></script><script src=\"./tests/supabase-fixture.js?v=${sha}\"></script>|" "$index"

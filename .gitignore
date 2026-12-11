@@ -2,7 +2,9 @@ node_modules/
 tests/screenshots/
 
 # Lokale Einstellungen
-.claude/
+.claude/*
+# Geteilte Skills für alle im Repo (Superpowers, frontend-design) werden mitcommittet
+!.claude/skills/
 .DS_Store
 Thumbs.db
 *.log
