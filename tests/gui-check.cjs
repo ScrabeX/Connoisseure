@@ -1587,6 +1587,7 @@ async function rateAll(page, value) {
         await hero.locator('.next-meal-flip.is-flipped').waitFor();
         assert.equal(await page.evaluate(() => localStorage.getItem('connoisseure.hero-flip-learned')), '1', 'the corner hint stops once the card was flipped');
         assert.equal(await page.locator('#details').isVisible(), false, 'the hero flips instead of leaving the tab');
+        await hero.locator('.next-meal-flip > .next-meal').waitFor({state: 'hidden'});
         assert.match(await hero.locator('.next-meal-back').innerText(), /Rotation 1 · Zug 1 von 7[\s\S]*Geheimtipp von Lucas/i);
         assert.equal(await hero.locator('.next-meal-back').getByText('Bewertungen').count(), 0, 'the back shows no ratings');
         await hero.locator('.next-meal-turn').click();
