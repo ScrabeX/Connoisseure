@@ -2204,6 +2204,32 @@
     return signature;
   }
 
+  // Ohne den Reflow dazwischen liefe eine Animation nicht noch einmal, wenn dieselbe Klasse direkt wieder gesetzt wird.
+  function restartAnimation(element, className) {
+    element.classList.remove(className);
+    void element.offsetWidth;
+    element.classList.add(className);
+  }
+
+  // Die Auswahl wandert in den bestehenden Knöpfen, statt den Umschalter neu zu zeichnen; nur so gleitet die Pille.
+  function selectSegment(selected) {
+    for (const option of selected.parentElement.children) {
+      option.classList.toggle('active', option === selected);
+      option.setAttribute(option.getAttribute('role') === 'tab' ? 'aria-selected' : 'aria-pressed', String(option === selected));
+    }
+  }
+
+  // Neu gezeichnete Balken und Punkte (data-glide) starten beim Wert ihres Vorgängers und gleiten per Transition zum neuen.
+  function glideAfterRender(container, render) {
+    const before = new Map([...container.querySelectorAll('[data-glide]')].map(element => [element.dataset.glide, element.style.cssText]));
+    render();
+    const moved = [...container.querySelectorAll('[data-glide]')].filter(element => before.has(element.dataset.glide));
+    const targets = moved.map(element => element.style.cssText);
+    moved.forEach(element => { element.style.cssText = before.get(element.dataset.glide); });
+    void container.offsetWidth;
+    moved.forEach((element, index) => { element.style.cssText = targets[index]; });
+  }
+
   function renderNextMeal() {
     // Solange die alte Karte vor dem Aufdecken steht, bleibt sie stehen; die Drehung zeichnet danach den neuesten Stand.
     if (heroRevealTimer) return;
@@ -2465,9 +2491,37 @@
       .sort((left, right) => String(left.drawn_at || '~').localeCompare(String(right.drawn_at || '~')));
   }
 
-  function renderPotSection(rotation) {
+  function renderPotEmpty(title, note) {
+    return `<div class="pot-empty"><svg viewBox="0 0 56 48" aria-hidden="true"><rect x="6" y="10" width="22" height="30" rx="4" fill="none" transform="rotate(-10 17 25)"/><rect x="26" y="6" width="22" height="30" rx="4" fill="#fff" transform="rotate(8 37 21)"/></svg><span><b>${title}</b><span>${note}</span></span></div>`;
+  }
+
+  function renderPotPanel(rotation) {
+    if (potView === 'drawn') {
+      const drawn = drawnEntries();
+      return drawn.length
+        ? `<ol class="drawn-list">${drawn.map(renderDrawnItem).join('')}</ol>`
+        : renderPotEmpty('Noch nichts gezogen', rotation.status === 'collecting' ? 'Gezogen wird, sobald der Topf zu ist.' : 'Gezogen wird beim nächsten Treffen.');
+    }
     const lots = potLots(rotation);
-    const drawn = drawnEntries();
+    const pot = lots.length
+      ? `${rotation.status === 'finished' ? '' : `<p class="pot-hint">${potHint(rotation)}</p>`}<ul class="pot-cards">${lots.join('')}</ul>`
+      : renderPotEmpty('Der Topf ist leer', `Mit Rotation ${rotation.number + 1} füllt er sich wieder.`);
+    return `${pot}${renderTicketRow(myRotationEntry())}`;
+  }
+
+  // Nur der Inhalt wird neu gezeichnet: Die Reiter bleiben stehen, damit die Pille gleitet.
+  function switchPotView(tab) {
+    if (tab.dataset.potView === potView) return;
+    potView = tab.dataset.potView;
+    selectSegment(tab);
+    tab.focus({preventScroll: true});
+    const panel = $('#rotationContent [role="tabpanel"]');
+    panel.className = `animate-in is-switched ${potView === 'drawn' ? 'from-right' : 'from-left'}`;
+    panel.innerHTML = renderPotPanel(rotationState.rotation);
+  }
+
+  function renderPotSection(rotation) {
+    const drawnCount = drawnEntries().length;
     const potCount = rotationEntries().filter(entry => entry.state === 'pot').length;
     // Neue Phase: Ist die Runde durch oder ist man selbst dran, zeigt der Topf zuerst die Gezogenen.
     const turn = currentTurn();
@@ -2477,12 +2531,9 @@
       potView = rotation.status === 'finished' || (turn?.state === 'drawn' && turn.member_id === currentMember.id) ? 'drawn' : 'pot';
     }
     const tab = (key, label, count) => `<button type="button" role="tab" class="view-tab${potView === key ? ' active' : ''}" data-action="pot-view" data-pot-view="${key}" aria-selected="${potView === key}">${label} · ${count}</button>`;
-    const panel = potView === 'drawn'
-      ? (drawn.length ? `<ol class="drawn-list">${drawn.map(renderDrawnItem).join('')}</ol>` : '<p class="small pot-empty">Noch niemand gezogen.</p>')
-      : `${rotation.status === 'finished' ? '' : `<p class="pot-hint">${potHint(rotation)}</p>`}${lots.length ? `<ul class="pot-cards">${lots.join('')}</ul>` : '<p class="small pot-empty">Der Topf ist leer.</p>'}${renderTicketRow(myRotationEntry())}`;
     return `${renderRotationJoin(rotation)}<div class="pot-view">
-      <div class="segmented pot-tabs" role="tablist" aria-label="Topf">${tab('pot', 'Im Topf', potCount)}${tab('drawn', 'Gezogen', drawn.length)}</div>
-      <div role="tabpanel">${panel}</div>
+      <div class="segmented pot-tabs" role="tablist" aria-label="Topf">${tab('pot', 'Im Topf', potCount)}${tab('drawn', 'Gezogen', drawnCount)}</div>
+      <div role="tabpanel">${renderPotPanel(rotation)}</div>
     </div>`;
   }
 
@@ -2519,7 +2570,7 @@
     $('#rotationHint').textContent = quote;
     $('#rotationSummary').textContent = `Rotation ${rotation.number}`;
     $('#rotationSummary').hidden = false;
-    potSignature = animateOnChange($('#rotationContent'), `${rotation.id}:${rotation.status}:${potView}:${rotationEntries().map(entry => `${entry.id}${entry.state}`).join()}`, potSignature);
+    potSignature = animateOnChange($('#rotationContent'), `${rotation.id}:${rotation.status}:${rotationEntries().map(entry => `${entry.id}${entry.state}`).join()}`, potSignature);
     $('#rotationContent').innerHTML = renderPotSection(rotation);
     if (finished) wrap.hidden = !drawnEntries().length;
   }
@@ -2956,11 +3007,7 @@
       }
     }
     if (action === 'rotation-report') openReportModal(target.dataset.id, target);
-    if (action === 'pot-view') {
-      potView = target.dataset.potView;
-      renderRotation();
-      $(`[data-action="pot-view"][data-pot-view="${potView}"]`)?.focus({preventScroll: true});
-    }
+    if (action === 'pot-view') switchPotView(target);
     if (action === 'report-kind') {
       closeModal('reportModal');
       void runAction('report_rotation_entry', {p_member_id: me, p_entry_id: target.dataset.id, p_kind: target.dataset.kind},
@@ -3472,9 +3519,15 @@
     $('#photoPrev').disabled = photoViewerIndex === 0;
     $('#photoNext').disabled = photoViewerIndex === photoViewerItems.length - 1;
     $('#photoPrev').hidden = $('#photoNext').hidden = photoViewerItems.length < 2;
-    $('#photoDots').innerHTML = photoViewerItems.length > 1 && photoViewerItems.length <= 12
-      ? photoViewerItems.map((_, position) => `<i${position === photoViewerIndex ? ' class="is-active"' : ''}></i>`).join('')
-      : '';
+    // Die Punkte bleiben stehen, damit der aktive sichtbar in die Breite wächst.
+    const dots = $('#photoDots');
+    const dotCount = photoViewerItems.length > 1 && photoViewerItems.length <= 12 ? photoViewerItems.length : 0;
+    if (dots.children.length !== dotCount) dots.innerHTML = '<i></i>'.repeat(dotCount);
+    [...dots.children].forEach((dot, position) => dot.classList.toggle('is-active', position === photoViewerIndex));
+    for (const element of [$('#photoCounter'), $('#photoAvatar')]) {
+      if (scroll) element.classList.remove('is-changing');
+      else restartAnimation(element, 'is-changing');
+    }
     void loadViewerSlides(photoViewerIndex);
   }
 
@@ -3498,8 +3551,8 @@
     const next = Math.max(0, Math.min(photoViewerItems.length - 1, photoViewerIndex + delta));
     if (next === photoViewerIndex) return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Zähler und Punkte setzt der Scroll-Handler wie beim Wischen; vorab gesetzt, drehte sie der erste Scroll-Frame wieder zurück.
     track.scrollTo({left: next * track.clientWidth, behavior: reduce ? 'instant' : 'smooth'});
-    updatePhotoViewer(next);
   }
 
   function bindPhotoViewer() {
@@ -3668,15 +3721,20 @@
     return completed.filter(meal => ids.has(meal.id));
   }
 
+  let statsScopeMarkup = null;
+
   function renderStatsScope() {
     const rotation = rotationAvailable ? rotationState?.rotation : null;
     const ids = roundMealIds();
     const available = Boolean(rotation) && meals.some(meal => meal.status === 'completed' && ids.has(meal.id));
     if (!available) statsScope = 'all';
-    const option = (scope, label) => `<button type="button" class="view-tab${statsScope === scope ? ' active' : ''}" data-action="stats-scope" data-scope="${scope}" aria-pressed="${statsScope === scope}">${label}</button>`;
-    $('#statsScope').innerHTML = available
+    const option = (scope, label) => `<button type="button" class="view-tab" data-action="stats-scope" data-scope="${scope}">${label}</button>`;
+    const markup = available
       ? `<div class="segmented stats-scope" role="group" aria-label="Zeitraum">${option('all', 'Alle Rotationen')}${option('rotation', `Rotation ${rotation.number}`)}</div>`
       : '';
+    if (markup !== statsScopeMarkup) $('#statsScope').innerHTML = statsScopeMarkup = markup;
+    const selected = $(`#statsScope [data-scope="${statsScope}"]`);
+    if (selected) selectSegment(selected);
   }
 
   function renderTopMeal({meal, score}, index, roundIds) {
@@ -3694,12 +3752,15 @@
     const rows = critics.map((critic, index) => {
       const left = Math.min(100, Math.max(0, (critic.value - 2.5) / 2.5 * 100));
       const me = critic.memberId === currentMember.id;
-      return `<li class="critic${me ? ' is-me' : ''}" style="--i:${index}"><span class="critic-name">${me ? 'Du' : escapeHtml(critic.name)}</span><span class="critic-track" aria-hidden="true"><i style="left:${left}%"></i></span><span class="critic-value">${formatScore(critic.value)}</span></li>`;
+      return `<li class="critic${me ? ' is-me' : ''}" style="--i:${index}"><span class="critic-name">${me ? 'Du' : escapeHtml(critic.name)}</span><span class="critic-track" aria-hidden="true"><i data-glide="critic-${escapeHtml(critic.memberId)}" style="left:${left}%"></i></span><span class="critic-value">${formatScore(critic.value)}</span></li>`;
     }).join('');
     return `<div class="critic-plot"><div class="critic-scale" aria-hidden="true"><span>← streng</span><span>gnädig →</span></div><ul class="critic-list">${rows}</ul><div class="critic-axis" aria-hidden="true"><span style="left:20%">3,0</span><span style="left:60%">4,0</span><span style="left:100%">5,0</span></div></div>`;
   }
 
-  function renderStatistics() {
+  // rescoped: Der Zeitraum wurde gewechselt; Zahlen ploppen neu, Listen kommen schneller, Balken und Punkte gleiten.
+  function renderStatistics({rescoped = false} = {}) {
+    if (rescoped) restartAnimation($('#stats'), 'is-rescoped');
+    else $('#stats').classList.remove('is-rescoped');
     renderStatsScope();
     const completedMeals = statsMeals();
     const totals = new Map(members.map(member => [member.id, {
@@ -3765,7 +3826,7 @@
       ? `<ol class="rank-list">${ranked.map((person, index) => {
         const me = person.member.id === currentMember.id;
         const label = `${person.member.display_name}: Platz ${person.rank}, Ø ${formatScore(person.average)} aus ${person.recommendations} ${person.recommendations === 1 ? 'Vorschlag' : 'Vorschlägen'}`;
-        return `<li class="rank${me ? ' is-me' : ''}" style="--i:${index}" aria-label="${escapeHtml(label)}"><span class="rank-num">${person.rank}</span>${memberAvatar(person.member, 'avatar avatar-sm')}<span class="rank-name">${me ? 'Du' : escapeHtml(person.member.display_name)}</span><span class="rank-bar" aria-hidden="true"><i style="width:${person.average / 5 * 100}%"></i></span><span class="rank-score">${formatScore(person.average)}</span></li>`;
+        return `<li class="rank${me ? ' is-me' : ''}" style="--i:${index}" aria-label="${escapeHtml(label)}"><span class="rank-num">${person.rank}</span>${memberAvatar(person.member, 'avatar avatar-sm')}<span class="rank-name">${me ? 'Du' : escapeHtml(person.member.display_name)}</span><span class="rank-bar" aria-hidden="true"><i data-glide="rank-${escapeHtml(person.member.id)}" style="width:${person.average / 5 * 100}%"></i></span><span class="rank-score">${formatScore(person.average)}</span></li>`;
       }).join('')}</ol>${unranked.length ? `<p class="small unranked">Noch ohne bewertete Empfehlung: ${unranked.map(person => escapeHtml(person.member.display_name)).join(', ')}</p>` : ''}`
       : '<div class="empty-state">Noch keine bewerteten Empfehlungen für das Leaderboard.</div>';
     const myStats = ranking.find(person => person.member.id === currentMember.id);
@@ -3788,7 +3849,7 @@
     $('#categoryStats').innerHTML = completedMeals.length
       ? categoryTotals.map((category, index) => {
         const average = category.count ? category.sum / category.count : null;
-        return `<div class="stats-category"><div class="stats-category-head"><span class="stats-category-label">${renderCategoryLabel(CATEGORY_DEFS[index], {long: true})}</span><span class="stats-category-value">${average === null ? '—' : formatScore(average)}</span></div><span class="stats-bar" aria-hidden="true"><i style="width:${(average ?? 0) / 5 * 100}%;--i:${index}"></i></span></div>`;
+        return `<div class="stats-category"><div class="stats-category-head"><span class="stats-category-label">${renderCategoryLabel(CATEGORY_DEFS[index], {long: true})}</span><span class="stats-category-value">${average === null ? '—' : formatScore(average)}</span></div><span class="stats-bar" aria-hidden="true"><i data-glide="category-${index}" style="width:${(average ?? 0) / 5 * 100}%;--i:${index}"></i></span></div>`;
       }).join('')
       : '<div class="empty-state">Noch keine abgeschlossenen Fressungen.</div>';
     $('#criticMascot').innerHTML = renderPott('kritisch', {size: 60});
@@ -4131,10 +4192,10 @@
     if (action === 'propose-saved') void proposeSavedRestaurant(target.dataset.id);
     if (action === 'retry-contact') ensureContact(contactItemByKey(target.dataset.id));
     if (action === 'open-saved') setView('saved');
-    if (action === 'stats-scope') {
+    if (action === 'stats-scope' && target.dataset.scope !== statsScope) {
       statsScope = target.dataset.scope;
-      renderStatistics();
-      $(`[data-action="stats-scope"][data-scope="${statsScope}"]`)?.focus({preventScroll: true});
+      glideAfterRender($('#stats'), () => renderStatistics({rescoped: true}));
+      target.focus({preventScroll: true});
     }
     handleRotationAction(action, target);
   }

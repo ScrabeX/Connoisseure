@@ -2220,6 +2220,13 @@ async function rateAll(page, value) {
       assert.doesNotMatch(await page.locator('#rotationContent').innerText(), /Geheimtipp/, 'proposals stay sealed');
       await geometry(page, 'design 1a collecting');
       await screenshot(page, 'design-1a-sammeln');
+      // Reiterwechsel: Die Reiter bleiben stehen (die Pille gleitet zum zweiten), nur der Inhalt wechselt.
+      const tabs = page.locator('#rotationContent .pot-tabs');
+      const drawnTab = await tabs.locator('[data-pot-view="drawn"]').elementHandle();
+      await drawnTab.click();
+      assert.match(await page.locator('#rotationContent .pot-empty').innerText(), /Noch nichts gezogen\s*Gezogen wird, sobald der Topf zu ist\./);
+      assert.equal(await drawnTab.evaluate(tab => tab.isConnected && tab.getAttribute('aria-selected')), 'true', 'the tab is kept, not redrawn');
+      assert.equal(await tabs.evaluate(element => new DOMMatrix(getComputedStyle(element, '::before').transform).m41 > 0), true, 'the pill sits on the second tab');
     } finally { await context.close(); }
     ({page, context} = await openScenario('abgegeben'));
     try {

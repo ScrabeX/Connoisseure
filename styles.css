@@ -167,7 +167,8 @@ body:not([data-screen="dashboard"]) .mobile-header .brand-lockup { visibility: h
 .profile-info { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .account-actions { display: grid; gap: 6px; flex-basis: 100%; margin-top: 6px; }
 .account-actions button { border: 1.5px solid var(--line); background: transparent; color: var(--sage-dark); }
-.main { min-width: 0; max-width: 1320px; margin: 0 auto; padding: calc(10px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(var(--nav-height) + 28px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+/* clip: Der Topf-Inhalt kommt beim Reiterwechsel 28 px von der Seite und soll die Seite dabei nicht seitlich scrollbar machen. */
+.main { min-width: 0; max-width: 1320px; margin: 0 auto; overflow-x: clip; padding: calc(10px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(var(--nav-height) + 28px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
 body[data-screen="dashboard"] .main { padding-top: calc(78px + env(safe-area-inset-top)); }
 .view { display: none; }
 .view.active { display: block; }
@@ -430,8 +431,19 @@ body[data-screen="dashboard"] .main { padding-top: calc(78px + env(safe-area-ins
 .view-tab.active { color: var(--ink); }
 .view-tab.active::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 999px; background: var(--card); box-shadow: 0 1px 3px #231a1d1f; }
 .view-tab { isolation: isolate; }
+/* Bei zwei Optionen liegt die Pille im Umschalter selbst, damit sie zur gewählten gleiten kann. */
+@supports selector(:has(*)) {
+  .segmented:not(.view-tabs) { position: relative; isolation: isolate; }
+  .segmented:not(.view-tabs)::before { content: ""; position: absolute; top: 4px; bottom: 4px; left: 4px; z-index: -1; width: calc(50% - 6px); border-radius: 999px; background: var(--card); box-shadow: 0 1px 3px #231a1d1f; }
+  .segmented:not(.view-tabs):has(> .active:last-child)::before { transform: translateX(calc(100% + 4px)); }
+  .segmented:not(.view-tabs) > .view-tab::before { content: none; }
+}
 .pot-hint { margin: 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
-.pot-empty { margin: 0; }
+.pot-empty { display: flex; align-items: center; gap: 14px; padding: 16px; border: 1.5px dashed #d3c9c3; border-radius: 20px; }
+.pot-empty svg { width: 56px; height: 48px; flex-shrink: 0; stroke: #b9ada8; stroke-width: 1.6; stroke-dasharray: 3 3; }
+.pot-empty > span { display: grid; gap: 2px; }
+.pot-empty b { font-size: 15px; font-weight: 600; }
+.pot-empty > span > span { font-size: 13px; line-height: 1.4; color: var(--muted); }
 .pot-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
 .pot-card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 100px; padding: 10px 6px; border-radius: 14px; background: var(--card); box-shadow: 0 1px 2px #231a1d14; text-align: center; overflow: hidden; }
 .lot-fold { position: absolute; top: 0; right: 0; width: 18px; height: 18px; background: linear-gradient(225deg, var(--paper) 50%, #e9e2dc 50%); }
@@ -1101,11 +1113,24 @@ html.standalone, html.standalone body { overscroll-behavior-y: none; }
   .tick-dot { animation: tick 1s steps(1) infinite; }
   .animate-in .avatar-stack.is-people .avatar, .draw-ready .avatar-stack .avatar { animation: ploppen .4s cubic-bezier(.2, .8, .3, 1.2) backwards; animation-delay: calc(350ms + var(--i, 0) * 50ms); }
   .animate-in .stamp.is-sealed { animation: stempel .5s cubic-bezier(.2, .8, .3, 1.2) both; }
-  .animate-in .pot-card { animation: reinfallen .5s cubic-bezier(.3, .8, .4, 1) backwards; animation-delay: calc(500ms + var(--i, 0) * 70ms); }
+  .animate-in .pot-card { animation: reinfallen .5s cubic-bezier(.3, .8, .4, 1) backwards; animation-delay: calc(var(--fall-start, 500ms) + var(--i, 0) * var(--fall-step, 70ms)); }
   .pot-card.is-missing { animation: stupsen 4.5s 2s ease-in-out infinite; }
-  .animate-in .pot-card.is-missing { animation: reinfallen .5s cubic-bezier(.3, .8, .4, 1) backwards, stupsen 4.5s 2s ease-in-out infinite; animation-delay: calc(500ms + var(--i, 0) * 70ms), 2s; }
-  .animate-in .pot-card.is-mine { animation: reinfallen .5s cubic-bezier(.3, .8, .4, 1) backwards, leuchten 1.2s 1s ease-out 2; animation-delay: calc(500ms + var(--i, 0) * 70ms), 1s; }
-  .animate-in .drawn-item, .top-meal, .rank, .critic { animation: auftauchen .45s var(--ease-spring) backwards; animation-delay: calc(300ms + var(--i, 0) * 60ms); }
+  .animate-in .pot-card.is-missing { animation: reinfallen .5s cubic-bezier(.3, .8, .4, 1) backwards, stupsen 4.5s 2s ease-in-out infinite; animation-delay: calc(var(--fall-start, 500ms) + var(--i, 0) * var(--fall-step, 70ms)), 2s; }
+  .animate-in .pot-card.is-mine { animation: reinfallen .5s cubic-bezier(.3, .8, .4, 1) backwards, leuchten 1.2s 1s ease-out 2; animation-delay: calc(var(--fall-start, 500ms) + var(--i, 0) * var(--fall-step, 70ms)), 1s; }
+  .animate-in :is(.drawn-item, .pot-empty), .top-meal, .rank, .critic { animation: auftauchen .45s var(--ease-spring) backwards; animation-delay: calc(var(--list-start, 300ms) + var(--i, 0) * var(--list-step, 60ms)); }
+  /* Reiter gewechselt: Die Pille gleitet, der Inhalt kommt aus Richtung des Reiters, Lose und Einträge folgen schneller als beim ersten Öffnen. */
+  .segmented::before { transition: transform .38s cubic-bezier(.3, 1.25, .5, 1); }
+  .segmented .view-tab { transition: color .25s ease, transform .14s cubic-bezier(.3, .7, .4, 1); }
+  .from-left { animation: von-links .32s var(--ease-spring) backwards; }
+  .from-right { animation: von-rechts .32s var(--ease-spring) backwards; }
+  .is-switched { --fall-start: 40ms; --fall-step: 45ms; --list-start: 40ms; --list-step: 50ms; }
+  /* Zeitraum gewechselt: Zahlen ploppen neu, Listen kommen schneller, Balken und Punkte gleiten zum neuen Wert. */
+  .is-rescoped .tile-value { animation: zahl .4s var(--ease-spring); }
+  .is-rescoped :is(.rank, .top-meal) { animation: einblenden .35s var(--ease-spring) backwards; animation-delay: calc(30ms + var(--i, 0) * 40ms); }
+  .is-rescoped .top-meal { animation-delay: calc(30ms + var(--i, 0) * 50ms); }
+  .is-rescoped :is(.rank-bar i, .stats-bar i) { animation: none; transition: width .5s cubic-bezier(.3, .8, .4, 1); }
+  .is-rescoped :is(.critic, .critic-track i) { animation: none; }
+  .is-rescoped .critic-track i { transition: left .55s cubic-bezier(.3, 1.2, .5, 1); }
   .step.is-active .step-num { animation: schritt 2s 1s ease-out infinite; }
   .hero-call .is-ringing { animation: klingeln 3.5s 1.2s ease-in-out infinite; }
   .animate-in .mini-map-pin svg { animation: pin .7s .5s cubic-bezier(.3, .8, .4, 1) backwards; }
@@ -1145,6 +1170,8 @@ html.standalone, html.standalone body { overscroll-behavior-y: none; }
   .ticket-shreds i { animation: fetzen 1.4s .3s cubic-bezier(.2, .6, .4, 1) both; }
   /* Foto-Vollbild: einmal kurz andeuten, dass man wischen kann. */
   .photo-viewer.has-many[open] .photo-slide img { animation: wisch 1s .8s cubic-bezier(.4, 0, .2, 1); }
+  .photo-dots i { transition: width .3s cubic-bezier(.3, 1.2, .5, 1), background-color .3s ease; }
+  .photo-viewer .is-changing { animation: einblenden .3s ease-out; }
   .ticket-stage[data-state="torn"] #ticketTorn { animation: einblenden .45s .9s ease-out both; }
   /* Pott */
   .pott-wippen { animation: pott-wippen 1.6s ease-in-out infinite alternate; }
@@ -1210,6 +1237,9 @@ html.standalone, html.standalone body { overscroll-behavior-y: none; }
 @keyframes walze { from { transform: translateY(0); } to { transform: translateY(calc(var(--rows, 1) * -96px)); } }
 @keyframes aufklappen { 0% { opacity: 0; transform: scale(.55) rotate(-14deg); } 70% { opacity: 1; transform: scale(1.04) rotate(-1deg); } 100% { opacity: 1; transform: scale(1) rotate(-2deg); } }
 @keyframes einblenden { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes von-links { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+@keyframes von-rechts { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes zahl { 0% { opacity: 0; transform: translateY(10px) scale(.9); } 60% { opacity: 1; transform: translateY(-2px) scale(1.04); } 100% { opacity: 1; transform: none; } }
 @keyframes konfetti { 0% { opacity: 1; transform: rotate(calc(var(--a) * 22.5deg)) translateY(0) rotate(0); } 100% { opacity: 0; transform: rotate(calc(var(--a) * 22.5deg)) translateY(calc(-120px - var(--a) * 4px)) rotate(calc(180deg + var(--a) * 25deg)); } }
 @keyframes reinfliegen { 0% { opacity: 0; transform: translate(170px, -280px) rotate(30deg) scale(.45); } 65% { opacity: 1; transform: translate(-6px, 8px) rotate(-6deg) scale(1.03); } 100% { opacity: 1; transform: rotate(-4deg); } }
 @keyframes schweben { from { transform: translateY(0); } to { transform: translateY(-6px); } }
