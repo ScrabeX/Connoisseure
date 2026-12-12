@@ -523,7 +523,9 @@
     document.body.classList.add('modal-open');
     const firstControl = dialog.querySelector('[data-modal-initial-focus]')
       || dialog.querySelector('.modal-body input:not(:disabled), .modal-body button, .modal-body textarea');
-    firstControl?.focus();
+    // Auf Touch-Geräten würde ein fokussiertes Textfeld sofort die Tastatur aufklappen.
+    const opensKeyboard = matchMedia('(pointer: coarse)').matches && firstControl?.matches('input, textarea');
+    if (!opensKeyboard) firstControl?.focus();
   }
 
   function closeModal(id) {
