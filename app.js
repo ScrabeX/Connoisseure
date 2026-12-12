@@ -67,7 +67,8 @@
     {key: 'rating_needed', label: 'Bewertung fällig', hint: 'Wenn eine Fressung mit dir startet, und abends eine Erinnerung, falls du noch nicht bewertet hast'},
     {key: 'meal_completed', label: 'Ergebnis da', hint: 'Wenn alle bewertet haben'}
   ];
-  const AVATAR_COLORS = ['#e1ae60', '#f0d49c', '#e4beb2', '#bfd1ca', '#b8c6df', '#d8c3df'];
+  // Kräftige Töne aus dem Design; alle tragen weiße Initialen mit mindestens 5:1 Kontrast.
+  const AVATAR_COLORS = ['#2f5d8a', '#a33d5e', '#5e6b2e', '#2e6e64', '#7a4e8c', '#8a5a1f', '#231a1d'];
   const $ = selector => document.querySelector(selector);
   const $$ = selector => [...document.querySelectorAll(selector)];
   const icon = name => `<svg class="icon" aria-hidden="true"><use href="#icon-${name}"/></svg>`;
@@ -225,16 +226,19 @@
     updateProfile();
   }
 
-  function memberAvatar(member, className = 'avatar') {
+  // `plain`: ohne Mitgliedsfarbe (wer noch fehlt); `index`: Reihenfolge fürs gestaffelte Einblenden.
+  function memberAvatar(member, className = 'avatar', {plain = false, index = null} = {}) {
     const name = String(member?.display_name || '?').trim();
     const initials = name.split(/\s+/).slice(0, 2).map(part => Array.from(part)[0] || '').join('').toLocaleUpperCase('de-DE') || '?';
     const hash = Array.from(String(member?.id || name)).reduce((value, character) => (value * 31 + character.charCodeAt(0)) >>> 0, 7);
     const color = AVATAR_COLORS[hash % AVATAR_COLORS.length];
-    return `<span class="${className}" style="background:${color}" aria-hidden="true">${escapeHtml(initials)}</span>`;
+    const style = [plain ? '' : `background:${color}`, index === null ? '' : `--i:${index}`].filter(Boolean).join(';');
+    return `<span class="${className}"${style ? ` style="${style}"` : ''} aria-hidden="true">${escapeHtml(initials)}</span>`;
   }
 
   function updateProfile() {
     if (!currentMember) return;
+    $('#accountAvatar').innerHTML = memberAvatar(currentMember);
     $$('.profile').forEach(profile => {
       profile.innerHTML = `${memberAvatar(currentMember)}<div class="profile-info"><strong>${escapeHtml(currentMember.display_name)}</strong><div class="small">Team Connoisseure</div></div><div class="account-actions">${renderRotationAccountActions()}<button type="button" data-account-action="notifications">Benachrichtigungen</button><button type="button" data-account-action="change">Vorname wechseln</button><button type="button" data-account-action="logout">Abmelden</button></div>`;
     });
@@ -452,6 +456,8 @@
     }
     currentViewId = viewId;
     currentRouteKey = key;
+    // Die Kopfzeile zeigt nur im Reiter „Fressung“ das Logo, sonst steht dort der Titel der Ansicht.
+    document.body.dataset.screen = viewId;
     $$('.view').forEach(view => view.classList.toggle('active', view.id === viewId));
     const owner = navOwner(viewId);
     $$('[data-view]').forEach(button => {
@@ -616,9 +622,10 @@
     return values.reduce((sum, value, index) => sum + value * (CATEGORY_DEFS[index].weight ?? 1), 0) / totalWeight;
   }
 
-  function renderCategoryLabel(category) {
+  // Kurz „×3“ in Listen und Balken, ausführlich „zählt ×3“, wo bewertet oder ausgewertet wird.
+  function renderCategoryLabel(category, {long = false} = {}) {
     const weight = category.weight ?? 1;
-    return `${category.label}${weight > 1 ? ` <span class="rating-weight" title="${weight}-fach gewichtet">x${weight}</span>` : ''}`;
+    return `${category.label}${weight > 1 ? ` <span class="rating-weight" title="${weight}-fach gewichtet">${long ? 'zählt ' : ''}×${weight}</span>` : ''}`;
   }
 
   function renderRatingSummary(reviews) {
@@ -710,10 +717,11 @@
     </article>`;
   }
 
+  // Score als Pille nach Stufe: ab 4,5 sattes Grün, ab 3,5 helles Grün, darunter Sand.
   function scoreBadge(score) {
     return score === null
       ? '<span class="score-badge is-empty" title="Kein Restaurant-Score">—</span>'
-      : `<span class="score-badge" role="img" aria-label="${formatScore(score)} von 5 Sternen">${icon('star')}${formatScore(score)}</span>`;
+      : `<span class="score-badge is-${scoreTier(score)}" role="img" aria-label="${formatScore(score)} von 5 Sternen">${icon('star')}${formatScore(score)}</span>`;
   }
 
   function renderMealRow(meal) {
@@ -1380,9 +1388,9 @@
     const lookup = contactLookups.get(key);
     const searching = lookup && lookup !== 'failed';
     const rows = [];
-    if (phoneHref && !prominent) rows.push(`<div class="contact-row">${icon('phone')}<a href="${escapeHtml(phoneHref)}">${escapeHtml(contact.phone)}</a></div>`);
-    if (website) rows.push(`<div class="contact-row">${icon('globe')}<a href="${escapeHtml(website)}" target="_blank" rel="noopener noreferrer">${escapeHtml(websiteLabel(website))} ↗</a></div>`);
-    if (hours.length) rows.push(`<div class="contact-row contact-hours">${icon('clock')}<span>${hours.map(escapeHtml).join('<br>')}</span></div>`);
+    if (phoneHref && !prominent) rows.push(`<div class="contact-row"><i class="contact-icon">${icon('phone')}</i><a href="${escapeHtml(phoneHref)}">${escapeHtml(contact.phone)}</a></div>`);
+    if (website) rows.push(`<div class="contact-row"><i class="contact-icon">${icon('globe')}</i><a href="${escapeHtml(website)}" target="_blank" rel="noopener noreferrer">${escapeHtml(websiteLabel(website))} ↗</a></div>`);
+    if (hours.length) rows.push(`<div class="contact-row contact-hours"><i class="contact-icon">${icon('clock')}</i><span>${hours.map(escapeHtml).join('<br>')}</span></div>`);
     const status = searching
       ? 'Suche Telefonnummer in OpenStreetMap …'
       : !contact && lookup === 'failed'
@@ -1396,7 +1404,7 @@
     return `<div class="contact-block${prominent ? ' is-prominent' : ''}" data-contact-key="${escapeHtml(key)}" data-contact-prominent="${prominent ? '1' : ''}">
       ${call}${rows.length ? `<div class="contact-rows">${rows.join('')}</div>` : ''}
       ${status ? `<span class="small contact-status" role="status">${escapeHtml(status)}</span>` : ''}
-      ${!contact && lookup === 'failed' ? `<button type="button" class="ghost subtle contact-retry" data-action="retry-contact" data-id="${escapeHtml(key)}">Nochmal suchen</button>` : ''}
+      ${!contact && lookup === 'failed' ? `<button type="button" class="text-btn contact-retry" data-action="retry-contact" data-id="${escapeHtml(key)}">Nochmal suchen</button>` : ''}
     </div>`;
   }
 
@@ -1450,7 +1458,8 @@
     veto: {label: 'Passt nicht (Veto)', effect: name => `${name} macht einen neuen Vorschlag und bleibt dran.`}
   };
   const ROTATION_POLL_MS = 4000;
-  const ROTATION_REVEAL_KEY = 'connoisseure.revealed-draws';
+  // Hieß früher nur nach Ziehungen; der Name bleibt, damit schon gesehene Ziehungen nicht noch einmal aufgedeckt werden.
+  const HERO_REVEALS_KEY = 'connoisseure.revealed-draws';
 
   function isMissingFunction(error) {
     return ['PGRST202', '42883'].includes(error?.code) || /could not find the function|does not exist/i.test(String(error?.message || ''));
@@ -1514,9 +1523,6 @@
     return entry?.state === 'pot' && !entry.ticket_used && rotationState?.rotation?.status === 'running';
   }
 
-  // Solange das Ticket gilt, steht statt einer Erklärung der Ticket-Knopf da; die Regel nennt der Hinweis danach.
-  const TICKET_BUTTON = '<button class="ticket-btn" data-action="rotation-submit">Ändern</button>';
-
   function ticketNote(entry) {
     if (entry.ticket_used) return 'Goldenes Ticket eingelöst. Dein Vorschlag bleibt fix, bis du dran bist.';
     return '';
@@ -1552,15 +1558,6 @@
     return memberById(id)?.display_name || 'Jemand';
   }
 
-  function memberChips(ids, {done = () => false, doneLabel = ''} = {}) {
-    return `<ul class="member-chips">${ids.map(id => {
-      const member = memberById(id);
-      if (!member) return '';
-      const isDone = done(id);
-      return `<li class="member-chip${isDone ? ' is-done' : ''}">${memberAvatar(member, 'avatar avatar-sm')}<span>${escapeHtml(member.display_name)}</span>${isDone && doneLabel ? `<span class="small" role="img" aria-label="${doneLabel}">${icon('check')}</span>` : ''}</li>`;
-    }).join('')}</ul>`;
-  }
-
   function restaurantLine(entry) {
     const link = validMapsUrl(entry.maps_url);
     return `${escapeHtml(entry.place || 'Ort nicht angegeben')}${link ? ` · <a class="maps-link" href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">Karte ↗</a>` : ''}`;
@@ -1570,37 +1567,225 @@
     return Boolean(rotation.submit_until) && Date.now() >= new Date(rotation.submit_until).getTime();
   }
 
-  function renderCollecting(rotation) {
-    const active = members.filter(member => member.is_active);
-    const submitted = new Set(rotationEntries().map(entry => entry.member_id));
-    const missing = active.filter(member => !submitted.has(member.id));
-    const overdue = deadlineOverdue(rotation);
-    const deadline = `<div class="rotation-deadline${overdue ? ' is-overdue' : ''}"><p>${rotation.submit_until
-      ? overdue
-        ? `<b>Frist abgelaufen</b> (${escapeHtml(formatDeadline(rotation.submit_until))}). Es fehlen noch: ${missing.map(member => escapeHtml(member.display_name)).join(', ')}.`
-        : `<b>Vorschläge bis ${escapeHtml(formatDeadline(rotation.submit_until))}</b>`
-      : 'Noch keine Frist für die Vorschläge.'}</p><button class="link" data-action="rotation-deadline">${rotation.submit_until ? 'Frist ändern' : 'Frist festlegen'}</button></div>`;
-    return `${deadline}${memberChips(active.map(member => member.id), {done: id => submitted.has(id), doneLabel: 'abgegeben'})}`;
+  // ---- Pott, das Topf-Maskottchen: Seine Laune folgt der Phase und der eigenen Note. ----
+  const POTT_MOODS = {
+    hungrig: {lid: 'open', eyes: 'normal', mouth: 'open', mouthMotion: 'pott-mampfen', arms: 'down', body: 'pott-wippen', notes: true, monocle: true},
+    satt: {lid: 'closed', eyes: 'happy', mouth: 'smile', arms: 'down', body: 'pott-schunkeln', monocle: true},
+    gespannt: {lid: 'closed', eyes: 'normal', mouth: 'o', arms: 'right', spoon: true, body: 'pott-wippen', monocle: true},
+    ruehren: {lid: 'none', eyes: 'squint', mouth: 'wavy', arms: 'down', body: 'pott-schuetteln', stir: true, notes: true, flying: true},
+    telefon: {lid: 'closed', eyes: 'normal', mouth: 'o', mouthMotion: 'pott-reden', arms: 'right', phone: true, body: 'pott-wippen', monocle: true},
+    kritisch: {lid: 'closed', eyes: 'critical', mouth: 'flat', arms: 'down', body: 'pott-wippen', monocle: true},
+    zufrieden: {lid: 'closed', eyes: 'normal', mouth: 'smile', arms: 'down', body: 'pott-nicken', monocle: true},
+    begeistert: {lid: 'closed', eyes: 'happy', mouth: 'grin', arms: 'up', wave: true, body: 'pott-huepfen', stars: true, monocle: true},
+    skeptisch: {lid: 'closed', eyes: 'normal', pupils: 'pott-schielen', mouth: 'wavy', arms: 'down', body: 'pott-wippen', monocle: true},
+    entsetzt: {lid: 'closed', lidMotion: 'pott-hopsen', eyes: 'big', mouth: 'o', arms: 'up', body: 'pott-zittern'},
+    schlafen: {lid: 'closed', eyes: 'closed', mouth: 'o', arms: 'down', body: 'pott-atmen', zzz: true, monocle: true},
+    feiern: {lid: 'closed', eyes: 'happy', mouth: 'grin', arms: 'up', wave: true, body: 'pott-huepfen', hat: true, confetti: true, monocle: true}
+  };
+  const POTT_LABELS = {hungrig: 'hungrig', satt: 'satt', gespannt: 'gespannt', ruehren: 'rührt', telefon: 'telefoniert', kritisch: 'kritisch',
+    zufrieden: 'zufrieden', begeistert: 'begeistert', skeptisch: 'skeptisch', entsetzt: 'entsetzt', schlafen: 'schläft', feiern: 'feiert'};
+  const POTT_PARTS = {
+    stir: '<g class="pott-ruehren"><path d="M60 62L86 12" stroke="#b9834f" stroke-width="4.5" stroke-linecap="round"/><circle cx="86" cy="12" r="3" fill="#9a6a3c"/></g>',
+    notes: '<rect x="38" y="34" width="12" height="16" rx="2" fill="#f7ded3" transform="rotate(-14 44 42)"/><rect x="55" y="30" width="12" height="18" rx="2" fill="#b8502f" transform="rotate(6 61 39)"/><rect x="71" y="35" width="11" height="15" rx="2" fill="#f7ded3" transform="rotate(18 76 42)"/>',
+    feet: '<rect x="40" y="101" width="14" height="9" rx="4.5" fill="#143628"/><rect x="66" y="101" width="14" height="9" rx="4.5" fill="#143628"/>',
+    armsDown: '<path d="M24 66h-7a6 6 0 0 0 0 12h7M96 66h7a6 6 0 0 1 0 12h-7" stroke="#1f4d3a" stroke-width="6" fill="none" stroke-linecap="round"/>',
+    armRight: '<path d="M24 66h-7a6 6 0 0 0 0 12h7" stroke="#1f4d3a" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M95 70Q110 66 108 47" stroke="#1f4d3a" stroke-width="6" fill="none" stroke-linecap="round"/>',
+    body: '<path d="M24 52h72v36a16 16 0 0 1-16 16H40a16 16 0 0 1-16-16z" fill="#1f4d3a"/><path d="M31 60v24" stroke="rgba(255,255,255,0.16)" stroke-width="5" stroke-linecap="round"/><rect x="18" y="46" width="84" height="10" rx="5" fill="#143628"/><ellipse cx="37" cy="85" rx="5" ry="3" fill="#f2a98b" opacity="0.4"/><ellipse cx="83" cy="85" rx="5" ry="3" fill="#f2a98b" opacity="0.4"/>',
+    eyesHappy: '<path d="M41 73q6-7 12 0M67 73q6-7 12 0" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round"/>',
+    eyesClosed: '<path d="M41 70q6 6 12 0M67 70q6 6 12 0" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round"/>',
+    eyesSquint: '<path d="M42 67l9 4-9 4M78 67l-9 4 9 4" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+    eyesBig: '<circle cx="46" cy="70" r="9" fill="#fff"/><circle cx="74" cy="70" r="9" fill="#fff"/><circle cx="46" cy="71" r="2.2" fill="#231a1d"/><circle cx="74" cy="71" r="2.2" fill="#231a1d"/>',
+    eyesCritical: '<circle cx="47" cy="72" r="6" fill="#fff"/><circle cx="48" cy="73" r="3" fill="#231a1d"/><path d="M40 72a7 7 0 0 1 14 0z" fill="#1f4d3a"/><path d="M40 72h14" stroke="#143628" stroke-width="1.6" stroke-linecap="round"/><circle cx="73" cy="71" r="8" fill="#fff"/><circle cx="74" cy="72" r="3.8" fill="#231a1d"/><path class="pott-braue" d="M64 57q8-5 17-1" stroke="#f2a98b" stroke-width="2.6" fill="none" stroke-linecap="round"/>',
+    monocle: '<circle cx="73" cy="71" r="10" fill="rgba(255,255,255,0.12)" stroke="#f2a98b" stroke-width="2.4"/><path class="pott-glanz" d="M67 67a7 7 0 0 1 5-4" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M82 77c5 6 3 13 8 19" stroke="#f2a98b" stroke-width="1.3" stroke-dasharray="2 2" fill="none"/>',
+    mustache: '<path d="M60 83c-2-3-7-4-11-1-2 1.5-4 1.6-6 .2 1 4 5 6.5 9 5.6 3-.6 6-2.2 8-4.3 2 2.1 5 3.7 8 4.3 4 .9 8-1.6 9-5.6-2 1.4-4 1.3-6-.2-4-3-9-2-11 1z" fill="#f2a98b"/>',
+    mouthSmile: '<path d="M53 92q7 6 14 0" stroke="#cfe2d6" stroke-width="2.4" fill="none" stroke-linecap="round"/>',
+    mouthGrin: '<path d="M51 90q9 12 18 0z" fill="#0e1f17"/><path d="M55 95.5q5 2.5 10 0" stroke="#b8502f" stroke-width="2.5" fill="none" stroke-linecap="round"/>',
+    mouthFlat: '<path d="M54 93h12" stroke="#cfe2d6" stroke-width="2.4" stroke-linecap="round"/>',
+    mouthWavy: '<path d="M52 94q4-3 8 0t8 0" stroke="#cfe2d6" stroke-width="2.4" fill="none" stroke-linecap="round"/>',
+    lidShape: '<path d="M20 47q40-25 80 0z" fill="#b8502f"/><rect x="55" y="27" width="10" height="8" rx="4" fill="#8c3a20"/>',
+    hat: '<path d="M51 29L61 3l10 26z" fill="#f2a98b"/><circle cx="57" cy="22" r="1.8" fill="#b8502f"/><circle cx="64" cy="15" r="1.8" fill="#b8502f"/><circle cx="63" cy="25" r="1.8" fill="#1f4d3a"/><circle cx="61" cy="3" r="3.5" fill="#b8502f"/>',
+    spoon: '<g class="pott-tippen"><path d="M108 58V16" stroke="#b9834f" stroke-width="3.5" stroke-linecap="round"/><ellipse cx="108" cy="11" rx="5" ry="7" fill="#b9834f"/></g><circle cx="108" cy="46" r="5.5" fill="#1f4d3a"/>',
+    phone: '<g class="pott-klingeln"><path d="M99 41q9-7 18 0" stroke="#b8502f" stroke-width="5.5" fill="none" stroke-linecap="round"/><circle cx="99" cy="42" r="4.5" fill="#b8502f"/><circle cx="117" cy="42" r="4.5" fill="#b8502f"/></g><circle cx="108" cy="46" r="5.5" fill="#1f4d3a"/><path class="pott-ring" d="M114 27q5 2 6 8M117 19q9 4 10 15" stroke="#f2a98b" stroke-width="2" fill="none" stroke-linecap="round"/>',
+    flying: '<rect class="pott-flug1" x="47" y="34" width="10" height="13" rx="2" fill="#f7ded3"/><rect class="pott-flug2" x="63" y="32" width="10" height="13" rx="2" fill="#b8502f"/>',
+    zzz: '<text class="pott-z1" x="86" y="34" font-family="Fraunces, Georgia, serif" font-style="italic" font-weight="500" font-size="14" fill="#1f4d3a">z</text><text class="pott-z2" x="97" y="22" font-family="Fraunces, Georgia, serif" font-style="italic" font-weight="500" font-size="19" fill="#1f4d3a">Z</text>',
+    stars: '<path class="pott-stern" d="M18 22l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#b8502f"/><path class="pott-stern s2" d="M102 14l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z" fill="#f2a98b"/><path class="pott-stern s3" d="M110 62l1.4 3.4 3.4 1.4-3.4 1.4-1.4 3.4-1.4-3.4-3.4-1.4 3.4-1.4z" fill="#b8502f"/>',
+    confetti: '<rect class="pott-konf" x="14" y="18" width="5" height="8" rx="1" fill="#b8502f" transform="rotate(20 16 22)"/><rect class="pott-konf k2" x="98" y="10" width="5" height="8" rx="1" fill="#1f4d3a" transform="rotate(-25 100 14)"/><rect class="pott-konf k3" x="106" y="30" width="5" height="8" rx="1" fill="#f2a98b" transform="rotate(40 108 34)"/><rect class="pott-konf k2" x="26" y="4" width="5" height="8" rx="1" fill="#f2a98b" transform="rotate(-35 28 8)"/><rect class="pott-konf k3" x="4" y="34" width="5" height="8" rx="1" fill="#1f4d3a" transform="rotate(15 6 38)"/>'
+  };
+
+  function renderPott(mood, {size = 64} = {}) {
+    const look = POTT_MOODS[mood] || POTT_MOODS.gespannt;
+    const arms = look.arms === 'up'
+      ? `<g class="${look.wave ? 'pott-winken-l' : ''}"><path d="M25 70Q11 66 10 48" stroke="#1f4d3a" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="10" cy="45" r="5.5" fill="#1f4d3a"/></g><g class="${look.wave ? 'pott-winken-r' : ''}"><path d="M95 70Q109 66 110 48" stroke="#1f4d3a" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="110" cy="45" r="5.5" fill="#1f4d3a"/></g>`
+      : look.arms === 'right' ? POTT_PARTS.armRight : POTT_PARTS.armsDown;
+    const eyes = {
+      normal: `<circle cx="47" cy="71" r="7" fill="#fff"/><circle cx="73" cy="71" r="7" fill="#fff"/><g class="${look.pupils || ''}"><circle cx="48" cy="72" r="3.4" fill="#231a1d"/><circle cx="74" cy="72" r="3.4" fill="#231a1d"/></g><g class="pott-lid"><rect x="39" y="63" width="16" height="16" fill="#1f4d3a"/><rect x="65" y="63" width="16" height="16" fill="#1f4d3a"/></g>`,
+      happy: POTT_PARTS.eyesHappy, closed: POTT_PARTS.eyesClosed, squint: POTT_PARTS.eyesSquint, big: POTT_PARTS.eyesBig, critical: POTT_PARTS.eyesCritical
+    }[look.eyes];
+    const mouth = {
+      smile: POTT_PARTS.mouthSmile, grin: POTT_PARTS.mouthGrin, flat: POTT_PARTS.mouthFlat, wavy: POTT_PARTS.mouthWavy,
+      open: `<g class="${look.mouthMotion || ''}"><ellipse cx="60" cy="94" rx="7" ry="5.5" fill="#0e1f17"/><ellipse cx="60" cy="97" rx="4" ry="2" fill="#b8502f"/></g>`,
+      o: `<g class="${look.mouthMotion || ''}"><ellipse cx="60" cy="94" rx="3.2" ry="4" fill="#0e1f17"/></g>`
+    }[look.mouth];
+    const lid = look.lid === 'closed'
+      ? `<g class="${look.lidMotion || ''}">${POTT_PARTS.lidShape}<path d="M32 42q12-7 24-8" stroke="rgba(255,255,255,0.3)" stroke-width="2.5" fill="none" stroke-linecap="round"/></g>`
+      : look.lid === 'open' ? `<g class="pott-lid-open pott-mampf">${POTT_PARTS.lidShape}</g>` : '';
+    const body = [look.stir ? POTT_PARTS.stir : '', look.notes ? POTT_PARTS.notes : '', POTT_PARTS.feet, arms, POTT_PARTS.body, eyes,
+      look.monocle ? POTT_PARTS.monocle : '', POTT_PARTS.mustache, mouth, lid, look.hat ? POTT_PARTS.hat : '',
+      look.spoon ? POTT_PARTS.spoon : '', look.phone ? POTT_PARTS.phone : '', look.flying ? POTT_PARTS.flying : ''].join('');
+    return `<svg class="pott" viewBox="0 0 120 120" width="${size}" height="${size}" role="img" aria-label="Pott, das Topf-Maskottchen, ${POTT_LABELS[mood] || 'gespannt'}"><ellipse cx="60" cy="113" rx="30" ry="4" fill="rgba(35,26,29,0.14)"/><g class="${look.body}">${body}</g>${look.zzz ? POTT_PARTS.zzz : ''}${look.stars ? POTT_PARTS.stars : ''}${look.confetti ? POTT_PARTS.confetti : ''}</svg>`;
   }
 
-  // ---- Hero-Karten aller Phasen: Kopfzeile, Titel, Inhalt, Buttons. Mit `flip` dreht sich die Karte auf Tipp um. ----
-  function renderHeroCard({classes = '', attributes = '', top, title, body = '', progress = '', actions = '', flip = null}) {
+  // Note ab 4,5 begeistert, ab 3,8 zufrieden, ab 2,8 skeptisch, darunter entsetzt.
+  function scoreMood(score) {
+    const rounded = Math.round(score * 10) / 10;
+    return rounded >= 4.5 ? 'begeistert' : rounded >= 3.8 ? 'zufrieden' : rounded >= 2.8 ? 'skeptisch' : 'entsetzt';
+  }
+
+  const MOOD_LINES = {
+    begeistert: '„boch boch! Ein Fest.“', zufrieden: '„boch! Lässt sich essen.“', skeptisch: '„Hm. Geht so.“', entsetzt: '„Oh nein. Wirklich?“'
+  };
+  const POT_ICON = '<svg class="pot-icon" viewBox="0 0 64 48" aria-hidden="true"><path d="M10 22h44v14a8 8 0 0 1-8 8H18a8 8 0 0 1-8-8z" fill="#1f4d3a"/><path d="M10 26H6a3 3 0 0 0 0 6h4M54 26h4a3 3 0 0 1 0 6h-4" stroke="#1f4d3a" stroke-width="3" fill="none" stroke-linecap="round"/><rect x="7" y="19" width="50" height="5" rx="2.5" fill="#143628"/></svg>';
+  // Gezählt wird in Worten wie im Design („Sieben Fressungen“, „fünf Lose“), ab 13 in Ziffern.
+  const COUNT_WORDS = ['Keine', 'Eine', 'Zwei', 'Drei', 'Vier', 'Fünf', 'Sechs', 'Sieben', 'Acht', 'Neun', 'Zehn', 'Elf', 'Zwölf'];
+  const LOT_WORDS = ['kein', 'ein', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf', 'zwölf'];
+
+  function capitalize(text) {
+    return text ? text.charAt(0).toLocaleUpperCase('de-DE') + text.slice(1) : '';
+  }
+
+  function firstName(member) {
+    return String(member?.display_name || '').trim().split(/\s+/)[0];
+  }
+
+  function joinNames(names) {
+    return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`;
+  }
+
+  function phasePill(text, tone) {
+    return `<span class="phase-pill is-${tone}">${tone === 'live' ? '<i aria-hidden="true"></i>' : ''}${text}</span>`;
+  }
+
+  // Avatare in einer Reihe: wer schon dabei ist, ausgefüllt, wer fehlt, gestrichelt mit Initiale.
+  function peopleRow(memberIds, isDone, label) {
+    const shown = memberIds.slice(0, 7);
+    const faces = shown.map((id, index) => memberAvatar(memberById(id), `avatar avatar-sm${isDone(id) ? '' : ' is-open'}`, {plain: !isDone(id), index})).join('');
+    const more = memberIds.length - shown.length;
+    return `<div class="hero-people"><span class="avatar-stack is-people" aria-hidden="true">${faces}${more > 0 ? `<span class="avatar avatar-sm avatar-more">+${more}</span>` : ''}</span><span class="hero-people-text">${label}</span></div>`;
+  }
+
+  // ---- Frist: Countdown in der Karte, läuft jede halbe Minute nach ----
+  // Ab 100 Tagen wäre der Countdown nur eine lange Zahl; dann steht das Datum da.
+  const COUNTDOWN_MAX_DAYS = 100;
+  const COUNTDOWN_UNITS = {days: ['Tag', 'Tage'], hours: ['Stunde', 'Stunden'], minutes: ['Minute', 'Minuten']};
+  let countdownTimer = null;
+
+  function countdownParts(deadline) {
+    const minutes = Math.max(0, Math.floor((new Date(deadline).getTime() - Date.now()) / 60000));
+    return {days: Math.floor(minutes / 1440), hours: Math.floor(minutes / 60) % 24, minutes: minutes % 60};
+  }
+
+  function countdownLabel(parts) {
+    return Object.entries(COUNTDOWN_UNITS).map(([key, [one, many]]) => `${parts[key]} ${parts[key] === 1 ? one : many}`).join(', ');
+  }
+
+  function shortCountdown({days, hours, minutes}) {
+    return `${days} T · ${hours} Std · ${minutes} Min`;
+  }
+
+  // Innerhalb einer Woche reicht der Wochentag, danach gehört das Datum dazu.
+  function deadlineMoment(value) {
+    const date = new Date(value);
+    const soon = date.getTime() - Date.now() < 6 * 86400000;
+    const day = date.toLocaleDateString('de-DE', soon ? {weekday: 'long'} : {weekday: 'long', day: 'numeric', month: 'long'});
+    return `${day}, ${date.toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'})} Uhr`;
+  }
+
+  function deadlineState(rotation) {
+    if (!rotation.submit_until) return 'none';
+    if (deadlineOverdue(rotation)) return 'overdue';
+    return countdownParts(rotation.submit_until).days >= COUNTDOWN_MAX_DAYS ? 'far' : 'near';
+  }
+
+  function deadlineButton(rotation) {
+    return `<button type="button" class="text-btn" data-action="rotation-deadline">${rotation.submit_until ? 'Frist ändern' : 'Frist festlegen'}</button>`;
+  }
+
+  function renderDeadlineBox(rotation) {
+    const state = deadlineState(rotation);
+    if (state === 'none') return `<div class="countdown is-quiet"><p>Noch keine Frist für die Vorschläge.</p>${deadlineButton(rotation)}</div>`;
+    if (state === 'overdue') {
+      const missing = members.filter(member => member.is_active && !rotationEntries().some(entry => entry.member_id === member.id));
+      return `<div class="countdown is-quiet is-overdue"><p><b>Frist abgelaufen</b> (${escapeHtml(formatDeadline(rotation.submit_until))}).${missing.length ? ` Es fehlen noch: ${missing.map(member => escapeHtml(member.display_name)).join(', ')}.` : ''}</p>${deadlineButton(rotation)}</div>`;
+    }
+    if (state === 'far') return `<div class="countdown is-quiet"><p><b>Vorschläge bis ${escapeHtml(formatDeadline(rotation.submit_until))}</b></p>${deadlineButton(rotation)}</div>`;
+    const parts = countdownParts(rotation.submit_until);
+    const unit = key => `<div><b data-unit="${key}">${parts[key]}</b><span data-unit-label="${key}">${COUNTDOWN_UNITS[key][parts[key] === 1 ? 0 : 1]}</span></div>`;
+    return `<div class="countdown" data-deadline="${escapeHtml(rotation.submit_until)}">
+      <span class="countdown-label">Abgabe endet in<i class="tick-dot" aria-hidden="true"></i></span>
+      <div class="countdown-grid" role="timer" aria-label="${countdownLabel(parts)}">${unit('days')}${unit('hours')}${unit('minutes')}</div>
+      <div class="countdown-foot"><span>${escapeHtml(deadlineMoment(rotation.submit_until))} – dann ist der Topf zu.</span>${deadlineButton(rotation)}</div>
+    </div>`;
+  }
+
+  function renderDeadlineRow(rotation) {
+    const state = deadlineState(rotation);
+    if (state !== 'near') {
+      const text = state === 'none' ? 'Noch keine Frist' : state === 'far' ? `Vorschläge bis ${escapeHtml(formatDeadline(rotation.submit_until))}` : 'Frist abgelaufen';
+      return `<div class="countdown-row"><span>${text}</span>${deadlineButton(rotation)}</div>`;
+    }
+    const parts = countdownParts(rotation.submit_until);
+    return `<div class="countdown-row" data-deadline="${escapeHtml(rotation.submit_until)}"><span>Topf zu in</span><b class="countdown-short" role="timer" aria-label="${countdownLabel(parts)}">${shortCountdown(parts)}</b></div>`;
+  }
+
+  function startCountdowns() {
+    clearInterval(countdownTimer);
+    countdownTimer = null;
+    if (!$('[data-deadline]')) return;
+    countdownTimer = setInterval(() => {
+      const elements = $$('[data-deadline]');
+      if (!elements.length || elements.some(element => new Date(element.dataset.deadline).getTime() <= Date.now())) {
+        clearInterval(countdownTimer);
+        countdownTimer = null;
+        // Mit Ablauf der Frist startet die Datenbank die Rotation; neu laden zeigt die nächste Phase.
+        if (elements.length && currentMember) void refreshAndRender();
+        return;
+      }
+      elements.forEach(element => {
+        const parts = countdownParts(element.dataset.deadline);
+        element.querySelector('[role="timer"]')?.setAttribute('aria-label', countdownLabel(parts));
+        const short = element.querySelector('.countdown-short');
+        if (short) short.textContent = shortCountdown(parts);
+        Object.entries(COUNTDOWN_UNITS).forEach(([key, [one, many]]) => {
+          const number = element.querySelector(`[data-unit="${key}"]`);
+          if (number) number.textContent = String(parts[key]);
+          const label = element.querySelector(`[data-unit-label="${key}"]`);
+          if (label) label.textContent = parts[key] === 1 ? one : many;
+        });
+      });
+    }, 30000);
+  }
+
+  // ---- Hero-Karten aller Phasen. Die Farbe verrät die Phase: hell (sammeln), grün (gezogen), dunkel (läuft, Ziehung), kupfer (durch). ----
+  function renderHeroCard({tone, classes = '', pill = '', lead = '', title, titleAside = '', body = '', actions = '', flip = null}) {
     const flipped = Boolean(flip) && flippedHeroKey === flip.key;
     const flipKey = flip ? escapeHtml(flip.key) : '';
     // Der sichtbare Titel gehört in den Namen des Knopfs, sonst hören Screenreader nur „… zeigen“.
     const heading = flip
       ? `<button type="button" class="card-title" data-action="flip-hero" data-flip-key="${flipKey}" aria-label="${title}${/[.?!]$/.test(title) ? ' ' : ': '}${flip.hint}">${title}</button>`
       : title;
-    const front = `<article class="next-meal${classes ? ` ${classes}` : ''}"${attributes}${flip ? ` data-card-action="flip-hero" data-flip-key="${flipKey}"${flipped ? ' inert' : ''}` : ''}>
-      <div class="next-meal-top">${top}</div>
-      <h2 class="next-meal-title">${heading}</h2>
-      ${body}
-      ${progress || actions ? `<div class="next-meal-foot">${progress}${actions ? `<div class="next-meal-actions">${actions}</div>` : ''}</div>` : ''}
+    const turn = flip ? `<button type="button" class="turn-btn" data-action="flip-hero" data-flip-key="${flipKey}" aria-label="Karte umdrehen">${icon('rotate')}</button>` : '';
+    const titleBlock = titleAside
+      ? `<div class="next-meal-title-row"><h2 class="next-meal-title">${heading}</h2>${titleAside}</div>`
+      : `<h2 class="next-meal-title">${heading}</h2>`;
+    const front = `<article class="next-meal is-${tone}${classes ? ` ${classes}` : ''}"${flip ? ` data-card-action="flip-hero" data-flip-key="${flipKey}"${flipped ? ' inert' : ''}` : ''}>
+      ${pill || turn ? `<div class="next-meal-top">${pill}${turn}</div>` : ''}
+      ${lead}${titleBlock}${body}
+      ${actions ? `<div class="next-meal-actions">${actions}</div>` : ''}
     </article>`;
     if (!flip) return front;
-    return `<div class="next-meal-flip${flipped ? ' is-flipped' : ''}">${front}<article class="next-meal-back" data-card-action="flip-hero" data-flip-key="${flipKey}" aria-label="${flip.label}"${flipped ? '' : ' inert'}>
-      <div class="next-meal-back-head"><span class="next-meal-kicker">${flip.kicker}</span><h2 class="next-meal-back-title">${flip.title}</h2></div>
-      <button type="button" class="pill-btn is-icon next-meal-turn" data-action="flip-hero" data-flip-key="${flipKey}" aria-label="Karte zurückdrehen">${icon('rotate')}</button>
+    return `<div class="next-meal-flip${flipped ? ' is-flipped shows-back' : ''}">${front}<article class="next-meal-back" data-card-action="flip-hero" data-flip-key="${flipKey}" aria-label="${flip.label}"${flipped ? '' : ' inert'}>
+      <div class="next-meal-top"><span class="phase-pill is-back">${flip.kicker}</span><button type="button" class="turn-btn next-meal-turn" data-action="flip-hero" data-flip-key="${flipKey}" aria-label="Karte zurückdrehen">${icon('rotate')}</button></div>
+      <h2 class="next-meal-back-title">${flip.title}</h2>
       ${flip.body}
     </article></div>`;
   }
@@ -1614,26 +1799,41 @@
     return turn ? renderTurn(turn) : renderDrawArea(rotation);
   }
 
+  function renderSubmittedPeople() {
+    const active = members.filter(member => member.is_active);
+    const submitted = new Set(rotationEntries().map(entry => entry.member_id));
+    const ids = [...active.filter(member => submitted.has(member.id)), ...active.filter(member => !submitted.has(member.id))].map(member => member.id);
+    return peopleRow(ids, id => submitted.has(id), `<strong>${active.filter(member => submitted.has(member.id)).length} von ${active.length}</strong> sind drin`);
+  }
+
+  function renderSealedProposal(entry) {
+    return `<div class="sealed"><span class="sealed-label">${icon('lock')}Nur du siehst das</span>
+      <b class="sealed-name">${escapeHtml(entry.restaurant_name)}</b>
+      <span class="sealed-place">${restaurantLine(entry)}</span>
+      ${entry.note ? `<p class="sealed-plea">„${escapeHtml(entry.note)}“</p>` : ''}
+      <span class="stamp is-sealed" aria-hidden="true">Versiegelt</span>
+    </div>`;
+  }
+
   function renderCollectingHero(rotation) {
     const mine = myRotationEntry();
-    const deadline = !rotation.submit_until ? ''
-      : deadlineOverdue(rotation) ? '<span class="status waiting">Frist abgelaufen</span>'
-      : `<span class="status running">bis ${escapeHtml(new Date(rotation.submit_until).toLocaleDateString('de-DE', {weekday: 'short', day: 'numeric', month: 'short'}))}</span>`;
-    const submittedIds = rotationEntries().map(entry => entry.member_id);
-    const progress = `${renderProgress(submittedIds, submittedIds.length, activeMemberCount())}<p class="next-meal-state">${submittedIds.length} von ${activeMemberCount()} abgegeben</p>`;
     const flip = savedIdeasFlip(rotation);
+    const pill = phasePill(`Rotation ${rotation.number} · Sammeln`, 'soft');
     if (mine?.state === 'done') {
-      return renderHeroCard({top: `<span class="eyebrow">Vorschläge sammeln</span>${deadline}`, title: 'Lehn dich zurück.',
-        body: `<p class="next-meal-state">Du warst in dieser Rotation schon dran: <b>${escapeHtml(mine.restaurant_name)}</b>.</p>`, progress, flip});
+      return renderHeroCard({tone: 'paper', pill, title: 'Lehn dich zurück.',
+        body: `<p class="hero-lead">Du warst in dieser Rotation schon dran: <b>${escapeHtml(mine.restaurant_name)}</b>.</p>${renderDeadlineBox(rotation)}${renderSubmittedPeople()}`, flip});
     }
     if (mine) {
-      const note = ticketNote(mine);
-      return renderHeroCard({classes: 'rotation-own', top: `<span class="eyebrow">Dein Vorschlag</span>${deadline}`, title: escapeHtml(mine.restaurant_name),
-        body: `<p class="meta">${restaurantLine(mine)}</p>${renderPlea(mine.note, mine.member_id)}${note ? `<p class="next-meal-state">${escapeHtml(note)}</p>` : ''}`, progress, flip});
+      const until = deadlineState(rotation) === 'near'
+        ? `Ändern geht bis ${escapeHtml(deadlineMoment(rotation.submit_until))}. ${deadlineButton(rotation)}`
+        : 'Ändern geht, bis die Rotation startet.';
+      return renderHeroCard({tone: 'paper', classes: 'rotation-own', pill, title: 'Dein Los liegt im Topf.',
+        body: `${renderSealedProposal(mine)}${renderDeadlineRow(rotation)}${renderSubmittedPeople()}`,
+        actions: `<button class="outline-btn" data-action="rotation-submit">${icon('pencil')}Vorschlag bearbeiten</button><p class="hero-hint">${until}</p>`, flip});
     }
-    return renderHeroCard({classes: 'needs-me', top: `<span class="eyebrow">Vorschläge sammeln</span>${deadline}`, title: 'Dein Vorschlag fehlt noch.',
-      body: '<p class="next-meal-state">Nur Restaurants, die ihr noch nicht kennt.</p>', progress,
-      actions: `<button class="pill-btn" data-action="rotation-submit">${icon('plus')}Vorschlag abgeben</button>`, flip});
+    return renderHeroCard({tone: 'paper', classes: 'needs-me', pill, title: 'Was kommt in den Topf?',
+      body: `<p class="hero-lead">Reich ein Restaurant ein, das noch keiner von euch kennt – mit einem kurzen Plädoyer, warum es sein muss.</p>${renderDeadlineBox(rotation)}${renderSubmittedPeople()}`,
+      actions: `<button class="primary-btn" data-action="rotation-submit">${icon('plus')}Vorschlag abgeben</button><button type="button" class="text-btn" data-action="flip-hero" data-flip-key="${escapeHtml(flip.key)}">${icon('bookmark')}Idee aus deiner Merkliste nehmen</button>`, flip});
   }
 
   // Rückseite beim Sammeln: Ideen aus der eigenen Merkliste, die die Gruppe noch nicht kennt.
@@ -1646,21 +1846,31 @@
       .sort((left, right) => String(right.created_at).localeCompare(String(left.created_at)));
     const propose = canSubmitEntry() ? (mine ? 'Tauschen' : 'Vorschlagen') : '';
     const list = ideas.length
-      ? `<ul class="hero-ideas">${ideas.slice(0, 3).map(item => `<li><div><b>${escapeHtml(item.restaurant_name)}</b><span class="small">${escapeHtml(item.place || 'Ort nicht angegeben')}</span></div>${propose ? `<button type="button" class="secondary" data-action="propose-saved" data-id="${escapeHtml(item.id)}">${propose}</button>` : ''}</li>`).join('')}</ul>`
+      ? `<ul class="hero-ideas">${ideas.slice(0, 3).map(item => `<li><div><b>${escapeHtml(item.restaurant_name)}</b><span class="small">${escapeHtml(item.place || 'Ort nicht angegeben')}</span></div>${propose ? `<button type="button" class="outline-btn is-small" data-action="propose-saved" data-id="${escapeHtml(item.id)}">${propose}</button>` : ''}</li>`).join('')}</ul>`
       : `<p class="small">${saved.length ? 'Auf deiner Merkliste steht nichts, was ihr noch nicht kennt.' : 'Merk dir Restaurants, die ihr noch nicht kennt, dann stehen sie hier.'}</p>`;
     const change = changeIsFree(mine)
-      ? '<button type="button" class="secondary hero-change-btn" data-action="rotation-submit">Andere Fressung vorschlagen</button>'
+      ? '<button type="button" class="outline-btn hero-change-btn" data-action="rotation-submit">Andere Fressung vorschlagen</button>'
       : '';
     return {key: `collect:${rotation.id}`, hint: change ? 'Vorschlag ändern oder Ideen aus deiner Merkliste zeigen' : 'Ideen aus deiner Merkliste zeigen',
       label: change ? 'Vorschlag ändern und Ideen aus deiner Merkliste' : 'Ideen aus deiner Merkliste',
       kicker: `Rotation ${rotation.number} · Vorschläge`, title: 'Aus deiner Merkliste',
-      body: `${list}<button type="button" class="link hero-back-link" data-action="open-saved">${ideas.length > 3 ? `Alle ${ideas.length} in der Merkliste` : 'Zur Merkliste'}${icon('arrow')}</button>${change}`};
+      body: `${list}<button type="button" class="text-btn hero-back-link" data-action="open-saved">${ideas.length > 3 ? `Alle ${ideas.length} in der Merkliste` : 'Zur Merkliste'}${icon('arrow')}</button>${change}`};
+  }
+
+  function lastCompletedMeal() {
+    return meals.filter(item => item.status === 'completed')
+      .sort((left, right) => new Date(mealPhotoDate(right)) - new Date(mealPhotoDate(left)))[0] || null;
+  }
+
+  // Ein Satz aus der Nachlese: der jüngste Kommentar, der in den Score zählt.
+  function mealQuote(meal) {
+    return countedRatings(meal).filter(review => review.comment)
+      .sort((left, right) => new Date(right.rated_at) - new Date(left.rated_at))[0] || null;
   }
 
   // Rückseite vor der Ziehung: Nachlese der zuletzt abgeschlossenen Fressung.
   function lastMealFlip(rotation) {
-    const [meal] = meals.filter(item => item.status === 'completed')
-      .sort((left, right) => new Date(mealPhotoDate(right)) - new Date(mealPhotoDate(left)));
+    const meal = lastCompletedMeal();
     if (!meal) return null;
     const score = mealScore(meal);
     const photos = mealPhotos(meal).slice(0, 3);
@@ -1670,26 +1880,44 @@
       kicker: `Zuletzt · ${escapeHtml(formatDate(mealPhotoDate(meal), {day: 'numeric', month: 'long'}))} · ${host}`,
       title: `${restaurant}${score === null ? '' : ` ${scoreBadge(score)}`}`,
       body: `${score === null ? '' : renderRatingSummary(countedRatings(meal))}${photos.length ? renderPhotoGrid(photos, `meal:${meal.id}`) : ''}
-        <button type="button" class="link hero-back-link" data-action="open-meal" data-id="${escapeHtml(meal.id)}">Zur Fressung${icon('arrow')}</button>`};
+        <button type="button" class="text-btn hero-back-link" data-action="open-meal" data-id="${escapeHtml(meal.id)}">Zur Fressung${icon('arrow')}</button>`};
   }
 
   // Rückseite nach der Runde: Auszeichnungen je Kategorie, Schlusslicht und wer am strengsten bewertet.
   function roundAwardsFlip(rotation) {
-    const roundMeals = rotationEntries().map(entry => mealById(entry.meal_id)).filter(meal => meal?.status === 'completed');
+    const roundMeals = roundCompletedMeals();
     const awards = roundAwards(roundMeals);
     if (!awards.length) return null;
     const scores = roundMeals.map(mealScore).filter(score => score !== null);
     const average = scores.reduce((sum, score) => sum + score, 0) / scores.length;
-    return {key: `recap:${rotation.id}`, hint: 'Auszeichnungen zeigen', label: `Auszeichnungen der Rotation ${rotation.number}`,
+    return {key: `recap:${rotation.id}`, hint: 'Alle Auszeichnungen zeigen', label: `Auszeichnungen der Rotation ${rotation.number}`,
       kicker: `Rotation ${rotation.number} · ${roundMeals.length} ${roundMeals.length === 1 ? 'Fressung' : 'Fressungen'} · Ø ${formatScore(average)} ★`,
       title: 'Auszeichnungen',
       body: `<ul class="hero-awards">${awards.map(award => `<li><span class="small">${award.label}</span><span><b>${escapeHtml(award.name)}</b> <span class="hero-award-value">${formatScore(award.value)} ★</span></span></li>`).join('')}</ul>`};
   }
 
-  // Gezählt wird wie beim Score: Die eigene Bewertung der vorschlagenden Person zählt nicht.
+  function roundCompletedMeals() {
+    return rotationEntries().map(entry => mealById(entry.meal_id)).filter(meal => meal?.status === 'completed');
+  }
+
+  function ratedRoundMeals(roundMeals) {
+    return roundMeals.map(meal => ({meal, reviews: countedRatings(meal), score: mealScore(meal)})).filter(item => item.score !== null);
+  }
+
+  // Wer vergibt im Schnitt welche Note? Gezählt wird wie beim Score, die eigene Fressung zählt also nicht mit.
+  function criticAverages(rated) {
+    const given = new Map();
+    rated.forEach(({reviews}) => reviews.forEach(review => {
+      const values = CATEGORY_DEFS.map(category => Number(review[category.key]));
+      if (values.every(Number.isFinite)) given.set(review.member_id, [...(given.get(review.member_id) || []), weightedScore(values)]);
+    }));
+    return [...given].map(([memberId, scores]) => ({memberId, name: memberName(memberId), value: scores.reduce((sum, score) => sum + score, 0) / scores.length}))
+      .sort((left, right) => left.value - right.value || left.name.localeCompare(right.name, 'de'));
+  }
+
   function roundAwards(roundMeals) {
     const average = values => values.reduce((sum, value) => sum + value, 0) / values.length;
-    const rated = roundMeals.map(meal => ({meal, reviews: countedRatings(meal), score: mealScore(meal)})).filter(item => item.score !== null);
+    const rated = ratedRoundMeals(roundMeals);
     if (!rated.length) return [];
     const awards = CATEGORY_DEFS.map(category => {
       const [best] = rated
@@ -1701,13 +1929,7 @@
     const byScore = rated.slice().sort((left, right) => left.score - right.score);
     const [lowest, highest] = [byScore[0], byScore[byScore.length - 1]];
     if (lowest.score < highest.score) awards.push({label: 'Schlusslicht', name: lowest.meal.restaurant_name, value: lowest.score});
-    const given = new Map();
-    rated.forEach(({reviews}) => reviews.forEach(review => {
-      const values = CATEGORY_DEFS.map(category => Number(review[category.key]));
-      if (values.every(Number.isFinite)) given.set(review.member_id, [...(given.get(review.member_id) || []), weightedScore(values)]);
-    }));
-    const critics = [...given].map(([memberId, scores]) => ({name: memberName(memberId), value: average(scores)}))
-      .sort((left, right) => left.value - right.value || left.name.localeCompare(right.name, 'de'));
+    const critics = criticAverages(rated);
     const [strictest, mildest] = [critics[0], critics[critics.length - 1]];
     // Erst wenn sich die angezeigten Werte unterscheiden, gibt es eine strengste und eine großzügigste Kritik.
     if (critics.length > 1 && formatScore(strictest.value) !== formatScore(mildest.value)) {
@@ -1716,22 +1938,46 @@
     return awards;
   }
 
-  function renderNewRotationHero(last) {
-    return renderHeroCard({top: `<span class="eyebrow">${last ? `Rotation ${last.number} ist durch` : 'Rotation'}</span><span class="status waiting">Wartet auf Start</span>`,
-      title: last ? 'Alle waren dran.' : 'Noch keine Rotation.',
-      body: `<p class="next-meal-state">Startet die nächste Runde und legt fest, bis wann alle ihren Vorschlag abgeben.</p>${last ? renderWinnerPanel() : ''}`,
-      actions: `<button class="pill-btn" data-action="rotation-start">${icon('plus')}Neue Rotation starten</button>`,
-      flip: last ? roundAwardsFlip(last) : null});
+  const AWARD_ICONS = {
+    best: '<svg class="award-icon is-rosette" viewBox="0 0 52 52" aria-hidden="true"><path d="M18 30L12 50l7-4 4 5 4-17z" fill="#1f4d3a"/><path d="M34 30l6 20-7-4-4 5-4-17z" fill="#143628"/><circle cx="26" cy="22" r="17" fill="#b8502f"/><circle cx="26" cy="22" r="12" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="2 2.5"/><path d="M26 14.5l2.2 4.5 5 .7-3.6 3.5.85 4.9L26 25.8l-4.45 2.3.85-4.9-3.6-3.5 5-.7z" fill="#fff"/></svg>',
+    last: '<svg class="award-icon" viewBox="0 0 52 52" aria-hidden="true"><path class="award-blink" d="M7 24H3M45 24h4M13 11l-3-3M39 11l3-3M13 37l-3 3M39 37l3 3" stroke="#d2694a" stroke-width="2.5" stroke-linecap="round"/><rect x="12" y="14" width="28" height="20" rx="6" fill="#231a1d"/><rect class="award-blink" x="16" y="18" width="20" height="12" rx="4" fill="#d2694a"/><path d="M20 41h12" stroke="#231a1d" stroke-width="2.5" stroke-linecap="round"/></svg>',
+    critic: '<svg class="award-icon" viewBox="0 0 52 52" aria-hidden="true"><circle cx="22" cy="21" r="13" fill="#f7ded3" stroke="#231a1d" stroke-width="3"/><path class="award-glint" d="M15 16a8 8 0 0 1 6-5" stroke="#fff" stroke-width="2.5" stroke-linecap="round" fill="none"/><path d="M32 30c4 6 2 11 9 16" stroke="#231a1d" stroke-width="1.8" stroke-dasharray="2 2.5" fill="none" stroke-linecap="round"/></svg>'
+  };
+
+  // Vorne auf der Karte „Rotation durch“: beste Fressung, Schlusslicht, strengste Kritik.
+  function roundHighlights(roundMeals) {
+    const rated = ratedRoundMeals(roundMeals).sort((left, right) => right.score - left.score);
+    if (!rated.length) return [];
+    const by = meal => isNeutralMeal(meal) ? 'neutrale Fressung' : `von ${meal.creator_member_id === currentMember.id ? 'dir' : memberName(meal.creator_member_id)}`;
+    const [best] = rated;
+    const worst = rated[rated.length - 1];
+    const highlights = [{kind: 'best', label: 'Beste Fressung', name: best.meal.restaurant_name, sub: by(best.meal), value: best.score}];
+    if (worst.score < best.score) highlights.push({kind: 'last', label: 'Schlusslicht', name: worst.meal.restaurant_name, sub: by(worst.meal), value: worst.score});
+    const critics = criticAverages(rated);
+    if (critics.length > 1 && formatScore(critics[0].value) !== formatScore(critics[critics.length - 1].value)) {
+      highlights.push({kind: 'critic', label: 'Strengste Kritik', name: critics[0].memberId === currentMember.id ? 'Du' : critics[0].name, sub: 'vergibt im Schnitt', value: critics[0].value});
+    }
+    return highlights;
   }
 
-  function renderWinnerPanel() {
-    const [winner] = drawnEntries()
-      .map(entry => ({entry, score: mealById(entry.meal_id) ? mealScore(mealById(entry.meal_id)) : null}))
-      .filter(({score}) => score !== null)
-      .sort((left, right) => right.score - left.score);
-    if (!winner) return '';
-    const {entry, score} = winner;
-    return `<div class="next-meal-panel"><span class="eyebrow">Sieger der Runde</span><div class="rotation-winner">${memberAvatar(memberById(entry.member_id))}<div><b>${escapeHtml(entry.restaurant_name)}</b><span class="small">Vorschlag von ${escapeHtml(memberName(entry.member_id))}</span></div>${scoreBadge(score)}</div></div>`;
+  function renderNewRotationHero(last) {
+    if (!last) {
+      return renderHeroCard({tone: 'paper', pill: phasePill('Rotation', 'soft'), title: 'Noch keine Rotation.',
+        body: '<p class="hero-lead">Startet die erste Runde und legt fest, bis wann alle ihren Vorschlag abgeben.</p>',
+        actions: `<button class="primary-btn" data-action="rotation-start">${icon('plus')}Rotation starten</button>`});
+    }
+    const roundMeals = roundCompletedMeals();
+    const highlights = roundHighlights(roundMeals);
+    const count = roundMeals.length;
+    const awards = highlights.length
+      ? `<p class="hero-voice">${COUNT_WORDS[count] || count} ${count === 1 ? 'Fressung' : 'Fressungen'}, ein Urteil. Die Auszeichnungen gehen an:</p>
+        <ul class="awards">${highlights.map((award, index) => `<li class="award" style="--i:${index}">${AWARD_ICONS[award.kind]}<span class="award-text"><span class="award-label">${award.label}</span><b>${escapeHtml(award.name)}</b><span class="award-sub">${escapeHtml(award.sub)}</span></span><span class="award-value">${formatScore(award.value)}</span></li>`).join('')}</ul>`
+      : '<p class="hero-lead">Startet die nächste Runde und legt fest, bis wann alle ihren Vorschlag abgeben.</p>';
+    return renderHeroCard({tone: 'copper', pill: phasePill(`Rotation ${last.number} · durch`, 'ink'), title: 'Der Topf ist leer.',
+      titleAside: `<span class="hero-mascot" aria-hidden="true">${renderPott('feiern', {size: 80})}</span>`,
+      body: awards,
+      actions: `<button class="ink-btn" data-action="rotation-start">${icon('plus')}Rotation ${last.number + 1} starten</button>${count ? '<button type="button" class="text-btn on-dark" data-action="round-stats">Zur Statistik der Rotation</button>' : ''}`,
+      flip: roundAwardsFlip(last)});
   }
 
   function renderReport(report, turn) {
@@ -1741,8 +1987,8 @@
     const myVote = report.votes.find(vote => vote.member_id === currentMember.id);
     const name = memberName(turn.member_id);
     const actions = report.reported_by === currentMember.id
-      ? `<button class="ghost subtle" data-action="report-withdraw" data-id="${escapeHtml(report.id)}">Meldung zurückziehen</button>`
-      : `<button class="${myVote?.agree ? 'secondary is-chosen' : 'primary'}" data-action="report-vote" data-id="${escapeHtml(report.id)}" data-agree="true" aria-pressed="${Boolean(myVote?.agree)}">Stimmt</button><button class="secondary${myVote && !myVote.agree ? ' is-chosen' : ''}" data-action="report-vote" data-id="${escapeHtml(report.id)}" data-agree="false" aria-pressed="${Boolean(myVote && !myVote.agree)}">Stimmt nicht</button>`;
+      ? `<button class="text-btn" data-action="report-withdraw" data-id="${escapeHtml(report.id)}">Meldung zurückziehen</button>`
+      : `<button class="${myVote?.agree ? 'outline-btn is-chosen' : 'primary-btn'}" data-action="report-vote" data-id="${escapeHtml(report.id)}" data-agree="true" aria-pressed="${Boolean(myVote?.agree)}">Stimmt</button><button class="outline-btn${myVote && !myVote.agree ? ' is-chosen' : ''}" data-action="report-vote" data-id="${escapeHtml(report.id)}" data-agree="false" aria-pressed="${Boolean(myVote && !myVote.agree)}">Stimmt nicht</button>`;
     return `<div class="rotation-report${myVote ? '' : ' needs-me'}">
       <p><b>${escapeHtml(memberName(report.reported_by))} meldet: ${escapeHtml(kind.label)}.</b> ${escapeHtml(kind.effect(name))}</p>
       <div class="pending-progress">${avatarStack(yes)}<span class="small">${yes.length} von ${reportMajority()} Zustimmungen nötig${no.length ? ` · ${no.length} dagegen` : ''}</span></div>
@@ -1750,25 +1996,36 @@
     </div>`;
   }
 
+  // Wer dran ist: „Du bist dran, Paula.“ oder Avatar und „Paula ist dran.“
+  function turnLead(turn) {
+    const mine = turn.member_id === currentMember.id;
+    const member = memberById(turn.member_id);
+    const text = mine ? `Du bist dran, ${escapeHtml(firstName(member))}.` : `${escapeHtml(member.display_name)} ist dran.`;
+    return `<div class="hero-who">${mine ? '' : memberAvatar(member, 'avatar hero-who-avatar')}<span class="hero-who-text">${text}</span></div>`;
+  }
+
+  function skippedNote(reveal, fresh) {
+    return fresh && reveal.skipped ? `<p class="hero-note">${reveal.skipped}× neu gezogen, weil jemand länger weg ist</p>` : '';
+  }
+
+  function turnPill(turn) {
+    return phasePill(`Gezogen · Fressung ${turnNumber(turn)} von ${rotationEntries().length}`, 'copper');
+  }
+
   function renderTurn(turn) {
-    const meal = mealById(turn.meal_id);
     const mine = turn.member_id === currentMember.id;
     const name = memberName(turn.member_id);
     const report = (rotationState.reports || []).find(entry => entry.entry_id === turn.id);
-    // Frisch gezogen: Der Name läuft einmal kurz durch, dann steht das Ergebnis (bei allen gleich).
     const reveal = pendingReveal();
     const fresh = reveal?.entry.id === turn.id && turn.state === 'drawn';
-    const eyebrow = fresh && !reveal.done ? '…' : mine ? 'Du bist dran' : `${escapeHtml(name)} ist dran`;
-    const top = `<div class="rotation-who">${memberAvatar(memberById(turn.member_id))}<span class="eyebrow"${fresh ? ' id="drawRevealName" aria-live="polite"' : ''}>${eyebrow}</span></div>`;
     const card = turn.state === 'replace'
-      ? renderHeroCard({classes: `rotation-turn${mine ? ' needs-me' : ''}`, top, title: 'Ersatz gesucht',
-        body: `<p class="meta">vorher: ${escapeHtml(turn.restaurant_name)}</p><p class="next-meal-state">${mine ? 'Dein Vorschlag geht nicht. Nenn einen Ersatz, du bleibst dran.' : `${escapeHtml(name)} nennt einen Ersatz und bleibt dran.`}</p>`,
-        actions: mine ? `<button class="pill-btn" data-action="rotation-submit">${icon('plus')}Ersatz eintragen</button>` : ''})
+      ? renderHeroCard({tone: 'green', classes: `rotation-turn${mine ? ' needs-me' : ''}`, pill: turnPill(turn), lead: turnLead(turn), title: 'Ersatz gesucht',
+        body: `<p class="hero-sub">vorher: ${escapeHtml(turn.restaurant_name)}</p><p class="hero-lead">${mine ? 'Dein Vorschlag geht nicht. Nenn einen Ersatz, du bleibst dran.' : `${escapeHtml(name)} nennt einen Ersatz und bleibt dran.`}</p>`,
+        actions: mine ? `<button class="moment-btn" data-action="rotation-submit">${icon('plus')}Ersatz eintragen</button>` : ''})
       // Gezogen, aber die Fressung ist (noch) nicht geladen; sonst übernimmt die Karte der nächsten Fressung.
-      : renderHeroCard({classes: `rotation-turn${fresh ? ' is-fresh' : ''}`, top,
-        title: meal ? `<button type="button" class="card-title" data-action="open-meal" data-id="${escapeHtml(meal.id)}">${escapeHtml(turn.restaurant_name)}</button>` : escapeHtml(turn.restaurant_name),
-        body: `<p class="meta">${restaurantLine(turn)}</p>${fresh && reveal.done && reveal.skipped ? `<p class="small">${reveal.skipped}× neu gezogen, weil jemand länger weg ist</p>` : ''}<p class="next-meal-state">${mine ? 'Du organisierst und reservierst.' : `${escapeHtml(name)} organisiert und reserviert.`}</p>`,
-        actions: report ? '' : `${mine ? '<button class="pill-btn is-quiet" data-action="rotation-skip">Ich kann nicht</button>' : ''}<button class="ghost subtle" data-action="rotation-report" data-id="${escapeHtml(turn.id)}">Geht nicht …</button>`});
+      : renderHeroCard({tone: 'green', classes: `rotation-turn${fresh ? ' is-fresh' : ''}`, pill: turnPill(turn), lead: turnLead(turn), title: escapeHtml(turn.restaurant_name),
+        body: `<p class="hero-sub">${restaurantLine(turn)}</p>${skippedNote(reveal, fresh)}${renderPlea(turn.note, turn.member_id)}`,
+        actions: report ? '' : `<button type="button" class="text-btn on-dark" data-action="rotation-report" data-id="${escapeHtml(turn.id)}">Geht nicht?</button>`});
     return `${card}${report ? renderReport(report, turn) : ''}`;
   }
 
@@ -1787,42 +2044,58 @@
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   }
 
-  function renderDrawArea(rotation) {
+  // Lose der nächsten Ziehung: wer im Topf liegt, ohne die, die erst ab der übernächsten Ziehung mitmachen.
+  function drawPool() {
+    return rotationEntries().filter(entry => entry.state === 'pot' && !entry.late);
+  }
+
+  function drawAreaPill(rotation) {
     const entries = rotationEntries();
-    const nextTurn = `<span class="eyebrow">Zug ${entries.filter(entry => entry.state === 'done').length + 1} von ${entries.length}</span>`;
+    return phasePill(`Rotation ${rotation.number} · Fressung ${entries.filter(entry => entry.state === 'done').length + 1} von ${entries.length}`, 'live');
+  }
+
+  function renderLots(pool) {
+    return peopleRow(pool.map(entry => entry.member_id), () => true, `<strong>${pool.length}</strong> ${pool.length === 1 ? 'Los' : 'Lose'} im Topf`);
+  }
+
+  // Die Karte vor der Ziehung, wie sie alle zuletzt gesehen haben: Das gezogene Los liegt noch im Topf.
+  function renderDrawTeaser(rotation, drawnEntry) {
+    return renderHeroCard({tone: 'ink', classes: 'rotation-draw', pill: drawAreaPill(rotation), title: 'Wer ist dran?', body: renderLots([drawnEntry, ...drawPool()])});
+  }
+
+  function renderDrawArea(rotation) {
+    const pill = drawAreaPill(rotation);
+    const flip = lastMealFlip(rotation);
+    const lots = renderLots(drawPool());
     if (rotation.paused) {
-      return renderHeroCard({classes: 'rotation-draw is-paused', top: `${nextTurn}<span class="status waiting">Pause</span>`, title: 'Der Topf ist eingefroren.',
-        body: `<p class="next-meal-state">Danach geht es weiter, wo ihr aufgehört habt.</p>${renderPotPanel()}`,
-        actions: '<button class="pill-btn" data-action="rotation-pause" data-paused="false">Weitermachen</button>', flip: lastMealFlip(rotation)});
+      return renderHeroCard({tone: 'ink', classes: 'rotation-draw is-paused', pill, title: 'Der Topf ist eingefroren.',
+        body: `<p class="hero-lead">Pause. Danach geht es weiter, wo ihr aufgehört habt.</p>${lots}`,
+        actions: '<button class="moment-btn" data-action="rotation-pause" data-paused="false">Weitermachen</button>', flip});
     }
     const waitDate = rotation.next_draw_on && rotation.next_draw_on > todayIso() ? rotation.next_draw_on : null;
     const dateLabel = rotation.next_draw_on ? 'Termin ändern' : 'Termin festlegen';
     const mayDraw = canDrawRotation();
     const drawerNames = rotationDrawers().map(memberName).join(' oder ') || 'die ziehende Person';
-    return renderHeroCard({classes: 'rotation-draw', top: `${nextTurn}${waitDate ? '' : `<span class="status waiting">${rotation.next_draw_on ? 'Heute' : 'Termin offen'}</span>`}`,
-      title: waitDate ? `Nächste Ziehung: ${escapeHtml(formatDrawDate(waitDate))}` : rotation.next_draw_on ? 'Heute wird gezogen.' : 'Wer ist als Nächstes dran?',
-      body: `<p class="next-meal-state">${mayDraw
+    return renderHeroCard({tone: 'ink', classes: 'rotation-draw', pill,
+      title: waitDate ? `Nächste Ziehung: ${escapeHtml(formatDrawDate(waitDate))}` : rotation.next_draw_on ? 'Heute wird gezogen.' : 'Wer ist dran?',
+      body: `${lots}<p class="hero-lead">${mayDraw
         ? 'Du ziehst, auch wenn sonst niemand dabei ist. Die anderen bekommen danach eine Push-Nachricht, wer dran ist.'
-        : `Gezogen wird von ${escapeHtml(drawerNames)}. Du bekommst eine Push-Nachricht, wer dran ist.`}</p>${renderPotPanel()}`,
-      // Wie bei der Fressungs-Karte: Hauptknopf mit Text, Nebenaktion als runder Icon-Knopf in derselben Zeile.
+        : `Gezogen wird von ${escapeHtml(drawerNames)}. Du bekommst eine Push-Nachricht, wer dran ist.`}</p>`,
       actions: mayDraw && !waitDate
-        ? `<button class="pill-btn" data-action="draw-now">${icon('arrow')}Jetzt ziehen</button><button class="pill-btn is-icon is-quiet" data-action="draw-date" aria-label="${dateLabel}" title="${dateLabel}">${icon('clock')}</button>`
-        : `<button class="pill-btn is-quiet" data-action="draw-date">${dateLabel}</button>`,
-      flip: lastMealFlip(rotation)});
+        ? `<button class="moment-btn" data-action="draw-now">Jetzt ziehen</button><button class="icon-btn on-dark" data-action="draw-date" aria-label="${dateLabel}" title="${dateLabel}">${icon('clock')}</button>`
+        : `<button class="outline-btn on-dark" data-action="draw-date">${icon('clock')}${dateLabel}</button>`,
+      flip});
   }
 
-  function renderPotPanel() {
-    return renderMemberPanel('Noch im Topf', rotationEntries().filter(entry => entry.state === 'pot').map(entry => entry.member_id));
-  }
+  const TICKET_ICON = '<svg class="ticket-icon" viewBox="0 0 26 18" aria-hidden="true"><path d="M1 3a2 2 0 0 1 2-2h20a2 2 0 0 1 2 2v3.5a2.5 2.5 0 0 0 0 5V15a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2v-3.5a2.5 2.5 0 0 0 0-5z"/><path class="ticket-icon-perforation" d="M18 3.5v11"/></svg>';
 
-  function renderMemberPanel(label, memberIds) {
-    return memberIds.length ? `<div class="next-meal-panel"><span class="eyebrow">${label}</span>${memberChips(memberIds)}</div>` : '';
-  }
-
+  // Unter dem Topf: das eigene Los tauschen (goldenes Ticket) oder der Hinweis, dass es eingelöst ist.
   function renderTicketRow(mine) {
-    return mine?.state === 'pot'
-      ? `<div class="rotation-ticket-row"><p class="small">Dein Vorschlag: <b>${escapeHtml(mine.restaurant_name)}</b>. ${escapeHtml(ticketNote(mine))}</p>${canUseTicket(mine) ? TICKET_BUTTON : ''}</div>`
-      : '';
+    if (mine?.state !== 'pot' || rotationState?.rotation?.status !== 'running') return '';
+    if (canUseTicket(mine)) {
+      return `<button type="button" class="rotation-ticket-row" data-action="rotation-submit">${TICKET_ICON}<span class="ticket-row-text"><b>Dein Los tauschen</b><span>${escapeHtml(mine.restaurant_name)} · Notfall · Goldenes Ticket, 1× pro Rotation</span></span>${icon('chevron')}</button>`;
+    }
+    return `<div class="rotation-ticket-row is-used">${TICKET_ICON}<span class="ticket-row-text"><b>${escapeHtml(mine.restaurant_name)}</b><span>${escapeHtml(ticketNote(mine) || 'Dein Vorschlag liegt im Topf.')}</span></span></div>`;
   }
 
   function renderRotationAccountActions() {
@@ -1843,19 +2116,21 @@
     return meal && meal.status !== 'completed' ? {turn, meal} : null;
   }
 
-  function rotationTurnLabel(entry) {
-    const entries = rotationEntries();
-    const turnNumber = entries
+  function turnNumber(entry) {
+    return rotationEntries()
       .filter(other => other.state === 'done' || other.id === entry.id)
       .sort((left, right) => String(left.drawn_at || '').localeCompare(String(right.drawn_at || '')))
       .indexOf(entry) + 1;
-    return `Rotation ${rotationState.rotation.number} · Zug ${turnNumber} von ${entries.length}`;
+  }
+
+  function rotationTurnLabel(entry) {
+    return `Rotation ${rotationState.rotation.number} · Zug ${turnNumber(entry)} von ${rotationEntries().length}`;
   }
 
   function renderPlea(note, memberId) {
     const name = memberName(memberId);
     return note
-      ? `<blockquote class="plea"><span class="eyebrow">${memberId === currentMember.id ? 'Dein Plädoyer' : `${escapeHtml(possessiveName(name))} Plädoyer`}</span><p>„${escapeHtml(note)}“</p></blockquote>`
+      ? `<blockquote class="plea"><span class="plea-label">${memberId === currentMember.id ? 'Dein Plädoyer' : `${escapeHtml(possessiveName(name))} Plädoyer`}</span><p>„${escapeHtml(note)}“</p></blockquote>`
       : `<p class="plea-missing">${escapeHtml(name)} ist langweilig und hat kein Plädoyer geschrieben.</p>`;
   }
 
@@ -1863,68 +2138,172 @@
     return /[sßxz]$/i.test(name) ? `${name}’` : `${name}s`;
   }
 
-  function renderNextMealActions(meal, mine) {
-    const mealId = escapeHtml(meal.id);
-    if (meal.status === 'running') {
-      const selected = mealParticipants(meal.id);
-      const ratedCount = selected.filter(participant => memberRating(meal.id, participant.member_id)).length;
-      const canRate = selected.some(participant => participant.member_id === currentMember.id) && !memberRating(meal.id, currentMember.id);
-      return `${renderProgress(selected.map(participant => participant.member_id), ratedCount, selected.length)}
-        <p class="next-meal-state">Die Fressung läuft gerade · ${ratedCount} von ${selected.length} Bewertungen</p>
-        ${canRate ? `<div class="next-meal-actions"><button class="pill-btn" data-action="rate" data-id="${mealId}">${icon('star')}Jetzt bewerten</button></div>` : ''}`;
+  // Kleiner Kartenausschnitt aus OSM-Kacheln (ohne Leaflet), der Pin zeigt auf das Restaurant. Attribution steht im Fuß der Seite.
+  function renderMiniMap(meal) {
+    const location = mealLocation(meal);
+    if (!location) return '';
+    const mapUrl = validMapsUrl(meal.maps_url) || `https://www.openstreetmap.org/?mlat=${location.lat}&mlon=${location.lon}#map=18/${location.lat}/${location.lon}`;
+    const zoom = 16;
+    const size = 256;
+    const scale = size * 2 ** zoom;
+    const x = (location.lon + 180) / 360 * scale;
+    const latitude = location.lat * Math.PI / 180;
+    const y = (1 - Math.log(Math.tan(latitude) + 1 / Math.cos(latitude)) / Math.PI) / 2 * scale;
+    // Der Pin sitzt 76 px unter der Oberkante; links und rechts reichen ±340 px für breite Karten.
+    // Die Kacheln sind Hintergrundbilder einer Fläche, so ragt nichts über die Karte hinaus.
+    const images = [];
+    const positions = [];
+    for (let tileX = Math.floor((x - 340) / size); tileX <= Math.floor((x + 340) / size); tileX += 1) {
+      for (let tileY = Math.floor((y - 76) / size); tileY <= Math.floor((y + 44) / size); tileY += 1) {
+        images.push(`url(https://tile.openstreetmap.org/${zoom}/${tileX}/${tileY}.png)`);
+        positions.push(`calc(50% + ${Math.round(tileX * size - x)}px) ${Math.round(tileY * size - y + 76)}px`);
+      }
     }
-    const phoneHref = telHref(contactFor(meal)?.phone);
-    const mapUrl = validMapsUrl(meal.maps_url);
-    // Für alle sichtbar, starten darf aber nur die organisierende Person (prüft auch start_meal).
-    return `<div class="next-meal-actions"><button class="pill-btn" data-action="${mine ? 'start' : 'start-not-organizer'}" data-id="${mealId}">${icon('arrow')}Fressung beginnen</button>`
-      + (phoneHref ? `<a class="pill-btn is-icon" href="${escapeHtml(phoneHref)}" aria-label="${escapeHtml(`${meal.restaurant_name} anrufen`)}" title="Anrufen">${icon('phone')}</a>` : '')
-      + (mapUrl ? `<a class="pill-btn is-icon is-quiet" href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Karte öffnen" title="Karte">${icon('pin')}</a>` : '')
-      + '</div>';
+    const address = String(meal.place || '').split(',')[0].trim() || 'Karte öffnen';
+    return `<a class="mini-map" href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(`Karte öffnen: ${meal.place || meal.restaurant_name}`)}">
+      <span class="mini-map-tiles" aria-hidden="true" style="background-image:${images.join(',')};background-position:${positions.join(',')}"></span>
+      <span class="mini-map-pin" aria-hidden="true"><i class="mini-map-ring"></i><svg viewBox="0 0 36 50"><path d="M0 19C0 8 8 0 18 0s18 8 18 19c0 13-18 30-18 30S0 32 0 19z" fill="#1f4d3a"/><circle cx="18" cy="18" r="6" fill="#fff"/></svg></span>
+      <span class="mini-map-chip">${icon('pin')}${escapeHtml(address)}</span>
+    </a>`;
   }
 
-  function renderNextMealProblems(turn, mine) {
-    const skip = mine
-      ? '<button class="secondary" data-action="rotation-skip">Ich kann nicht</button>'
-      : '';
-    return `<details class="next-meal-more"><summary>${icon('chevron')}Klappt etwas nicht?</summary>
-      <p class="small">${mine ? '„Ich kann nicht“: Du kommst zurück in den Topf, es wird neu gezogen. ' : ''}„Geht nicht“: kein Tisch, gibt es nicht mehr oder Veto. Die Mehrheit entscheidet.</p>
-      <div class="next-meal-more-actions">${skip}<button class="secondary" data-action="rotation-report" data-id="${escapeHtml(turn.id)}">Geht nicht …</button></div>
-    </details>`;
+  // „Jetzt anrufen“ vorne auf der Karte der organisierenden Person; die Nummer kommt aus OpenStreetMap.
+  function renderHeroCall(meal) {
+    const contact = contactFor(meal);
+    const phoneHref = telHref(contact?.phone);
+    const lookup = contactLookups.get(contactKey(meal));
+    if (phoneHref) return `<div class="hero-call"><a class="moment-btn" href="${escapeHtml(phoneHref)}"><svg class="icon is-ringing" aria-hidden="true"><use href="#icon-phone"/></svg>Jetzt anrufen</a><span class="hero-call-number">${escapeHtml(contact.phone)}</span></div>`;
+    const status = lookup && lookup !== 'failed' ? 'Suche Telefonnummer in OpenStreetMap …'
+      : contact ? 'Keine Telefonnummer in OpenStreetMap. Website und Karte stehen auf der Rückseite.' : '';
+    return status ? `<p class="hero-hint" role="status">${status}</p>` : '';
+  }
+
+  function problemRow(turn, mine) {
+    return `<button type="button" class="problem-row" data-action="rotation-report" data-id="${escapeHtml(turn.id)}"><span><b>Geht nicht?</b><span>Kein Tisch, gibt’s nicht mehr${mine ? ', Veto oder du kannst nicht' : ' oder Veto'}</span></span>${icon('chevron')}</button>`;
+  }
+
+  // Unter der Karte der organisierenden Person: was jetzt zu tun ist.
+  function renderSteps(meal, turn, reported) {
+    return `<section class="steps-card" aria-labelledby="stepsTitle">
+      <h2 id="stepsTitle">So geht’s weiter</h2>
+      <ol class="steps">
+        <li class="step is-active"><span class="step-num">1</span><span class="step-text"><b>Anrufen und Tisch reservieren</b><span>Für ${activeMemberCount()} Personen, mindestens ${minAttendance()} müssen kommen</span></span></li>
+        <li class="step"><span class="step-num">2</span><span class="step-text"><b>Fressung beginnen</b><span>Am Tisch: Wer dabei ist, kann danach bewerten</span></span><button class="outline-btn is-small" data-action="start" data-id="${escapeHtml(meal.id)}">Beginnen</button></li>
+        <li class="step"><span class="step-num">3</span><span class="step-text"><span>Alle bekommen Bescheid – automatisch</span></span></li>
+      </ol>
+      ${reported ? '' : problemRow(turn, true)}
+    </section>`;
+  }
+
+  // Einblenden nur, wenn sich die Phase ändert; beim bloßen Neuzeichnen (z. B. nach dem Laden der Telefonnummer) steht alles sofort.
+  let heroSignature = null;
+  let potSignature = null;
+
+  function animateOnChange(element, signature, previous) {
+    element.classList.toggle('animate-in', signature !== previous);
+    return signature;
   }
 
   function renderNextMeal() {
-    // Neu zeichnen (z. B. wenn die Telefonnummer nachgeladen ist) soll „Klappt etwas nicht?“ nicht wieder zuklappen.
-    const problemsOpen = Boolean($('#nextMeal .next-meal-more')?.open);
+    // Solange die alte Karte vor dem Aufdecken steht, bleibt sie stehen; die Drehung zeichnet danach den neuesten Stand.
+    if (heroRevealTimer) return;
     const hero = heroTurn();
+    if (hero?.meal.status === 'waiting' && hero.turn.member_id === currentMember.id) ensureContact(hero.meal);
+    const rotation = rotationState?.rotation;
+    const signature = hero
+      ? `meal:${hero.meal.id}:${hero.meal.status}:${Boolean(memberRating(hero.meal.id, currentMember.id))}`
+      : `rotation:${rotation?.id}:${rotation?.status}:${currentTurn()?.id || ''}:${currentTurn()?.state || ''}:${myRotationEntry()?.id || ''}`;
+    if (signature !== heroSignature && startHeroReveal(heroRevealFor(hero))) return;
+    heroSignature = animateOnChange($('#nextMeal'), signature, heroSignature);
     $('#nextMeal').innerHTML = hero ? renderMealHero(hero) : renderRotationHero();
-    if (problemsOpen && $('#nextMeal .next-meal-more')) $('#nextMeal .next-meal-more').open = true;
     const card = $('#nextMeal .next-meal-flip');
     // Eine Karte ohne Rückseite setzt zurück, damit die nächste wieder vorne anfängt.
     if (!card) flippedHeroKey = null;
-    else if (card.classList.contains('is-flipped')) hydratePhotos(card);
-    else hintHeroFlip();
+    else if (!card.classList.contains('is-flipped')) hintHeroFlip();
+    if ($('#nextMeal .photo-tile')) hydratePhotos($('#nextMeal'));
+    startCountdowns();
   }
 
   function renderMealHero({turn, meal}) {
+    if (meal.status === 'running') return `${renderRunningHero({turn, meal})}${memberRating(meal.id, currentMember.id) ? renderHeroPhotos(meal) : ''}`;
     const mine = turn.member_id === currentMember.id;
-    const name = memberName(turn.member_id);
     const report = (rotationState.reports || []).find(entry => entry.entry_id === turn.id);
-    // Frisch gezogen: Der Name läuft einmal kurz durch, dann steht das Ergebnis (bei allen gleich).
     const reveal = pendingReveal();
     const fresh = reveal?.entry.id === turn.id;
-    const who = fresh && !reveal.done ? '…' : mine ? 'Du bist dran' : `${escapeHtml(name)} ist dran`;
     const restaurant = escapeHtml(meal.restaurant_name);
-    const running = meal.status === 'running';
-    const card = renderHeroCard({classes: fresh ? 'is-fresh' : '',
-      top: `<div class="rotation-who">${memberAvatar(memberById(turn.member_id))}<span class="eyebrow"${fresh ? ' id="drawRevealName" aria-live="polite"' : ''}>${who}</span></div>${mealStatus(meal)}`,
-      title: restaurant,
-      body: `${fresh && reveal.done && reveal.skipped ? `<p class="small">${reveal.skipped}× neu gezogen, weil jemand länger weg ist</p>` : ''}${renderPlea(meal.note, turn.member_id)}`,
-      progress: renderNextMealActions(meal, mine),
-      // Rückseite: vor dem Start Ort und Kontakt, danach die Bewertungen (am Tisch braucht niemand mehr die Telefonnummer).
-      flip: {key: `meal:${meal.id}`, hint: running ? 'Bewertungen zeigen' : 'Details zeigen', label: `${running ? 'Bewertungen' : 'Details'} zu ${restaurant}`,
-        kicker: rotationTurnLabel(turn), title: restaurant,
-        body: running ? renderRatingsOverview(meal) : renderNextMealFacts(meal, report ? '' : renderNextMealProblems(turn, mine))}});
-    return `${card}${report ? renderReport(report, turn) : ''}`;
+    const card = renderHeroCard({tone: 'green', classes: fresh ? 'is-fresh' : '', pill: turnPill(turn), lead: turnLead(turn), title: restaurant,
+      body: `<p class="hero-sub">${escapeHtml(meal.place || 'Ort nicht angegeben')}</p>${skippedNote(reveal, fresh)}${renderPlea(meal.note, turn.member_id)}${mine ? `${renderMiniMap(meal)}${renderHeroCall(meal)}` : ''}`,
+      // Für alle sichtbar, starten darf aber nur die organisierende Person (prüft auch start_meal); sie startet über die Schritte darunter.
+      actions: mine ? '' : `<button class="outline-btn on-dark" data-action="start-not-organizer" data-id="${escapeHtml(meal.id)}">${icon('arrow')}Fressung beginnen</button>`,
+      flip: {key: `meal:${meal.id}`, hint: 'Kontakt zeigen', label: `Kontakt und Nachlese zu ${restaurant}`, kicker: rotationTurnLabel(turn), title: restaurant,
+        body: renderNextMealFacts(meal, report || mine ? '' : problemRow(turn, false))}});
+    return `${card}${mine ? renderSteps(meal, turn, Boolean(report)) : ''}${report ? renderReport(report, turn) : ''}`;
+  }
+
+  // Läuft: Vor der eigenen Bewertung bleibt alles verdeckt; danach die eigene Note, der Zwischenstand, die Gesamtnoten der anderen und ein Zitat.
+  function renderRunningHero({turn, meal}) {
+    const mealId = escapeHtml(meal.id);
+    const restaurant = escapeHtml(meal.restaurant_name);
+    const selected = mealParticipants(meal.id).map(participant => participant.member_id);
+    const ratedIds = selected.filter(id => memberRating(meal.id, id));
+    const own = memberRating(meal.id, currentMember.id);
+    const isParticipant = selected.includes(currentMember.id);
+    const organizer = turn.member_id === currentMember.id ? 'dir' : escapeHtml(memberName(turn.member_id));
+    const sub = `<p class="hero-sub">${escapeHtml(capitalize(relativeTime(meal.started_at || meal.created_at)))} · organisiert von ${organizer}</p>`;
+    const people = peopleRow([...ratedIds, ...selected.filter(id => !ratedIds.includes(id))], id => ratedIds.includes(id), `<strong>${ratedIds.length} von ${selected.length}</strong> haben bewertet`);
+    const body = own
+      ? `${sub}${renderOwnNote(own)}${renderInterimScore(meal)}${renderVotes(meal, selected)}${renderHeroQuote(meal)}`
+      : `${sub}<div class="hero-panel">${isParticipant
+        ? `<div class="locked"><span class="locked-score" aria-hidden="true"><span class="locked-number">?,?</span><span class="locked-badge">${icon('lock')}</span></span><span class="locked-text"><b>Erst bewerten, dann gucken.</b><span>Die Noten der anderen bleiben verdeckt, bis du selbst bewertet hast.</span></span></div>`
+        : '<div class="locked"><span class="locked-text"><b>Du warst nicht dabei.</b><span>Die Noten siehst du, sobald alle bewertet haben.</span></span></div>'}${people}</div>`;
+    const actions = own
+      ? `<button class="moment-btn" data-action="open-meal" data-id="${mealId}">Alle Bewertungen ansehen${icon('chevron')}</button>`
+      : isParticipant
+        ? `<button class="moment-btn" data-action="rate" data-id="${mealId}"><svg class="icon is-sparkling" aria-hidden="true"><use href="#icon-star"/></svg>Jetzt bewerten</button>`
+        : `<button class="outline-btn on-dark" data-action="open-meal" data-id="${mealId}">Zur Fressung</button>`;
+    return renderHeroCard({tone: 'ink', pill: phasePill(own || !isParticipant ? `Läuft · ${ratedIds.length} von ${selected.length} bewertet` : 'Läuft · Bewertung offen', 'live'),
+      title: restaurant, body, actions,
+      flip: {key: `meal:${meal.id}`, hint: 'Bewertungen zeigen', label: `Bewertungen zu ${restaurant}`, kicker: rotationTurnLabel(turn), title: restaurant, body: renderRatingsOverview(meal)}});
+  }
+
+  function renderOwnNote(review) {
+    const values = CATEGORY_DEFS.map(category => Number(review[category.key]));
+    return `<div class="own-note"><span class="own-note-label">Deine Note</span><span class="own-note-value"><b>${formatScore(weightedScore(values))}</b><span>von 5</span></span></div>
+      <div class="note-bars" aria-label="Deine Bewertung je Kategorie">${CATEGORY_DEFS.map((category, index) => `<div class="note-bar"><span class="note-bar-label">${renderCategoryLabel(category)}</span><span class="note-bar-track" aria-hidden="true"><i style="width:${values[index] / 5 * 100}%;--i:${index}"></i></span><b>${formatScore(values[index])}</b></div>`).join('')}</div>`;
+  }
+
+  function renderInterimScore(meal) {
+    const score = mealScore(meal);
+    if (score === null) return '';
+    const count = countedRatings(meal).length;
+    return `<p class="interim-score"><span>Zwischenstand</span><b>${formatScore(score)}</b><span>aus ${count} ${count === 1 ? 'Bewertung' : 'Bewertungen'}</span></p>`;
+  }
+
+  function renderVotes(meal, selected) {
+    const done = selected.filter(id => memberRating(meal.id, id));
+    const missing = selected.filter(id => !memberRating(meal.id, id)).map(id => id === currentMember.id ? 'Du' : memberName(id));
+    const pills = done.map((id, index) => {
+      const review = memberRating(meal.id, id);
+      const score = formatScore(weightedScore(CATEGORY_DEFS.map(category => Number(review[category.key]))));
+      return `<li class="vote-pill${id === currentMember.id ? ' is-mine' : ''}" style="--i:${index}" aria-label="${escapeHtml(`${id === currentMember.id ? 'Du' : memberName(id)}: ${score}`)}">${memberAvatar(memberById(id), 'avatar avatar-sm')}<b aria-hidden="true">${score}</b></li>`;
+    }).join('');
+    return `<ul class="vote-pills" aria-label="Gesamtnoten">${pills}${missing.length ? `<li class="vote-missing">${escapeHtml(joinNames(missing))} ${missing.length === 1 ? 'fehlt' : 'fehlen'}</li>` : ''}</ul>`;
+  }
+
+  function renderHeroQuote(meal) {
+    const review = mealRatings(meal.id).filter(item => item.comment && item.member_id !== currentMember.id)
+      .sort((left, right) => new Date(right.rated_at) - new Date(left.rated_at))[0];
+    if (!review) return '';
+    const member = memberById(review.member_id);
+    return `<figure class="hero-quote"><blockquote>„${escapeHtml(review.comment)}“</blockquote><figcaption>${memberAvatar(member, 'avatar avatar-xs')}${escapeHtml(member.display_name)} · Essen ${formatScore(Number(review.food))} Sterne</figcaption></figure>`;
+  }
+
+  function renderHeroPhotos(meal) {
+    const photos = photoFeatureAvailable ? mealPhotos(meal) : [];
+    if (!photos.length) return '';
+    const when = relativeTime(meal.started_at || meal.created_at);
+    const title = when === 'heute' ? 'Fotos von heute' : when === 'gestern' ? 'Fotos von gestern' : 'Fotos vom Abend';
+    return `<section class="hero-photos" aria-labelledby="heroPhotosTitle"><div class="hero-photos-head"><h2 id="heroPhotosTitle">${title}</h2>${photos.length > 3 ? `<button type="button" class="text-btn" data-action="open-meal" data-id="${escapeHtml(meal.id)}">Alle ${photos.length}</button>` : `<span class="small">${photos.length} ${photos.length === 1 ? 'Foto' : 'Fotos'}</span>`}</div>${renderPhotoGrid(photos.slice(0, 3), `meal:${meal.id}`)}</section>`;
   }
 
   // Pro Person nur die Gesamtnote; Noten gelten wie auf der Detailseite erst nach der eigenen Bewertung (sonst nur, wer fertig ist).
@@ -1937,14 +2316,15 @@
       : visible ? `<span class="review-total">${icon('star')}${formatScore(weightedScore(CATEGORY_DEFS.map(category => Number(review[category.key]))))}</span>`
       : `<span class="check">${icon('check')}Fertig</span>`;
     const list = `<ul class="hero-ratings">${rows.map(({member, review}) => `<li>${memberAvatar(member, 'avatar avatar-sm')}<b>${member.id === currentMember.id ? 'Du' : escapeHtml(member.display_name)}</b>${state(review)}</li>`).join('')}</ul>`;
-    if (visible) return `${list}<button type="button" class="link hero-back-link" data-action="open-meal" data-id="${escapeHtml(meal.id)}">Alle Bewertungen${icon('arrow')}</button>`;
+    if (visible) return `${list}<button type="button" class="text-btn hero-back-link" data-action="open-meal" data-id="${escapeHtml(meal.id)}">Alle Bewertungen${icon('arrow')}</button>`;
     const isParticipant = rows.some(({member}) => member.id === currentMember.id);
     return `${list}<p class="small">${isParticipant ? 'Die Noten siehst du, sobald du selbst bewertet hast.' : 'Du warst nicht dabei. Die Noten siehst du nach Abschluss.'}</p>`;
   }
 
   // Welche Hero-Karte umgedreht ist, z. B. „meal:<id>“ oder „draw:<rotation>“. Wechselt die Phase, passt der Schlüssel nicht mehr.
   let flippedHeroKey = null;
-  // Bis die Karte einmal umgedreht wurde, hebt sich die umgeknickte Ecke einmal pro Besuch kurz an.
+  let heroSwapTimer = null;
+  // Bis die Karte einmal umgedreht wurde, deutet der Dreh-Knopf einmal pro Besuch eine Drehung an.
   const HERO_FLIP_LEARNED_KEY = 'connoisseure.hero-flip-learned';
   let heroFlipHintShown = false;
 
@@ -1954,16 +2334,27 @@
     try {
       if (localStorage.getItem(HERO_FLIP_LEARNED_KEY)) return;
     } catch { /* egal */ }
-    setTimeout(() => $('#nextMeal .next-meal')?.classList.add('hint-flip'), 1500);
+    $('#nextMeal .next-meal')?.classList.add('hint-flip');
   }
 
+  // Rückseite der wartenden Fressung: Kontakt (Ort, Telefon, Website, Öffnungszeiten) und die Nachlese der letzten Fressung.
   function renderNextMealFacts(meal, problems) {
     const mapUrl = validMapsUrl(meal.maps_url);
     const place = mapUrl
       ? `<a href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(`${meal.place || meal.restaurant_name} auf der Karte öffnen`)}">${escapeHtml(meal.place || 'Karte öffnen')} ↗</a>`
       : `<span>${escapeHtml(meal.place || 'Kein Ort hinterlegt')}</span>`;
-    return `<div class="next-meal-facts"><div class="contact-row">${icon('pin')}${place}</div>${renderContactBlock(meal, {prominent: meal.status === 'waiting'})}</div>
-      ${problems}`;
+    return `<div class="back-section"><span class="back-label">Kontakt</span><div class="next-meal-facts"><div class="contact-row"><i class="contact-icon">${icon('pin')}</i>${place}</div>${renderContactBlock(meal)}</div></div>
+      ${renderLastMealNote(meal.id)}${problems}`;
+  }
+
+  function renderLastMealNote(excludeId) {
+    const meal = lastCompletedMeal();
+    if (!meal || meal.id === excludeId) return '';
+    const quote = mealQuote(meal);
+    return `<div class="back-section"><span class="back-label">Nachlese · letzte Fressung</span>
+      <div class="back-row"><button type="button" class="card-title" data-action="open-meal" data-id="${escapeHtml(meal.id)}">${escapeHtml(meal.restaurant_name)}</button>${scoreBadge(mealScore(meal))}</div>
+      ${quote ? `<p class="back-quote">„${escapeHtml(quote.comment)}“ <span>– ${escapeHtml(memberName(quote.member_id))}</span></p>` : ''}
+    </div>`;
   }
 
   function flipHeroCard(key) {
@@ -1972,61 +2363,136 @@
     flippedHeroKey = flippedHeroKey === key ? null : key;
     const flipped = Boolean(flippedHeroKey);
     try { localStorage.setItem(HERO_FLIP_LEARNED_KEY, '1'); } catch { /* egal */ }
+    card.querySelector('.next-meal')?.classList.remove('hint-flip');
     card.classList.toggle('is-flipped', flipped);
+    // Die Karte nimmt die Höhe der sichtbaren Seite an; gewechselt wird, wenn sie hochkant steht.
+    clearTimeout(heroSwapTimer);
+    const swapFace = () => card.classList.toggle('shows-back', flipped);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) swapFace();
+    else heroSwapTimer = setTimeout(swapFace, 180);
     card.querySelector('.next-meal').inert = flipped;
     card.querySelector('.next-meal-back').inert = !flipped;
     card.querySelector(flipped ? '.next-meal-turn' : '.next-meal-title .card-title').focus({preventScroll: true});
-    // Die Rückseite bestimmt die Höhe der ganzen Karte: offen gelassen, würde sie die Vorderseite strecken.
-    if (!flipped) {
-      card.querySelectorAll('.next-meal-back details[open]').forEach(details => { details.open = false; });
-      return;
-    }
+    if (!flipped) return;
     // Was nur die Rückseite braucht, lädt erst beim Umdrehen: Kontaktdaten der wartenden Fressung, Fotos der Nachlese.
     const meal = key.startsWith('meal:') ? mealById(key.slice(5)) : null;
     if (meal?.status === 'waiting') ensureContact(meal);
     hydratePhotos(card);
   }
 
+  // ---- Der Topf: Lose (versiegelt, deins, offen) und die Liste der Gezogenen ----
   let potView = 'pot';
+  let potViewPhase = null;
 
-  function renderPotCard(entry) {
-    const name = escapeHtml(memberName(entry.member_id));
-    return `<article class="pot-card">
-      <div class="pot-card-head"><div><h3>${escapeHtml(entry.restaurant_name)}</h3><p class="meta">${restaurantLine(entry)}</p></div>${entry.away ? '<span class="pot-away">länger weg</span>' : ''}${entry.late ? '<span class="pot-away">erst ab der nächsten Ziehung</span>' : ''}</div>
-      ${entry.note ? `<p class="pot-card-note">${name}: „${escapeHtml(entry.note)}“</p>` : ''}
-      <div class="pot-card-foot">${memberAvatar(memberById(entry.member_id), 'avatar avatar-sm')}<span class="small">Vorschlag von ${name}</span></div>
-    </article>`;
+  function potMood(rotation) {
+    const mine = myRotationEntry();
+    if (rotation.status === 'collecting') {
+      if (!mine) return {mood: 'hungrig', quote: '„boch boch … Hunger!“'};
+      const count = rotationEntries().filter(entry => entry.state === 'pot').length;
+      return {mood: 'satt', quote: `„Mmh, ${LOT_WORDS[count] || count} ${count === 1 ? 'Los' : 'Lose'} drin.“`};
+    }
+    if (rotation.paused) return {mood: 'schlafen', quote: '„Zzz … Pause.“'};
+    if (mine?.state === 'pot' && mine.away) return {mood: 'schlafen', quote: '„Zzz … du bist länger weg.“'};
+    const hero = heroTurn();
+    if (hero?.meal.status === 'running') {
+      const own = memberRating(hero.meal.id, currentMember.id);
+      if (!own) return {mood: 'kritisch', quote: '„Na? Wie war’s denn?“'};
+      const mood = scoreMood(weightedScore(CATEGORY_DEFS.map(category => Number(own[category.key]))));
+      return {mood, quote: MOOD_LINES[mood]};
+    }
+    const turn = currentTurn();
+    if (turn?.state === 'replace') return {mood: 'skeptisch', quote: '„Hm. Was Neues muss her.“'};
+    if (turn) return turn.member_id === currentMember.id ? {mood: 'telefon', quote: '„Ruf schnell an!“'} : {mood: 'gespannt', quote: '„Wer kommt als Nächstes?“'};
+    return {mood: 'gespannt', quote: '„Gleich wird gezogen …“'};
   }
 
-  function renderDrawnItem(entry) {
+  function potHint(rotation) {
+    if (rotation.status === 'collecting') return 'Alles verdeckt, bis gezogen wird. Du siehst nur, wer schon drin ist.';
+    if (rotation.paused) return 'Pause: Der Topf ist eingefroren.';
+    const hero = heroTurn();
+    if (hero?.meal.status === 'running') return 'Sobald alle bewertet haben, wird wieder gezogen.';
+    const turn = currentTurn();
+    if (turn?.state === 'replace') return 'Erst kommt der Ersatz, dann wird wieder gezogen.';
+    if (turn) return 'Nach der Fressung wird wieder gezogen.';
+    return 'Alles verdeckt, bis gezogen wird. Wer gezogen wird, organisiert die nächste Fressung.';
+  }
+
+  function renderLot({member, mine, state, label, index}) {
+    const fold = state === 'open' || state === 'missing' ? '' : '<span class="lot-fold" aria-hidden="true"></span>';
+    const avatar = memberAvatar(member, 'avatar lot-avatar', {plain: state === 'open'});
+    return `<li class="pot-card is-${state}" style="--i:${index}">${fold}${avatar}<b class="lot-name">${mine ? 'Du' : escapeHtml(member.display_name)}</b><span class="lot-label">${label}</span></li>`;
+  }
+
+  // Beim Sammeln: alle Aktiven (wer schon drin ist, versiegelt). Danach nur, was noch im Topf liegt.
+  function potLots(rotation) {
+    const entries = rotationEntries();
+    if (rotation.status === 'collecting') {
+      const byMember = new Map(entries.map(entry => [entry.member_id, entry]));
+      const active = members.filter(member => member.is_active && byMember.get(member.id)?.state !== 'done');
+      const sealed = active.filter(member => byMember.has(member.id))
+        .sort((left, right) => String(byMember.get(left.id).submitted_at).localeCompare(String(byMember.get(right.id).submitted_at)));
+      const open = active.filter(member => !byMember.has(member.id));
+      const ordered = [...sealed, ...open.filter(member => member.id !== currentMember.id), ...open.filter(member => member.id === currentMember.id)];
+      return ordered.map((member, index) => {
+        const mine = member.id === currentMember.id;
+        const inPot = byMember.has(member.id);
+        return renderLot({member, mine, index, state: inPot ? (mine ? 'mine' : 'sealed') : (mine ? 'missing' : 'open'), label: inPot ? 'versiegelt' : mine ? 'fehlst noch' : 'noch offen'});
+      });
+    }
+    return entries.filter(entry => entry.state === 'pot').map((entry, index) => {
+      const mine = entry.member_id === currentMember.id;
+      const label = entry.away ? 'länger weg' : entry.late ? 'erst ab der nächsten Ziehung' : 'versiegelt';
+      return renderLot({member: memberById(entry.member_id), mine, index, state: mine ? 'mine' : 'sealed', label});
+    });
+  }
+
+  function renderDrawnItem(entry, index) {
     const meal = mealById(entry.meal_id);
+    const by = entry.member_id === currentMember.id ? 'dir' : escapeHtml(memberName(entry.member_id));
+    const date = entry.state === 'done' ? (meal?.completed_at || entry.drawn_at) : entry.drawn_at;
     const badge = entry.state === 'done'
       ? (meal ? scoreBadge(mealScore(meal)) : '')
-      : `<span class="status running">${meal?.status === 'running' ? 'Läuft' : 'Geplant'}</span>`;
+      : `<span class="turn-badge">${meal?.status === 'running' ? 'Läuft' : 'Dran'}</span>`;
     const title = meal
       ? `<button type="button" class="card-title" data-action="open-meal" data-id="${escapeHtml(meal.id)}">${escapeHtml(entry.restaurant_name)}</button>`
       : escapeHtml(entry.restaurant_name);
-    return `<li class="drawn-item"${meal ? ` data-card-action="open-meal" data-id="${escapeHtml(meal.id)}"` : ''}><div><h3 class="card-title-wrap">${title}</h3><span class="small">Vorschlag von ${escapeHtml(memberName(entry.member_id))}</span></div>${badge}</li>`;
+    return `<li class="drawn-item${entry.state === 'done' ? '' : ' is-current'}"${meal ? ` data-card-action="open-meal" data-id="${escapeHtml(meal.id)}"` : ''} style="--i:${index}"><span class="drawn-num" aria-hidden="true">${index + 1}</span><div><h3 class="card-title-wrap">${title}</h3><span class="small">von ${by}${date ? ` · ${escapeHtml(formatDate(date, {day: 'numeric', month: 'short'}))}` : ''}</span></div>${badge}</li>`;
   }
 
+  // In der Reihenfolge, in der gezogen wurde.
   function drawnEntries() {
     return rotationEntries().filter(entry => entry.state === 'done' || entry.state === 'drawn')
-      .sort((left, right) => String(right.drawn_at || '').localeCompare(String(left.drawn_at || '')));
+      .sort((left, right) => String(left.drawn_at || '~').localeCompare(String(right.drawn_at || '~')));
   }
 
-  function renderPotTabs(rotation) {
-    const entries = rotationEntries();
-    const pot = entries.filter(entry => entry.state === 'pot');
+  function renderPotSection(rotation) {
+    const lots = potLots(rotation);
     const drawn = drawnEntries();
-    const mine = myRotationEntry();
-    const tab = (key, label) => `<button type="button" role="tab" class="view-tab${potView === key ? ' active' : ''}" data-action="pot-view" data-pot-view="${key}" aria-selected="${potView === key}">${label}</button>`;
+    const potCount = rotationEntries().filter(entry => entry.state === 'pot').length;
+    // Neue Phase: Ist die Runde durch oder ist man selbst dran, zeigt der Topf zuerst die Gezogenen.
+    const turn = currentTurn();
+    const phase = `${rotation.id}:${rotation.status}:${turn?.id || ''}:${turn?.state || ''}`;
+    if (potViewPhase !== phase) {
+      potViewPhase = phase;
+      potView = rotation.status === 'finished' || (turn?.state === 'drawn' && turn.member_id === currentMember.id) ? 'drawn' : 'pot';
+    }
+    const tab = (key, label, count) => `<button type="button" role="tab" class="view-tab${potView === key ? ' active' : ''}" data-action="pot-view" data-pot-view="${key}" aria-selected="${potView === key}">${label} · ${count}</button>`;
     const panel = potView === 'drawn'
-      ? (drawn.length ? `<ul class="drawn-list">${drawn.map(renderDrawnItem).join('')}</ul>` : '<p class="small">Noch niemand gezogen.</p>')
-      : `${pot.length ? `<div class="pot-cards">${pot.map(renderPotCard).join('')}</div>` : '<p class="small">Der Topf ist leer.</p>'}${renderTicketRow(mine)}`;
-    return `<div class="pot-view">
-      <div class="view-tabs pot-tabs" role="tablist" aria-label="Topf">${tab('pot', `Im Topf (${pot.length})`)}${tab('drawn', `Gezogen (${drawn.length})`)}</div>
+      ? (drawn.length ? `<ol class="drawn-list">${drawn.map(renderDrawnItem).join('')}</ol>` : '<p class="small pot-empty">Noch niemand gezogen.</p>')
+      : `${rotation.status === 'finished' ? '' : `<p class="pot-hint">${potHint(rotation)}</p>`}${lots.length ? `<ul class="pot-cards">${lots.join('')}</ul>` : '<p class="small pot-empty">Der Topf ist leer.</p>'}${renderTicketRow(myRotationEntry())}`;
+    return `${renderRotationJoin(rotation)}<div class="pot-view">
+      <div class="segmented pot-tabs" role="tablist" aria-label="Topf">${tab('pot', 'Im Topf', potCount)}${tab('drawn', 'Gezogen', drawn.length)}</div>
       <div role="tabpanel">${panel}</div>
     </div>`;
+  }
+
+  // Wer neu dabei ist (oder die Frist verpasst hat), gibt während der laufenden Rotation noch einen Vorschlag ab.
+  function renderRotationJoin(rotation) {
+    if (rotation.status !== 'running' || myRotationEntry()) return '';
+    const late = deadlineOverdue(rotation);
+    return `<div class="rotation-cta needs-me"><p>${late
+      ? 'Die Frist ist vorbei. Du kannst noch nachreichen: Dein Vorschlag zählt dann als goldenes Ticket und kommt erst nach der nächsten Ziehung in den Topf.'
+      : 'Du bist neu dabei. Gib einen Vorschlag ab, dann kommst du direkt in den Topf.'}</p><button class="primary-btn" data-action="rotation-submit">${icon('plus')}Vorschlag abgeben</button></div>`;
   }
 
   function renderRotation() {
@@ -2034,98 +2500,115 @@
     updateProfile();
     const wrap = $('#rotationWrap');
     wrap.hidden = false;
-    if (rotationAvailable && rotationState && (!rotationState.rotation || rotationState.rotation.status === 'finished')) {
-      // „Neue Rotation starten“ steht in der Hero-Karte; darunter, wie die letzte Rotation lief.
-      const last = rotationState.rotation;
-      const drawn = drawnEntries();
-      wrap.hidden = !drawn.length;
-      $('#rotationTitle').textContent = last ? `Rotation ${last.number}` : 'Rotation';
-      $('#rotationSummary').hidden = true;
-      $('#rotationHint').textContent = 'So lief die Runde.';
-      $('#rotationContent').innerHTML = `<ul class="drawn-list">${drawn.map(renderDrawnItem).join('')}</ul>`;
-      return;
-    }
-    if (!rotationAvailable || !rotationState?.rotation) {
-      $('#rotationSummary').hidden = true;
+    if (!rotationAvailable || !rotationState) {
+      $('#potMascot').innerHTML = POT_ICON;
       $('#rotationHint').textContent = '';
+      $('#rotationSummary').hidden = true;
       $('#rotationContent').innerHTML = '<div class="empty-state">Die Rotation ist noch nicht eingerichtet. Dafür muss die Migration für die Rotation in Supabase ausgeführt werden.</div>';
       return;
     }
     const rotation = rotationState.rotation;
-    const entries = rotationEntries();
-    $('#rotationTitle').textContent = `Rotation ${rotation.number}`;
-    $('#rotationSummary').hidden = false;
-    wrap.classList.toggle('is-collecting', rotation.status === 'collecting');
-    if (rotation.status === 'collecting') {
-      $('#rotationSummary').textContent = `${entries.length} von ${activeMemberCount()} abgegeben`;
-      $('#rotationHint').textContent = 'Vorschläge bleiben verdeckt, bis alle abgegeben haben. Dann kann gezogen werden.';
-      $('#rotationContent').innerHTML = renderCollecting(rotation);
+    if (!rotation) {
+      wrap.hidden = true;
       return;
     }
-    const done = entries.filter(entry => entry.state === 'done').length;
-    $('#rotationSummary').textContent = `${done} von ${entries.length} erledigt`;
-    $('#rotationHint').textContent = 'Wer gezogen wird, organisiert die nächste Fressung.';
-    const mine = myRotationEntry();
-    const late = rotation.submit_until && Date.now() >= new Date(rotation.submit_until).getTime();
-    const join = !mine
-      ? `<div class="rotation-cta needs-me"><p>${late
-        ? 'Die Frist ist vorbei. Du kannst noch nachreichen: Dein Vorschlag zählt dann als goldenes Ticket und kommt erst nach der nächsten Ziehung in den Topf.'
-        : 'Du bist neu dabei. Gib einen Vorschlag ab, dann kommst du direkt in den Topf.'}</p><button class="primary" data-action="rotation-submit">${icon('plus')}Vorschlag abgeben</button></div>`
-      : '';
-    $('#rotationContent').innerHTML = `${join}${renderPotTabs(rotation)}`;
-    playReveal();
+    const finished = rotation.status === 'finished';
+    const {mood, quote} = finished ? {mood: null, quote: ''} : potMood(rotation);
+    $('#potMascot').innerHTML = mood ? renderPott(mood, {size: 64}) : POT_ICON;
+    $('#potMascot').classList.toggle('is-icon', !mood);
+    $('#rotationHint').textContent = quote;
+    $('#rotationSummary').textContent = `Rotation ${rotation.number}`;
+    $('#rotationSummary').hidden = false;
+    potSignature = animateOnChange($('#rotationContent'), `${rotation.id}:${rotation.status}:${potView}:${rotationEntries().map(entry => `${entry.id}${entry.state}`).join()}`, potSignature);
+    $('#rotationContent').innerHTML = renderPotSection(rotation);
+    if (finished) wrap.hidden = !drawnEntries().length;
   }
 
-  // ---- Auflösung der Ziehung: Alle, die die App öffnen, sehen einmal dieselbe kurze Auflösung. ----
-  function revealedDraws() {
+  // ---- Aufdecken: Bringt eine neue Phase etwas Neues, dreht sich die Karte davor einmal zur neuen um. ----
+  // Einmal pro Ereignis und Gerät; die Vorderseite steht erst kurz, damit man sie noch wahrnimmt.
+  const HERO_REVEAL_DELAY_MS = 600;
+  let heroRevealTimer = null;
+
+  function seenHeroReveals() {
     try {
-      return JSON.parse(localStorage.getItem(ROTATION_REVEAL_KEY) || '[]');
+      return JSON.parse(localStorage.getItem(HERO_REVEALS_KEY) || '[]');
     } catch {
       return [];
     }
   }
 
+  function markHeroRevealSeen(key) {
+    try {
+      localStorage.setItem(HERO_REVEALS_KEY, JSON.stringify([...seenHeroReveals(), key].slice(-20)));
+    } catch { /* egal */ }
+  }
+
+  // Die jüngste Ziehung, solange dieses Gerät sie noch nicht aufgedeckt hat; bis zum Neuladen trägt ihre Karte den Kupferrand.
   function pendingReveal() {
     const draw = rotationState?.draw;
     if (draw?.status !== 'done' || !draw.drawn_entry_id) return null;
     if (rotationReveal?.drawId === draw.id) return rotationReveal;
-    if (revealedDraws().includes(draw.id)) return null;
+    if (seenHeroReveals().includes(draw.id)) return null;
     const entry = rotationEntries().find(item => item.id === draw.drawn_entry_id);
     if (!entry) return null;
-    const pool = rotationEntries().filter(item => item.state === 'pot' || item.id === entry.id);
-    rotationReveal = {drawId: draw.id, entry, pool, skipped: (draw.skipped_entry_ids || []).length, done: false};
+    rotationReveal = {drawId: draw.id, entry, skipped: (draw.skipped_entry_ids || []).length};
     return rotationReveal;
   }
 
-  function playReveal() {
-    const reveal = rotationReveal;
-    if (!reveal || reveal.done || reveal.playing) return;
-    const finish = () => {
-      reveal.done = true;
-      reveal.playing = false;
-      localStorage.setItem(ROTATION_REVEAL_KEY, JSON.stringify([...revealedDraws(), reveal.drawId].slice(-20)));
-      renderRotation();
-    };
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || reveal.pool.length < 2) {
-      finish();
-      return;
+  // Aufgedeckt werden die Ziehung (für alle, die nicht live dabei waren), die Noten nach der eigenen Bewertung und
+  // die Auszeichnungen am Ende der Rotation. front zeichnet die Karte davor, falls beim Öffnen der App noch keine steht.
+  function heroRevealFor(hero) {
+    const rotation = rotationState?.rotation;
+    const turn = currentTurn();
+    const draw = pendingReveal();
+    if (draw && turn?.id === draw.entry.id && turn.state === 'drawn' && (!hero || hero.meal.status === 'waiting')) {
+      return {key: draw.drawId, front: () => renderDrawTeaser(rotation, draw.entry)};
     }
-    reveal.playing = true;
-    const names = reveal.pool.map(item => memberName(item.member_id));
-    let step = 0;
-    const total = 14;
-    const tick = () => {
-      const target = $('#drawRevealName');
-      if (!target) {
-        finish();
-        return;
-      }
-      target.textContent = names[step % names.length].toUpperCase();
-      step += 1;
-      if (step >= total) finish();
-      else setTimeout(tick, 60 + step * 12);
-    };
-    tick();
+    if (hero?.meal.status === 'running' && memberRating(hero.meal.id, currentMember.id) && heroSignature === `meal:${hero.meal.id}:running:false`) {
+      return {key: `rated:${hero.meal.id}`, front: () => null};
+    }
+    if (!hero && rotation?.status === 'finished') {
+      const meal = lastCompletedMeal();
+      const lastTurn = meal && rotationEntryForMeal(meal.id);
+      return {key: `finished:${rotation.id}`, front: () => lastTurn ? renderRunningHero({turn: lastTurn, meal}) : null};
+    }
+    return null;
+  }
+
+  function startHeroReveal(reveal) {
+    if (!reveal || seenHeroReveals().includes(reveal.key)) return false;
+    markHeroRevealSeen(reveal.key);
+    const element = $('#nextMeal');
+    // Wechselt die Phase, während die App offen ist, dreht sich die Karte, die schon dasteht.
+    const front = element.firstElementChild ? null : reveal.front();
+    if (currentViewId !== 'dashboard' || !(front || element.firstElementChild)) return false;
+    if (front) {
+      element.innerHTML = front;
+      element.classList.add('animate-in');
+    }
+    element.inert = true;
+    heroRevealTimer = setTimeout(turnHeroToNewPhase, HERO_REVEAL_DELAY_MS);
+    return true;
+  }
+
+  async function turnHeroToNewPhase() {
+    const element = $('#nextMeal');
+    // Mit „Bewegung reduzieren“ wird nur überblendet.
+    const turn = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? {away: [{opacity: 1}, {opacity: 0}], toward: [{opacity: 0}, {opacity: 1}]}
+      : {away: [{transform: 'perspective(1400px) rotateY(0deg)'}, {transform: 'perspective(1400px) rotateY(90deg)'}],
+        toward: [{transform: 'perspective(1400px) rotateY(-90deg)'}, {transform: 'perspective(1400px) rotateY(0deg)'}]};
+    try {
+      await element.firstElementChild?.animate(turn.away, {duration: 250, easing: 'ease-in', fill: 'forwards'}).finished;
+    } catch { /* abgebrochen: dann ohne Ende der Animation weiter */ }
+    heroRevealTimer = null;
+    element.inert = false;
+    if (!currentMember) return;
+    // Hochkant ist keine Seite zu sehen: Hier wechselt die Karte zur neuen Phase.
+    renderNextMeal();
+    // Die Drehung ersetzt das Auftauchen der Karte; was darin auftaucht (Noten, Auszeichnungen), kommt danach.
+    element.querySelector('.next-meal')?.style.setProperty('animation', 'none');
+    element.firstElementChild?.animate(turn.toward, {duration: 450, easing: 'cubic-bezier(.3, 1.25, .5, 1)'});
   }
 
   // Solange über eine Meldung abgestimmt wird, schauen alle Geräte alle paar Sekunden nach dem Stand.
@@ -2157,14 +2640,19 @@
     }, ROTATION_POLL_MS);
   }
 
+  // „Geht nicht?“: Die organisierende Person kann hier auch selbst absagen (zurück in den Topf).
   function openReportModal(entryId, opener) {
     const entry = rotationEntries().find(item => item.id === entryId);
     if (!entry) return;
     const name = memberName(entry.member_id);
+    const mine = entry.member_id === currentMember.id;
     $('#reportTitle').textContent = `${entry.restaurant_name} geht nicht`;
     // Kein Tisch und „gibt es nicht mehr“ meldet die Person, die dran ist (oder wer zieht); das gilt sofort.
-    const instant = entry.member_id === currentMember.id || canDrawRotation();
-    $('#reportOptions').innerHTML = Object.entries(REPORT_KINDS).filter(([key]) => instant || key === 'veto').map(([key, kind]) => `<button type="button" class="report-option" data-action="report-kind" data-kind="${key}" data-id="${escapeHtml(entry.id)}"><b>${escapeHtml(kind.label)}</b><span class="small">${escapeHtml(kind.effect(name))}</span></button>`).join('');
+    const instant = mine || canDrawRotation();
+    const skip = mine && entry.state === 'drawn'
+      ? '<button type="button" class="report-option" data-action="rotation-skip"><b>Ich kann nicht</b><span class="small">Du kommst zurück in den Topf, behältst deinen Vorschlag, und es wird neu gezogen.</span></button>'
+      : '';
+    $('#reportOptions').innerHTML = skip + Object.entries(REPORT_KINDS).filter(([key]) => instant || key === 'veto').map(([key, kind]) => `<button type="button" class="report-option" data-action="report-kind" data-kind="${key}" data-id="${escapeHtml(entry.id)}"><b>${escapeHtml(kind.label)}</b><span class="small">${escapeHtml(kind.effect(name))}</span></button>`).join('');
     $('#reportHint').textContent = instant
       ? `Kein Tisch und „gibt es nicht mehr“ gelten sofort. Ein Veto bestätigt die Gruppe per Mehrheit (${reportMajority()} von ${activeMemberCount()}).`
       : `Die Gruppe bestätigt per Mehrheit (${reportMajority()} von ${activeMemberCount()}). Du stimmst automatisch zu. Kein Tisch meldet ${name} selbst.`;
@@ -2287,48 +2775,185 @@
     }
   }
 
-  async function drawRotation(button) {
-    if (!window.confirm('Jetzt ziehen? Das Ergebnis gilt sofort, alle anderen bekommen eine Push-Nachricht.')) return;
-    button.disabled = true;
-    const ok = await runAction('draw_rotation', {p_member_id: currentMember.id}, '', 'Ziehung fehlgeschlagen');
-    if (!ok) button.disabled = false;
+  // ---- Live-Ziehung: bereit → es wird gerührt → gezogen. Wer zieht, erlebt den Moment; alle anderen sehen die Auflösung beim nächsten Öffnen. ----
+  const DRAW_MIN_SPIN_MS = 2600;
+  let drawInProgress = false;
+
+  function openDrawStage(opener) {
+    const rotation = rotationState?.rotation;
+    if (!rotation || !canDrawRotation()) return;
+    const entries = rotationEntries();
+    $('#drawKicker').textContent = `Rotation ${rotation.number} · Fressung ${entries.filter(entry => entry.state === 'done').length + 1} von ${entries.length}`;
+    showDrawPhase('ready');
+    openModal('drawModal', opener);
   }
 
-  // Ändern kostet das goldene Ticket: erst warnen, dann zerreißt es, dann kommt das Formular.
+  function showDrawPhase(phase, result = null) {
+    const pool = drawPool();
+    $('#drawModal').dataset.phase = phase;
+    if (phase === 'ready') {
+      const faces = pool.map((entry, index) => memberAvatar(memberById(entry.member_id), 'avatar', {index})).join('');
+      $('#drawBody').innerHTML = `<div class="draw-ready"><span class="draw-glow" aria-hidden="true">${renderPott('gespannt', {size: 200})}</span><span class="avatar-stack is-people is-large" aria-hidden="true">${faces}</span><span class="draw-count">${pool.length} ${pool.length === 1 ? 'Los' : 'Lose'} im Topf</span></div>`;
+      $('#drawActions').innerHTML = '<button class="moment-btn is-inviting" id="drawConfirm" type="button" data-modal-initial-focus>Jetzt ziehen</button>';
+      $('#drawHint').textContent = 'Du ziehst diesmal. Die anderen bekommen danach eine Push-Nachricht, wer dran ist.';
+      return;
+    }
+    if (phase === 'drawing') {
+      const names = pool.map(entry => memberById(entry.member_id));
+      const reel = [...names, ...names, ...names].map(member => `<span class="draw-reel-row">${memberAvatar(member)}<b>${escapeHtml(member.display_name)}</b></span>`).join('');
+      $('#drawBody').innerHTML = `<div class="draw-spin"><div class="draw-reel" aria-hidden="true"><div class="draw-reel-track" style="--rows:${Math.max(1, names.length)}">${reel}</div></div><span class="draw-glow is-small" aria-hidden="true">${renderPott('ruehren', {size: 160})}</span><p class="draw-voice">Es wird gerührt …</p></div>`;
+      $('#drawActions').innerHTML = '<button class="moment-btn" type="button" disabled>Wird gezogen …</button>';
+      $('#drawHint').textContent = `${capitalize(LOT_WORDS[pool.length] || String(pool.length))} ${pool.length === 1 ? 'Los' : 'Lose'}, ein Abend.`;
+      return;
+    }
+    const {entry, skipped} = result;
+    const member = memberById(entry.member_id);
+    const mine = entry.member_id === currentMember.id;
+    $('#drawBody').innerHTML = `<div class="draw-result">
+      <span class="draw-confetti" aria-hidden="true">${Array.from({length: 16}, (_, index) => `<i style="--a:${index}"></i>`).join('')}</span>
+      <div class="draw-card">${memberAvatar(member, 'avatar draw-card-avatar')}<b class="draw-card-name">${mine ? 'Du' : escapeHtml(member.display_name)}</b><span class="draw-card-voice">${mine ? 'bist dran!' : 'ist dran!'}</span><span class="stamp is-drawn" aria-hidden="true">Gezogen</span></div>
+      <div class="draw-proposal"><span class="draw-glow is-tiny" aria-hidden="true">${renderPott('begeistert', {size: 80})}</span><span class="draw-proposal-text"><span>${mine ? 'Dein Vorschlag' : 'Der Vorschlag'}</span><b>${escapeHtml(entry.restaurant_name)}</b><span>${escapeHtml(entry.place || '')}</span></span></div>
+    </div>`;
+    $('#drawActions').innerHTML = `<button class="moment-btn" id="drawDone" type="button">Weiter zur Fressung${icon('chevron')}</button>`;
+    $('#drawHint').textContent = `${mine ? 'Du organisierst' : `${member.display_name} organisiert`} den Abend und reserviert.${skipped ? ` ${skipped}× neu gezogen, weil jemand länger weg ist.` : ''}`;
+    $('#drawDone').focus({preventScroll: true});
+  }
+
+  async function runDraw() {
+    if (drawInProgress) return;
+    drawInProgress = true;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const started = Date.now();
+    if (!reduce) showDrawPhase('drawing');
+    try {
+      const ok = await runAction('draw_rotation', {p_member_id: currentMember.id}, '', 'Ziehung fehlgeschlagen');
+      if (!$('#drawModal').open) return;
+      const draw = rotationState?.draw;
+      const entry = ok ? rotationEntries().find(item => item.id === draw?.drawn_entry_id) : null;
+      if (!entry) {
+        if (ok) closeModal('drawModal');
+        else showDrawPhase('ready');
+        return;
+      }
+      // Die Walze dreht mindestens so lange, dass man das Rühren sieht.
+      if (!reduce) await new Promise(resolve => setTimeout(resolve, Math.max(0, DRAW_MIN_SPIN_MS - (Date.now() - started))));
+      if ($('#drawModal').open) showDrawPhase('drawn', {entry, skipped: (draw.skipped_entry_ids || []).length});
+    } finally {
+      drawInProgress = false;
+    }
+  }
+
+  // ---- Goldenes Ticket: am Riss entlang wischen (oder ohne Wischen einlösen), danach kommt das Formular. ----
+  // Eingelöst ist es erst, wenn der neue Vorschlag gespeichert ist; wer das Formular abbricht, behält das Ticket.
+  const TICKET_TEAR_DISTANCE = 140;
+  let ticketGesture = null;
+  let ticketCueTimer = null;
+
   function openProposal(opener) {
-    if (canUseTicket(myRotationEntry())) openModal('ticketModal', opener);
+    const mine = myRotationEntry();
+    if (canUseTicket(mine)) openTicketStage(opener, mine);
     else openCreateModal({currentTarget: opener}, 'proposal');
   }
 
-  async function redeemTicket() {
+  function openTicketStage(opener, mine) {
+    const number = rotationState.rotation.number;
+    $('#ticketRound').textContent = `Rotation ${number}`;
+    $('#ticketGraphic').setAttribute('aria-label', `Goldenes Ticket, Rotation ${number}, gilt einmal`);
+    $('#ticketDescription').innerHTML = `Nur eins pro Rotation. Wisch mit dem Finger am Riss entlang, dann tauschst du <strong>${escapeHtml(mine.restaurant_name)}</strong> gegen einen neuen Vorschlag. Danach bleibt er fix, bis du dran bist.`;
+    $('#ticketTornText').textContent = `Jetzt such dir etwas aus, das es wirklich verdient. ${mine.restaurant_name} fliegt aus dem Topf, sobald du den neuen Vorschlag speicherst.`;
+    $('#ticketNext').textContent = `Nächstes Ticket gibt’s in Rotation ${number + 1}.`;
+    setTicketState('ask');
+    openModal('ticketModal', opener);
+  }
+
+  function setTicketState(state) {
+    const stage = $('#ticketModal');
+    stage.dataset.state = state;
+    stage.style.removeProperty('--tear');
+    stage.classList.remove('is-dragging', 'show-cue', 'was-touched');
+    $('#ticketAsk').hidden = state !== 'ask';
+    $('#ticketTorn').hidden = state !== 'torn';
+    $('#ticketShreds').innerHTML = '';
+    clearTimeout(ticketCueTimer);
+    if (state === 'ask') scheduleTicketCue(2800);
+  }
+
+  // Wer nach ein paar Sekunden nichts tut, sieht einen Finger am Riss entlangwischen.
+  function scheduleTicketCue(delay) {
+    clearTimeout(ticketCueTimer);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    ticketCueTimer = setTimeout(() => {
+      const stage = $('#ticketModal');
+      if (stage.open && stage.dataset.state === 'ask' && !ticketGesture) stage.classList.add('show-cue');
+    }, delay);
+  }
+
+  function tearTicket() {
+    if ($('#ticketModal').dataset.state !== 'ask') return;
+    ticketGesture = null;
+    setTicketState('torn');
+    $('#ticketShreds').innerHTML = Array.from({length: 14}, (_, index) => `<i style="--a:${index}"></i>`).join('');
+    $('#ticketChoose').focus({preventScroll: true});
+  }
+
+  async function chooseTicketProposal() {
     const opener = modalOpener;
-    const warning = $('#ticketModal');
-    // Erst den Schließen-Handler des Hinweises abwarten, sonst gibt er das Scrollen hinter dem Formular wieder frei.
-    const closed = new Promise(resolve => warning.addEventListener('close', resolve, {once: true}));
+    const stage = $('#ticketModal');
+    // Erst den Schließen-Handler abwarten, sonst gibt er das Scrollen hinter dem Formular wieder frei.
+    const closed = new Promise(resolve => stage.addEventListener('close', resolve, {once: true}));
     closeModal('ticketModal');
     await closed;
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) await playTicketTear();
     openCreateModal({currentTarget: opener}, 'proposal');
   }
 
-  async function playTicketTear() {
-    const ticket = '<div class="golden-ticket" aria-hidden="true"><span>Connoisseure</span><b>Goldenes Ticket</b><span>Einmal pro Rotation</span></div>';
-    const dialog = document.createElement('dialog');
-    dialog.className = 'ticket-tear';
-    dialog.setAttribute('aria-label', 'Goldenes Ticket wird eingelöst');
-    dialog.innerHTML = `<div class="golden-ticket-flight">${ticket}${ticket}</div>`;
-    document.body.append(dialog);
-    dialog.showModal();
-    // Escape schließt den Dialog und bricht die Animationen ab; dann geht es direkt zum Formular.
-    await Promise.allSettled(dialog.getAnimations({subtree: true}).map(animation => animation.finished));
-    dialog.remove();
+  function bindTicketStage() {
+    const area = $('#ticketDrag');
+    const stage = $('#ticketModal');
+    area.addEventListener('pointerdown', event => {
+      if (stage.dataset.state !== 'ask') return;
+      try { area.setPointerCapture(event.pointerId); } catch { /* egal */ }
+      ticketGesture = {x: event.clientX, y: event.clientY, progress: 0};
+      clearTimeout(ticketCueTimer);
+      stage.classList.remove('show-cue');
+      stage.classList.add('is-dragging', 'was-touched');
+    });
+    area.addEventListener('pointermove', event => {
+      if (!ticketGesture) return;
+      const progress = Math.min(1, Math.max(Math.abs(event.clientX - ticketGesture.x), Math.abs(event.clientY - ticketGesture.y)) / TICKET_TEAR_DISTANCE);
+      ticketGesture.progress = progress;
+      stage.style.setProperty('--tear', progress.toFixed(3));
+      if (progress >= 1) tearTicket();
+    });
+    const release = () => {
+      if (!ticketGesture) return;
+      const {progress} = ticketGesture;
+      ticketGesture = null;
+      stage.classList.remove('is-dragging');
+      if (progress >= 0.7) {
+        tearTicket();
+        return;
+      }
+      stage.style.removeProperty('--tear');
+      scheduleTicketCue(1500);
+    };
+    area.addEventListener('pointerup', release);
+    area.addEventListener('pointercancel', release);
+    $('#redeemTicket').addEventListener('click', tearTicket);
+    $('#ticketChoose').addEventListener('click', () => void chooseTicketProposal());
+    stage.addEventListener('close', () => {
+      clearTimeout(ticketCueTimer);
+      ticketGesture = null;
+    });
   }
 
   function handleRotationAction(action, target) {
     const me = currentMember.id;
     if (action === 'rotation-submit') openProposal(target);
-    if (action === 'rotation-skip' && window.confirm('Du kannst nicht? Dann kommst du zurück in den Topf, behältst deinen Vorschlag, und es wird neu gezogen.')) {
-      void runAction('skip_rotation_turn', {p_member_id: me}, 'Du bist zurück im Topf. Beim nächsten Treffen wird neu gezogen.', 'Das hat nicht geklappt');
+    if (action === 'rotation-skip') {
+      if ($('#reportModal').open) closeModal('reportModal');
+      if (window.confirm('Du kannst nicht? Dann kommst du zurück in den Topf, behältst deinen Vorschlag, und es wird neu gezogen.')) {
+        void runAction('skip_rotation_turn', {p_member_id: me}, 'Du bist zurück im Topf. Beim nächsten Treffen wird neu gezogen.', 'Das hat nicht geklappt');
+      }
     }
     if (action === 'rotation-report') openReportModal(target.dataset.id, target);
     if (action === 'pot-view') {
@@ -2346,10 +2971,15 @@
         'Stimme gespeichert.', 'Stimme konnte nicht gespeichert werden');
     }
     if (action === 'report-withdraw') void runAction('withdraw_rotation_report', {p_member_id: me, p_report_id: target.dataset.id}, 'Meldung zurückgezogen.', 'Meldung konnte nicht zurückgezogen werden');
-    if (action === 'draw-now') void drawRotation(target);
+    if (action === 'draw-now') openDrawStage(target);
     if (action === 'draw-date') openDateModal('draw', target);
     if (action === 'rotation-start') openDateModal('start', target);
     if (action === 'rotation-deadline') openDateModal('deadline', target);
+    if (action === 'round-stats') {
+      statsScope = 'rotation';
+      renderStatistics();
+      setView('stats');
+    }
     if (action === 'rotation-away') {
       const away = target.dataset.away === 'true';
       void runAction('set_rotation_away', {p_member_id: me, p_away: away},
@@ -2383,67 +3013,75 @@
   }
 
   function renderRatingRow(category) {
-    return `<div class="rating-row"><span class="rating-label" id="label-${category.key}">${renderCategoryLabel(category)}</span><output class="rating-value" id="value-${category.key}" aria-live="polite">Noch nicht bewertet</output><div class="rating-stars" role="group" aria-labelledby="label-${category.key}" aria-describedby="value-${category.key}" data-rating="${category.key}"></div></div>`;
+    return `<div class="rating-row"><div class="rating-row-head"><span class="rating-label" id="label-${category.key}">${renderCategoryLabel(category, {long: true})}</span><output class="rating-value" id="value-${category.key}" aria-live="polite">–</output></div><div class="rating-stars" role="group" aria-labelledby="label-${category.key}" aria-describedby="value-${category.key}" data-rating="${category.key}"></div></div>`;
+  }
+
+  // Tippen setzt ganze Sterne, nochmal tippen auf denselben Stern den halben; bei einem halben Stern führt der erste Stern auf 0.
+  // Pfeiltasten ändern in halben Schritten, Pos1 setzt 0, Ende setzt 5.
+  function nextStarValue(current, score) {
+    if (current === score) return score - 0.5;
+    if (score === 1 && current === 0.5) return 0;
+    return score;
   }
 
   function setupRatingStars(row) {
-    let value = ratingValues[row.dataset.rating] ?? null;
+    const key = row.dataset.rating;
+    let value = ratingValues[key] ?? null;
     row.replaceChildren();
     const draw = () => {
-      const zero = row.querySelector('.zero-rating');
-      zero.classList.toggle('on', value === 0);
-      zero.setAttribute('aria-pressed', String(value === 0));
+      const focusScore = Math.min(5, Math.max(1, Math.ceil(value ?? 0)));
       row.querySelectorAll('button[data-score]').forEach(button => {
         const score = Number(button.dataset.score);
-        const selected = score === Math.ceil(value ?? 0);
-        button.tabIndex = selected ? 0 : -1;
-        if (score === 0) return;
-        const half = value !== null && value % 1 !== 0 && score === Math.ceil(value);
-        const star = button.querySelector('.star');
-        star.classList.toggle('empty', value === null || score > Math.ceil(value));
-        star.classList.toggle('half', half);
-        star.querySelector('.star-fill').hidden = !half;
-        button.setAttribute('aria-pressed', String(value !== null && selected));
+        const fill = value === null ? 0 : value >= score ? 1 : value >= score - 0.5 ? 0.5 : 0;
+        button.tabIndex = score === focusScore ? 0 : -1;
+        button.querySelector('.star-fill').style.width = `${fill * 100}%`;
+        button.setAttribute('aria-pressed', String(fill > 0));
       });
-      $(`#value-${row.dataset.rating}`).textContent = value === null ? 'Noch nicht bewertet' : `${formatScore(value)} / 5`;
+      $(`#value-${key}`).textContent = value === null ? '–' : formatScore(value);
+      row.closest('.rating-row').classList.toggle('is-set', value !== null);
+      updateRatingSummary();
     };
-    const zero = document.createElement('button');
-    zero.type = 'button';
-    zero.className = 'zero-rating';
-    zero.dataset.score = '0';
-    zero.textContent = '0';
-    zero.setAttribute('aria-label', '0 Sterne');
-    zero.addEventListener('click', () => {
-      value = 0;
-      ratingValues[row.dataset.rating] = value;
+    const set = next => {
+      value = next;
+      ratingValues[key] = next;
       draw();
-    });
-    row.appendChild(zero);
+    };
     for (let score = 1; score <= 5; score += 1) {
       const star = document.createElement('button');
       star.type = 'button';
+      star.className = 'star-btn';
       star.dataset.score = String(score);
-      star.innerHTML = `<span class="star empty">${icon('star')}<span class="star-fill" hidden>${icon('star')}</span></span>`;
-      star.setAttribute('aria-label', `${score} Sterne; linke Hälfte für ${formatScore(score - 0.5)} Sterne`);
-      star.addEventListener('click', event => {
-        const bounds = star.getBoundingClientRect();
-        const half = event.detail !== 0 && event.clientX < bounds.left + bounds.width / 2;
-        value = half ? score - 0.5 : score;
-        ratingValues[row.dataset.rating] = value;
-        draw();
-      });
+      star.innerHTML = `<span class="star-shape" aria-hidden="true">${icon('star')}<span class="star-fill">${icon('star')}</span></span>`;
+      star.setAttribute('aria-label', `${score} ${score === 1 ? 'Stern' : 'Sterne'}, nochmal tippen für ${formatScore(score - 0.5)}`);
+      star.addEventListener('click', () => set(nextStarValue(value, score)));
       row.appendChild(star);
     }
     row.addEventListener('keydown', event => {
       const steps = {ArrowRight: 0.5, ArrowUp: 0.5, ArrowLeft: -0.5, ArrowDown: -0.5};
       if (!(event.key in steps) && event.key !== 'Home' && event.key !== 'End') return;
       event.preventDefault();
-      value = event.key === 'Home' ? 0 : event.key === 'End' ? 5 : Math.min(5, Math.max(0, (value ?? 0) + steps[event.key]));
-      ratingValues[row.dataset.rating] = value;
-      draw();
+      set(event.key === 'Home' ? 0 : event.key === 'End' ? 5 : Math.min(5, Math.max(0, (value ?? 0) + steps[event.key])));
       row.querySelector('button[tabindex="0"]').focus();
     });
     draw();
+  }
+
+  // Oben im Sheet: die gewichtete Note (Essen ×3), Pott schaut passend, der Knopf sagt, was noch fehlt.
+  function updateRatingSummary() {
+    const missing = CATEGORY_DEFS.filter(category => !Number.isFinite(ratingValues[category.key]));
+    const done = !missing.length;
+    const score = done ? weightedScore(CATEGORY_DEFS.map(category => ratingValues[category.key])) : null;
+    const mood = done ? scoreMood(score) : 'kritisch';
+    const mascot = $('#ratingMascot');
+    if (mascot.dataset.mood !== mood) {
+      mascot.dataset.mood = mood;
+      mascot.innerHTML = renderPott(mood, {size: 68});
+    }
+    $('#ratingNote').textContent = done ? formatScore(Math.round(score * 10) / 10) : '–';
+    $('#ratingStatus').textContent = done ? MOOD_LINES[mood] : `Noch ${joinNames(missing.map(category => category.label)).replace(' & ', ' und ')} offen.`;
+    const save = $('#saveRating');
+    save.disabled = !done;
+    save.textContent = done ? 'Bewertung abgeben' : `Noch ${missing.length === 1 ? missing[0].label : `${missing.length} Kategorien`} bewerten`;
   }
 
   function loadImageSource(file) {
@@ -2730,10 +3368,15 @@
     return `Foto von ${item.member.display_name} · ${item.meal.restaurant_name}`;
   }
 
-  function renderPhotoTile(item, listKey) {
+  // `badge`: kleiner Avatar in der Ecke (Details, Rückseiten). In der Galerie trägt nur die große Kachel einen Namen.
+  function renderPhotoTile(item, listKey, {badge = true, name = false, more = 0} = {}) {
     const path = item.review.photo_path;
     const thumb = photoThumbPath(path);
-    return `<button type="button" class="photo-tile" data-action="open-photo" data-id="${escapeHtml(path)}" data-photo-list="${escapeHtml(listKey)}" aria-label="${escapeHtml(`${photoLabel(item)} vergrößern`)}"><img data-photo-path="${escapeHtml(path)}"${thumb ? ` data-thumb-path="${escapeHtml(thumb)}"` : ''} alt="" loading="lazy" decoding="async">${memberAvatar(item.member, 'avatar avatar-sm photo-tile-who')}</button>`;
+    const label = more ? `${photoLabel(item)} vergrößern, dazu ${more} weitere` : `${photoLabel(item)} vergrößern`;
+    const who = name
+      ? `<span class="photo-tile-name">${memberAvatar(item.member, 'avatar avatar-xs')}${escapeHtml(item.member.display_name)}</span>`
+      : badge ? memberAvatar(item.member, 'avatar avatar-sm photo-tile-who') : '';
+    return `<button type="button" class="photo-tile${more ? ' has-more' : ''}" data-action="open-photo" data-id="${escapeHtml(path)}" data-photo-list="${escapeHtml(listKey)}" aria-label="${escapeHtml(label)}"><img data-photo-path="${escapeHtml(path)}"${thumb ? ` data-thumb-path="${escapeHtml(thumb)}"` : ''} alt="" loading="lazy" decoding="async">${who}${more ? `<span class="photo-tile-more" aria-hidden="true">+${more}</span>` : ''}</button>`;
   }
 
   function renderPhotoGrid(items, listKey) {
@@ -2741,12 +3384,29 @@
   }
 
   function renderPhotoTabs(active) {
-    const count = photoFeatureAvailable ? photoGroups().reduce((sum, group) => sum + group.photos.length, 0) : 0;
-    return `<nav class="view-tabs" aria-label="Fressungen, Karte oder Fotos">
-      <button type="button" class="view-tab${active === 'history' ? ' active' : ''}" data-view-link="history"${active === 'history' ? ' aria-current="page"' : ''}>Fressungen</button>
-      <button type="button" class="view-tab${active === 'map' ? ' active' : ''}" data-view-link="map"${active === 'map' ? ' aria-current="page"' : ''}>${icon('pin')}Karte</button>
-      <button type="button" class="view-tab${active === 'photos' ? ' active' : ''}" data-view-link="photos"${active === 'photos' ? ' aria-current="page"' : ''}>${icon('camera')}Fotos${count ? `<span class="view-tab-count">${count}</span>` : ''}</button>
-    </nav>`;
+    const tab = (view, label) => `<button type="button" class="view-tab${active === view ? ' active' : ''}" data-view-link="${view}"${active === view ? ' aria-current="page"' : ''}>${label}</button>`;
+    return `<nav class="segmented view-tabs" aria-label="Liste, Karte oder Fotos">${tab('history', 'Liste')}${tab('map', 'Karte')}${tab('photos', 'Fotos')}</nav>`;
+  }
+
+  // Die neueste Fressung bekommt ein Mosaik (große Kachel und bis zu fünf kleine), ältere eine Reihe aus drei Kacheln.
+  // Was nicht hineinpasst, zählt „+N“ auf der letzten Kachel; der Vollbild-Modus blättert durch alle.
+  function renderPhotoGroup({meal, photos}, index) {
+    const shown = photos.slice(0, index === 0 ? 6 : 3);
+    const more = photos.length - shown.length;
+    const layout = index === 0 && shown.length >= 3 ? 'is-mosaic' : 'is-row';
+    const tiles = shown.map((item, position) => renderPhotoTile(item, 'all', {
+      badge: false,
+      name: position === 0 && layout === 'is-mosaic',
+      more: position === shown.length - 1 ? more : 0
+    })).join('');
+    const score = meal.status === 'completed' ? mealScore(meal) : null;
+    return `<section class="photo-group" aria-labelledby="photoGroup${index}">
+      <div class="photo-group-head" data-card-action="details" data-id="${escapeHtml(meal.id)}">
+        <div class="photo-group-text"><h2 class="card-title-wrap" id="photoGroup${index}"><button type="button" class="card-title photo-group-title" data-action="details" data-id="${escapeHtml(meal.id)}">${escapeHtml(meal.restaurant_name)}</button></h2><span class="small">${escapeHtml(formatDate(mealPhotoDate(meal), {day: 'numeric', month: 'short'}))} · ${photos.length} ${photos.length === 1 ? 'Foto' : 'Fotos'}</span></div>
+        <span class="photo-group-score">${score === null ? '' : scoreBadge(score)}${icon('chevron')}</span>
+      </div>
+      <div class="photo-grid photo-mosaic ${layout} count-${shown.length}">${tiles}</div>
+    </section>`;
   }
 
   function renderPhotoGallery() {
@@ -2759,10 +3419,7 @@
       ? `<p class="small photo-hidden-note">${hidden} ${hidden === 1 ? 'weiteres Foto wird' : 'weitere Fotos werden'} sichtbar, sobald du selbst bewertet hast oder die Fressung abgeschlossen ist.</p>`
       : '';
     $('#photoGallery').innerHTML = groups.length
-      ? groups.map(group => `<section class="photo-group">
-          <div class="photo-group-head"><h2 class="card-title-wrap"><button type="button" class="card-title photo-group-title" data-action="details" data-id="${escapeHtml(group.meal.id)}">${escapeHtml(group.meal.restaurant_name)}${icon('chevron')}</button></h2><span class="small">${escapeHtml(formatDate(mealPhotoDate(group.meal)))} · ${group.photos.length} ${group.photos.length === 1 ? 'Foto' : 'Fotos'}</span></div>
-          ${renderPhotoGrid(group.photos, 'all')}
-        </section>`).join('') + hiddenNote
+      ? groups.map(renderPhotoGroup).join('') + hiddenNote
       : `<div class="empty-state">${photoFeatureAvailable ? 'Noch keine Fotos. Beim Bewerten kannst du ein Foto anhängen.' : 'Fotos sind noch nicht eingerichtet.'}</div>${hiddenNote}`;
     hydratePhotos($('#photoGallery'));
   }
@@ -2815,6 +3472,9 @@
     $('#photoPrev').disabled = photoViewerIndex === 0;
     $('#photoNext').disabled = photoViewerIndex === photoViewerItems.length - 1;
     $('#photoPrev').hidden = $('#photoNext').hidden = photoViewerItems.length < 2;
+    $('#photoDots').innerHTML = photoViewerItems.length > 1 && photoViewerItems.length <= 12
+      ? photoViewerItems.map((_, position) => `<i${position === photoViewerIndex ? ' class="is-active"' : ''}></i>`).join('')
+      : '';
     void loadViewerSlides(photoViewerIndex);
   }
 
@@ -2823,6 +3483,7 @@
     const index = items.findIndex(item => item.review.photo_path === button.dataset.id);
     if (index < 0) return;
     photoViewerItems = items;
+    $('#photoModal').classList.toggle('has-many', items.length > 1);
     $('#photoTrack').innerHTML = items.map(photoSlide).join('');
     // Vorschaubild sofort zeigen, wenn es schon geladen ist.
     const tileImage = button.querySelector('img[src]');
@@ -2878,7 +3539,10 @@
     ratingValues = {};
     clearRatingPhoto();
     $('#ratingPhotoField').hidden = !photoFeatureAvailable;
-    $('#ratingTitle').textContent = `${meal.restaurant_name} bewerten`;
+    $('#ratingTitle').textContent = meal.restaurant_name;
+    const when = relativeTime(meal.started_at || meal.created_at);
+    $('#ratingDescription').textContent = `Wie war der Abend ${/^\d/.test(when) ? `am ${when}` : when}?`;
+    $('#ratingMascot').dataset.mood = '';
     $('#ratingModal .rating-list').innerHTML = CATEGORY_DEFS.map(renderRatingRow).join('');
     $$('#ratingModal .rating-stars').forEach(setupRatingStars);
     $('#ratingComment').value = '';
@@ -2935,17 +3599,18 @@
     const reviews = canSeeReviews
       ? mealRatings(meal.id).slice().sort((a, b) => new Date(a.rated_at) - new Date(b.rated_at))
       : [];
-    const score = meal.status === 'completed' ? mealScore(meal) : null;
+    const score = mealScore(meal);
     const externalReviews = reviews.filter(review => isNeutralMeal(meal) || review.member_id !== meal.creator_member_id);
-    const summaries = meal.status === 'completed' && externalReviews.length
-      ? `${renderRatingSummary(externalReviews)}<p class="small">Restaurant-Ø (Essen x3 gewichtet): ${score === null ? '—' : `${formatScore(score)} ★`}. ${isNeutralMeal(meal) ? 'Alle Teilnehmendenbewertungen zählen in die Durchschnitte.' : 'Erstellerbewertungen bleiben sichtbar, zählen aber nicht in die Durchschnitte.'}</p>`
+    const countingRule = isNeutralMeal(meal) ? 'Alle Teilnehmendenbewertungen zählen in die Durchschnitte.' : 'Erstellerbewertungen bleiben sichtbar, zählen aber nicht in die Durchschnitte.';
+    const summaries = externalReviews.length
+      ? `${renderRatingSummary(externalReviews)}<p class="small">${meal.status === 'completed' ? 'Restaurant-Ø' : `Zwischenstand aus ${externalReviews.length} ${externalReviews.length === 1 ? 'Bewertung' : 'Bewertungen'}`} (Essen x3 gewichtet): ${score === null ? '—' : `${formatScore(score)} ★`}. ${countingRule}</p>`
       : meal.status === 'completed'
         ? '<p class="small">Kein Restaurant-Durchschnitt verfügbar: Es gibt keine Bewertung von einem anderen Teilnehmenden.</p>'
         : hasRated
-          ? `<p class="small">Du hast bewertet und siehst alle bisher abgegebenen Bewertungen. Restaurant-Durchschnitte erscheinen nach Abschluss; ${isNeutralMeal(meal) ? 'alle Teilnehmendenbewertungen zählen in die Durchschnitte.' : 'Erstellerbewertungen zählen nicht in die Durchschnitte.'}</p>`
+          ? `<p class="small">Du hast bewertet und siehst alle bisher abgegebenen Bewertungen. Der Zwischenstand erscheint, sobald jemand anderes bewertet hat. ${countingRule}</p>`
           : isParticipant
-            ? `<p class="small">Bewertungen anderer Teilnehmender werden sichtbar, sobald du selbst bewertet hast. Restaurant-Durchschnitte erscheinen nach Abschluss; ${isNeutralMeal(meal) ? 'alle Teilnehmendenbewertungen zählen in die Durchschnitte.' : 'Erstellerbewertungen zählen nicht in die Durchschnitte.'}</p>`
-            : '<p class="small">Als Nichtteilnehmer siehst du die Bewertungen erst nach Abschluss. Restaurant-Durchschnitte erscheinen ebenfalls nach Abschluss.</p>';
+            ? `<p class="small">Bewertungen und Zwischenstand werden sichtbar, sobald du selbst bewertet hast. ${countingRule}</p>`
+            : '<p class="small">Als Nichtteilnehmer siehst du die Bewertungen und Durchschnitte erst nach Abschluss.</p>';
     const mapUrl = validMapsUrl(meal.maps_url);
     const location = `${escapeHtml(meal.place || 'Kein Ort hinterlegt')}${mapUrl ? ` · <a class="maps-link" href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer">Karte öffnen ↗</a>` : ''}`;
     const reviewContent = reviews.length
@@ -2989,24 +3654,66 @@
     if (navigate) setView('details', {mealId: meal.id});
   }
 
+  // Statistik über alle Rotationen oder nur über die aktuelle (bzw. zuletzt abgeschlossene) Rotation.
+  let statsScope = 'all';
+
+  function roundMealIds() {
+    return new Set(rotationEntries().map(entry => entry.meal_id).filter(Boolean));
+  }
+
+  function statsMeals() {
+    const completed = meals.filter(meal => meal.status === 'completed');
+    if (statsScope !== 'rotation') return completed;
+    const ids = roundMealIds();
+    return completed.filter(meal => ids.has(meal.id));
+  }
+
+  function renderStatsScope() {
+    const rotation = rotationAvailable ? rotationState?.rotation : null;
+    const ids = roundMealIds();
+    const available = Boolean(rotation) && meals.some(meal => meal.status === 'completed' && ids.has(meal.id));
+    if (!available) statsScope = 'all';
+    const option = (scope, label) => `<button type="button" class="view-tab${statsScope === scope ? ' active' : ''}" data-action="stats-scope" data-scope="${scope}" aria-pressed="${statsScope === scope}">${label}</button>`;
+    $('#statsScope').innerHTML = available
+      ? `<div class="segmented stats-scope" role="group" aria-label="Zeitraum">${option('all', 'Alle Rotationen')}${option('rotation', `Rotation ${rotation.number}`)}</div>`
+      : '';
+  }
+
+  function renderTopMeal({meal, score}, index, roundIds) {
+    const creator = isNeutralMeal(meal) ? null : meal.creator_member_id;
+    const when = roundIds.has(meal.id) && rotationState?.rotation
+      ? `Rotation ${rotationState.rotation.number}`
+      : formatDate(meal.completed_at || meal.created_at, {month: 'long', year: 'numeric'});
+    const by = creator ? `von ${creator === currentMember.id ? 'dir' : memberName(creator)}` : 'neutrale Fressung';
+    return `<article class="top-meal" data-card-action="details" data-id="${escapeHtml(meal.id)}" style="--i:${index}"><span class="top-meal-rank" aria-hidden="true">${index + 1}</span><div class="top-meal-text">${cardTitle(meal)}<p class="meta">${escapeHtml(when)} · ${escapeHtml(by)}</p></div>${scoreBadge(score)}</article>`;
+  }
+
+  // Punkte auf einer Skala von 2,5 bis 5: links streng, rechts gnädig. Wer darunter liegt, steht am linken Rand.
+  function renderCritics(critics) {
+    if (!critics.length) return '<div class="empty-state">Noch keine Bewertungen in abgeschlossenen Fressungen.</div>';
+    const rows = critics.map((critic, index) => {
+      const left = Math.min(100, Math.max(0, (critic.value - 2.5) / 2.5 * 100));
+      const me = critic.memberId === currentMember.id;
+      return `<li class="critic${me ? ' is-me' : ''}" style="--i:${index}"><span class="critic-name">${me ? 'Du' : escapeHtml(critic.name)}</span><span class="critic-track" aria-hidden="true"><i style="left:${left}%"></i></span><span class="critic-value">${formatScore(critic.value)}</span></li>`;
+    }).join('');
+    return `<div class="critic-plot"><div class="critic-scale" aria-hidden="true"><span>← streng</span><span>gnädig →</span></div><ul class="critic-list">${rows}</ul><div class="critic-axis" aria-hidden="true"><span style="left:20%">3,0</span><span style="left:60%">4,0</span><span style="left:100%">5,0</span></div></div>`;
+  }
+
   function renderStatistics() {
-    const completedMeals = meals.filter(meal => meal.status === 'completed');
+    renderStatsScope();
+    const completedMeals = statsMeals();
     const totals = new Map(members.map(member => [member.id, {
       recommendations: 0,
       scores: [],
       receivedRatings: 0
     }]));
     const categoryTotals = CATEGORY_DEFS.map(() => ({sum: 0, count: 0}));
-    const restaurants = new Set();
-    let totalRatings = 0;
     const mealScores = [];
 
     completedMeals.forEach(meal => {
       const creatorStats = isNeutralMeal(meal) ? null : totals.get(meal.creator_member_id);
       if (creatorStats) creatorStats.recommendations += 1;
-      restaurants.add(meal.restaurant_name.trim().toLocaleLowerCase('de-DE'));
       const externalReviews = mealRatings(meal.id).filter(review => review.member_id !== meal.creator_member_id);
-      totalRatings += mealRatings(meal.id).length;
       const validScores = [];
       externalReviews.forEach(review => {
         const values = CATEGORY_DEFS.map(category => Number(review[category.key]));
@@ -3026,10 +3733,9 @@
     });
 
     $('#statsMeals').textContent = String(completedMeals.length);
-    $('#statsRatings').textContent = String(totalRatings);
-    $('#statsRestaurants').textContent = String(restaurants.size);
+    $('#statsMealsLabel').textContent = completedMeals.length === 1 ? 'Fressung' : 'Fressungen';
     $('#statsGroupAverage').textContent = mealScores.length
-      ? `${formatScore(mealScores.reduce((sum, score) => sum + score, 0) / mealScores.length)} ★`
+      ? formatScore(mealScores.reduce((sum, score) => sum + score, 0) / mealScores.length)
       : '—';
 
     const ranking = members.map(member => {
@@ -3053,49 +3759,43 @@
       person.rank = roundedScore === null ? null : rank;
       priorRoundedScore = roundedScore;
     });
-    const unranked = ranking.filter(person => person.average === null);
-    $('#leaderboardList').innerHTML = ranking.some(person => person.average !== null)
-      ? ranking.filter(person => person.average !== null).map(person => {
-        const label = person.average === null ? '—' : `${formatScore(person.average)} ★`;
-        const barWidth = person.average === null ? 0 : Math.round(person.average / 5 * 100);
-        return `<div class="rank"><div class="rank-num">${person.rank ?? '—'}</div>${memberAvatar(person.member)}<div class="rank-info"><strong>${escapeHtml(person.member.display_name)}${person.member.id === currentMember.id ? ' · du' : ''}</strong><span class="small">${person.recommendations} ${person.recommendations === 1 ? 'Empfehlung' : 'Empfehlungen'} · ${person.receivedRatings} Bewertungen</span><div class="progress"><i style="width:${barWidth}%"></i></div></div><strong class="rank-score">${label}</strong></div>`;
-      }).join('') + (unranked.length ? `<p class="small unranked">Noch ohne bewertete Empfehlung: ${unranked.map(person => escapeHtml(person.member.display_name)).join(', ')}</p>` : '')
+    const ranked = ranking.filter(person => person.average !== null);
+    const unranked = ranking.filter(person => person.average === null && person.member.is_active !== false);
+    $('#leaderboardList').innerHTML = ranked.length
+      ? `<ol class="rank-list">${ranked.map((person, index) => {
+        const me = person.member.id === currentMember.id;
+        const label = `${person.member.display_name}: Platz ${person.rank}, Ø ${formatScore(person.average)} aus ${person.recommendations} ${person.recommendations === 1 ? 'Vorschlag' : 'Vorschlägen'}`;
+        return `<li class="rank${me ? ' is-me' : ''}" style="--i:${index}" aria-label="${escapeHtml(label)}"><span class="rank-num">${person.rank}</span>${memberAvatar(person.member, 'avatar avatar-sm')}<span class="rank-name">${me ? 'Du' : escapeHtml(person.member.display_name)}</span><span class="rank-bar" aria-hidden="true"><i style="width:${person.average / 5 * 100}%"></i></span><span class="rank-score">${formatScore(person.average)}</span></li>`;
+      }).join('')}</ol>${unranked.length ? `<p class="small unranked">Noch ohne bewertete Empfehlung: ${unranked.map(person => escapeHtml(person.member.display_name)).join(', ')}</p>` : ''}`
       : '<div class="empty-state">Noch keine bewerteten Empfehlungen für das Leaderboard.</div>';
     const myStats = ranking.find(person => person.member.id === currentMember.id);
-    $('#statsPersonalRank').textContent = myStats?.rank ? `#${myStats.rank}` : '—';
-    $('#statsPersonalAverage').textContent = myStats?.rank ? `dein Platz · Ø ${formatScore(myStats.average)} ★` : 'dein Platz · Ø —';
+    $('#statsPersonalRank').textContent = myStats?.rank ? `${myStats.rank}.` : '—';
+    $('#statsPersonalOf').textContent = myStats?.rank ? `von ${ranked.length}` : '';
+    $('#statsPersonalAverage').textContent = myStats?.rank
+      ? `Deine Vorschläge holen im Schnitt ${formatScore(myStats.average)}`
+      : 'Noch ohne bewerteten Vorschlag';
 
+    const roundIds = roundMealIds();
     const topMeals = completedMeals
       .map(meal => ({meal, score: mealScore(meal)}))
       .filter(entry => entry.score !== null)
       .sort((left, right) => right.score - left.score)
-      .slice(0, 5);
+      .slice(0, 3);
     $('#topMeals').innerHTML = topMeals.length
-      ? topMeals.map(entry => renderMealRow(entry.meal)).join('')
+      ? topMeals.map((entry, index) => renderTopMeal(entry, index, roundIds)).join('')
       : '<div class="empty-state">Noch keine bewerteten Fressungen.</div>';
 
     $('#categoryStats').innerHTML = completedMeals.length
       ? categoryTotals.map((category, index) => {
         const average = category.count ? category.sum / category.count : null;
-        return average === null
-          ? `<div class="stats-category"><span class="stats-category-label">${renderCategoryLabel(CATEGORY_DEFS[index])}</span><span class="small">Noch keine Bewertungen</span><span class="stats-category-value">—</span></div>`
-          : `<div class="stats-category"><span class="stats-category-label">${renderCategoryLabel(CATEGORY_DEFS[index])}</span><div class="progress"><i style="width:${average / 5 * 100}%"></i></div><span class="stats-category-value">${formatScore(average)} ★</span></div>`;
+        return `<div class="stats-category"><div class="stats-category-head"><span class="stats-category-label">${renderCategoryLabel(CATEGORY_DEFS[index], {long: true})}</span><span class="stats-category-value">${average === null ? '—' : formatScore(average)}</span></div><span class="stats-bar" aria-hidden="true"><i style="width:${(average ?? 0) / 5 * 100}%;--i:${index}"></i></span></div>`;
       }).join('')
       : '<div class="empty-state">Noch keine abgeschlossenen Fressungen.</div>';
-    $('#memberStats').innerHTML = completedMeals.length
-      ? ranking.map(person => {
-        const average = person.average === null ? '—' : `${formatScore(person.average)} ★`;
-        return `<article class="member-stat-card"><div class="member-stat-head">${memberAvatar(person.member)}<div><strong>${escapeHtml(person.member.display_name)}${person.member.id === currentMember.id ? ' · du' : ''}</strong>${person.rank ? `<span class="small">Platz ${person.rank}</span>` : ''}</div></div>
-          <div class="member-stat-metrics"><div class="member-stat-metric"><b>${person.recommendations}</b><span>Empfehlungen</span></div><div class="member-stat-metric"><b>${average}</b><span>Ø Restaurant-Score</span></div><div class="member-stat-metric"><b>${person.receivedRatings}</b><span>Bewertungen erhalten</span></div></div>
-</article>`;
-      }).join('')
-      : '<div class="empty-state">Mitgliederstatistiken erscheinen nach der ersten abgeschlossenen Fressung.</div>';
+    $('#criticMascot').innerHTML = renderPott('kritisch', {size: 60});
+    $('#criticStats').innerHTML = renderCritics(criticAverages(completedMeals.map(meal => ({meal, reviews: countedRatings(meal)}))));
   }
 
   function render() {
-    const date = new Date().toLocaleDateString('de-DE', {weekday: 'long', day: '2-digit', month: 'long'});
-    $('#dashboard > .topbar .eyebrow').textContent = date;
-    $('#dashboard .headline').textContent = `Hallo, ${currentMember.display_name.split(/\s+/)[0]}.`;
     renderDashboard();
     renderRotation();
     scheduleRotationPoll();
@@ -3431,6 +4131,11 @@
     if (action === 'propose-saved') void proposeSavedRestaurant(target.dataset.id);
     if (action === 'retry-contact') ensureContact(contactItemByKey(target.dataset.id));
     if (action === 'open-saved') setView('saved');
+    if (action === 'stats-scope') {
+      statsScope = target.dataset.scope;
+      renderStatistics();
+      $(`[data-action="stats-scope"][data-scope="${statsScope}"]`)?.focus({preventScroll: true});
+    }
     handleRotationAction(action, target);
   }
 
@@ -3525,7 +4230,11 @@
     });
     $('#saveDrawDate').addEventListener('click', () => void saveDrawDate());
     $('#clearDrawDate').addEventListener('click', () => void saveDrawDate(true));
-    $('#redeemTicket').addEventListener('click', () => void redeemTicket());
+    bindTicketStage();
+    $('#drawActions').addEventListener('click', event => {
+      if (event.target.closest('#drawConfirm')) void runDraw();
+      if (event.target.closest('#drawDone')) closeModal('drawModal');
+    });
     $('#openSaveRestaurant').addEventListener('click', event => openCreateModal(event, 'saved'));
     $('#openSpecialMeal').addEventListener('click', event => openCreateModal(event, 'direct'));
     $$('[data-close]').forEach(button => button.addEventListener('click', () => closeModal(button.dataset.close)));
