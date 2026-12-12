@@ -651,7 +651,7 @@ async function rateAll(page, value) {
       assert.match(await page.locator('#pleaDescription').textContent(), /Ersetzt deinen Vorschlag „Nur für m1 sichtbar“\./);
       assert.equal(await page.locator('#savePlea').textContent(), 'Tauschen');
       await page.click('#savePlea');
-      await page.locator('#toastMessage', {hasText: 'braucht ein Plädoyer'}).waitFor();
+      await page.locator('#pleaModal .modal-message', {hasText: 'braucht ein Plädoyer'}).waitFor();
       await page.fill('#pleaNote', 'Nachgereichte Notiz');
       await page.click('#savePlea');
       await page.locator('#toastMessage', {hasText: 'Vorschlag geändert'}).waitFor();
