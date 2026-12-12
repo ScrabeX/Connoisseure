@@ -2264,6 +2264,15 @@ async function rateAll(page, value) {
       await changeMember(page, 'm4');
       await page.locator('#dashboard [data-action="draw-now"]').waitFor();
     }},
+    // Toms Bewertung ist die letzte: Die Fressung ist durch, Cerell kann sofort live ziehen.
+    letzte: {from: '4a', to: '2', async run(page) {
+      await rateRunningMeal(page);
+      assert.equal((await fixtureDb(page)).meals.find(meal => meal.id === 'meal-drawn').status, 'completed', 'the last rating completes the meal');
+      await page.locator('#nextMeal .phase-pill', {hasText: phaseOfStep[2]}).first().waitFor();
+      await changeMember(page, 'm4');
+      await page.locator('#dashboard [data-action="draw-now"]').click();
+      await page.locator('#drawModal[open] #drawConfirm').waitFor();
+    }},
     vorbei: {from: '5', to: '1a', async run(page) {
       await page.locator('#dashboard [data-action="rotation-start"]').click();
       await page.locator('#drawDateModal[open]').waitFor();

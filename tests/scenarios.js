@@ -131,11 +131,20 @@
       hint: 'Die Fressung bei Lucas läuft, Bea hat schon bewertet, du noch nicht.',
       build() { const db = baseData(); runningMeal(db); return db; }},
     bewertet: {title: 'Selbst bewertet', member: 'Cerell',
-      hint: 'Du hast bewertet und siehst jetzt die anderen Bewertungen. Tom fehlt noch.',
+      hint: 'Du hast bewertet und siehst jetzt die anderen Bewertungen. Lucas, Sophie und Tom fehlen noch.',
       build() {
         const db = baseData();
         const meal = runningMeal(db);
         db.ratings.push({meal_id: meal.id, member_id: idOf('Cerell'), food: 4, service: 3.5, ambience: 4.5, value_for_money: 3, comment: 'Steak top, Pommes kalt.', rated_at: daysFromNow(0), photo_path: null});
+        return db;
+      }},
+    letzte: {title: 'Letzte Bewertung fehlt', member: 'Tom',
+      hint: 'Alle außer dir haben bewertet. Deine Bewertung schließt die Fressung ab, dann ist wieder Ziehung: Wechsle danach zu Cerell und zieh live.',
+      build() {
+        const db = baseData();
+        const meal = runningMeal(db);
+        [['Cerell', 4, 3.5, 4.5, 3], ['Lucas', 4.5, 4, 4, 4], ['Sophie', 3.5, 4, 4, 3.5]].forEach(([name, food, service, ambience, value]) => db.ratings.push(
+          {meal_id: meal.id, member_id: idOf(name), food, service, ambience, value_for_money: value, comment: null, rated_at: daysFromNow(0), photo_path: null}));
         return db;
       }},
     vorbei: {title: 'Rotation durch', member: 'Cerell',
