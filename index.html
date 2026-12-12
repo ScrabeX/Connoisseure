@@ -164,6 +164,16 @@
       </div>
     </div>
   </dialog>
+  <dialog class="modal-backdrop" id="pleaModal" aria-labelledby="pleaTitle" aria-describedby="pleaDescription">
+    <div class="modal">
+      <div class="modal-head"><div><div class="eyebrow">Aus deiner Merkliste</div><h2 id="pleaTitle">Vorschlagen</h2><p class="small" id="pleaPlace"></p></div><button class="close" data-close="pleaModal" aria-label="Dialog schließen"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
+      <div class="modal-body">
+        <div class="plea-sheet"><label class="plea-label" for="pleaNote">Dein Plädoyer</label><textarea id="pleaNote" rows="4" required data-modal-initial-focus placeholder="Warum müssen wir genau dort hin?"></textarea><span class="small note-count" id="pleaCount" aria-live="polite"></span></div>
+        <p class="small" id="pleaDescription"></p>
+      </div>
+      <div class="modal-footer"><p class="auth-message modal-message" role="alert" hidden></p><div class="modal-actions"><button class="secondary" data-close="pleaModal">Abbrechen</button><button class="primary" id="savePlea">Vorschlagen</button></div></div>
+    </div>
+  </dialog>
   <dialog class="modal-backdrop" id="reportModal" aria-labelledby="reportTitle" aria-describedby="reportHint">
     <div class="modal">
       <div class="modal-head"><div><div class="eyebrow">Geht nicht?</div><h2 id="reportTitle">Geht nicht</h2></div><button class="close" data-close="reportModal" aria-label="Dialog schließen"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>

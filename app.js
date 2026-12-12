@@ -2730,25 +2730,49 @@
     return before ? 'Vorschlag geändert.' : 'Vorschlag abgegeben. Er bleibt verdeckt, bis alle abgegeben haben.';
   }
 
-  async function proposeSavedRestaurant(id) {
+  // Merkliste-Einträge haben oft keine oder eine private Notiz: Vor dem Vorschlagen schreibt man das Plädoyer für die Gruppe.
+  let pleaItem = null;
+
+  function proposeSavedRestaurant(id, opener) {
     const item = savedRestaurants.find(entry => entry.id === id && entry.member_id === currentMember.id);
     if (!item || !canSubmitEntry()) return;
-    let note = item.note?.trim();
-    if (!note) {
-      // Vorschläge brauchen eine Notiz für die Gruppe; Merkliste-Einträge haben evtl. keine.
-      note = window.prompt(`Notiz für die Gruppe zu „${item.restaurant_name}“: Warum müssen wir genau dort hin?`, '')?.trim();
-      if (!note) {
-        toast('Ein Vorschlag braucht eine Notiz für die Gruppe.', {error: true});
-        return;
-      }
-    }
+    pleaItem = item;
     const mine = myRotationEntry();
-    if (mine && mine.state !== 'replace' && !window.confirm(`Deinen Vorschlag „${mine.restaurant_name}“ durch „${item.restaurant_name}“ ersetzen?${changeIsFree(mine) ? '' : ' Das löst dein goldenes Ticket ein, danach bleibt er fix, bis du dran bist.'}`)) return;
+    const swapping = mine && mine.state !== 'replace';
+    $('#pleaTitle').textContent = item.restaurant_name;
+    $('#pleaPlace').textContent = item.place || 'Ort nicht angegeben';
+    $('#pleaNote').value = (item.note || '').slice(0, NOTE_MAX_LENGTH);
+    updatePleaCount();
+    $('#pleaDescription').textContent = mine?.state === 'replace'
+      ? 'Dein Ersatz wird sofort die anstehende Fressung. Du bleibst dran.'
+      : swapping
+        ? `Ersetzt deinen Vorschlag „${mine.restaurant_name}“.${changeIsFree(mine) ? '' : ' Das löst dein goldenes Ticket ein, danach bleibt er fix, bis du dran bist.'}`
+        : 'Das Plädoyer steht auf der Karte, sobald dein Vorschlag gezogen wird.';
+    $('#savePlea').textContent = mine?.state === 'replace' ? 'Als Ersatz nehmen' : swapping ? 'Tauschen' : 'Vorschlagen';
+    openModal('pleaModal', opener);
+  }
+
+  function updatePleaCount() {
+    $('#pleaCount').textContent = `${$('#pleaNote').value.length}/${NOTE_MAX_LENGTH}`;
+  }
+
+  async function savePlea() {
+    const note = $('#pleaNote').value.trim();
+    if (!note) {
+      toast('Ein Vorschlag braucht ein Plädoyer: Warum müssen wir genau dort hin?', {error: true});
+      $('#pleaNote').focus();
+      return;
+    }
+    const button = $('#savePlea');
+    button.disabled = true;
     try {
-      const message = await submitRotationEntry({restaurant: item.restaurant_name, place: item.place, mapsUrl: item.maps_url, note: note.slice(0, 2000)});
+      const message = await submitRotationEntry({restaurant: pleaItem.restaurant_name, place: pleaItem.place, mapsUrl: pleaItem.maps_url, note});
+      closeModal('pleaModal');
       toast(message);
     } catch (error) {
       toast(error.message, {error: true});
+    } finally {
+      button.disabled = false;
     }
   }
 
@@ -4144,7 +4168,7 @@
       $('#reviewPhotoInput').click();
     }
     if (action === 'delete-saved') void deleteSavedRestaurant(target.dataset.id);
-    if (action === 'propose-saved') void proposeSavedRestaurant(target.dataset.id);
+    if (action === 'propose-saved') proposeSavedRestaurant(target.dataset.id, target);
     if (action === 'retry-contact') ensureContact(contactItemByKey(target.dataset.id));
     if (action === 'open-saved') setView('saved');
     if (action === 'stats-scope' && target.dataset.scope !== statsScope) {
@@ -4245,6 +4269,9 @@
       }
     });
     $('#saveDrawDate').addEventListener('click', () => void saveDrawDate());
+    $('#pleaNote').maxLength = NOTE_MAX_LENGTH;
+    $('#pleaNote').addEventListener('input', updatePleaCount);
+    $('#savePlea').addEventListener('click', () => void savePlea());
     $('#clearDrawDate').addEventListener('click', () => void saveDrawDate(true));
     bindTicketStage();
     $('#drawActions').addEventListener('click', event => {
