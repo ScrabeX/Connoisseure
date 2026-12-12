@@ -1122,8 +1122,8 @@ html.standalone, html.standalone body { overscroll-behavior-y: none; }
   .brand-mark-lid { animation: deckel .9s .4s ease-in-out; }
   .animate-in .next-meal, .animate-in > .steps-card { animation: auftauchen .45s var(--ease-spring) backwards; }
   .next-meal-flip { transition: transform .65s cubic-bezier(.3, 1.25, .5, 1); }
-  /* Swap when the card stands edge-on, a bit before the middle of the turn. */
-  .next-meal-flip > * { transition: visibility 0s .16s; }
+  /* Swap exactly when the card stands edge-on: with this overshooting easing that is at .09s (90°), not mid-turn. */
+  .next-meal-flip > * { transition: visibility 0s .09s; }
   .turn-btn svg { transition: transform .45s cubic-bezier(.3, 1.3, .5, 1); }
   .turn-btn:active svg { transform: rotate(-180deg); }
   .next-meal.hint-flip .turn-btn svg { animation: andeuten .8s 1.4s ease-in-out; }
