@@ -3655,7 +3655,9 @@
     const waitingInfo = meal.status === 'waiting'
       ? `<p class="small">Die Teilnehmenden werden beim Start festgelegt. ${isNeutralMeal(meal) ? 'Jedes aktive Mitglied kann die neutrale Fressung starten.' : 'Nur der Ersteller kann die Fressung starten.'}</p>`
       : renderParticipantList(meal);
-    const canStart = meal.status === 'waiting' && (isNeutralMeal(meal) || meal.creator_member_id === currentMember.id);
+    // Rotations-Fressungen beginnen erst, wenn die gezogene Person den Tisch bestätigt hat.
+    const canStart = meal.status === 'waiting' && (isNeutralMeal(meal) || meal.creator_member_id === currentMember.id)
+      && (!rotationEntryForMeal(meal.id) || Boolean(meal.confirmed_at));
     const primaryAction = canStart
       ? `<button class="start-btn" data-action="detail-start" data-id="${escapeHtml(meal.id)}">${icon('arrow')}Fressung starten</button>`
       : meal.status === 'running' && isParticipant && !hasRated

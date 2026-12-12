@@ -2425,6 +2425,11 @@ async function rateAll(page, value) {
       assert.equal(await hero.locator('.next-meal [data-action="confirm-meal"]').innerText(), 'Fressung bestätigen');
       assert.equal(await hero.locator('.next-meal [data-action="rotation-report"]').count(), 1, 'no table? the report flow starts right on the card');
       assert.equal(await hero.locator('[data-action="start"]').count(), 0, 'beginning waits for the confirmation');
+      await page.evaluate(() => { location.hash = '#details/meal-drawn'; });
+      await page.locator('#details.active').waitFor();
+      assert.equal(await page.locator('#details [data-action="detail-start"]').count(), 0, 'the details wait for the confirmation too');
+      await page.evaluate(() => { location.hash = '#dashboard'; });
+      await hero.locator('.next-meal [data-action="confirm-meal"]').waitFor();
       assert.equal(await pot.locator('[data-pot-view="drawn"]').getAttribute('aria-selected'), 'true', 'whoever is up sees the drawn list first');
       assert.deepEqual(await pot.locator('.drawn-item h3').allInnerTexts(), ['Mamas Küche', 'Ramen Jun', 'Shabba', 'Brasserie Colette'], 'in the order they were drawn');
       assert.match(await pot.locator('.drawn-item.is-current').innerText(), /von dir[\s\S]*Dran/i);
