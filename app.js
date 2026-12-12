@@ -1788,25 +1788,20 @@
   }
 
   // ---- Hero-Karten aller Phasen. Die Farbe verrät die Phase: hell (sammeln), grün (gezogen), dunkel (läuft, Ziehung), kupfer (durch). ----
-  // flip.locked: Die Karte versucht sich zu drehen, hat aber noch keine Rückseite. flip.card: Die Rückseite ist selbst eine Hero-Karte.
   function renderHeroCard({tone, classes = '', pill = '', lead = '', title, titleAside = '', body = '', actions = '', flip = null}) {
-    const turnable = Boolean(flip) && !flip.locked;
-    const flipped = turnable && flippedHeroKey === flip.key;
+    const flipped = Boolean(flip) && flippedHeroKey === flip.key;
     const flipKey = flip ? escapeHtml(flip.key) : '';
-    const flipAction = turnable ? 'flip-hero' : 'flip-locked';
     // Der sichtbare Titel gehört in den Namen des Knopfs, sonst hören Screenreader nur „… zeigen“.
-    const heading = turnable
+    const heading = flip
       ? `<button type="button" class="card-title" data-action="flip-hero" data-flip-key="${flipKey}" aria-label="${title}${/[.?!]$/.test(title) ? ' ' : ': '}${flip.hint}">${title}</button>`
       : title;
-    const turn = flip ? turnButton(flipAction, flipKey, 'Karte umdrehen') : '';
+    const turn = flip ? turnButton('flip-hero', flipKey, 'Karte umdrehen') : '';
     const front = heroFace({tone, classes, top: `${pill}${turn}`, lead, heading, titleAside, body, actions},
-      flip ? ` data-card-action="${flipAction}" data-flip-key="${flipKey}"${flipped ? ' inert' : ''}` : '');
-    if (!turnable) return front;
+      flip ? ` data-card-action="flip-hero" data-flip-key="${flipKey}"${flipped ? ' inert' : ''}` : '');
+    if (!flip) return front;
     const backTurn = turnButton('flip-hero', flipKey, 'Karte zurückdrehen', ' next-meal-turn');
     const backAttributes = ` data-card-action="flip-hero" data-flip-key="${flipKey}" aria-label="${flip.label}"${flipped ? '' : ' inert'}`;
-    const back = flip.card
-      ? heroFace({...flip.card, top: `${flip.card.pill}${backTurn}`, heading: flip.card.title}, backAttributes)
-      : `<article class="next-meal-back"${backAttributes}>
+    const back = `<article class="next-meal-back"${backAttributes}>
       <div class="next-meal-top"><span class="phase-pill is-back">${flip.kicker}</span>${backTurn}</div>
       <h2 class="next-meal-back-title">${flip.title}</h2>
       ${flip.body}
@@ -2245,8 +2240,8 @@
     return `${card}${mine ? renderSteps(meal, turn, Boolean(report)) : ''}${report ? renderReport(report, turn) : ''}`;
   }
 
-  // Läuft: Vor der eigenen Bewertung bleibt alles verdeckt, auch die Rückseite; danach zeigt die Karte die eigene Note, den Zwischenstand,
-  // die Gesamtnoten der anderen und ein Zitat, auf der Rückseite wieder den Stand von vorher.
+  // Läuft: Vor der eigenen Bewertung bleibt alles verdeckt; danach zeigt die Karte die eigene Note, den Zwischenstand,
+  // die Gesamtnoten der anderen und ein Zitat.
   function renderRunningHero({turn, meal}) {
     const mealId = escapeHtml(meal.id);
     const restaurant = escapeHtml(meal.restaurant_name);
@@ -2259,7 +2254,6 @@
     const people = peopleRow([...ratedIds, ...selected.filter(id => !ratedIds.includes(id))], id => ratedIds.includes(id), `<strong>${ratedIds.length} von ${selected.length}</strong> haben bewertet`);
     const pill = phasePill(own || !isParticipant ? `Läuft · ${ratedIds.length} von ${selected.length} bewertet` : 'Läuft · Bewertung offen', 'live');
     const panel = (title, text, score = '') => `${sub}<div class="hero-panel"><div class="locked">${score}<span class="locked-text"><b>${title}</b><span>${text}</span></span></div>${people}</div>`;
-    const flipKey = `rated:${meal.id}`;
     if (!own && !isParticipant) {
       return renderHeroCard({tone: 'ink', pill, title: restaurant, body: panel('Du warst nicht dabei.', 'Die Noten siehst du, sobald alle bewertet haben.'),
         actions: `<button class="outline-btn on-dark" data-action="open-meal" data-id="${mealId}">Zur Fressung</button>`});
@@ -2267,14 +2261,11 @@
     if (!own) {
       return renderHeroCard({tone: 'ink', pill, title: restaurant, body: panel('Erst bewerten, dann gucken.', 'Die Noten der anderen bleiben verdeckt, bis du selbst bewertet hast.',
           `<span class="locked-score" aria-hidden="true"><span class="locked-number">?,?</span><span class="locked-badge">${icon('lock')}</span></span>`),
-        actions: `<button class="moment-btn" data-action="rate" data-id="${mealId}"><svg class="icon is-sparkling" aria-hidden="true"><use href="#icon-star"/></svg>Jetzt bewerten</button>`,
-        flip: {key: flipKey, locked: true}});
+        actions: `<button class="moment-btn" data-action="rate" data-id="${mealId}"><svg class="icon is-sparkling" aria-hidden="true"><use href="#icon-star"/></svg>Jetzt bewerten</button>`});
     }
     return renderHeroCard({tone: 'ink', pill, title: restaurant,
       body: `${sub}${renderOwnNote(own)}${renderInterimScore(meal)}${renderVotes(meal, selected)}${renderHeroQuote(meal)}`,
-      actions: `<button class="moment-btn" data-action="open-meal" data-id="${mealId}">Alle Bewertungen ansehen${icon('chevron')}</button>`,
-      flip: {key: flipKey, hint: 'Stand zeigen', label: `Stand der Bewertungen zu ${restaurant}`,
-        card: {tone: 'ink', pill, title: restaurant, body: panel('Du hast bewertet.', 'Dreh die Karte um, dann siehst du deine Note und die der anderen.')}}});
+      actions: `<button class="moment-btn" data-action="open-meal" data-id="${mealId}">Alle Bewertungen ansehen${icon('chevron')}</button>`});
   }
 
   function renderOwnNote(review) {
@@ -2353,12 +2344,6 @@
     card.firstElementChild.inert = flipped;
     card.lastElementChild.inert = !flipped;
     card.querySelector(flipped ? '.next-meal-turn' : '.next-meal-title .card-title').focus({preventScroll: true});
-  }
-
-  // Vor der eigenen Bewertung gibt es noch keine Rückseite: Die Karte setzt zum Drehen an, federt zurück und sagt, warum.
-  function refuseHeroFlip() {
-    restartAnimation($('#nextMeal .next-meal'), 'refuse-flip');
-    toast('Erst bewerten, dann lässt sich die Karte umdrehen.');
   }
 
   // ---- Der Topf: Lose (versiegelt, deins, offen) und die Liste der Gezogenen ----
@@ -4231,7 +4216,6 @@
     const meal = mealById(target.dataset.id);
     if ((action === 'start' || action === 'detail-start') && meal) openStart(meal, target);
     if (action === 'flip-hero') flipHeroCard(target.dataset.flipKey);
-    if (action === 'flip-locked') refuseHeroFlip();
     if (action === 'start-not-organizer' && meal) toast(`Digga, bist du ${memberName(rotationEntryForMeal(meal.id)?.member_id)}??? Nein, also starte doch nicht die Fressung!`);
     if (action === 'cancel-meal' && meal) void cancelMeal(meal);
     if ((action === 'rate' || action === 'detail-rate') && meal) openRating(meal, target);

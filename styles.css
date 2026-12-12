@@ -362,7 +362,6 @@ body[data-screen="dashboard"] .main { padding-top: calc(78px + env(safe-area-ins
 /* Karte umdrehen: Beide Seiten liegen in derselben Grid-Zelle; die höhere bestimmt die Kartenhöhe. */
 .next-meal-flip { display: grid; transform: perspective(1400px) rotateY(0deg); transform-style: preserve-3d; }
 .next-meal-flip > * { grid-area: 1 / 1; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
-/* Die Rückseite ist die zweite Seite: meist .next-meal-back, nach dem Bewerten selbst eine Hero-Karte. */
 .next-meal-flip > :last-child { transform: rotateY(180deg); }
 .next-meal-flip.is-flipped { transform: perspective(1400px) rotateY(180deg); }
 /* iOS Safari ignores backface-visibility for children with their own layer (z-index), so the turned-away face is hidden outright. */
@@ -1157,7 +1156,6 @@ html.standalone, html.standalone body { overscroll-behavior-y: none; }
   .toast.is-visible { animation: toast-in .22s var(--ease-spring); }
   .brand-mark-lid { animation: deckel .9s .4s ease-in-out; }
   .animate-in .next-meal, .animate-in > .steps-card { animation: auftauchen .45s var(--ease-spring) backwards; }
-  .next-meal.refuse-flip { animation: ansetzen .7s ease-in-out; }
   .next-meal-flip { transition: transform .65s cubic-bezier(.3, 1.25, .5, 1); }
   /* Swap exactly when the card stands edge-on: with this overshooting easing that is at .09s (90°), not mid-turn. */
   .next-meal-flip > * { transition: visibility 0s .09s; }
@@ -1297,7 +1295,6 @@ html.standalone, html.standalone body { overscroll-behavior-y: none; }
 @keyframes ploppen { 0% { opacity: 0; transform: scale(.6); } 70% { opacity: 1; transform: scale(1.06); } 100% { opacity: 1; transform: none; } }
 @keyframes reinfallen { 0% { opacity: 0; transform: translateY(-22px) rotate(-5deg); } 60% { opacity: 1; transform: translateY(3px) rotate(1deg); } 100% { opacity: 1; transform: none; } }
 @keyframes deckel { 0%, 100% { transform: none; } 45% { transform: translateY(-3px) rotate(-14deg); } }
-@keyframes ansetzen { 0%, 100% { transform: perspective(1400px) rotateY(0deg); } 30% { transform: perspective(1400px) rotateY(28deg); } 60% { transform: perspective(1400px) rotateY(-7deg); } 80% { transform: perspective(1400px) rotateY(2deg); } }
 @keyframes andeuten { 0%, 100% { transform: none; } 50% { transform: rotate(-50deg); } }
 @keyframes stupsen { 0%, 80%, 100% { transform: none; } 84% { transform: rotate(-3deg); } 88% { transform: rotate(3deg); } 92% { transform: rotate(-2deg); } 96% { transform: rotate(1deg); } }
 @keyframes leuchten { 0% { box-shadow: 0 0 0 0 #b8502f73; } 100% { box-shadow: 0 0 0 12px #b8502f00; } }
