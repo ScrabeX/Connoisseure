@@ -359,8 +359,8 @@ body[data-screen="dashboard"] .main { padding-top: calc(78px + env(safe-area-ins
 .next-meal-flip.is-flipped { transform: perspective(1400px) rotateY(180deg); }
 /* iOS Safari ignores backface-visibility for children with their own layer (z-index), so the turned-away face is hidden outright. */
 .next-meal-flip.is-flipped > .next-meal, .next-meal-flip:not(.is-flipped) > .next-meal-back { visibility: hidden; }
-/* Nur die sichtbare Seite bestimmt die Höhe, sonst stünde vorne Leere unter den Buttons. */
-.next-meal-flip:not(.shows-back) > .next-meal-back, .next-meal-flip.shows-back > .next-meal { position: absolute; top: 0; left: 0; right: 0; }
+/* Beide Seiten sind gleich hoch; ist die Rückseite höher, rutschen vorne die Buttons nach unten. */
+.next-meal-flip > .next-meal > .next-meal-actions { margin-top: auto; }
 .next-meal-back { position: relative; display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 22px; border-radius: 28px; background: #fbf8f4; color: var(--ink); box-shadow: 0 18px 40px -20px #231a1d59; transform: rotateY(180deg); }
 .next-meal-back::before { content: ""; position: absolute; inset: 8px; border: 1px solid #1f4d3a38; border-radius: 22px; pointer-events: none; }
 .next-meal-back > * { position: relative; }
@@ -383,24 +383,9 @@ body[data-screen="dashboard"] .main { padding-top: calc(78px + env(safe-area-ins
 .hero-ideas li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .hero-ideas li > div { display: grid; min-width: 0; overflow-wrap: anywhere; }
 .hero-ideas .outline-btn { flex-shrink: 0; }
-/* Schmal halten, damit Name und Note auf breiten Bildschirmen nicht auseinanderdriften. */
-.hero-ratings { display: grid; gap: 8px; max-width: 420px; margin: 0; padding: 0; list-style: none; }
-.hero-ratings li { display: flex; align-items: center; gap: 10px; }
-.hero-ratings b { flex: 1; min-width: 0; font-size: 15px; overflow-wrap: anywhere; }
-.next-meal-back .rating-summary { margin-top: 0; }
-.next-meal-back .photo-grid { grid-template-columns: repeat(3, 72px); gap: 6px; }
-.hero-awards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; margin: 0; padding: 0; list-style: none; }
-.hero-awards li { display: grid; align-content: start; gap: 2px; }
-.hero-awards b { font-size: 15px; overflow-wrap: anywhere; }
-/* Passt der Wert nicht mehr neben den Namen, rutscht er als Ganzes in die nächste Zeile. */
-.hero-award-value { display: inline-block; color: var(--copper-dark); font-size: 13px; font-weight: 700; white-space: nowrap; }
 .next-meal[data-card-action]:active:not(:has(button:active, a:active)) { filter: brightness(.97); }
 .review-total { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; font-weight: 700; font-size: 15px; }
 .review-total .icon { width: 15px; height: 15px; flex-basis: 15px; fill: var(--copper); stroke: none; }
-.check, .pending-state { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; }
-.check .icon { width: 14px; height: 14px; flex-basis: 14px; }
-.check { color: var(--sage-dark); }
-.pending-state { color: var(--warning); }
 
 /* Meldungen („Geht nicht“) unter der Karte. */
 .rotation-report { display: grid; gap: 10px; padding: 14px 16px; border-radius: 20px; background: var(--copper-soft); }
