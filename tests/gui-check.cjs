@@ -411,7 +411,7 @@ async function rateAll(page, value) {
     try {
       await page.click('#nextMeal [data-action="rotation-submit"]');
       assert.equal(await page.locator('#createModal').getAttribute('aria-labelledby'), 'createTitle');
-      assert.equal(await page.evaluate(() => document.activeElement.id), 'restaurantSearchQuery');
+      assert.notEqual(await page.evaluate(() => document.activeElement.id), 'restaurantSearchQuery', 'on touch no text field gets focus, so the keyboard stays closed');
       assert.ok(await page.locator('body').evaluate(body => getComputedStyle(body).overflow === 'hidden'));
       await page.locator('#saveCreate').focus();
       await page.keyboard.press('Tab');
