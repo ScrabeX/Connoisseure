@@ -1549,8 +1549,14 @@ async function rateAll(page, value) {
         await page.click('#saveCreate');
         await page.locator('#createModal .modal-message', {hasText: 'schon jemand vorgeschlagen'}).waitFor();
         await page.fill('#restaurant', 'Ramen Jun');
+        await page.emulateMedia({reducedMotion: 'no-preference'});
         await page.click('#saveCreate');
+        await page.locator('#createModal[data-toss="kauen"] .pot-toss-mampf').waitFor();
+        assert.equal(await page.locator('#potTossPott svg.pott').getAttribute('aria-label'), 'Pott, das Topf-Maskottchen, kaut');
+        await page.locator('#createModal[data-toss="satt"] .pot-toss-bubble').waitFor();
         await page.locator('#createModal').waitFor({state: 'hidden'});
+        await page.emulateMedia({reducedMotion: 'reduce'});
+        assert.equal(await page.locator('#createModal').getAttribute('data-toss'), null, 'the toss cleans up after itself');
         await content.locator('.rotation-own', {hasText: 'Ramen Jun'}).waitFor();
         assert.match(await people.innerText(), /6 von 7 sind drin/);
         assert.equal(await page.locator('.nav-badge').count(), 0, 'nothing left to do');

@@ -1570,6 +1570,8 @@
   // ---- Pott, das Topf-Maskottchen: Seine Laune folgt der Phase und der eigenen Note. ----
   const POTT_MOODS = {
     hungrig: {lid: 'open', eyes: 'normal', mouth: 'open', mouthMotion: 'pott-mampfen', arms: 'down', body: 'pott-wippen', notes: true, monocle: true},
+    erwarten: {lid: 'wide', eyes: 'normal', pupils: 'pott-hochschauen', mouth: 'o', arms: 'up', body: 'pott-wippen', notes: true, monocle: true},
+    kauen: {lid: 'closed', lidMotion: 'pott-klappern', eyes: 'happy', mouth: 'o', mouthMotion: 'pott-mampfen', arms: 'down', body: 'pott-schunkeln', monocle: true},
     satt: {lid: 'closed', eyes: 'happy', mouth: 'smile', arms: 'down', body: 'pott-schunkeln', monocle: true},
     gespannt: {lid: 'closed', eyes: 'normal', mouth: 'o', arms: 'right', spoon: true, body: 'pott-wippen', monocle: true},
     ruehren: {lid: 'none', eyes: 'squint', mouth: 'wavy', arms: 'down', body: 'pott-schuetteln', stir: true, notes: true, flying: true},
@@ -1582,7 +1584,7 @@
     schlafen: {lid: 'closed', eyes: 'closed', mouth: 'o', arms: 'down', body: 'pott-atmen', zzz: true, monocle: true},
     feiern: {lid: 'closed', eyes: 'happy', mouth: 'grin', arms: 'up', wave: true, body: 'pott-huepfen', hat: true, confetti: true, monocle: true}
   };
-  const POTT_LABELS = {hungrig: 'hungrig', satt: 'satt', gespannt: 'gespannt', ruehren: 'rührt', telefon: 'telefoniert', kritisch: 'kritisch',
+  const POTT_LABELS = {hungrig: 'hungrig', erwarten: 'erwartet etwas', kauen: 'kaut', satt: 'satt', gespannt: 'gespannt', ruehren: 'rührt', telefon: 'telefoniert', kritisch: 'kritisch',
     zufrieden: 'zufrieden', begeistert: 'begeistert', skeptisch: 'skeptisch', entsetzt: 'entsetzt', schlafen: 'schläft', feiern: 'feiert'};
   const POTT_PARTS = {
     stir: '<g class="pott-ruehren"><path d="M60 62L86 12" stroke="#b9834f" stroke-width="4.5" stroke-linecap="round"/><circle cx="86" cy="12" r="3" fill="#9a6a3c"/></g>',
@@ -1603,6 +1605,7 @@
     mouthFlat: '<path d="M54 93h12" stroke="#cfe2d6" stroke-width="2.4" stroke-linecap="round"/>',
     mouthWavy: '<path d="M52 94q4-3 8 0t8 0" stroke="#cfe2d6" stroke-width="2.4" fill="none" stroke-linecap="round"/>',
     lidShape: '<path d="M20 47q40-25 80 0z" fill="#b8502f"/><rect x="55" y="27" width="10" height="8" rx="4" fill="#8c3a20"/>',
+    lidShine: '<path d="M32 42q12-7 24-8" stroke="rgba(255,255,255,0.3)" stroke-width="2.5" fill="none" stroke-linecap="round"/>',
     hat: '<path d="M51 29L61 3l10 26z" fill="#f2a98b"/><circle cx="57" cy="22" r="1.8" fill="#b8502f"/><circle cx="64" cy="15" r="1.8" fill="#b8502f"/><circle cx="63" cy="25" r="1.8" fill="#1f4d3a"/><circle cx="61" cy="3" r="3.5" fill="#b8502f"/>',
     spoon: '<g class="pott-tippen"><path d="M108 58V16" stroke="#b9834f" stroke-width="3.5" stroke-linecap="round"/><ellipse cx="108" cy="11" rx="5" ry="7" fill="#b9834f"/></g><circle cx="108" cy="46" r="5.5" fill="#1f4d3a"/>',
     phone: '<g class="pott-klingeln"><path d="M99 41q9-7 18 0" stroke="#b8502f" stroke-width="5.5" fill="none" stroke-linecap="round"/><circle cx="99" cy="42" r="4.5" fill="#b8502f"/><circle cx="117" cy="42" r="4.5" fill="#b8502f"/></g><circle cx="108" cy="46" r="5.5" fill="#1f4d3a"/><path class="pott-ring" d="M114 27q5 2 6 8M117 19q9 4 10 15" stroke="#f2a98b" stroke-width="2" fill="none" stroke-linecap="round"/>',
@@ -1626,9 +1629,11 @@
       open: `<g class="${look.mouthMotion || ''}"><ellipse cx="60" cy="94" rx="7" ry="5.5" fill="#0e1f17"/><ellipse cx="60" cy="97" rx="4" ry="2" fill="#b8502f"/></g>`,
       o: `<g class="${look.mouthMotion || ''}"><ellipse cx="60" cy="94" rx="3.2" ry="4" fill="#0e1f17"/></g>`
     }[look.mouth];
-    const lid = look.lid === 'closed'
-      ? `<g class="${look.lidMotion || ''}">${POTT_PARTS.lidShape}<path d="M32 42q12-7 24-8" stroke="rgba(255,255,255,0.3)" stroke-width="2.5" fill="none" stroke-linecap="round"/></g>`
-      : look.lid === 'open' ? `<g class="pott-lid-open pott-mampf">${POTT_PARTS.lidShape}</g>` : '';
+    const lid = {
+      closed: `<g class="${look.lidMotion || ''}">${POTT_PARTS.lidShape}${POTT_PARTS.lidShine}</g>`,
+      open: `<g class="pott-lid-open pott-mampf">${POTT_PARTS.lidShape}</g>`,
+      wide: `<g class="pott-lid-wide pott-weit">${POTT_PARTS.lidShape}${POTT_PARTS.lidShine}</g>`
+    }[look.lid] || '';
     const body = [look.stir ? POTT_PARTS.stir : '', look.notes ? POTT_PARTS.notes : '', POTT_PARTS.feet, arms, POTT_PARTS.body, eyes,
       look.monocle ? POTT_PARTS.monocle : '', POTT_PARTS.mustache, mouth, lid, look.hat ? POTT_PARTS.hat : '',
       look.spoon ? POTT_PARTS.spoon : '', look.phone ? POTT_PARTS.phone : '', look.flying ? POTT_PARTS.flying : ''].join('');
@@ -4067,8 +4072,10 @@
     try {
       const mode = createModalMode;
       if (mode === 'proposal') {
+        const landsInPot = myRotationEntry()?.state !== 'replace';
         const message = await submitRotationEntry({restaurant, place, mapsUrl, note: $('#note').value.trim()});
-        closeModal('createModal');
+        if (landsInPot) await tossProposalIntoPot();
+        else closeModal('createModal');
         clearCreateForm();
         toast(message);
         return;
@@ -4107,6 +4114,33 @@
     } finally {
       button.disabled = false;
     }
+  }
+
+  // Wie im Design „Los einwerfen“: Das Sheet rutscht weg, das Los fliegt in den Topf, Pott kaut und ist satt.
+  const POT_TOSS_STEPS = [
+    {step: 'wurf', mood: 'erwarten', ms: 950},
+    {step: 'kauen', mood: 'kauen', ms: 650},
+    {step: 'satt', mood: 'satt', ms: 550},
+    {step: 'weg', ms: 500}
+  ];
+
+  async function tossProposalIntoPot() {
+    const sheet = $('#createModal');
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      closeModal('createModal');
+      return;
+    }
+    $('#potTossPuffs').innerHTML = Array.from({length: 8}, (_, index) => {
+      const angle = Math.PI * (1 + index / 7);
+      return `<i style="--dx:${Math.round(Math.cos(angle) * 46)}px;--dy:${Math.round(Math.sin(angle) * 34 - 6)}px"></i>`;
+    }).join('');
+    for (const {step, mood, ms} of POT_TOSS_STEPS) {
+      sheet.dataset.toss = step;
+      if (mood) $('#potTossPott').innerHTML = renderPott(mood, {size: 200});
+      await new Promise(resolve => setTimeout(resolve, ms));
+    }
+    closeModal('createModal');
+    delete sheet.dataset.toss;
   }
 
   async function refreshAndRender() {
