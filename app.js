@@ -1867,12 +1867,6 @@
       .sort((left, right) => new Date(mealPhotoDate(right)) - new Date(mealPhotoDate(left)))[0] || null;
   }
 
-  // Ein Satz aus der Nachlese: der jüngste Kommentar, der in den Score zählt.
-  function mealQuote(meal) {
-    return countedRatings(meal).filter(review => review.comment)
-      .sort((left, right) => new Date(right.rated_at) - new Date(left.rated_at))[0] || null;
-  }
-
   function roundCompletedMeals() {
     return rotationEntries().map(entry => mealById(entry.meal_id)).filter(meal => meal?.status === 'completed');
   }
@@ -2212,8 +2206,8 @@
       body: `<p class="hero-sub">${escapeHtml(meal.place || 'Ort nicht angegeben')}</p>${skippedNote(reveal, fresh)}${renderPlea(meal.note, turn.member_id)}${renderMiniMap(meal)}${mine ? renderHeroCall(meal) : ''}`,
       // Für alle sichtbar, starten darf aber nur die organisierende Person (prüft auch start_meal); sie startet über die Schritte darunter.
       actions: mine ? '' : `<button class="outline-btn on-dark" data-action="start-not-organizer" data-id="${escapeHtml(meal.id)}">${icon('arrow')}Fressung beginnen</button>`,
-      flip: {key: `meal:${meal.id}`, hint: 'Kontakt zeigen', label: `${mine ? 'Kontakt' : 'Kontakt und Nachlese'} zu ${restaurant}`, kicker: rotationTurnLabel(turn), title: restaurant,
-        body: renderNextMealFacts(meal, mine ? '' : `${renderLastMealNote(meal.id)}${report ? '' : problemRow(turn, false)}`)}});
+      flip: {key: `meal:${meal.id}`, hint: 'Kontakt zeigen', label: `Kontakt zu ${restaurant}`, kicker: rotationTurnLabel(turn), title: restaurant,
+        body: renderNextMealFacts(meal, mine || report ? '' : problemRow(turn, false))}});
     return `${card}${mine ? renderSteps(meal, turn, Boolean(report)) : ''}${report ? renderReport(report, turn) : ''}`;
   }
 
@@ -2297,7 +2291,7 @@
     $('#nextMeal .next-meal')?.classList.add('hint-flip');
   }
 
-  // Rückseite der wartenden Fressung: Kontakt (Ort, Telefon, Website, Öffnungszeiten), darunter extras wie die Nachlese.
+  // Rückseite der wartenden Fressung: Kontakt (Ort, Telefon, Website, Öffnungszeiten), darunter extras wie „Geht nicht?“.
   function renderNextMealFacts(meal, extras) {
     const mapUrl = validMapsUrl(meal.maps_url);
     const place = mapUrl
@@ -2305,16 +2299,6 @@
       : `<span>${escapeHtml(meal.place || 'Kein Ort hinterlegt')}</span>`;
     return `<div class="back-section"><span class="back-label">Kontakt</span><div class="next-meal-facts"><div class="contact-row"><i class="contact-icon">${icon('pin')}</i>${place}</div>${renderContactBlock(meal)}</div></div>
       ${extras}`;
-  }
-
-  function renderLastMealNote(excludeId) {
-    const meal = lastCompletedMeal();
-    if (!meal || meal.id === excludeId) return '';
-    const quote = mealQuote(meal);
-    return `<div class="back-section"><span class="back-label">Nachlese · letzte Fressung</span>
-      <div class="back-row"><button type="button" class="card-title" data-action="open-meal" data-id="${escapeHtml(meal.id)}">${escapeHtml(meal.restaurant_name)}</button>${scoreBadge(mealScore(meal))}</div>
-      ${quote ? `<p class="back-quote">„${escapeHtml(quote.comment)}“ <span>– ${escapeHtml(memberName(quote.member_id))}</span></p>` : ''}
-    </div>`;
   }
 
   function flipHeroCard(key) {

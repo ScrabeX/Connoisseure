@@ -1625,7 +1625,8 @@ async function rateAll(page, value) {
         assert.equal(await page.locator('#details').isVisible(), false, 'the hero flips instead of leaving the tab');
         await hero.locator('.next-meal-flip > .next-meal').waitFor({state: 'hidden'});
         assert.equal(await cardHeight(), frontHeight, 'turning the card keeps its size');
-        assert.match(await hero.locator('.next-meal-back').innerText(), /Rotation 1 · Zug 1 von 7[\s\S]*Geheimtipp von Lucas[\s\S]*Nachlese · letzte Fressung[\s\S]*Mamas Küche/i);
+        assert.match(await hero.locator('.next-meal-back').innerText(), /Rotation 1 · Zug 1 von 7[\s\S]*Geheimtipp von Lucas[\s\S]*Kontakt/i);
+        assert.doesNotMatch(await hero.locator('.next-meal-back').innerText(), /Nachlese/i, 'the back shows only the contact, no recap of the last meal');
         assert.equal(await hero.locator('.next-meal-back').getByText('Bewertungen').count(), 0, 'the back shows no ratings');
         await hero.locator('.next-meal-turn').click();
         await hero.locator('.next-meal-flip:not(.is-flipped)').waitFor();

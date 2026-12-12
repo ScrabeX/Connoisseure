@@ -371,8 +371,6 @@ body[data-screen="dashboard"] .main { padding-top: calc(78px + env(safe-area-ins
 .back-label { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .back-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .back-row .card-title { font-size: 16px; font-weight: 600; }
-.back-quote { margin: 0; font: italic 400 16px/1.4 var(--font-voice); display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
-.back-quote span { font: normal 400 13px/1.4 var(--font-body); color: var(--muted); }
 .next-meal-facts { display: flex; flex-direction: column; gap: 4px; }
 .next-meal-facts .contact-block, .next-meal-facts .contact-rows { display: contents; }
 .next-meal-back .problem-row { margin-top: 0; }
