@@ -4,8 +4,9 @@
 // niemand bekommt Push-Nachrichten. Änderungen bleiben auf diesem Gerät, bis „Zurücksetzen“ gedrückt wird.
 (() => {
   'use strict';
-  const {scenarios, defaultScenario} = window.ConnoisseureScenarios;
+  const {scenarios, defaultScenario, designStep} = window.ConnoisseureScenarios;
   const realStorage = window.localStorage;
+  const MEMBER_KEY = 'connoisseure.member-id';
   const PREFIX = 'connoisseure-dev:';
   const STATE_KEY = 'demo.state';
   const SCENARIO_KEY = 'demo.scenario';
@@ -31,7 +32,7 @@
     leaving = reload;
     storage.removeItem(STATE_KEY);
     storage.setItem(SCENARIO_KEY, next);
-    storage.setItem('connoisseure.member-id', scenarios[next].member);
+    storage.setItem(MEMBER_KEY, scenarios[next].member);
     if (reload) location.reload();
   };
   if (key !== storage.getItem(SCENARIO_KEY) || requested) choose(key, {reload: false});
@@ -53,7 +54,13 @@
   };
   addEventListener('pagehide', save);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') save(); });
-  setInterval(save, 3000);
+  const stepLabel = (step, title) => step ? `${step} · ${title}` : title;
+  const currentStep = () => designStep(window.__fixture?.db || db, storage.getItem(MEMBER_KEY));
+  setInterval(() => {
+    save();
+    const option = document.querySelector(`#demoScenario option[value="${key}"]`);
+    if (option) option.textContent = stepLabel(currentStep(), scenario.title);
+  }, 3000);
 
   document.title = `DEV · ${scenario.title}`;
   const meta = document.createElement('meta');
@@ -68,6 +75,7 @@
     .demo-bar strong{letter-spacing:.06em}
     .demo-bar select,.demo-bar button{font:inherit;min-height:44px;border-radius:8px;border:1px solid #ffe9a8;background:#ffe9a8;color:#3b2a00;padding:0 10px}
     .demo-bar select{flex:1 1 160px;min-width:0}
+    .demo-bar #demoMember{flex:1 1 96px}
     .demo-bar button{display:inline-flex;align-items:center;justify-content:center}
     .demo-bar p{flex:1 1 100%;margin:0;font-weight:400;font-size:12px;opacity:.9}
     .demo-bar + .app .mobile-header{padding-top:6px}`;
@@ -77,11 +85,25 @@
     bar.className = 'demo-bar';
     bar.setAttribute('role', 'region');
     bar.setAttribute('aria-label', 'Testversion');
-    bar.innerHTML = '<strong>TESTVERSION</strong><select id="demoScenario" aria-label="Testfall"></select><button type="button" id="demoReset" title="Testfall zurücksetzen">Neu</button><p></p>';
-    const select = bar.querySelector('select');
-    Object.values(scenarios).forEach(entry => select.add(new Option(entry.title, entry.key, false, entry.key === key)));
-    bar.querySelector('p').textContent = `${scenario.hint} Echte Daten und Push sind hier nicht angeschlossen.`;
+    bar.innerHTML = '<strong>TESTVERSION</strong><select id="demoScenario" aria-label="Testfall"></select><select id="demoMember" aria-label="Du bist"></select><button type="button" id="demoReset" title="Testfall zurücksetzen">Neu</button><p></p>';
+    const select = bar.querySelector('#demoScenario');
+    Object.values(scenarios).forEach(entry => {
+      const step = entry.key === key ? currentStep() : designStep(entry.build().db, entry.member);
+      select.add(new Option(stepLabel(step, entry.title), entry.key, false, entry.key === key));
+    });
+    const memberSelect = bar.querySelector('#demoMember');
+    const memberId = storage.getItem(MEMBER_KEY);
+    db.members.forEach(member => memberSelect.add(new Option(`Als ${member.display_name}`, member.id, false, member.id === memberId)));
+    const perspective = memberId === scenario.member ? '' : `Aus Sicht von ${db.members.find(member => member.id === scenario.member)?.display_name}: `;
+    bar.querySelector('p').textContent = `${perspective}${scenario.hint} Echte Daten und Push sind hier nicht angeschlossen.`;
     select.addEventListener('change', () => choose(select.value));
+    // Der Stand des Testfalls bleibt, nur die Person wechselt: so sieht man dieselbe Fressung aus jeder Sicht.
+    memberSelect.addEventListener('change', () => {
+      save();
+      leaving = true;
+      storage.setItem(MEMBER_KEY, memberSelect.value);
+      location.reload();
+    });
     bar.querySelector('#demoReset').addEventListener('click', () => choose(key));
     document.body.prepend(bar);
   });

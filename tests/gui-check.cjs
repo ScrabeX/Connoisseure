@@ -2436,6 +2436,17 @@ async function rateAll(page, value) {
       assert.equal(new URL(page.url()).search, '', 'Testfall-Parameter wird aus der Adresse entfernt');
       const stored = await page.evaluate(() => Object.getOwnPropertyDescriptor(window, 'localStorage').value.getItem.call(null, 'connoisseure.member-id'));
       assert.equal(stored, 'm4');
+      const scenarioLabel = () => page.locator('#demoScenario option:checked').innerText();
+      assert.equal(await scenarioLabel(), '3b · Lucas ist gezogen');
+      // Personenwechsel behält den Stand des Testfalls und zeigt die Nummer aus Sicht der neuen Person.
+      await page.evaluate(() => { window.__fixture.db.meals[0].note = 'Bleibt beim Wechsel.'; });
+      await Promise.all([page.waitForEvent('load'), page.selectOption('#demoMember', 'm3')]);
+      await page.locator('body.is-authenticated').waitFor();
+      assert.equal(await page.locator('#demoMember').inputValue(), 'm3');
+      assert.equal(await scenarioLabel(), '3a · Lucas ist gezogen');
+      assert.match(await page.locator('.demo-bar p').innerText(), /^Aus Sicht von Cerell: /);
+      assert.equal(await page.evaluate(() => window.__fixture.db.meals[0].note), 'Bleibt beim Wechsel.');
+      await page.locator('#nextMeal', {hasText: 'Du bist dran'}).waitFor();
       await Promise.all([page.waitForEvent('load'), page.selectOption('#demoScenario', 'sammeln')]);
       await page.locator('body.is-authenticated').waitFor();
       assert.equal(await page.locator('#demoScenario').inputValue(), 'sammeln');
