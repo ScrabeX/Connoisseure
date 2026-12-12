@@ -1847,7 +1847,7 @@ async function rateAll(page, value) {
       const row = content.locator('.rotation-ticket-row');
       await row.filter({hasText: 'Geheimtipp von Lucas'}).waitFor();
       assert.equal(await row.getAttribute('data-action'), 'rotation-submit');
-      assert.match(await row.innerText(), /Dein Los tauschen/);
+      assert.match(await row.innerText(), /Dein goldenes Ticket einlösen/);
       assert.doesNotMatch(await row.innerText(), /Einmal pro Rotation kannst/, 'the rule is explained in the warning, not on the card');
       await rotationShot(page, 'rotation-ticket-running');
       await row.click();
@@ -2431,7 +2431,8 @@ async function rateAll(page, value) {
       await page.locator('body.is-authenticated').waitFor();
       await page.locator('.demo-bar').waitFor();
       assert.equal(await page.locator('#demoScenario').inputValue(), 'gezogen');
-      assert.match(await page.locator('#dashboard').innerText(), /Brasserie Colette/);
+      // Ein Gerät, das die Ziehung noch nicht gesehen hat, zeigt kurz die Karte davor und dreht sie dann um.
+      await page.locator('#nextMeal', {hasText: 'Brasserie Colette'}).waitFor();
       assert.equal(new URL(page.url()).search, '', 'Testfall-Parameter wird aus der Adresse entfernt');
       const stored = await page.evaluate(() => Object.getOwnPropertyDescriptor(window, 'localStorage').value.getItem.call(null, 'connoisseure.member-id'));
       assert.equal(stored, 'm4');
