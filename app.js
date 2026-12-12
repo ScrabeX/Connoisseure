@@ -46,10 +46,10 @@
   ];
   const SEARCH_HINT = 'Ab drei Buchstaben erscheinen Vorschläge. „Suchen“ sucht zusätzlich gründlicher.';
   const CATEGORY_DEFS = [
-    {key: 'food', label: 'Essen', award: 'Bestes Essen', weight: 3},
-    {key: 'service', label: 'Service', award: 'Bester Service'},
-    {key: 'ambience', label: 'Ambiente', award: 'Bestes Ambiente'},
-    {key: 'value_for_money', label: 'Preis-Leistung', award: 'Beste Preis-Leistung'}
+    {key: 'food', label: 'Essen', weight: 3},
+    {key: 'service', label: 'Service'},
+    {key: 'ambience', label: 'Ambiente'},
+    {key: 'value_for_money', label: 'Preis-Leistung'}
   ];
   const PHOTO_BUCKET = 'rating-photos';
   const PHOTO_MAX_SIDE = 1600;
@@ -1570,6 +1570,8 @@
   // ---- Pott, das Topf-Maskottchen: Seine Laune folgt der Phase und der eigenen Note. ----
   const POTT_MOODS = {
     hungrig: {lid: 'open', eyes: 'normal', mouth: 'open', mouthMotion: 'pott-mampfen', arms: 'down', body: 'pott-wippen', notes: true, monocle: true},
+    erwarten: {lid: 'wide', eyes: 'normal', pupils: 'pott-hochschauen', mouth: 'o', arms: 'up', body: 'pott-wippen', notes: true, monocle: true},
+    kauen: {lid: 'closed', lidMotion: 'pott-klappern', eyes: 'happy', mouth: 'o', mouthMotion: 'pott-mampfen', arms: 'down', body: 'pott-schunkeln', monocle: true},
     satt: {lid: 'closed', eyes: 'happy', mouth: 'smile', arms: 'down', body: 'pott-schunkeln', monocle: true},
     gespannt: {lid: 'closed', eyes: 'normal', mouth: 'o', arms: 'right', spoon: true, body: 'pott-wippen', monocle: true},
     ruehren: {lid: 'none', eyes: 'squint', mouth: 'wavy', arms: 'down', body: 'pott-schuetteln', stir: true, notes: true, flying: true},
@@ -1582,7 +1584,7 @@
     schlafen: {lid: 'closed', eyes: 'closed', mouth: 'o', arms: 'down', body: 'pott-atmen', zzz: true, monocle: true},
     feiern: {lid: 'closed', eyes: 'happy', mouth: 'grin', arms: 'up', wave: true, body: 'pott-huepfen', hat: true, confetti: true, monocle: true}
   };
-  const POTT_LABELS = {hungrig: 'hungrig', satt: 'satt', gespannt: 'gespannt', ruehren: 'rührt', telefon: 'telefoniert', kritisch: 'kritisch',
+  const POTT_LABELS = {hungrig: 'hungrig', erwarten: 'erwartet etwas', kauen: 'kaut', satt: 'satt', gespannt: 'gespannt', ruehren: 'rührt', telefon: 'telefoniert', kritisch: 'kritisch',
     zufrieden: 'zufrieden', begeistert: 'begeistert', skeptisch: 'skeptisch', entsetzt: 'entsetzt', schlafen: 'schläft', feiern: 'feiert'};
   const POTT_PARTS = {
     stir: '<g class="pott-ruehren"><path d="M60 62L86 12" stroke="#b9834f" stroke-width="4.5" stroke-linecap="round"/><circle cx="86" cy="12" r="3" fill="#9a6a3c"/></g>',
@@ -1603,6 +1605,7 @@
     mouthFlat: '<path d="M54 93h12" stroke="#cfe2d6" stroke-width="2.4" stroke-linecap="round"/>',
     mouthWavy: '<path d="M52 94q4-3 8 0t8 0" stroke="#cfe2d6" stroke-width="2.4" fill="none" stroke-linecap="round"/>',
     lidShape: '<path d="M20 47q40-25 80 0z" fill="#b8502f"/><rect x="55" y="27" width="10" height="8" rx="4" fill="#8c3a20"/>',
+    lidShine: '<path d="M32 42q12-7 24-8" stroke="rgba(255,255,255,0.3)" stroke-width="2.5" fill="none" stroke-linecap="round"/>',
     hat: '<path d="M51 29L61 3l10 26z" fill="#f2a98b"/><circle cx="57" cy="22" r="1.8" fill="#b8502f"/><circle cx="64" cy="15" r="1.8" fill="#b8502f"/><circle cx="63" cy="25" r="1.8" fill="#1f4d3a"/><circle cx="61" cy="3" r="3.5" fill="#b8502f"/>',
     spoon: '<g class="pott-tippen"><path d="M108 58V16" stroke="#b9834f" stroke-width="3.5" stroke-linecap="round"/><ellipse cx="108" cy="11" rx="5" ry="7" fill="#b9834f"/></g><circle cx="108" cy="46" r="5.5" fill="#1f4d3a"/>',
     phone: '<g class="pott-klingeln"><path d="M99 41q9-7 18 0" stroke="#b8502f" stroke-width="5.5" fill="none" stroke-linecap="round"/><circle cx="99" cy="42" r="4.5" fill="#b8502f"/><circle cx="117" cy="42" r="4.5" fill="#b8502f"/></g><circle cx="108" cy="46" r="5.5" fill="#1f4d3a"/><path class="pott-ring" d="M114 27q5 2 6 8M117 19q9 4 10 15" stroke="#f2a98b" stroke-width="2" fill="none" stroke-linecap="round"/>',
@@ -1626,9 +1629,11 @@
       open: `<g class="${look.mouthMotion || ''}"><ellipse cx="60" cy="94" rx="7" ry="5.5" fill="#0e1f17"/><ellipse cx="60" cy="97" rx="4" ry="2" fill="#b8502f"/></g>`,
       o: `<g class="${look.mouthMotion || ''}"><ellipse cx="60" cy="94" rx="3.2" ry="4" fill="#0e1f17"/></g>`
     }[look.mouth];
-    const lid = look.lid === 'closed'
-      ? `<g class="${look.lidMotion || ''}">${POTT_PARTS.lidShape}<path d="M32 42q12-7 24-8" stroke="rgba(255,255,255,0.3)" stroke-width="2.5" fill="none" stroke-linecap="round"/></g>`
-      : look.lid === 'open' ? `<g class="pott-lid-open pott-mampf">${POTT_PARTS.lidShape}</g>` : '';
+    const lid = {
+      closed: `<g class="${look.lidMotion || ''}">${POTT_PARTS.lidShape}${POTT_PARTS.lidShine}</g>`,
+      open: `<g class="pott-lid-open pott-mampf">${POTT_PARTS.lidShape}</g>`,
+      wide: `<g class="pott-lid-wide pott-weit">${POTT_PARTS.lidShape}${POTT_PARTS.lidShine}</g>`
+    }[look.lid] || '';
     const body = [look.stir ? POTT_PARTS.stir : '', look.notes ? POTT_PARTS.notes : '', POTT_PARTS.feet, arms, POTT_PARTS.body, eyes,
       look.monocle ? POTT_PARTS.monocle : '', POTT_PARTS.mustache, mouth, lid, look.hat ? POTT_PARTS.hat : '',
       look.spoon ? POTT_PARTS.spoon : '', look.phone ? POTT_PARTS.phone : '', look.flying ? POTT_PARTS.flying : ''].join('');
@@ -1783,7 +1788,7 @@
       ${actions ? `<div class="next-meal-actions">${actions}</div>` : ''}
     </article>`;
     if (!flip) return front;
-    return `<div class="next-meal-flip${flipped ? ' is-flipped shows-back' : ''}">${front}<article class="next-meal-back" data-card-action="flip-hero" data-flip-key="${flipKey}" aria-label="${flip.label}"${flipped ? '' : ' inert'}>
+    return `<div class="next-meal-flip${flipped ? ' is-flipped' : ''}">${front}<article class="next-meal-back" data-card-action="flip-hero" data-flip-key="${flipKey}" aria-label="${flip.label}"${flipped ? '' : ' inert'}>
       <div class="next-meal-top"><span class="phase-pill is-back">${flip.kicker}</span><button type="button" class="turn-btn next-meal-turn" data-action="flip-hero" data-flip-key="${flipKey}" aria-label="Karte zurückdrehen">${icon('rotate')}</button></div>
       <h2 class="next-meal-back-title">${flip.title}</h2>
       ${flip.body}
@@ -1862,34 +1867,6 @@
       .sort((left, right) => new Date(mealPhotoDate(right)) - new Date(mealPhotoDate(left)))[0] || null;
   }
 
-  // Rückseite vor der Ziehung: Nachlese der zuletzt abgeschlossenen Fressung.
-  function lastMealFlip(rotation) {
-    const meal = lastCompletedMeal();
-    if (!meal) return null;
-    const score = mealScore(meal);
-    const photos = mealPhotos(meal).slice(0, 3);
-    const restaurant = escapeHtml(meal.restaurant_name);
-    const host = isNeutralMeal(meal) ? 'neutrale Fressung' : `bei ${escapeHtml(memberName(meal.creator_member_id))}`;
-    return {key: `draw:${rotation.id}`, hint: 'Nachlese zeigen', label: `Nachlese zu ${restaurant}`,
-      kicker: `Zuletzt · ${escapeHtml(formatDate(mealPhotoDate(meal), {day: 'numeric', month: 'long'}))} · ${host}`,
-      title: `${restaurant}${score === null ? '' : ` ${scoreBadge(score)}`}`,
-      body: `${score === null ? '' : renderRatingSummary(countedRatings(meal))}${photos.length ? renderPhotoGrid(photos, `meal:${meal.id}`) : ''}
-        <button type="button" class="text-btn hero-back-link" data-action="open-meal" data-id="${escapeHtml(meal.id)}">Zur Fressung${icon('arrow')}</button>`};
-  }
-
-  // Rückseite nach der Runde: Auszeichnungen je Kategorie, Schlusslicht und wer am strengsten bewertet.
-  function roundAwardsFlip(rotation) {
-    const roundMeals = roundCompletedMeals();
-    const awards = roundAwards(roundMeals);
-    if (!awards.length) return null;
-    const scores = roundMeals.map(mealScore).filter(score => score !== null);
-    const average = scores.reduce((sum, score) => sum + score, 0) / scores.length;
-    return {key: `recap:${rotation.id}`, hint: 'Alle Auszeichnungen zeigen', label: `Auszeichnungen der Rotation ${rotation.number}`,
-      kicker: `Rotation ${rotation.number} · ${roundMeals.length} ${roundMeals.length === 1 ? 'Fressung' : 'Fressungen'} · Ø ${formatScore(average)} ★`,
-      title: 'Auszeichnungen',
-      body: `<ul class="hero-awards">${awards.map(award => `<li><span class="small">${award.label}</span><span><b>${escapeHtml(award.name)}</b> <span class="hero-award-value">${formatScore(award.value)} ★</span></span></li>`).join('')}</ul>`};
-  }
-
   function roundCompletedMeals() {
     return rotationEntries().map(entry => mealById(entry.meal_id)).filter(meal => meal?.status === 'completed');
   }
@@ -1907,29 +1884,6 @@
     }));
     return [...given].map(([memberId, scores]) => ({memberId, name: memberName(memberId), value: scores.reduce((sum, score) => sum + score, 0) / scores.length}))
       .sort((left, right) => left.value - right.value || left.name.localeCompare(right.name, 'de'));
-  }
-
-  function roundAwards(roundMeals) {
-    const average = values => values.reduce((sum, value) => sum + value, 0) / values.length;
-    const rated = ratedRoundMeals(roundMeals);
-    if (!rated.length) return [];
-    const awards = CATEGORY_DEFS.map(category => {
-      const [best] = rated
-        .map(item => ({...item, value: average(item.reviews.map(review => Number(review[category.key])).filter(Number.isFinite))}))
-        .filter(item => Number.isFinite(item.value))
-        .sort((left, right) => right.value - left.value || right.score - left.score);
-      return best && {label: category.award, name: best.meal.restaurant_name, value: best.value};
-    }).filter(Boolean);
-    const byScore = rated.slice().sort((left, right) => left.score - right.score);
-    const [lowest, highest] = [byScore[0], byScore[byScore.length - 1]];
-    if (lowest.score < highest.score) awards.push({label: 'Schlusslicht', name: lowest.meal.restaurant_name, value: lowest.score});
-    const critics = criticAverages(rated);
-    const [strictest, mildest] = [critics[0], critics[critics.length - 1]];
-    // Erst wenn sich die angezeigten Werte unterscheiden, gibt es eine strengste und eine großzügigste Kritik.
-    if (critics.length > 1 && formatScore(strictest.value) !== formatScore(mildest.value)) {
-      awards.push({label: 'Strengste Kritik', ...strictest}, {label: 'Großzügigste Kritik', ...mildest});
-    }
-    return awards;
   }
 
   const AWARD_ICONS = {
@@ -1970,8 +1924,7 @@
     return renderHeroCard({tone: 'copper', pill: phasePill(`Rotation ${last.number} · durch`, 'ink'), title: 'Der Topf ist leer.',
       titleAside: `<span class="hero-mascot" aria-hidden="true">${renderPott('feiern', {size: 80})}</span>`,
       body: awards,
-      actions: `<button class="ink-btn" data-action="rotation-start">${icon('plus')}Rotation ${last.number + 1} starten</button>${count ? '<button type="button" class="text-btn on-dark" data-action="round-stats">Zur Statistik der Rotation</button>' : ''}`,
-      flip: roundAwardsFlip(last)});
+      actions: `<button class="ink-btn" data-action="rotation-start">${icon('plus')}Rotation ${last.number + 1} starten</button>${count ? '<button type="button" class="text-btn on-dark" data-action="round-stats">Zur Statistik der Rotation</button>' : ''}`});
   }
 
   function renderReport(report, turn) {
@@ -2059,12 +2012,11 @@
 
   function renderDrawArea(rotation) {
     const pill = drawAreaPill(rotation);
-    const flip = lastMealFlip(rotation);
     const lots = renderLots(drawPool());
     if (rotation.paused) {
       return renderHeroCard({tone: 'ink', classes: 'rotation-draw is-paused', pill, title: 'Der Topf ist eingefroren.',
         body: `<p class="hero-lead">Pause. Danach geht es weiter, wo ihr aufgehört habt.</p>${lots}`,
-        actions: '<button class="moment-btn" data-action="rotation-pause" data-paused="false">Weitermachen</button>', flip});
+        actions: '<button class="moment-btn" data-action="rotation-pause" data-paused="false">Weitermachen</button>'});
     }
     const waitDate = rotation.next_draw_on && rotation.next_draw_on > todayIso() ? rotation.next_draw_on : null;
     const dateLabel = rotation.next_draw_on ? 'Termin ändern' : 'Termin festlegen';
@@ -2077,8 +2029,7 @@
         : `Gezogen wird von ${escapeHtml(drawerNames)}. Du bekommst eine Push-Nachricht, wer dran ist.`}</p>`,
       actions: mayDraw && !waitDate
         ? `<button class="moment-btn" data-action="draw-now">Jetzt ziehen</button><button class="icon-btn on-dark" data-action="draw-date" aria-label="${dateLabel}" title="${dateLabel}">${icon('clock')}</button>`
-        : `<button class="outline-btn on-dark" data-action="draw-date">${icon('clock')}${dateLabel}</button>`,
-      flip});
+        : `<button class="outline-btn on-dark" data-action="draw-date">${icon('clock')}${dateLabel}</button>`});
   }
 
   const TICKET_ICON = '<svg class="ticket-icon" viewBox="0 0 26 18" aria-hidden="true"><path d="M1 3a2 2 0 0 1 2-2h20a2 2 0 0 1 2 2v3.5a2.5 2.5 0 0 0 0 5V15a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2v-3.5a2.5 2.5 0 0 0 0-5z"/><path class="ticket-icon-perforation" d="M18 3.5v11"/></svg>';
@@ -2228,7 +2179,7 @@
     // Solange die alte Karte vor dem Aufdecken steht, bleibt sie stehen; die Drehung zeichnet danach den neuesten Stand.
     if (heroRevealTimer) return;
     const hero = heroTurn();
-    if (hero?.meal.status === 'waiting' && hero.turn.member_id === currentMember.id) ensureContact(hero.meal);
+    if (hero?.meal.status === 'waiting') ensureContact(hero.meal);
     const rotation = rotationState?.rotation;
     const signature = hero
       ? `meal:${hero.meal.id}:${hero.meal.status}:${Boolean(memberRating(hero.meal.id, currentMember.id))}`
@@ -2252,11 +2203,11 @@
     const fresh = reveal?.entry.id === turn.id;
     const restaurant = escapeHtml(meal.restaurant_name);
     const card = renderHeroCard({tone: 'green', classes: fresh ? 'is-fresh' : '', pill: turnPill(turn), lead: turnLead(turn), title: restaurant,
-      body: `<p class="hero-sub">${escapeHtml(meal.place || 'Ort nicht angegeben')}</p>${skippedNote(reveal, fresh)}${renderPlea(meal.note, turn.member_id)}${mine ? `${renderMiniMap(meal)}${renderHeroCall(meal)}` : ''}`,
+      body: `<p class="hero-sub">${escapeHtml(meal.place || 'Ort nicht angegeben')}</p>${skippedNote(reveal, fresh)}${renderPlea(meal.note, turn.member_id)}${renderMiniMap(meal)}${mine ? renderHeroCall(meal) : ''}`,
       // Für alle sichtbar, starten darf aber nur die organisierende Person (prüft auch start_meal); sie startet über die Schritte darunter.
       actions: mine ? '' : `<button class="outline-btn on-dark" data-action="start-not-organizer" data-id="${escapeHtml(meal.id)}">${icon('arrow')}Fressung beginnen</button>`,
       flip: {key: `meal:${meal.id}`, hint: 'Kontakt zeigen', label: `Kontakt zu ${restaurant}`, kicker: rotationTurnLabel(turn), title: restaurant,
-        body: renderNextMealFacts(meal, report || mine ? '' : problemRow(turn, false))}});
+        body: renderNextMealFacts(meal, mine || report ? '' : problemRow(turn, false))}});
     return `${card}${mine ? renderSteps(meal, turn, Boolean(report)) : ''}${report ? renderReport(report, turn) : ''}`;
   }
 
@@ -2282,8 +2233,7 @@
         ? `<button class="moment-btn" data-action="rate" data-id="${mealId}"><svg class="icon is-sparkling" aria-hidden="true"><use href="#icon-star"/></svg>Jetzt bewerten</button>`
         : `<button class="outline-btn on-dark" data-action="open-meal" data-id="${mealId}">Zur Fressung</button>`;
     return renderHeroCard({tone: 'ink', pill: phasePill(own || !isParticipant ? `Läuft · ${ratedIds.length} von ${selected.length} bewertet` : 'Läuft · Bewertung offen', 'live'),
-      title: restaurant, body, actions,
-      flip: {key: `meal:${meal.id}`, hint: 'Bewertungen zeigen', label: `Bewertungen zu ${restaurant}`, kicker: rotationTurnLabel(turn), title: restaurant, body: renderRatingsOverview(meal)}});
+      title: restaurant, body, actions});
   }
 
   function renderOwnNote(review) {
@@ -2326,24 +2276,8 @@
     return `<section class="hero-photos" aria-labelledby="heroPhotosTitle"><div class="hero-photos-head"><h2 id="heroPhotosTitle">${title}</h2>${photos.length > 3 ? `<button type="button" class="text-btn" data-action="open-meal" data-id="${escapeHtml(meal.id)}">Alle ${photos.length}</button>` : `<span class="small">${photos.length} ${photos.length === 1 ? 'Foto' : 'Fotos'}</span>`}</div>${renderPhotoGrid(photos.slice(0, 3), `meal:${meal.id}`)}</section>`;
   }
 
-  // Pro Person nur die Gesamtnote; Noten gelten wie auf der Detailseite erst nach der eigenen Bewertung (sonst nur, wer fertig ist).
-  function renderRatingsOverview(meal) {
-    const visible = canSeeMealReviews(meal);
-    const rows = mealParticipants(meal.id)
-      .map(participant => ({member: memberById(participant.member_id), review: memberRating(meal.id, participant.member_id)}))
-      .sort((left, right) => Boolean(right.review) - Boolean(left.review));
-    const state = review => !review ? '<span class="pending-state">Offen</span>'
-      : visible ? `<span class="review-total">${icon('star')}${formatScore(weightedScore(CATEGORY_DEFS.map(category => Number(review[category.key]))))}</span>`
-      : `<span class="check">${icon('check')}Fertig</span>`;
-    const list = `<ul class="hero-ratings">${rows.map(({member, review}) => `<li>${memberAvatar(member, 'avatar avatar-sm')}<b>${member.id === currentMember.id ? 'Du' : escapeHtml(member.display_name)}</b>${state(review)}</li>`).join('')}</ul>`;
-    if (visible) return `${list}<button type="button" class="text-btn hero-back-link" data-action="open-meal" data-id="${escapeHtml(meal.id)}">Alle Bewertungen${icon('arrow')}</button>`;
-    const isParticipant = rows.some(({member}) => member.id === currentMember.id);
-    return `${list}<p class="small">${isParticipant ? 'Die Noten siehst du, sobald du selbst bewertet hast.' : 'Du warst nicht dabei. Die Noten siehst du nach Abschluss.'}</p>`;
-  }
-
-  // Welche Hero-Karte umgedreht ist, z. B. „meal:<id>“ oder „draw:<rotation>“. Wechselt die Phase, passt der Schlüssel nicht mehr.
+  // Welche Hero-Karte umgedreht ist, z. B. „meal:<id>“ oder „collect:<rotation>“. Wechselt die Phase, passt der Schlüssel nicht mehr.
   let flippedHeroKey = null;
-  let heroSwapTimer = null;
   // Bis die Karte einmal umgedreht wurde, deutet der Dreh-Knopf einmal pro Besuch eine Drehung an.
   const HERO_FLIP_LEARNED_KEY = 'connoisseure.hero-flip-learned';
   let heroFlipHintShown = false;
@@ -2357,14 +2291,14 @@
     $('#nextMeal .next-meal')?.classList.add('hint-flip');
   }
 
-  // Rückseite der wartenden Fressung: Kontakt (Ort, Telefon, Website, Öffnungszeiten).
-  function renderNextMealFacts(meal, problems) {
+  // Rückseite der wartenden Fressung: Kontakt (Ort, Telefon, Website, Öffnungszeiten), darunter extras wie „Geht nicht?“.
+  function renderNextMealFacts(meal, extras) {
     const mapUrl = validMapsUrl(meal.maps_url);
     const place = mapUrl
       ? `<a href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(`${meal.place || meal.restaurant_name} auf der Karte öffnen`)}">${escapeHtml(meal.place || 'Karte öffnen')} ↗</a>`
       : `<span>${escapeHtml(meal.place || 'Kein Ort hinterlegt')}</span>`;
     return `<div class="back-section"><span class="back-label">Kontakt</span><div class="next-meal-facts"><div class="contact-row"><i class="contact-icon">${icon('pin')}</i>${place}</div>${renderContactBlock(meal)}</div></div>
-      ${problems}`;
+      ${extras}`;
   }
 
   function flipHeroCard(key) {
@@ -2375,19 +2309,9 @@
     try { localStorage.setItem(HERO_FLIP_LEARNED_KEY, '1'); } catch { /* egal */ }
     card.querySelector('.next-meal')?.classList.remove('hint-flip');
     card.classList.toggle('is-flipped', flipped);
-    // Die Karte nimmt die Höhe der sichtbaren Seite an; gewechselt wird, wenn sie hochkant steht.
-    clearTimeout(heroSwapTimer);
-    const swapFace = () => card.classList.toggle('shows-back', flipped);
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) swapFace();
-    else heroSwapTimer = setTimeout(swapFace, 180);
     card.querySelector('.next-meal').inert = flipped;
     card.querySelector('.next-meal-back').inert = !flipped;
     card.querySelector(flipped ? '.next-meal-turn' : '.next-meal-title .card-title').focus({preventScroll: true});
-    if (!flipped) return;
-    // Was nur die Rückseite braucht, lädt erst beim Umdrehen: Kontaktdaten der wartenden Fressung, Fotos der Nachlese.
-    const meal = key.startsWith('meal:') ? mealById(key.slice(5)) : null;
-    if (meal?.status === 'waiting') ensureContact(meal);
-    hydratePhotos(card);
   }
 
   // ---- Der Topf: Lose (versiegelt, deins, offen) und die Liste der Gezogenen ----
@@ -4051,8 +3975,10 @@
     try {
       const mode = createModalMode;
       if (mode === 'proposal') {
+        const landsInPot = myRotationEntry()?.state !== 'replace';
         const message = await submitRotationEntry({restaurant, place, mapsUrl, note: $('#note').value.trim()});
-        closeModal('createModal');
+        if (landsInPot) await tossProposalIntoPot();
+        else closeModal('createModal');
         clearCreateForm();
         toast(message);
         return;
@@ -4091,6 +4017,33 @@
     } finally {
       button.disabled = false;
     }
+  }
+
+  // Wie im Design „Los einwerfen“: Das Sheet rutscht weg, das Los fliegt in den Topf, Pott kaut und ist satt.
+  const POT_TOSS_STEPS = [
+    {step: 'wurf', mood: 'erwarten', ms: 950},
+    {step: 'kauen', mood: 'kauen', ms: 650},
+    {step: 'satt', mood: 'satt', ms: 550},
+    {step: 'weg', ms: 500}
+  ];
+
+  async function tossProposalIntoPot() {
+    const sheet = $('#createModal');
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      closeModal('createModal');
+      return;
+    }
+    $('#potTossPuffs').innerHTML = Array.from({length: 8}, (_, index) => {
+      const angle = Math.PI * (1 + index / 7);
+      return `<i style="--dx:${Math.round(Math.cos(angle) * 46)}px;--dy:${Math.round(Math.sin(angle) * 34 - 6)}px"></i>`;
+    }).join('');
+    for (const {step, mood, ms} of POT_TOSS_STEPS) {
+      sheet.dataset.toss = step;
+      if (mood) $('#potTossPott').innerHTML = renderPott(mood, {size: 200});
+      await new Promise(resolve => setTimeout(resolve, ms));
+    }
+    closeModal('createModal');
+    delete sheet.dataset.toss;
   }
 
   async function refreshAndRender() {

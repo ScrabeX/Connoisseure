@@ -1549,8 +1549,14 @@ async function rateAll(page, value) {
         await page.click('#saveCreate');
         await page.locator('#createModal .modal-message', {hasText: 'schon jemand vorgeschlagen'}).waitFor();
         await page.fill('#restaurant', 'Ramen Jun');
+        await page.emulateMedia({reducedMotion: 'no-preference'});
         await page.click('#saveCreate');
+        await page.locator('#createModal[data-toss="kauen"] .pot-toss-mampf').waitFor();
+        assert.equal(await page.locator('#potTossPott svg.pott').getAttribute('aria-label'), 'Pott, das Topf-Maskottchen, kaut');
+        await page.locator('#createModal[data-toss="satt"] .pot-toss-bubble').waitFor();
         await page.locator('#createModal').waitFor({state: 'hidden'});
+        await page.emulateMedia({reducedMotion: 'reduce'});
+        assert.equal(await page.locator('#createModal').getAttribute('data-toss'), null, 'the toss cleans up after itself');
         await content.locator('.rotation-own', {hasText: 'Ramen Jun'}).waitFor();
         assert.match(await people.innerText(), /6 von 7 sind drin/);
         assert.equal(await page.locator('.nav-badge').count(), 0, 'nothing left to do');
@@ -1577,17 +1583,14 @@ async function rateAll(page, value) {
     await check(`rotation: only Cerell draws, without anyone else present, skips who is away and shows everyone the result at ${width}px`, async () => {
       const db = rotationData({status: 'running', submitted: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7']});
       db.rotation_entries.find(entry => entry.member_id === 'm5').away = true;
+      db.rotation_entries.find(entry => entry.member_id === 'm3').maps_url = 'https://www.openstreetmap.org/?mlat=52.52&mlon=13.405';
       const {page, context} = await open({width, db, options: {drawOrder: ['m5', 'm3']}, member: 'm2'});
       try {
         const content = page.locator('#dashboard');
         const hero = page.locator('#nextMeal');
         assert.match(await content.locator('.pot-cards').innerText(), /Rune[\s\S]*länger weg/);
-        await hero.locator('.next-meal-title .card-title').click();
-        const lastMeal = hero.locator('.next-meal-flip.is-flipped .next-meal-back');
-        assert.match(await lastMeal.innerText(), /Zuletzt · 4\. Oktober · bei Cerell[\s\S]*Mamas Küche[\s\S]*4,0[\s\S]*Essen/i, 'before the draw the card turns over to the last meal');
-        await hero.locator('.next-meal-turn').click();
-        await hero.locator('.next-meal-flip:not(.is-flipped)').waitFor();
         await content.locator('.rotation-draw', {hasText: 'Gezogen wird von Cerell'}).waitFor();
+        assert.equal(await hero.locator('.next-meal-flip').count(), 0, 'before the draw the card has no back');
         assert.equal(await content.locator('[data-action="draw-now"]').count(), 0, 'others cannot draw');
         await changeMember(page, 'm1');
         await content.locator('.rotation-draw', {hasText: 'Du ziehst'}).waitFor();
@@ -1610,14 +1613,20 @@ async function rateAll(page, value) {
         await hero.locator('.next-meal.is-fresh', {hasText: '1× neu gezogen'}).waitFor();
         assert.match(await hero.locator('.next-meal').innerText(), /Lucas ist dran[\s\S]*Geheimtipp von Lucas[\s\S]*1× neu gezogen/i);
         assert.match(await hero.locator('.next-meal .plea').innerText(), /Lucas’ Plädoyer/i);
+        assert.equal(await hero.locator('.next-meal .mini-map').count(), 1, 'everyone sees where the drawn restaurant is');
+        assert.equal(await hero.locator('.next-meal .hero-call').count(), 0, 'calling stays with the organiser');
         await hero.locator('[data-action="start-not-organizer"]').click();
         assert.match(await page.locator('#toastMessage').innerText(), /Digga, bist du Lucas\?\?\?/, 'only the organiser may begin the meal');
+        const cardHeight = () => hero.locator('.next-meal-flip').evaluate(element => element.offsetHeight);
+        const frontHeight = await cardHeight();
         await hero.locator('.next-meal-title .card-title').click();
         await hero.locator('.next-meal-flip.is-flipped').waitFor();
         assert.equal(await page.evaluate(() => localStorage.getItem('connoisseure.hero-flip-learned')), '1', 'the corner hint stops once the card was flipped');
         assert.equal(await page.locator('#details').isVisible(), false, 'the hero flips instead of leaving the tab');
         await hero.locator('.next-meal-flip > .next-meal').waitFor({state: 'hidden'});
-        assert.match(await hero.locator('.next-meal-back').innerText(), /Rotation 1 · Zug 1 von 7[\s\S]*Geheimtipp von Lucas/i);
+        assert.equal(await cardHeight(), frontHeight, 'turning the card keeps its size');
+        assert.match(await hero.locator('.next-meal-back').innerText(), /Rotation 1 · Zug 1 von 7[\s\S]*Geheimtipp von Lucas[\s\S]*Kontakt/i);
+        assert.doesNotMatch(await hero.locator('.next-meal-back').innerText(), /Nachlese/i, 'the back shows only the contact, no recap of the last meal');
         assert.equal(await hero.locator('.next-meal-back').getByText('Bewertungen').count(), 0, 'the back shows no ratings');
         await hero.locator('.next-meal-turn').click();
         await hero.locator('.next-meal-flip:not(.is-flipped)').waitFor();
@@ -1635,6 +1644,9 @@ async function rateAll(page, value) {
         // Andere sehen die Auflösung einmal, die gezogene Person sieht ihre Fressung und darf starten.
         await changeMember(page, 'm3');
         await hero.locator('.next-meal.is-fresh', {hasText: /Du bist dran/i}).waitFor();
+        await hero.locator('.next-meal-title .card-title').click();
+        assert.doesNotMatch(await hero.locator('.next-meal-flip.is-flipped .next-meal-back').innerText(), /Nachlese/i, 'the organiser’s back shows only the contact');
+        await hero.locator('.next-meal-turn').click();
         assert.equal(await page.locator(`[data-action="cancel-meal"][data-id="${meal.id}"]`).count(), 0, 'rotation meals are not cancelled, only reported');
         await hero.locator(`[data-action="start"][data-id="${meal.id}"]`).click();
         await page.locator('#startModal[open]').waitFor();
@@ -1648,26 +1660,15 @@ async function rateAll(page, value) {
         await page.locator('#startModal').waitFor({state: 'hidden'});
         assert.equal(await page.evaluate(id => window.__fixture.db.meals.find(item => item.id === id).status, meal.id), 'running');
 
-        // Während bewertet wird, zeigt die Rückseite die Bewertungen: Noten erst nach der eigenen Bewertung.
-        const back = hero.locator('.next-meal-flip.is-flipped .next-meal-back');
-        await hero.locator('.next-meal-title .card-title').click();
-        assert.match(await back.innerText(), /Du\s*Offen[\s\S]*Die Noten siehst du, sobald du selbst bewertet hast/);
-        assert.equal(await back.locator('.contact-row').count(), 0, 'no contact details once the meal runs');
-        await hero.locator('.next-meal-turn').click();
+        // Während bewertet wird, hat die Karte genau eine Aufgabe und keine Rückseite.
+        assert.equal(await hero.locator('.next-meal-flip').count(), 0, 'a running meal has no back');
         await hero.locator(`[data-action="rate"][data-id="${meal.id}"]`).click();
         await rateAll(page, 5);
         await page.click('#saveRating');
         await page.locator('#ratingModal').waitFor({state: 'hidden'});
-        await hero.locator('.next-meal-title .card-title').click();
-        assert.match(await back.innerText(), /Du\s*5,0[\s\S]*Offen[\s\S]*Offen[\s\S]*Offen/, 'own score first, the others still open');
-        await geometry(page, `rotation ratings back ${width}`);
-        await rotationShot(page, `rotation-ratings-back-${width}`);
-        await back.locator('[data-action="open-meal"]', {hasText: 'Alle Bewertungen'}).click();
+        assert.equal(await hero.locator('.next-meal-flip').count(), 0, 'revealing the scores does not turn back');
+        await hero.locator('[data-action="open-meal"]', {hasText: 'Alle Bewertungen ansehen'}).click();
         await page.locator('#details.active .history-result-person', {hasText: 'Fixture-Kommentar'}).waitFor();
-        await changeMember(page, 'm5');
-        await navigate(page, 'dashboard');
-        assert.match(await back.innerText(), /Lucas\s*Fertig[\s\S]*Du warst nicht dabei/, 'who was not there sees who is done, not the scores');
-        assert.equal(await back.locator('.review-total').count(), 0);
         assert.deepEqual(pageErrors, []);
       } finally { await context.close(); }
     });
@@ -1994,13 +1995,7 @@ async function rateAll(page, value) {
       assert.match(await hero.innerText(), /Rotation 1 · durch[\s\S]*Der Topf ist leer[\s\S]*Beste Fressung\s+Mamas Küche[\s\S]*Schlusslicht\s+Geheimtipp von Lucas[\s\S]*Rotation 2 starten/i);
       assert.match(await page.locator('#rotationContent').innerText(), /Geheimtipp von Tom/, 'the finished rotation shows how it went');
       assert.equal(await page.evaluate(() => window.__fixture.db.rotations[0].status), 'finished');
-      await hero.locator('.next-meal-title .card-title').click();
-      const awards = hero.locator('.next-meal-flip.is-flipped .next-meal-back');
-      assert.match(await awards.innerText(), /Rotation 1 · 2 Fressungen · Ø 3,5 ★[\s\S]*Bestes Essen\s+Mamas Küche\s*4,0 ★[\s\S]*Schlusslicht\s+Geheimtipp von Lucas\s*3,0 ★[\s\S]*Strengste Kritik\s+Cerell\s*3,0 ★[\s\S]*Großzügigste Kritik\s+Tom\s*4,0 ★/i);
-      await geometry(page, 'rotation finished awards');
-      await rotationShot(page, 'rotation-finished-awards');
-      await hero.locator('.next-meal-turn').click();
-      await hero.locator('.next-meal-flip:not(.is-flipped)').waitFor();
+      assert.equal(await hero.locator('.next-meal-flip').count(), 0, 'the finished rotation has no back: turning over was the reveal');
       await rotationShot(page, 'rotation-finished');
       await content.locator('[data-action="rotation-start"]').click();
       await page.locator('#drawDateModal[open]').waitFor();
@@ -2177,6 +2172,132 @@ async function rateAll(page, value) {
   };
   // textContent, weil die Pille per CSS in Großbuchstaben steht.
   const heroPill = page => page.locator('#nextMeal .phase-pill').first().textContent();
+
+  // ---- Wie in der dev-Version: jeder Testfall aus Sicht jeder Person und einmal durchgespielt ----
+  const {designStep} = require('./scenarios.js');
+  const phaseOfStep = {1: /· Sammeln/, 2: /Rotation \d+ · Fressung/, 3: /Gezogen ·/, 4: /Läuft ·/, 5: /· durch/};
+  const fixtureDb = page => page.evaluate(() => window.__fixture.db);
+  const openEntryOf = async (page, member) => (await fixtureDb(page)).rotation_entries.find(entry => entry.member_id === member && entry.state !== 'done');
+  const fillProposal = async (page, restaurant) => {
+    await page.locator('#createModal[open]').waitFor();
+    await page.fill('#restaurant', restaurant);
+    await page.fill('#mealPlace', 'Berlin');
+    await page.fill('#note', 'Aus dem Testfall');
+    await page.click('#saveCreate');
+    await page.locator('#createModal').waitFor({state: 'hidden'});
+  };
+  const rateRunningMeal = async page => {
+    await page.locator('#nextMeal [data-action="rate"]').click();
+    await rateAll(page, 4);
+    await page.click('#saveRating');
+    await page.locator('#ratingModal').waitFor({state: 'hidden'});
+  };
+  const submitFirstProposal = async page => {
+    await page.locator('#dashboard [data-action="rotation-submit"]').first().click();
+    await fillProposal(page, 'Kin Dee');
+    assert.equal((await openEntryOf(page, 'm4')).restaurant_name, 'Kin Dee');
+  };
+  // Was der Hinweis des Testfalls verspricht, Screen-Nummer der Testleiste vorher und nachher (aus Sicht von `as`).
+  const scenarioFlows = {
+    sammeln: {from: '1a', to: '1b', run: submitFirstProposal},
+    abgegeben: {from: '1b', to: '1b', async run(page) {
+      await page.locator('#nextMeal .next-meal-title .card-title').click();
+      await page.locator('#nextMeal .next-meal-back .hero-change-btn').click();
+      await fillProposal(page, 'Kin Dee');
+      const own = await openEntryOf(page, 'm4');
+      assert.deepEqual([own.restaurant_name, own.ticket_used], ['Kin Dee', false], 'changing while collecting keeps the ticket');
+    }},
+    ziehen: {from: '2', to: '3b', async run(page) {
+      await drawNow(page);
+      await page.locator('#nextMeal .next-meal', {hasText: 'Lucas ist dran'}).waitFor();
+    }},
+    ticket: {from: '2', to: '2', async run(page) {
+      await page.locator('#dashboard .rotation-ticket-row[data-action="rotation-submit"]').click();
+      await page.click('#redeemTicket');
+      await page.click('#ticketChoose');
+      await fillProposal(page, 'Kin Dee');
+      const own = await openEntryOf(page, 'm1');
+      assert.deepEqual([own.restaurant_name, own.ticket_used], ['Kin Dee', true]);
+      assert.equal(await page.locator('#dashboard .rotation-ticket-row[data-action="rotation-submit"]').count(), 0, 'no second change');
+    }},
+    gezogen: {from: '3b', to: '4a', as: 'm3', async run(page) {
+      await changeMember(page, 'm3');
+      await page.locator('#nextMeal [data-action="start"][data-id="meal-drawn"]').click();
+      await page.locator('#startModal[open]').waitFor();
+      for (const member of ['m1', 'm2', 'm4']) await page.locator(`#memberPicker input[value="${member}"]`).check();
+      await page.click('#confirmStart');
+      await page.locator('#startModal').waitFor({state: 'hidden'});
+    }},
+    // Bea und Peer sind dafür; mit Cerell und Tom ist die Mehrheit (4 von 7) erreicht, Lucas trägt Ersatz ein.
+    veto: {from: '3b', to: '3b', async run(page) {
+      const vote = agree => page.locator(`#nextMeal [data-action="report-vote"][data-agree="${agree}"]`);
+      await vote(true).waitFor();
+      assert.equal(await vote(false).count(), 1, 'one can also reject');
+      await vote(true).click();
+      await page.locator('#nextMeal [data-action="report-vote"][data-agree="true"][aria-pressed="true"]').waitFor();
+      await changeMember(page, 'm1');
+      await vote(true).click();
+      await page.locator('#dashboard .rotation-turn', {hasText: 'Ersatz gesucht'}).waitFor();
+      await changeMember(page, 'm3');
+      await page.locator('#dashboard .rotation-turn.needs-me [data-action="rotation-submit"]').click();
+      await fillProposal(page, 'Ersatzlokal');
+      await changeMember(page, 'm4');
+      await page.locator('#nextMeal .next-meal', {hasText: 'Ersatzlokal'}).waitFor();
+    }},
+    bewerten: {from: '4a', to: '4b', run: rateRunningMeal},
+    bewertet: {from: '4b', to: '2', async run(page) {
+      for (const member of ['m3', 'm6', 'm1']) {
+        await changeMember(page, member);
+        await rateRunningMeal(page);
+      }
+      assert.equal((await fixtureDb(page)).meals.find(meal => meal.id === 'meal-drawn').status, 'completed', 'the last rating completes the meal');
+      await changeMember(page, 'm4');
+      await page.locator('#dashboard [data-action="draw-now"]').waitFor();
+    }},
+    vorbei: {from: '5', to: '1a', async run(page) {
+      await page.locator('#dashboard [data-action="rotation-start"]').click();
+      await page.locator('#drawDateModal[open]').waitFor();
+      await page.click('#saveDrawDate');
+      await page.locator('#rotationSummary', {hasText: 'Rotation 2'}).waitFor();
+    }},
+    leer: {from: '1a', to: '1b', run: submitFirstProposal}
+  };
+
+  for (const scenario of Object.values(scenarios)) {
+    await check(`test data "${scenario.key}": every person sees the phase the test bar names`, async () => {
+      const {db, options} = scenario.build();
+      const errorsBefore = pageErrors.length;
+      const {page, context} = await open({width: 390, db, options, member: scenario.member});
+      try {
+        const people = [...db.members].sort((a, b) => (b.id === scenario.member) - (a.id === scenario.member));
+        for (const {id, display_name} of people) {
+          if (id !== scenario.member) await changeMember(page, id);
+          const step = designStep(db, id);
+          await page.locator('#nextMeal .phase-pill', {hasText: phaseOfStep[step[0]]}).first().waitFor({timeout: 5000})
+            .catch(() => assert.fail(`${display_name} should see screen ${step}`));
+          await geometry(page, `${scenario.key} as ${display_name}`);
+          await rotationShot(page, `testdaten-${scenario.key}-als-${display_name}`);
+        }
+        assert.deepEqual(pageErrors.slice(errorsBefore), [], 'page errors');
+      } finally { await context.close(); }
+    });
+
+    const flow = scenarioFlows[scenario.key];
+    await check(`test data "${scenario.key}": ${flow?.from} → ${flow?.to}, ${scenario.title} plays through`, async () => {
+      assert.ok(flow, 'every test case of the dev version needs a flow in scenarioFlows');
+      const {db, options} = scenario.build();
+      assert.equal(designStep(db, scenario.member), flow.from, 'screen the test bar shows at the start');
+      const errorsBefore = pageErrors.length;
+      const {page, context} = await open({width: 390, db, options, member: scenario.member});
+      try {
+        await flow.run(page);
+        assert.equal(designStep(await fixtureDb(page), flow.as || scenario.member), flow.to, 'screen the test bar shows afterwards');
+        await geometry(page, `${scenario.key} after the flow`);
+        await rotationShot(page, `testdaten-${scenario.key}-danach`);
+        assert.deepEqual(pageErrors.slice(errorsBefore), [], 'page errors');
+      } finally { await context.close(); }
+    });
+  }
 
   await check('design „Pott · alle Stimmungen“: the pot mascot and its line follow each phase', async () => {
     const cases = [
