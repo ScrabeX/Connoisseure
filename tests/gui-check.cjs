@@ -2431,7 +2431,8 @@ async function rateAll(page, value) {
       await page.locator('body.is-authenticated').waitFor();
       await page.locator('.demo-bar').waitFor();
       assert.equal(await page.locator('#demoScenario').inputValue(), 'gezogen');
-      assert.match(await page.locator('#dashboard').innerText(), /Brasserie Colette/);
+      // Ein Gerät, das die Ziehung noch nicht gesehen hat, zeigt kurz die Karte davor und dreht sie dann um.
+      await page.locator('#nextMeal', {hasText: 'Brasserie Colette'}).waitFor();
       assert.equal(new URL(page.url()).search, '', 'Testfall-Parameter wird aus der Adresse entfernt');
       const stored = await page.evaluate(() => Object.getOwnPropertyDescriptor(window, 'localStorage').value.getItem.call(null, 'connoisseure.member-id'));
       assert.equal(stored, 'm4');
