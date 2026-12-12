@@ -202,6 +202,7 @@
   function showAuth(message = '', authenticated = false) {
     $$('dialog[open]').forEach(dialog => dialog.close());
     document.body.classList.remove('is-authenticated');
+    $('#bootScreen').hidden = true;
     $('#authScreen').hidden = false;
     $('#memberScreen').hidden = true;
     setMessage($('#authMessage'), message);
@@ -210,6 +211,7 @@
 
   function showMemberGate(message = '') {
     document.body.classList.remove('is-authenticated');
+    $('#bootScreen').hidden = true;
     $('#authScreen').hidden = true;
     $('#memberScreen').hidden = false;
     setMessage($('#memberMessage'), message);
@@ -220,6 +222,7 @@
   }
 
   function showApplication() {
+    $('#bootScreen').hidden = true;
     $('#authScreen').hidden = true;
     $('#memberScreen').hidden = true;
     document.body.classList.add('is-authenticated');
@@ -1584,14 +1587,20 @@
     skeptisch: {lid: 'closed', eyes: 'normal', pupils: 'pott-schielen', mouth: 'wavy', arms: 'down', body: 'pott-wippen', monocle: true},
     entsetzt: {lid: 'closed', lidMotion: 'pott-hopsen', eyes: 'big', mouth: 'o', arms: 'up', body: 'pott-zittern'},
     schlafen: {lid: 'closed', eyes: 'closed', mouth: 'o', arms: 'down', body: 'pott-atmen', zzz: true, monocle: true},
-    feiern: {lid: 'closed', eyes: 'happy', mouth: 'grin', arms: 'up', wave: true, body: 'pott-huepfen', hat: true, confetti: true, monocle: true}
+    feiern: {lid: 'closed', eyes: 'happy', mouth: 'grin', arms: 'up', wave: true, body: 'pott-huepfen', hat: true, confetti: true, monocle: true},
+    ungeduldig: {lid: 'closed', lidMotion: 'pott-ruckeln', eyes: 'normal', pupils: 'pott-seitenblick', mouth: 'flat', arms: 'right', spoon: true, spoonMotion: 'pott-trommeln', footMotion: 'pott-fuss', monocle: true},
+    aufdecken: {lid: 'raised', eyes: 'happy', mouth: 'grin', arms: 'none', sparks: true, monocle: true},
+    koecheln: {lid: 'closed', lidMotion: 'pott-blubbern', eyes: 'happy', mouth: 'o', mouthMotion: 'pott-summen', arms: 'down', body: 'pott-atmen', steam: true, monocle: true},
+    // Wie „erwarten“, nur folgt der Deckel beim Aktualisieren dem Finger (--pull-progress).
+    aufziehen: {lid: 'pulled', eyes: 'normal', pupils: 'pott-hochschauen', mouth: 'o', arms: 'up', body: 'pott-wippen', notes: true, monocle: true}
   };
   const POTT_LABELS = {hungrig: 'hungrig', erwarten: 'erwartet etwas', kauen: 'kaut', satt: 'satt', gespannt: 'gespannt', ruehren: 'rührt', telefon: 'telefoniert', kritisch: 'kritisch',
-    zufrieden: 'zufrieden', begeistert: 'begeistert', skeptisch: 'skeptisch', entsetzt: 'entsetzt', schlafen: 'schläft', feiern: 'feiert'};
+    zufrieden: 'zufrieden', begeistert: 'begeistert', skeptisch: 'skeptisch', entsetzt: 'entsetzt', schlafen: 'schläft', feiern: 'feiert',
+    ungeduldig: 'ist ungeduldig', aufdecken: 'hebt den Deckel', koecheln: 'köchelt', aufziehen: 'erwartet etwas'};
   const POTT_PARTS = {
     stir: '<g class="pott-ruehren"><path d="M60 62L86 12" stroke="#b9834f" stroke-width="4.5" stroke-linecap="round"/><circle cx="86" cy="12" r="3" fill="#9a6a3c"/></g>',
     notes: '<rect x="38" y="34" width="12" height="16" rx="2" fill="#f7ded3" transform="rotate(-14 44 42)"/><rect x="55" y="30" width="12" height="18" rx="2" fill="#b8502f" transform="rotate(6 61 39)"/><rect x="71" y="35" width="11" height="15" rx="2" fill="#f7ded3" transform="rotate(18 76 42)"/>',
-    feet: '<rect x="40" y="101" width="14" height="9" rx="4.5" fill="#143628"/><rect x="66" y="101" width="14" height="9" rx="4.5" fill="#143628"/>',
+    raisedLid: '<g class="pott-hoch"><g class="pott-heben"><path class="pott-schein" d="M36 44l-8-12M48 44l-3-14M60 44V29M72 44l3-14M84 44l8-12" stroke="#f2a98b" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M25 68Q8 58 19 28M95 68Q112 58 101 28" stroke="#1f4d3a" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M20 26q40-25 80 0z" fill="#b8502f"/><rect x="55" y="6" width="10" height="8" rx="4" fill="#8c3a20"/><path d="M32 21q12-7 24-8" stroke="rgba(255,255,255,0.3)" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="19" cy="27" r="5.5" fill="#1f4d3a"/><circle cx="101" cy="27" r="5.5" fill="#1f4d3a"/></g></g>',
     armsDown: '<path d="M24 66h-7a6 6 0 0 0 0 12h7M96 66h7a6 6 0 0 1 0 12h-7" stroke="#1f4d3a" stroke-width="6" fill="none" stroke-linecap="round"/>',
     armRight: '<path d="M24 66h-7a6 6 0 0 0 0 12h7" stroke="#1f4d3a" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M95 70Q110 66 108 47" stroke="#1f4d3a" stroke-width="6" fill="none" stroke-linecap="round"/>',
     body: '<path d="M24 52h72v36a16 16 0 0 1-16 16H40a16 16 0 0 1-16-16z" fill="#1f4d3a"/><path d="M31 60v24" stroke="rgba(255,255,255,0.16)" stroke-width="5" stroke-linecap="round"/><rect x="18" y="46" width="84" height="10" rx="5" fill="#143628"/><ellipse cx="37" cy="85" rx="5" ry="3" fill="#f2a98b" opacity="0.4"/><ellipse cx="83" cy="85" rx="5" ry="3" fill="#f2a98b" opacity="0.4"/>',
@@ -1609,19 +1618,23 @@
     lidShape: '<path d="M20 47q40-25 80 0z" fill="#b8502f"/><rect x="55" y="27" width="10" height="8" rx="4" fill="#8c3a20"/>',
     lidShine: '<path d="M32 42q12-7 24-8" stroke="rgba(255,255,255,0.3)" stroke-width="2.5" fill="none" stroke-linecap="round"/>',
     hat: '<path d="M51 29L61 3l10 26z" fill="#f2a98b"/><circle cx="57" cy="22" r="1.8" fill="#b8502f"/><circle cx="64" cy="15" r="1.8" fill="#b8502f"/><circle cx="63" cy="25" r="1.8" fill="#1f4d3a"/><circle cx="61" cy="3" r="3.5" fill="#b8502f"/>',
-    spoon: '<g class="pott-tippen"><path d="M108 58V16" stroke="#b9834f" stroke-width="3.5" stroke-linecap="round"/><ellipse cx="108" cy="11" rx="5" ry="7" fill="#b9834f"/></g><circle cx="108" cy="46" r="5.5" fill="#1f4d3a"/>',
+    steam: '<path class="pott-dampf" d="M40 24q-4-4 0-8t0-8" stroke="#b5aba6" stroke-width="3" fill="none" stroke-linecap="round"/><path class="pott-dampf d2" d="M60 17q-4-4 0-8t0-8" stroke="#b5aba6" stroke-width="3" fill="none" stroke-linecap="round"/><path class="pott-dampf d3" d="M80 24q-4-4 0-8t0-8" stroke="#b5aba6" stroke-width="3" fill="none" stroke-linecap="round"/>',
     phone: '<g class="pott-klingeln"><path d="M99 41q9-7 18 0" stroke="#b8502f" stroke-width="5.5" fill="none" stroke-linecap="round"/><circle cx="99" cy="42" r="4.5" fill="#b8502f"/><circle cx="117" cy="42" r="4.5" fill="#b8502f"/></g><circle cx="108" cy="46" r="5.5" fill="#1f4d3a"/><path class="pott-ring" d="M114 27q5 2 6 8M117 19q9 4 10 15" stroke="#f2a98b" stroke-width="2" fill="none" stroke-linecap="round"/>',
     flying: '<rect class="pott-flug1" x="47" y="34" width="10" height="13" rx="2" fill="#f7ded3"/><rect class="pott-flug2" x="63" y="32" width="10" height="13" rx="2" fill="#b8502f"/>',
     zzz: '<text class="pott-z1" x="86" y="34" font-family="Fraunces, Georgia, serif" font-style="italic" font-weight="500" font-size="14" fill="#1f4d3a">z</text><text class="pott-z2" x="97" y="22" font-family="Fraunces, Georgia, serif" font-style="italic" font-weight="500" font-size="19" fill="#1f4d3a">Z</text>',
     stars: '<path class="pott-stern" d="M18 22l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#b8502f"/><path class="pott-stern s2" d="M102 14l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z" fill="#f2a98b"/><path class="pott-stern s3" d="M110 62l1.4 3.4 3.4 1.4-3.4 1.4-1.4 3.4-1.4-3.4-3.4-1.4 3.4-1.4z" fill="#b8502f"/>',
+    sparks: '<path class="pott-stern" d="M30 -2l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z" fill="#f2a98b"/><path class="pott-stern s2" d="M92 0l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z" fill="#b8502f"/><path class="pott-stern s3" d="M60 -14l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#f2a98b"/>',
     confetti: '<rect class="pott-konf" x="14" y="18" width="5" height="8" rx="1" fill="#b8502f" transform="rotate(20 16 22)"/><rect class="pott-konf k2" x="98" y="10" width="5" height="8" rx="1" fill="#1f4d3a" transform="rotate(-25 100 14)"/><rect class="pott-konf k3" x="106" y="30" width="5" height="8" rx="1" fill="#f2a98b" transform="rotate(40 108 34)"/><rect class="pott-konf k2" x="26" y="4" width="5" height="8" rx="1" fill="#f2a98b" transform="rotate(-35 28 8)"/><rect class="pott-konf k3" x="4" y="34" width="5" height="8" rx="1" fill="#1f4d3a" transform="rotate(15 6 38)"/>'
   };
 
   function renderPott(mood, {size = 64} = {}) {
     const look = POTT_MOODS[mood] || POTT_MOODS.gespannt;
-    const arms = look.arms === 'up'
-      ? `<g class="${look.wave ? 'pott-winken-l' : ''}"><path d="M25 70Q11 66 10 48" stroke="#1f4d3a" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="10" cy="45" r="5.5" fill="#1f4d3a"/></g><g class="${look.wave ? 'pott-winken-r' : ''}"><path d="M95 70Q109 66 110 48" stroke="#1f4d3a" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="110" cy="45" r="5.5" fill="#1f4d3a"/></g>`
-      : look.arms === 'right' ? POTT_PARTS.armRight : POTT_PARTS.armsDown;
+    const feet = `<rect x="40" y="101" width="14" height="9" rx="4.5" fill="#143628"/><rect class="${look.footMotion || ''}" x="66" y="101" width="14" height="9" rx="4.5" fill="#143628"/>`;
+    const arms = {
+      up: `<g class="${look.wave ? 'pott-winken-l' : ''}"><path d="M25 70Q11 66 10 48" stroke="#1f4d3a" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="10" cy="45" r="5.5" fill="#1f4d3a"/></g><g class="${look.wave ? 'pott-winken-r' : ''}"><path d="M95 70Q109 66 110 48" stroke="#1f4d3a" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="110" cy="45" r="5.5" fill="#1f4d3a"/></g>`,
+      right: POTT_PARTS.armRight, down: POTT_PARTS.armsDown
+    }[look.arms] || '';
+    const spoon = `<g class="${look.spoonMotion || 'pott-tippen'}"><path d="M108 58V16" stroke="#b9834f" stroke-width="3.5" stroke-linecap="round"/><ellipse cx="108" cy="11" rx="5" ry="7" fill="#b9834f"/></g><circle cx="108" cy="46" r="5.5" fill="#1f4d3a"/>`;
     const eyes = {
       normal: `<circle cx="47" cy="71" r="7" fill="#fff"/><circle cx="73" cy="71" r="7" fill="#fff"/><g class="${look.pupils || ''}"><circle cx="48" cy="72" r="3.4" fill="#231a1d"/><circle cx="74" cy="72" r="3.4" fill="#231a1d"/></g><g class="pott-lid"><rect x="39" y="63" width="16" height="16" fill="#1f4d3a"/><rect x="65" y="63" width="16" height="16" fill="#1f4d3a"/></g>`,
       happy: POTT_PARTS.eyesHappy, closed: POTT_PARTS.eyesClosed, squint: POTT_PARTS.eyesSquint, big: POTT_PARTS.eyesBig, critical: POTT_PARTS.eyesCritical
@@ -1634,12 +1647,14 @@
     const lid = {
       closed: `<g class="${look.lidMotion || ''}">${POTT_PARTS.lidShape}${POTT_PARTS.lidShine}</g>`,
       open: `<g class="pott-lid-open pott-mampf">${POTT_PARTS.lidShape}</g>`,
-      wide: `<g class="pott-lid-wide pott-weit">${POTT_PARTS.lidShape}${POTT_PARTS.lidShine}</g>`
+      wide: `<g class="pott-lid-wide pott-weit">${POTT_PARTS.lidShape}${POTT_PARTS.lidShine}</g>`,
+      pulled: `<g class="pott-lid-pulled">${POTT_PARTS.lidShape}${POTT_PARTS.lidShine}</g>`
     }[look.lid] || '';
-    const body = [look.stir ? POTT_PARTS.stir : '', look.notes ? POTT_PARTS.notes : '', POTT_PARTS.feet, arms, POTT_PARTS.body, eyes,
-      look.monocle ? POTT_PARTS.monocle : '', POTT_PARTS.mustache, mouth, lid, look.hat ? POTT_PARTS.hat : '',
-      look.spoon ? POTT_PARTS.spoon : '', look.phone ? POTT_PARTS.phone : '', look.flying ? POTT_PARTS.flying : ''].join('');
-    return `<svg class="pott" viewBox="0 0 120 120" width="${size}" height="${size}" role="img" aria-label="Pott, das Topf-Maskottchen, ${POTT_LABELS[mood] || 'gespannt'}"><ellipse cx="60" cy="113" rx="30" ry="4" fill="rgba(35,26,29,0.14)"/><g class="${look.body}">${body}</g>${look.zzz ? POTT_PARTS.zzz : ''}${look.stars ? POTT_PARTS.stars : ''}${look.confetti ? POTT_PARTS.confetti : ''}</svg>`;
+    // Der gehobene Deckel liegt hinter dem Topf, weil die Arme ihn von hinten hochhalten.
+    const body = [look.stir ? POTT_PARTS.stir : '', look.notes ? POTT_PARTS.notes : '', look.lid === 'raised' ? POTT_PARTS.raisedLid : '', feet, arms, POTT_PARTS.body, eyes,
+      look.monocle ? POTT_PARTS.monocle : '', POTT_PARTS.mustache, mouth, lid, look.hat ? POTT_PARTS.hat : '', look.steam ? POTT_PARTS.steam : '',
+      look.spoon ? spoon : '', look.phone ? POTT_PARTS.phone : '', look.flying ? POTT_PARTS.flying : ''].join('');
+    return `<svg class="pott" viewBox="0 0 120 120" width="${size}" height="${size}" role="img" aria-label="Pott, das Topf-Maskottchen, ${POTT_LABELS[mood] || 'gespannt'}"><ellipse cx="60" cy="113" rx="30" ry="4" fill="rgba(35,26,29,0.14)"/><g class="${look.body || ''}">${body}</g>${look.zzz ? POTT_PARTS.zzz : ''}${look.stars ? POTT_PARTS.stars : ''}${look.sparks ? POTT_PARTS.sparks : ''}${look.confetti ? POTT_PARTS.confetti : ''}</svg>`;
   }
 
   // Note ab 4,5 begeistert, ab 3,8 zufrieden, ab 2,8 skeptisch, darunter entsetzt.
@@ -1773,28 +1788,45 @@
   }
 
   // ---- Hero-Karten aller Phasen. Die Farbe verrät die Phase: hell (sammeln), grün (gezogen), dunkel (läuft, Ziehung), kupfer (durch). ----
+  // flip.locked: Die Karte versucht sich zu drehen, hat aber noch keine Rückseite. flip.card: Die Rückseite ist selbst eine Hero-Karte.
   function renderHeroCard({tone, classes = '', pill = '', lead = '', title, titleAside = '', body = '', actions = '', flip = null}) {
-    const flipped = Boolean(flip) && flippedHeroKey === flip.key;
+    const turnable = Boolean(flip) && !flip.locked;
+    const flipped = turnable && flippedHeroKey === flip.key;
     const flipKey = flip ? escapeHtml(flip.key) : '';
+    const flipAction = turnable ? 'flip-hero' : 'flip-locked';
     // Der sichtbare Titel gehört in den Namen des Knopfs, sonst hören Screenreader nur „… zeigen“.
-    const heading = flip
+    const heading = turnable
       ? `<button type="button" class="card-title" data-action="flip-hero" data-flip-key="${flipKey}" aria-label="${title}${/[.?!]$/.test(title) ? ' ' : ': '}${flip.hint}">${title}</button>`
       : title;
-    const turn = flip ? `<button type="button" class="turn-btn" data-action="flip-hero" data-flip-key="${flipKey}" aria-label="Karte umdrehen">${icon('rotate')}</button>` : '';
+    const turn = flip ? turnButton(flipAction, flipKey, 'Karte umdrehen') : '';
+    const front = heroFace({tone, classes, top: `${pill}${turn}`, lead, heading, titleAside, body, actions},
+      flip ? ` data-card-action="${flipAction}" data-flip-key="${flipKey}"${flipped ? ' inert' : ''}` : '');
+    if (!turnable) return front;
+    const backTurn = turnButton('flip-hero', flipKey, 'Karte zurückdrehen', ' next-meal-turn');
+    const backAttributes = ` data-card-action="flip-hero" data-flip-key="${flipKey}" aria-label="${flip.label}"${flipped ? '' : ' inert'}`;
+    const back = flip.card
+      ? heroFace({...flip.card, top: `${flip.card.pill}${backTurn}`, heading: flip.card.title}, backAttributes)
+      : `<article class="next-meal-back"${backAttributes}>
+      <div class="next-meal-top"><span class="phase-pill is-back">${flip.kicker}</span>${backTurn}</div>
+      <h2 class="next-meal-back-title">${flip.title}</h2>
+      ${flip.body}
+    </article>`;
+    return `<div class="next-meal-flip${flipped ? ' is-flipped' : ''}">${front}${back}</div>`;
+  }
+
+  function heroFace({tone, classes = '', top, lead = '', heading, titleAside = '', body = '', actions = ''}, attributes) {
     const titleBlock = titleAside
       ? `<div class="next-meal-title-row"><h2 class="next-meal-title">${heading}</h2>${titleAside}</div>`
       : `<h2 class="next-meal-title">${heading}</h2>`;
-    const front = `<article class="next-meal is-${tone}${classes ? ` ${classes}` : ''}"${flip ? ` data-card-action="flip-hero" data-flip-key="${flipKey}"${flipped ? ' inert' : ''}` : ''}>
-      ${pill || turn ? `<div class="next-meal-top">${pill}${turn}</div>` : ''}
+    return `<article class="next-meal is-${tone}${classes ? ` ${classes}` : ''}"${attributes}>
+      ${top ? `<div class="next-meal-top">${top}</div>` : ''}
       ${lead}${titleBlock}${body}
       ${actions ? `<div class="next-meal-actions">${actions}</div>` : ''}
     </article>`;
-    if (!flip) return front;
-    return `<div class="next-meal-flip${flipped ? ' is-flipped' : ''}">${front}<article class="next-meal-back" data-card-action="flip-hero" data-flip-key="${flipKey}" aria-label="${flip.label}"${flipped ? '' : ' inert'}>
-      <div class="next-meal-top"><span class="phase-pill is-back">${flip.kicker}</span><button type="button" class="turn-btn next-meal-turn" data-action="flip-hero" data-flip-key="${flipKey}" aria-label="Karte zurückdrehen">${icon('rotate')}</button></div>
-      <h2 class="next-meal-back-title">${flip.title}</h2>
-      ${flip.body}
-    </article></div>`;
+  }
+
+  function turnButton(action, flipKey, label, extraClass = '') {
+    return `<button type="button" class="turn-btn${extraClass}" data-action="${action}" data-flip-key="${flipKey}" aria-label="${label}">${icon('rotate')}</button>`;
   }
 
   function renderRotationHero() {
@@ -2219,7 +2251,8 @@
     return `${card}${mine ? renderSteps(meal, turn, Boolean(report)) : ''}${report ? renderReport(report, turn) : ''}`;
   }
 
-  // Läuft: Vor der eigenen Bewertung bleibt alles verdeckt; danach die eigene Note, der Zwischenstand, die Gesamtnoten der anderen und ein Zitat.
+  // Läuft: Vor der eigenen Bewertung bleibt alles verdeckt, auch die Rückseite; danach zeigt die Karte die eigene Note, den Zwischenstand,
+  // die Gesamtnoten der anderen und ein Zitat, auf der Rückseite wieder den Stand von vorher.
   function renderRunningHero({turn, meal}) {
     const mealId = escapeHtml(meal.id);
     const restaurant = escapeHtml(meal.restaurant_name);
@@ -2230,18 +2263,24 @@
     const organizer = turn.member_id === currentMember.id ? 'dir' : escapeHtml(memberName(turn.member_id));
     const sub = `<p class="hero-sub">${escapeHtml(capitalize(relativeTime(meal.started_at || meal.created_at)))} · organisiert von ${organizer}</p>`;
     const people = peopleRow([...ratedIds, ...selected.filter(id => !ratedIds.includes(id))], id => ratedIds.includes(id), `<strong>${ratedIds.length} von ${selected.length}</strong> haben bewertet`);
-    const body = own
-      ? `${sub}${renderOwnNote(own)}${renderInterimScore(meal)}${renderVotes(meal, selected)}${renderHeroQuote(meal)}`
-      : `${sub}<div class="hero-panel">${isParticipant
-        ? `<div class="locked"><span class="locked-score" aria-hidden="true"><span class="locked-number">?,?</span><span class="locked-badge">${icon('lock')}</span></span><span class="locked-text"><b>Erst bewerten, dann gucken.</b><span>Die Noten der anderen bleiben verdeckt, bis du selbst bewertet hast.</span></span></div>`
-        : '<div class="locked"><span class="locked-text"><b>Du warst nicht dabei.</b><span>Die Noten siehst du, sobald alle bewertet haben.</span></span></div>'}${people}</div>`;
-    const actions = own
-      ? `<button class="moment-btn" data-action="open-meal" data-id="${mealId}">Alle Bewertungen ansehen${icon('chevron')}</button>`
-      : isParticipant
-        ? `<button class="moment-btn" data-action="rate" data-id="${mealId}"><svg class="icon is-sparkling" aria-hidden="true"><use href="#icon-star"/></svg>Jetzt bewerten</button>`
-        : `<button class="outline-btn on-dark" data-action="open-meal" data-id="${mealId}">Zur Fressung</button>`;
-    return renderHeroCard({tone: 'ink', pill: phasePill(own || !isParticipant ? `Läuft · ${ratedIds.length} von ${selected.length} bewertet` : 'Läuft · Bewertung offen', 'live'),
-      title: restaurant, body, actions});
+    const pill = phasePill(own || !isParticipant ? `Läuft · ${ratedIds.length} von ${selected.length} bewertet` : 'Läuft · Bewertung offen', 'live');
+    const panel = (title, text, score = '') => `${sub}<div class="hero-panel"><div class="locked">${score}<span class="locked-text"><b>${title}</b><span>${text}</span></span></div>${people}</div>`;
+    const flipKey = `rated:${meal.id}`;
+    if (!own && !isParticipant) {
+      return renderHeroCard({tone: 'ink', pill, title: restaurant, body: panel('Du warst nicht dabei.', 'Die Noten siehst du, sobald alle bewertet haben.'),
+        actions: `<button class="outline-btn on-dark" data-action="open-meal" data-id="${mealId}">Zur Fressung</button>`});
+    }
+    if (!own) {
+      return renderHeroCard({tone: 'ink', pill, title: restaurant, body: panel('Erst bewerten, dann gucken.', 'Die Noten der anderen bleiben verdeckt, bis du selbst bewertet hast.',
+          `<span class="locked-score" aria-hidden="true"><span class="locked-number">?,?</span><span class="locked-badge">${icon('lock')}</span></span>`),
+        actions: `<button class="moment-btn" data-action="rate" data-id="${mealId}"><svg class="icon is-sparkling" aria-hidden="true"><use href="#icon-star"/></svg>Jetzt bewerten</button>`,
+        flip: {key: flipKey, locked: true}});
+    }
+    return renderHeroCard({tone: 'ink', pill, title: restaurant,
+      body: `${sub}${renderOwnNote(own)}${renderInterimScore(meal)}${renderVotes(meal, selected)}${renderHeroQuote(meal)}`,
+      actions: `<button class="moment-btn" data-action="open-meal" data-id="${mealId}">Alle Bewertungen ansehen${icon('chevron')}</button>`,
+      flip: {key: flipKey, hint: 'Stand zeigen', label: `Stand der Bewertungen zu ${restaurant}`,
+        card: {tone: 'ink', pill, title: restaurant, body: panel('Du hast bewertet.', 'Dreh die Karte um, dann siehst du deine Note und die der anderen.')}}});
   }
 
   function renderOwnNote(review) {
@@ -2327,9 +2366,15 @@
     try { localStorage.setItem(HERO_FLIP_LEARNED_KEY, '1'); } catch { /* egal */ }
     card.querySelector('.next-meal')?.classList.remove('hint-flip');
     card.classList.toggle('is-flipped', flipped);
-    card.querySelector('.next-meal').inert = flipped;
-    card.querySelector('.next-meal-back').inert = !flipped;
+    card.firstElementChild.inert = flipped;
+    card.lastElementChild.inert = !flipped;
     card.querySelector(flipped ? '.next-meal-turn' : '.next-meal-title .card-title').focus({preventScroll: true});
+  }
+
+  // Vor der eigenen Bewertung gibt es noch keine Rückseite: Die Karte setzt zum Drehen an, federt zurück und sagt, warum.
+  function refuseHeroFlip() {
+    restartAnimation($('#nextMeal .next-meal'), 'refuse-flip');
+    toast('Erst bewerten, dann lässt sich die Karte umdrehen.');
   }
 
   // ---- Der Topf: Lose (versiegelt, deins, offen) und die Liste der Gezogenen ----
@@ -2340,6 +2385,7 @@
     const mine = myRotationEntry();
     if (rotation.status === 'collecting') {
       if (!mine) return {mood: 'hungrig', quote: '„boch boch … Hunger!“'};
+      if (deadlineState(rotation) === 'near' && countdownParts(rotation.submit_until).days === 0) return {mood: 'ungeduldig', quote: '„Na los, na los …“'};
       const count = rotationEntries().filter(entry => entry.state === 'pot').length;
       return {mood: 'satt', quote: `„Mmh, ${LOT_WORDS[count] || count} ${count === 1 ? 'Los' : 'Lose'} drin.“`};
     }
@@ -3984,6 +4030,7 @@
       closeModal('ratingModal');
       const waitingFor = mealParticipants(meal.id).filter(participant => participant.member_id !== currentMember.id && !memberRating(meal.id, participant.member_id)).length;
       await refreshAndRender();
+      await revealScores(meal.id);
       toast((waitingFor === 0
         ? 'Bewertung gespeichert. Die Fressung ist abgeschlossen!'
         : `Bewertung gespeichert. Noch ${waitingFor} ${waitingFor === 1 ? 'Bewertung steht' : 'Bewertungen stehen'} aus.`) + photoWarning);
@@ -4088,6 +4135,49 @@
     delete sheet.dataset.toss;
   }
 
+  // Wie im Design „Noten aufdecken“: Pott hebt den Deckel, die Noten der anderen fliegen heraus, dann steigt der Stand. Ein Tipp überspringt.
+  const SCORE_REVEAL_STEPS = [
+    {step: 'auftritt', mood: 'gespannt', ms: 500},
+    {step: 'chips', mood: 'aufdecken', ms: 650},
+    {step: 'zahl', ms: 1350}
+  ];
+
+  async function revealScores(mealId) {
+    const meal = mealById(mealId);
+    if (!meal || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const selected = mealParticipants(meal.id).map(participant => participant.member_id);
+    const rated = selected.filter(id => memberRating(meal.id, id));
+    const others = rated.filter(id => id !== currentMember.id);
+    if (!others.length) return;
+    const score = mealScore(meal);
+    $('#scoreRevealTotal').innerHTML = `<span class="score-reveal-kicker">${escapeHtml(meal.restaurant_name)} · ${meal.status === 'running' ? 'Zwischenstand' : 'Ergebnis'}</span>
+      <b class="score-reveal-number">${score === null ? '–' : formatScore(score)}</b><span class="score-reveal-count">${rated.length} von ${selected.length} haben bewertet</span>`;
+    $('#scoreRevealChips').innerHTML = others.map((id, index) => {
+      const review = memberRating(meal.id, id);
+      const value = formatScore(weightedScore(CATEGORY_DEFS.map(category => Number(review[category.key]))));
+      return `<span class="score-chip" style="--i:${index}"><span class="score-chip-pill">${memberAvatar(memberById(id))}${value}</span><span class="score-chip-name">${escapeHtml(memberName(id))}</span></span>`;
+    }).join('');
+    const stage = $('#scoreReveal');
+    stage.dataset.step = 'auftritt';
+    stage.hidden = false;
+    // Jede Note startet in der Topföffnung und fliegt von dort an ihren Platz.
+    const pot = $('#scoreReveal .score-reveal-scene').getBoundingClientRect();
+    $$('#scoreRevealChips .score-chip').forEach(chip => {
+      const box = chip.getBoundingClientRect();
+      chip.style.setProperty('--sx', `${pot.left + pot.width / 2 - box.left - box.width / 2}px`);
+      chip.style.setProperty('--sy', `${pot.top + pot.height * 0.4 - box.top - box.height / 2}px`);
+    });
+    for (const {step, mood, ms} of SCORE_REVEAL_STEPS) {
+      if (stage.dataset.step === 'weg') break;
+      stage.dataset.step = step;
+      if (mood) $('#scoreRevealPott').innerHTML = renderPott(mood, {size: 200});
+      await new Promise(resolve => setTimeout(resolve, ms));
+    }
+    stage.dataset.step = 'weg';
+    await new Promise(resolve => setTimeout(resolve, 400));
+    stage.hidden = true;
+  }
+
   async function refreshAndRender() {
     await fetchWorkspaceData();
     render();
@@ -4157,6 +4247,7 @@
     const meal = mealById(target.dataset.id);
     if ((action === 'start' || action === 'detail-start') && meal) openStart(meal, target);
     if (action === 'flip-hero') flipHeroCard(target.dataset.flipKey);
+    if (action === 'flip-locked') refuseHeroFlip();
     if (action === 'start-not-organizer' && meal) toast(`Digga, bist du ${memberName(rotationEntryForMeal(meal.id)?.member_id)}??? Nein, also starte doch nicht die Fressung!`);
     if (action === 'cancel-meal' && meal) void cancelMeal(meal);
     if ((action === 'rate' || action === 'detail-rate') && meal) openRating(meal, target);
@@ -4247,6 +4338,7 @@
     $('#failedLogout').addEventListener('click', () => void signOut());
     $('#confirmStart').addEventListener('click', () => void startMeal());
     $('#saveRating').addEventListener('click', () => void submitRating());
+    $('#scoreReveal').addEventListener('click', () => { $('#scoreReveal').dataset.step = 'weg'; });
     $('#pickRatingPhoto').addEventListener('click', () => $('#ratingPhoto').click());
     $('#ratingPhoto').addEventListener('change', event => void selectRatingPhoto(event.target.files?.[0]));
     $('#removeRatingPhoto').addEventListener('click', () => {
@@ -4961,19 +5053,30 @@
     const indicator = document.createElement('div');
     indicator.className = 'pull-refresh';
     indicator.setAttribute('aria-hidden', 'true');
-    indicator.innerHTML = '<div class="pull-refresh-bubble"><svg class="pull-refresh-icon" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg></div>';
+    indicator.innerHTML = '<div class="pull-refresh-bubble"><span class="pull-refresh-pott"></span><span class="pull-refresh-label"></span></div>';
     document.body.append(indicator);
 
     let startY = null;
     let distance = 0;
+    let pullMood = null;
+
+    // Pott nur neu zeichnen, wenn die Stimmung wechselt, sonst startet seine Animation bei jeder Fingerbewegung neu.
+    const showPullMood = (mood, label) => {
+      if (mood === pullMood) return;
+      pullMood = mood;
+      indicator.querySelector('.pull-refresh-pott').innerHTML = renderPott(mood, {size: 56});
+      indicator.querySelector('.pull-refresh-label').textContent = label;
+    };
 
     const setPull = value => {
       distance = value;
       const progress = Math.min(value / PULL_REFRESH_THRESHOLD, 1);
+      const armed = value >= PULL_REFRESH_THRESHOLD;
       indicator.style.setProperty('--pull', `${value}px`);
       indicator.style.setProperty('--pull-progress', String(progress));
       indicator.classList.toggle('visible', value > 0);
-      indicator.classList.toggle('armed', value >= PULL_REFRESH_THRESHOLD);
+      indicator.classList.toggle('armed', armed);
+      if (!indicator.classList.contains('loading')) showPullMood(armed ? 'erwarten' : 'aufziehen', armed ? 'Loslassen' : 'Zum Aktualisieren ziehen');
     };
 
     const reset = () => {
@@ -5011,6 +5114,7 @@
       }
       startY = null;
       indicator.classList.add('settling', 'loading');
+      showPullMood('ruehren', 'Pott rührt um …');
       setPull(PULL_REFRESH_THRESHOLD);
       await runPullRefresh();
       indicator.classList.remove('loading');
@@ -5040,6 +5144,7 @@
   }
 
   async function initialize() {
+    $('#bootPott').innerHTML = renderPott('koecheln', {size: 140});
     configureCreateForm();
     initializeNavigation();
     bindUi();

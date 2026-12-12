@@ -39,7 +39,13 @@
     <symbol id="icon-down" viewBox="0 0 24 24"><path d="M12 4v16M6 14l6 6 6-6"/></symbol>
     <symbol id="brand-mark" viewBox="0 0 34 34"><circle class="brand-mark-plate" cx="17" cy="17" r="17"/><path class="brand-mark-line" d="M8 23h18"/><path class="brand-mark-line brand-mark-lid" d="M10 23a7 7 0 0 1 14 0M17 16v-3M15 13h4"/></symbol>
   </svg>
-  <section class="auth-screen" id="authScreen" aria-labelledby="authTitle">
+  <section class="auth-screen" id="bootScreen" role="status">
+    <div class="auth-card boot-card">
+      <span class="boot-pott" id="bootPott" aria-hidden="true"></span>
+      <p class="boot-text">Pott kocht die Startseite auf …</p>
+    </div>
+  </section>
+  <section class="auth-screen" id="authScreen" aria-labelledby="authTitle" hidden>
     <div class="auth-card">
       <div class="brand-lockup"><svg class="brand-mark" aria-hidden="true"><use href="#brand-mark"/></svg><div><div class="brand">Connoisseure</div><div class="tagline">boch boch boch boch</div></div></div>
       <h1 id="authTitle">Anmelden</h1>
@@ -271,6 +277,14 @@
       <div class="modal-footer"><p class="auth-message modal-message" role="alert" hidden></p><div class="modal-actions"><button class="secondary" data-close="notifyModal">Schließen</button><button class="primary" id="notifySave">Benachrichtigungen aktivieren</button></div></div>
     </div>
   </dialog>
+  <div class="score-reveal" id="scoreReveal" aria-hidden="true" hidden>
+    <div class="score-reveal-total" id="scoreRevealTotal"></div>
+    <div class="score-reveal-chips" id="scoreRevealChips"></div>
+    <div class="score-reveal-scene">
+      <span class="score-reveal-pott" id="scoreRevealPott"></span>
+      <span class="score-reveal-bubble">„Voilà!“</span>
+    </div>
+  </div>
   <div class="toast" id="toast" hidden><svg class="icon toast-icon" aria-hidden="true"><use href="#icon-check"/></svg><span id="toastMessage" role="status" aria-live="polite" aria-atomic="true"></span><button class="toast-close" id="dismissToast" type="button" aria-label="Meldung schließen" hidden><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./app.js"></script>

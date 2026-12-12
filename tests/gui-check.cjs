@@ -394,6 +394,7 @@ async function rateAll(page, value) {
         assert.ok(await page.locator('.profile-info:visible').textContent());
         await page.locator('[data-account-action="logout"]:visible').click();
         await page.locator('#authScreen:not([hidden])').waitFor();
+        assert.ok(await page.locator('#bootScreen').isHidden(), 'the boot screen is gone once the app knows what to show');
         await geometry(page, `login ${width}`);
         await screenshot(page, `${width}-login`);
       } finally { await context.close(); }
@@ -1662,13 +1663,13 @@ async function rateAll(page, value) {
         await page.locator('#startModal').waitFor({state: 'hidden'});
         assert.equal(await page.evaluate(id => window.__fixture.db.meals.find(item => item.id === id).status, meal.id), 'running');
 
-        // Während bewertet wird, hat die Karte genau eine Aufgabe und keine Rückseite.
-        assert.equal(await hero.locator('.next-meal-flip').count(), 0, 'a running meal has no back');
+        // Bis zur eigenen Bewertung hat die Karte genau eine Aufgabe und keine Rückseite.
+        assert.equal(await hero.locator('.next-meal-flip').count(), 0, 'a running meal has no back before the own rating');
         await hero.locator(`[data-action="rate"][data-id="${meal.id}"]`).click();
         await rateAll(page, 5);
         await page.click('#saveRating');
         await page.locator('#ratingModal').waitFor({state: 'hidden'});
-        assert.equal(await hero.locator('.next-meal-flip').count(), 0, 'revealing the scores does not turn back');
+        await hero.locator('.next-meal-flip:not(.is-flipped) > .next-meal .own-note').waitFor();
         await hero.locator('[data-action="open-meal"]', {hasText: 'Alle Bewertungen ansehen'}).click();
         await page.locator('#details.active .history-result-person', {hasText: 'Fixture-Kommentar'}).waitFor();
         assert.deepEqual(pageErrors, []);
@@ -2308,6 +2309,8 @@ async function rateAll(page, value) {
     const cases = [
       {key: 'sammeln', mood: 'hungrig', quote: '„boch boch … Hunger!“', hint: 'Alles verdeckt, bis gezogen wird. Du siehst nur, wer schon drin ist.'},
       {key: 'abgegeben', mood: 'satt', quote: '„Mmh, vier Lose drin.“'},
+      {key: 'abgegeben', adjust: db => { db.rotations.find(rotation => rotation.status === 'collecting').submit_until = new Date(Date.now() + 2 * 3600000).toISOString(); },
+        mood: 'ist ungeduldig', quote: '„Na los, na los …“'},
       {key: 'ziehen', mood: 'gespannt', quote: '„Gleich wird gezogen …“', hint: 'Alles verdeckt, bis gezogen wird. Wer gezogen wird, organisiert die nächste Fressung.'},
       {key: 'ziehen', member: 'm7', mood: 'schläft', quote: '„Zzz … du bist länger weg.“'},
       {key: 'ziehen', adjust: db => { db.rotations[0].paused = true; }, mood: 'schläft', quote: '„Zzz … Pause.“', hint: 'Pause: Der Topf ist eingefroren.'},
@@ -2330,6 +2333,29 @@ async function rateAll(page, value) {
       await page.locator('#potMascot.is-icon svg.pot-icon').waitFor();
       assert.equal(await page.locator('#potMascot svg.pott').count(), 0, 'a finished rotation shows the plain pot, no mood');
       assert.equal(await page.locator('#rotationHint').innerText(), '');
+      assert.deepEqual(pageErrors, []);
+    } finally { await context.close(); }
+  });
+
+  await check('design „Noten aufdecken“: after rating, Pott lifts the lid and the others’ scores fly out; a tap skips', async () => {
+    const {page, context} = await openScenario('bewerten');
+    try {
+      await page.locator('#nextMeal [data-action="rate"]').click();
+      await page.locator('#ratingModal[open]').waitFor();
+      await rateAll(page, 4);
+      await page.emulateMedia({reducedMotion: 'no-preference'});
+      await page.click('#saveRating');
+      const stage = page.locator('#scoreReveal');
+      await stage.locator('.score-chip').first().waitFor();
+      assert.deepEqual(await stage.locator('.score-chip').evaluateAll(chips => chips.map(chip => chip.innerText.replace(/\s+/g, ''))), ['B4,3Bea'], 'only the others’ scores fly out');
+      await page.locator('#scoreReveal[data-step="chips"]').waitFor();
+      assert.equal(await page.locator('#scoreRevealPott svg.pott').getAttribute('aria-label'), 'Pott, das Topf-Maskottchen, hebt den Deckel');
+      await page.locator('#scoreReveal[data-step="zahl"]').waitFor();
+      assert.match(await page.locator('#scoreRevealTotal').innerText(), /Zwischenstand\s*4,2\s*2 von 5 haben bewertet/i);
+      await stage.click();
+      await stage.waitFor({state: 'hidden', timeout: 2500});
+      await page.emulateMedia({reducedMotion: 'reduce'});
+      await page.locator('#toastMessage', {hasText: 'Bewertung gespeichert'}).waitFor();
       assert.deepEqual(pageErrors, []);
     } finally { await context.close(); }
   });
@@ -2411,6 +2437,9 @@ async function rateAll(page, value) {
       assert.doesNotMatch(await hero.innerText(), /Die Butter/, 'comments stay hidden too');
       await geometry(page, 'design 4a running unrated');
       await screenshot(page, 'design-4a-laeuft-offen');
+      await hero.locator('.turn-btn').click();
+      await page.locator('#toastMessage', {hasText: 'Erst bewerten, dann lässt sich die Karte umdrehen.'}).waitFor();
+      assert.equal(await hero.locator('.next-meal-flip').count(), 0, 'before the own rating the card has no back to turn to');
 
       await hero.locator('[data-action="rate"]').click();
       await page.locator('#ratingModal[open]').waitFor();
@@ -2444,9 +2473,19 @@ async function rateAll(page, value) {
       await page.fill('#ratingComment', 'Steak top.');
       await save.click();
       await page.locator('#ratingModal').waitFor({state: 'hidden'});
-      await hero.locator('.own-note', {hasText: '4,5'}).waitFor();
+      await hero.locator('.next-meal-flip:not(.is-flipped) .own-note', {hasText: '4,5'}).waitFor();
       assert.equal(await heroPill(page), 'Läuft · 2 von 5 bewertet');
       await page.locator('#rotationHint', {hasText: '„boch boch! Ein Fest.“'}).waitFor();
+      // Nach dem Bewerten liegt 4a auf der Rückseite; beide Seiten sind gleich groß.
+      const faceHeights = () => hero.locator('.next-meal-flip > *').evaluateAll(faces => faces.map(face => face.offsetHeight));
+      const [ratedHeight, unratedHeight] = await faceHeights();
+      assert.equal(unratedHeight, ratedHeight, 'both sides of the card are the same size');
+      await hero.locator('.next-meal-title .card-title').click();
+      await hero.locator('.next-meal-flip.is-flipped').waitFor();
+      assert.match(await hero.locator('.next-meal-flip > :last-child').innerText(), /Läuft · 2 von 5 bewertet[\s\S]*Du hast bewertet\.[\s\S]*2 von 5\s*haben bewertet/i);
+      assert.deepEqual(await faceHeights(), [ratedHeight, unratedHeight], 'turning keeps the size');
+      await hero.locator('.next-meal-turn').click();
+      await hero.locator('.next-meal-flip:not(.is-flipped)').waitFor();
       assert.deepEqual(pageErrors, []);
     } finally { await context.close(); }
   });
