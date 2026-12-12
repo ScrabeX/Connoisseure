@@ -211,6 +211,17 @@ async function handle(type: string, id: string | null) {
         tag: `report-${report.id}`,
       }));
     }
+    case 'meal_confirmed': {
+      const { data: meal } = await supabase.from('meals').select('id,restaurant_name,creator_member_id').eq('id', id ?? '').maybeSingle();
+      if (!meal) return { sent: 0 };
+      const organizer = await memberName(meal.creator_member_id);
+      return send(await subscriptionsFor('rotation', { except: meal.creator_member_id }), () => ({
+        title: '📞 Der Tisch steht!',
+        body: `${organizer ?? 'Jemand'} hat bei ${meal.restaurant_name} reserviert. Haltet euch bereit.`,
+        url: './#dashboard',
+        tag: `confirmed-${meal.id}`,
+      }));
+    }
     case 'rating_needed': {
       const { data: meal } = await supabase.from('meals').select('id,restaurant_name').eq('id', id ?? '').maybeSingle();
       if (!meal) return { sent: 0 };

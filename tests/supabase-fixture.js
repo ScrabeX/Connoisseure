@@ -335,6 +335,14 @@
           return result(null);
         }
       }
+      if (name === 'confirm_rotation_meal') {
+        const entry = db.rotation_entries.find(item => item.meal_id === args.p_meal_id && item.state === 'drawn');
+        if (!meal || meal.status !== 'waiting' || entry?.member_id !== args.p_member_id) {
+          return result(null, {message: 'Bestätigen kann nur, wer dran ist, solange die Fressung noch nicht läuft.'});
+        }
+        meal.confirmed_at = meal.confirmed_at || new Date().toISOString();
+        return result(null);
+      }
       if (name === 'start_meal') {
         if (!meal || meal.creator_member_id !== args.p_actor_member_id || meal.status !== 'waiting') {
           return result(null, {message: 'Only the creator may start a waiting meal.'});

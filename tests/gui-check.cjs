@@ -1652,6 +1652,8 @@ async function rateAll(page, value) {
         assert.doesNotMatch(await hero.locator('.next-meal-flip.is-flipped .next-meal-back').innerText(), /Nachlese/i, 'the organiser’s back shows only the contact');
         await hero.locator('.next-meal-turn').click();
         assert.equal(await page.locator(`[data-action="cancel-meal"][data-id="${meal.id}"]`).count(), 0, 'rotation meals are not cancelled, only reported');
+        assert.equal(await hero.locator(`[data-action="start"][data-id="${meal.id}"]`).count(), 0, 'beginning waits for the confirmation');
+        await hero.locator(`.next-meal [data-action="confirm-meal"][data-id="${meal.id}"]`).click();
         await hero.locator(`[data-action="start"][data-id="${meal.id}"]`).click();
         await page.locator('#startModal[open]').waitFor();
         assert.equal(await page.locator('#memberPicker input[value="m3"]').isDisabled(), true, 'the drawn person must take part (2c)');
@@ -1756,7 +1758,7 @@ async function rateAll(page, value) {
     const {page, context} = await open({width: 390, db: rotationData({status: 'running', submitted: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7'], drawn: 'm1'})});
     try {
       const content = page.locator('#dashboard');
-      assert.match(await page.locator('#nextMeal .steps-card').innerText(), /So geht’s weiter[\s\S]*Anrufen und Tisch reservieren[\s\S]*Fressung beginnen/);
+      assert.match(await page.locator('#nextMeal .steps-card').innerText(), /So geht’s weiter[\s\S]*Anrufen und Tisch reservieren[\s\S]*Fressung bestätigen/);
       await geometry(page, 'rotation organiser steps');
       await rotationShot(page, 'rotation-organiser');
       await page.locator('#nextMeal .steps-card [data-action="rotation-report"]').click();
@@ -2229,6 +2231,7 @@ async function rateAll(page, value) {
     }},
     gezogen: {from: '3b', to: '4a', as: 'm3', async run(page) {
       await changeMember(page, 'm3');
+      await page.locator('#nextMeal .next-meal [data-action="confirm-meal"][data-id="meal-drawn"]').click();
       await page.locator('#nextMeal [data-action="start"][data-id="meal-drawn"]').click();
       await page.locator('#startModal[open]').waitFor();
       for (const member of ['m1', 'm2', 'm4']) await page.locator(`#memberPicker input[value="${member}"]`).check();
@@ -2417,12 +2420,25 @@ async function rateAll(page, value) {
       assert.equal(await call.getAttribute('href'), 'tel:+49301234567');
       assert.equal(await hero.locator('.hero-call-number').innerText(), '+49 30 1234567');
       assert.match(await hero.locator('.steps-card').innerText(), /Anrufen und Tisch reservieren\s*Für 7 Personen, mindestens 4 müssen kommen/);
+      assert.equal(await call.evaluate(element => getComputedStyle(element).borderRadius), '999px', 'the call button is a pill like the other buttons');
+      assert.match(await hero.locator('.steps-card').innerText(), /Fressung bestätigen\s*Sobald der Tisch steht\s*Bestätigen/);
+      assert.equal(await hero.locator('.next-meal [data-action="confirm-meal"]').innerText(), 'Fressung bestätigen');
+      assert.equal(await hero.locator('.next-meal [data-action="rotation-report"]').count(), 1, 'no table? the report flow starts right on the card');
+      assert.equal(await hero.locator('[data-action="start"]').count(), 0, 'beginning waits for the confirmation');
       assert.equal(await pot.locator('[data-pot-view="drawn"]').getAttribute('aria-selected'), 'true', 'whoever is up sees the drawn list first');
       assert.deepEqual(await pot.locator('.drawn-item h3').allInnerTexts(), ['Mamas Küche', 'Ramen Jun', 'Shabba', 'Brasserie Colette'], 'in the order they were drawn');
       assert.match(await pot.locator('.drawn-item.is-current').innerText(), /von dir[\s\S]*Dran/i);
       assert.equal(await pot.locator('.drawn-item:not(.is-current) .score-badge[role="img"]').count(), 3, 'past Fressungen show their score');
       await geometry(page, 'design 3a drawn organiser');
       await screenshot(page, 'design-3a-gezogen-orga');
+      await hero.locator('.next-meal [data-action="confirm-meal"]').click();
+      await hero.locator('.next-meal [data-action="start"]', {hasText: 'Fressung beginnen'}).waitFor();
+      assert.equal(await heroPill(page), 'Tisch steht · Fressung 4 von 7');
+      assert.equal(await hero.locator('.hero-call, [data-action="confirm-meal"]').count(), 0, 'after confirming the card only begins');
+      assert.equal(await hero.locator('.steps-card .step.is-done').count(), 3);
+      assert.ok(await page.evaluate(() => window.__fixture.db.meals.find(meal => meal.id === 'meal-drawn').confirmed_at), 'the confirmation is stored');
+      await geometry(page, 'design 3a confirmed organiser');
+      await screenshot(page, 'design-3a-bestaetigt-orga');
       assert.deepEqual(pageErrors, []);
     } finally { await context.close(); }
   });

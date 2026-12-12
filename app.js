@@ -63,7 +63,7 @@
   const PUSH_KEY_STORAGE_KEY = 'connoisseure.push-public-key';
   const PUSH_EVENTS = [
     {key: 'meal_created', label: 'Neue Fressung', hint: 'Wenn jemand eine Fressung anlegt'},
-    {key: 'rotation', label: 'Rotation & Ziehung', hint: 'Neue Runde, wer gezogen wurde und Meldungen zum Bestätigen'},
+    {key: 'rotation', label: 'Rotation & Ziehung', hint: 'Neue Runde, wer gezogen wurde, wann der Tisch steht, und Meldungen zum Bestätigen'},
     {key: 'rating_needed', label: 'Bewertung fällig', hint: 'Wenn eine Fressung mit dir startet, und abends eine Erinnerung, falls du noch nicht bewertet hast'},
     {key: 'meal_completed', label: 'Ergebnis da', hint: 'Wenn alle bewertet haben'}
   ];
@@ -304,7 +304,7 @@
   }
 
   async function fetchMeals() {
-    const columns = 'id,restaurant_name,place,maps_url,note,creator_member_id,is_neutral,status,created_at,started_at,completed_at';
+    const columns = 'id,restaurant_name,place,maps_url,note,creator_member_id,is_neutral,status,created_at,started_at,completed_at,confirmed_at';
     if (locationColumnsAvailable) {
       const result = await supabase.from('meals').select(`${columns},latitude,longitude`).order('created_at', {ascending: false});
       // Ohne Standort-Migration (oder ohne Leserecht auf die Spalten) läuft die Karte mit Kartenlinks und lokalem Cache weiter.
@@ -1984,8 +1984,8 @@
     return fresh && reveal.skipped ? `<p class="hero-note">${reveal.skipped}× neu gezogen, weil jemand länger weg ist</p>` : '';
   }
 
-  function turnPill(turn) {
-    return phasePill(`Gezogen · Fressung ${turnNumber(turn)} von ${rotationEntries().length}`, 'copper');
+  function turnPill(turn, meal) {
+    return phasePill(`${meal?.confirmed_at ? 'Tisch steht' : 'Gezogen'} · Fressung ${turnNumber(turn)} von ${rotationEntries().length}`, 'copper');
   }
 
   function renderTurn(turn) {
@@ -2146,7 +2146,7 @@
     const contact = contactFor(meal);
     const phoneHref = telHref(contact?.phone);
     const lookup = contactLookups.get(contactKey(meal));
-    if (phoneHref) return `<div class="hero-call"><a class="moment-btn" href="${escapeHtml(phoneHref)}"><svg class="icon is-ringing" aria-hidden="true"><use href="#icon-phone"/></svg>Jetzt anrufen</a><span class="hero-call-number">${escapeHtml(contact.phone)}</span></div>`;
+    if (phoneHref) return `<div class="hero-call"><a class="moment-btn call-btn" href="${escapeHtml(phoneHref)}"><svg class="icon is-ringing" aria-hidden="true"><use href="#icon-phone"/></svg>Jetzt anrufen</a><span class="hero-call-number">${escapeHtml(contact.phone)}</span></div>`;
     const status = lookup && lookup !== 'failed' ? 'Suche Telefonnummer in OpenStreetMap …'
       : contact ? 'Keine Telefonnummer in OpenStreetMap. Website und Karte stehen auf der Rückseite.' : '';
     return status ? `<p class="hero-hint" role="status">${status}</p>` : '';
@@ -2156,17 +2156,30 @@
     return `<button type="button" class="problem-row" data-action="rotation-report" data-id="${escapeHtml(turn.id)}"><span><b>Geht nicht?</b><span>Kein Tisch, gibt’s nicht mehr${mine ? ', Veto oder du kannst nicht' : ' oder Veto'}</span></span>${icon('chevron')}</button>`;
   }
 
-  // Unter der Karte der organisierenden Person: was jetzt zu tun ist.
+  // Unter der Karte der organisierenden Person: was jetzt zu tun ist. Nach dem Bestätigen sind alle Schritte erledigt.
   function renderSteps(meal, turn, reported) {
+    const confirmed = Boolean(meal.confirmed_at);
+    const stepNum = number => `<span class="step-num">${confirmed ? icon('check') : number}</span>`;
+    const stepClass = confirmed ? 'step is-done' : 'step';
     return `<section class="steps-card" aria-labelledby="stepsTitle">
       <h2 id="stepsTitle">So geht’s weiter</h2>
       <ol class="steps">
-        <li class="step is-active"><span class="step-num">1</span><span class="step-text"><b>Anrufen und Tisch reservieren</b><span>Für ${activeMemberCount()} Personen, mindestens ${minAttendance()} müssen kommen</span></span></li>
-        <li class="step"><span class="step-num">2</span><span class="step-text"><b>Fressung beginnen</b><span>Am Tisch: Wer dabei ist, kann danach bewerten</span></span><button class="outline-btn is-small" data-action="start" data-id="${escapeHtml(meal.id)}">Beginnen</button></li>
-        <li class="step"><span class="step-num">3</span><span class="step-text"><span>Alle bekommen Bescheid – automatisch</span></span></li>
+        <li class="${confirmed ? stepClass : 'step is-active'}">${stepNum(1)}<span class="step-text"><b>Anrufen und Tisch reservieren</b><span>Für ${activeMemberCount()} Personen, mindestens ${minAttendance()} müssen kommen</span></span></li>
+        <li class="${stepClass}">${stepNum(2)}<span class="step-text"><b>Fressung bestätigen</b><span>${confirmed ? 'Bestätigt, jetzt kannst du beginnen' : 'Sobald der Tisch steht'}</span></span>${confirmed ? '' : confirmButton(meal, 'outline-btn is-small', 'Bestätigen')}</li>
+        <li class="${stepClass}">${stepNum(3)}<span class="step-text"><span>${confirmed ? 'Alle haben Bescheid bekommen' : 'Alle bekommen Bescheid – automatisch'}</span></span></li>
       </ol>
       ${reported ? '' : problemRow(turn, true)}
     </section>`;
+  }
+
+  function confirmButton(meal, classes, label) {
+    return `<button class="${classes}" data-action="confirm-meal" data-id="${escapeHtml(meal.id)}">${label}</button>`;
+  }
+
+  // Erst anrufen und bestätigen (oder „Geht nicht?“), danach beginnen.
+  function organizerActions(meal, turn, reported) {
+    if (meal.confirmed_at) return `<button class="moment-btn" data-action="start" data-id="${escapeHtml(meal.id)}">${icon('arrow')}Fressung beginnen</button>`;
+    return `${confirmButton(meal, 'outline-btn on-dark', `${icon('check')}Fressung bestätigen`)}${reported ? '' : `<button type="button" class="text-btn on-dark" data-action="rotation-report" data-id="${escapeHtml(turn.id)}">Kein Tisch bekommen? Geht nicht?</button>`}`;
   }
 
   // Einblenden nur, wenn sich die Phase ändert; beim bloßen Neuzeichnen (z. B. nach dem Laden der Telefonnummer) steht alles sofort.
@@ -2231,10 +2244,10 @@
     const reveal = pendingReveal();
     const fresh = reveal?.entry.id === turn.id;
     const restaurant = escapeHtml(meal.restaurant_name);
-    const card = renderHeroCard({tone: 'green', classes: fresh ? 'is-fresh' : '', pill: turnPill(turn), lead: turnLead(turn), title: restaurant,
-      body: `<p class="hero-sub">${escapeHtml(meal.place || 'Ort nicht angegeben')}</p>${skippedNote(reveal, fresh)}${renderPlea(meal.note, turn.member_id)}${renderMiniMap(meal)}${mine ? renderHeroCall(meal) : ''}`,
-      // Für alle sichtbar, starten darf aber nur die organisierende Person (prüft auch start_meal); sie startet über die Schritte darunter.
-      actions: mine ? '' : `<button class="outline-btn on-dark" data-action="start-not-organizer" data-id="${escapeHtml(meal.id)}">${icon('arrow')}Fressung beginnen</button>`,
+    const card = renderHeroCard({tone: 'green', classes: fresh ? 'is-fresh' : '', pill: turnPill(turn, meal), lead: turnLead(turn), title: restaurant,
+      body: `<p class="hero-sub">${escapeHtml(meal.place || 'Ort nicht angegeben')}</p>${skippedNote(reveal, fresh)}${renderPlea(meal.note, turn.member_id)}${renderMiniMap(meal)}${mine && !meal.confirmed_at ? renderHeroCall(meal) : ''}`,
+      // Für alle sichtbar, starten darf aber nur die organisierende Person (prüft auch start_meal).
+      actions: mine ? organizerActions(meal, turn, Boolean(report)) : `<button class="outline-btn on-dark" data-action="start-not-organizer" data-id="${escapeHtml(meal.id)}">${icon('arrow')}Fressung beginnen</button>`,
       flip: {key: `meal:${meal.id}`, hint: 'Kontakt zeigen', label: `Kontakt zu ${restaurant}`, kicker: rotationTurnLabel(turn), title: restaurant,
         body: renderNextMealFacts(meal, mine || report ? '' : problemRow(turn, false))}});
     return `${card}${mine ? renderSteps(meal, turn, Boolean(report)) : ''}${report ? renderReport(report, turn) : ''}`;
@@ -2369,6 +2382,7 @@
     }
     const turn = currentTurn();
     if (turn?.state === 'replace') return {mood: 'skeptisch', quote: '„Hm. Was Neues muss her.“'};
+    if (turn && heroTurn()?.meal.confirmed_at) return {mood: 'hungrig', quote: '„Tisch steht! Ich hab Hunger.“'};
     if (turn) return turn.member_id === currentMember.id ? {mood: 'telefon', quote: '„Ruf schnell an!“'} : {mood: 'gespannt', quote: '„Wer kommt als Nächstes?“'};
     return {mood: 'gespannt', quote: '„Gleich wird gezogen …“'};
   }
@@ -4215,6 +4229,7 @@
     const action = target.dataset.action || target.dataset.cardAction;
     const meal = mealById(target.dataset.id);
     if ((action === 'start' || action === 'detail-start') && meal) openStart(meal, target);
+    if (action === 'confirm-meal' && meal) void runAction('confirm_rotation_meal', {p_member_id: currentMember.id, p_meal_id: meal.id}, 'Bestätigt. Alle bekommen Bescheid.', 'Bestätigen hat nicht geklappt');
     if (action === 'flip-hero') flipHeroCard(target.dataset.flipKey);
     if (action === 'start-not-organizer' && meal) toast(`Digga, bist du ${memberName(rotationEntryForMeal(meal.id)?.member_id)}??? Nein, also starte doch nicht die Fressung!`);
     if (action === 'cancel-meal' && meal) void cancelMeal(meal);

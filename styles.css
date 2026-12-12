@@ -290,6 +290,7 @@ body[data-screen="dashboard"] .main { padding-top: calc(78px + env(safe-area-ins
 .mini-map-chip { position: absolute; left: 10px; bottom: 10px; display: inline-flex; align-items: center; gap: 6px; max-width: calc(100% - 20px); min-height: 30px; padding: 4px 12px; border-radius: 15px; background: var(--ink); font-size: 13px; font-weight: 600; line-height: 1.3; }
 .mini-map-chip .icon { width: 14px; height: 14px; flex-basis: 14px; stroke-width: 2; }
 .hero-call { display: flex; flex-direction: column; gap: 8px; }
+.hero-call .call-btn { padding: 12px 22px; line-height: 1.3; }
 .hero-call-number { font-size: 13px; color: var(--on-green); text-align: center; font-variant-numeric: tabular-nums; }
 
 /* So geht’s weiter (organisierende Person). */
@@ -299,6 +300,8 @@ body[data-screen="dashboard"] .main { padding-top: calc(78px + env(safe-area-ins
 .step { display: flex; align-items: center; gap: 12px; min-height: 52px; }
 .step-num { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex: 0 0 28px; border-radius: 50%; background: var(--sand); color: var(--muted); font-size: 13px; font-weight: 700; }
 .step.is-active .step-num { border: 2px solid var(--sage-dark); background: transparent; color: var(--sage-dark); }
+.step.is-done .step-num { background: var(--tint); color: var(--sage-dark); }
+.step-num .icon { width: 16px; height: 16px; flex-basis: 16px; }
 .step-text { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
 .step-text b { font-size: 15px; font-weight: 600; }
 .step-text span { font-size: 13px; color: var(--muted); }
