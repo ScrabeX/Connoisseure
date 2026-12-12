@@ -171,7 +171,7 @@ async function geometry(page, label, {dialog = false} = {}) {
     const viewport = document.documentElement.clientWidth;
     const overflowing = [...scope.querySelectorAll('*')].filter(element => {
       // Die Foto-Leiste im Vollbild scrollt absichtlich seitlich (Wischen).
-      if (!visible(element) || element.matches('.visually-hidden, .visually-hidden *, svg, svg *, .star-fill, .photo-track, .photo-track *, .leaflet-container, .leaflet-container *')) return false;
+      if (!visible(element) || element.matches('svg, svg *, .star-fill, .photo-track, .photo-track *, .leaflet-container, .leaflet-container *')) return false;
       const box = element.getBoundingClientRect();
       const textControl = element.matches('input, textarea, select');
       const inline = getComputedStyle(element).display === 'inline';
@@ -213,6 +213,14 @@ async function changeMember(page, member) {
   await page.click('#chooseMember');
   await page.locator('body.is-authenticated').waitFor();
 }
+// Ziehen über die Live-Ziehung: öffnen, „Jetzt ziehen“, Ergebnis abwarten, weiter zur Fressung.
+async function drawNow(page) {
+  await page.locator('#dashboard [data-action="draw-now"]').click();
+  await page.locator('#drawModal[open]').waitFor();
+  await page.click('#drawConfirm');
+  await page.locator('#drawDone').click();
+  await page.locator('#drawModal').waitFor({state: 'hidden'});
+}
 async function rateAll(page, value) {
   for (const category of categories) {
     const row = page.locator(`[data-rating="${category}"]`);
@@ -230,7 +238,8 @@ async function rateAll(page, value) {
       '/Connoisseure/sw.js': 'sw.js', '/Connoisseure/manifest.webmanifest': 'manifest.webmanifest',
       '/Connoisseure/icons/icon-192.png': 'icons/icon-192.png', '/Connoisseure/icons/icon-512.png': 'icons/icon-512.png',
       '/Connoisseure/icons/apple-touch-icon.png': 'icons/apple-touch-icon.png', '/Connoisseure/icons/badge-96.png': 'icons/badge-96.png',
-      '/Connoisseure/fonts/bricolage-grotesque.woff2': 'fonts/bricolage-grotesque.woff2', '/Connoisseure/fonts/inter.woff2': 'fonts/inter.woff2', '/Connoisseure/fonts/fraunces-italic.woff2': 'fonts/fraunces-italic.woff2'};
+      '/Connoisseure/fonts/bricolage-grotesque.woff2': 'fonts/bricolage-grotesque.woff2', '/Connoisseure/fonts/fraunces-italic.woff2': 'fonts/fraunces-italic.woff2',
+      '/Connoisseure/fonts/inter.woff2': 'fonts/inter.woff2'};
     const file = files[new URL(request.url, 'http://localhost').pathname];
     if (!file) { response.writeHead(404); response.end(); return; }
     response.setHeader('Content-Type', file.endsWith('.js') ? 'application/javascript' : file.endsWith('.css') ? 'text/css' : file.endsWith('.svg') ? 'image/svg+xml' : file.endsWith('.png') ? 'image/png' : file.endsWith('.woff2') ? 'font/woff2' : file.endsWith('.webmanifest') ? 'application/manifest+json' : 'text/html');
@@ -300,24 +309,25 @@ async function rateAll(page, value) {
         await closeDialog(page);
         await page.locator('[data-action="rate"][data-id="running"]').click();
         const row = page.locator('[data-rating="food"]');
-        const zero = row.locator('[data-score="0"]');
-        noFrame(await appearance(zero));
-        await page.keyboard.press('ArrowRight');
         const star = row.locator('[data-score="1"]');
-        assert.equal(await page.locator('#value-food').textContent(), '0,5 / 5');
+        assert.ok(await star.evaluate(element => element === document.activeElement), 'the first star is focused automatically');
+        noFrame(await appearance(star));
+        await page.keyboard.press('ArrowRight');
+        assert.equal(await page.locator('#value-food').textContent(), '0,5');
         noFrame(await appearance(star));
         const keyboardStar = await appearance(star);
+        // Enter wirkt wie ein Tipp: Auf dem halben ersten Stern geht es auf 0.
         await page.keyboard.press('Enter');
-        assert.equal(await page.locator('#value-food').textContent(), '1,0 / 5');
-        await star.click({position: {x: 8, y: 22}});
-        assert.equal(await page.locator('#value-food').textContent(), '0,5 / 5');
+        assert.equal(await page.locator('#value-food').textContent(), '0,0');
+        await star.click();
+        assert.equal(await page.locator('#value-food').textContent(), '1,0');
         const pointerStar = await appearance(star);
         assert.notEqual(pointerStar.background, keyboardStar.background, 'star background feedback is keyboard-only');
         noFrame(pointerStar);
         if (width < 1024) {
           const bounds = await star.boundingBox();
-          await page.touchscreen.tap(bounds.x + 36, bounds.y + 22);
-          assert.equal(await page.locator('#value-food').textContent(), '1,0 / 5');
+          await page.touchscreen.tap(bounds.x + 22, bounds.y + 22);
+          assert.equal(await page.locator('#value-food').textContent(), '0,5', 'tapping the same star again gives the half star');
           noFrame(await appearance(star));
         }
         await closeDialog(page);
@@ -425,37 +435,47 @@ async function rateAll(page, value) {
     } finally { await context.close(); }
   });
 
-  await check('all eleven half-star values in every category, pointer halves and Enter/Space', async () => {
+  await check('all eleven half-star values in every category, tap twice for a half star and Enter/Space', async () => {
     const {page, context} = await open({width: 320});
     try {
       await page.locator('[data-action="rate"][data-id="running"]').click();
+      const value = category => page.locator(`#value-${category}`).textContent();
+      assert.equal(await value('food'), '–', 'no value before the first tap');
       for (const category of categories) {
         const row = page.locator(`[data-rating="${category}"]`);
-        await row.locator('[data-score="0"]').focus();
-        await page.keyboard.press('Space');
+        await row.locator('[tabindex="0"]').focus();
+        await page.keyboard.press('Home');
         for (let step = 0; step <= 10; step += 1) {
           if (step) await page.keyboard.press('ArrowRight');
-          assert.equal(await page.locator(`#value-${category}`).textContent(), `${(step / 2).toFixed(1).replace('.', ',')} / 5`);
+          assert.equal(await value(category), (step / 2).toFixed(1).replace('.', ','));
         }
         await page.keyboard.press('Home');
         await page.keyboard.press('End');
-        assert.equal(await page.locator(`#value-${category}`).textContent(), '5,0 / 5');
+        assert.equal(await value(category), '5,0');
+        // Tippen setzt den ganzen Stern, nochmal tippen den halben.
         const star = row.locator('[data-score="3"]');
-        await star.click({position: {x: 8, y: 22}});
-        assert.equal(await page.locator(`#value-${category}`).textContent(), '2,5 / 5');
-        const painted = await star.locator('.star').boundingBox();
+        await star.click();
+        assert.equal(await value(category), '3,0');
+        await star.click();
+        assert.equal(await value(category), '2,5');
+        const painted = await star.locator('.star-shape').boundingBox();
         assert.ok(painted.width >= 29, 'entire half-star silhouette remains visible');
-        await star.click({position: {x: 36, y: 22}});
-        assert.equal(await page.locator(`#value-${category}`).textContent(), '3,0 / 5');
+        await star.click();
+        assert.equal(await value(category), '3,0');
         await star.focus();
         await page.keyboard.press('Enter');
-        assert.equal(await page.locator(`#value-${category}`).textContent(), '3,0 / 5', 'keyboard click must select a full star');
+        assert.equal(await value(category), '2,5', 'Enter works like a tap');
+        await page.keyboard.press('Space');
+        assert.equal(await value(category), '3,0', 'Space works like a tap');
+        // Über den ersten Stern geht es bis auf 0: 1 → 0,5 → 0.
         const touchStar = await row.locator('[data-score="1"]').boundingBox();
-        await page.touchscreen.tap(touchStar.x + 8, touchStar.y + 22);
-        assert.equal(await page.locator(`#value-${category}`).textContent(), '0,5 / 5');
-        await page.touchscreen.tap(touchStar.x + 36, touchStar.y + 22);
-        assert.equal(await page.locator(`#value-${category}`).textContent(), '1,0 / 5');
+        for (const expected of ['1,0', '0,5', '0,0']) {
+          await page.touchscreen.tap(touchStar.x + 22, touchStar.y + 22);
+          assert.equal(await value(category), expected);
+        }
       }
+      assert.equal(await page.locator('#saveRating').textContent(), 'Bewertung abgeben');
+      assert.equal(await page.locator('#ratingNote').textContent(), '0,0');
     } finally { await context.close(); }
   });
 
@@ -556,8 +576,8 @@ async function rateAll(page, value) {
       assert.match(await page.locator('.detail-reviews').textContent(), /Restaurant-Ø \(Essen x3 gewichtet\): 3,0/);
       assert.equal(await page.locator('.creator-badge').count(), 0);
       await navigate(page, 'stats');
-      const personalRecommendations = page.locator('.rank').filter({hasText: longName}).locator('.rank-info .small');
-      assert.match(await personalRecommendations.textContent(), /^1 Vorschlag\b/);
+      const personalRecommendations = page.locator('#leaderboardList .rank').filter({hasText: longName});
+      assert.match(await personalRecommendations.getAttribute('aria-label'), /aus 1 Vorschlag$/, 'the neutral meal is no personal recommendation');
     } finally { await context.close(); }
   });
 
@@ -758,7 +778,7 @@ async function rateAll(page, value) {
       try {
         await navigate(page, 'history');
         const photosTab = page.locator('#historyTabs [data-view-link="photos"]');
-        assert.match(await photosTab.textContent(), /Fotos\s*3/);
+        assert.equal((await photosTab.textContent()).trim(), 'Fotos');
         await photosTab.click();
         await page.locator('#photos.active').waitFor();
         assert.equal(await page.locator('[data-view="history"].active:visible').count(), 1, 'Historie stays highlighted in the nav');
@@ -865,10 +885,10 @@ async function rateAll(page, value) {
         assert.equal(await details.locator('.history-result-person').count(), 2);
         assert.equal(await details.locator('.history-result-category').count(), 8);
         assert.equal(await details.locator('.creator-badge').count(), 1);
-        assert.equal(await details.locator('.rating-summary').count(), 0, 'interim category averages remain hidden');
+        assert.equal(await details.locator('.rating-summary').count(), 1, 'interim category averages are visible');
         const text = await details.textContent();
         for (const comment of [creatorComment, participantComment]) assert.ok(text.includes(comment));
-        assert.match(text, /Restaurant-Durchschnitte erscheinen nach Abschluss/);
+        assert.match(text, /Zwischenstand aus 1 Bewertung \(Essen x3 gewichtet\): 3,0/, 'creator rating stays out of the interim score');
       };
       try {
         assert.match(await page.locator('#pendingList').textContent(), /2 von 3 Bewertungen/);
@@ -938,7 +958,6 @@ async function rateAll(page, value) {
       assert.match(await page.locator('.unranked').textContent(), /Noch ohne bewertete Empfehlung/);
       await navigate(page, 'stats');
       assert.equal(await page.locator('#statsMeals').textContent(), '3');
-      assert.equal(await page.locator('#statsRatings').textContent(), '4');
       assert.deepEqual(await page.locator('.stats-category-value').allTextContents(), ['0,0', '0,5', '5,0', '2,5']);
       await navigate(page, 'history');
       assert.equal(await page.locator('.history-card').count(), 3);
@@ -986,7 +1005,7 @@ async function rateAll(page, value) {
     } finally { await context.close(); }
   });
 
-  await check('food has triple weight in combined scores and is labeled x3', async () => {
+  await check('food has triple weight in combined scores and is labeled ×3', async () => {
     const db = data();
     db.meals = [makeMeal('food-favorite', 'completed'), makeMeal('balanced', 'completed', 'm2', 'Balanced'),
       makeMeal('running', 'running', 'm2')];
@@ -1000,12 +1019,12 @@ async function rateAll(page, value) {
       assert.deepEqual(await page.locator('#topMeals [data-action="details"]').evaluateAll(buttons => buttons.map(button => button.dataset.id)), ['food-favorite', 'balanced'], 'best meals come first');
       await page.locator('#topMeals [data-action="details"][data-id="food-favorite"]').click();
       assert.match(await page.locator('.detail-reviews').textContent(), /Restaurant-Ø \(Essen x3 gewichtet\): 3,0 ★/);
-      assert.equal(await page.locator('.history-result-category').first().locator('small').textContent(), 'Essen x3');
+      assert.equal(await page.locator('.history-result-category').first().locator('small').textContent(), 'Essen ×3');
       await navigate(page, 'stats');
-      assert.equal(await page.locator('.stats-category-label').first().textContent(), 'Essen x3');
+      assert.equal(await page.locator('.stats-category-label').first().textContent(), 'Essen zählt ×3');
       await navigate(page, 'dashboard');
       await page.locator('[data-action="rate"][data-id="running"]').click();
-      assert.equal(await page.locator('#label-food').textContent(), 'Essen x3');
+      assert.equal(await page.locator('#label-food').textContent(), 'Essen zählt ×3');
     } finally { await context.close(); }
   });
 
@@ -1023,7 +1042,7 @@ async function rateAll(page, value) {
       await page.fill('#newMemberName', 'Neue Fixture-Person');
       await page.locator('#newMemberName').press('Enter');
       await page.locator('body.is-authenticated').waitFor();
-      assert.match(await page.locator('#dashboardTitle').textContent(), /Neue/);
+      assert.match(await page.locator('.profile-info').first().textContent(), /Neue Fixture-Person/, 'the new member is selected');
       const insert = await page.evaluate(() => window.__fixture.calls.find(call => call.table === 'members' && call.operation === 'insert'));
       assert.deepEqual(insert.value, {display_name: 'Neue Fixture-Person', is_active: true});
     } finally { await context.close(); }
@@ -1071,8 +1090,8 @@ async function rateAll(page, value) {
       assert.match(await page.locator('#startModal .modal-message').textContent(), /Start fixture offline/);
       await closeDialog(page);
       await page.locator('[data-action="rate"][data-id="running"]').click();
-      await page.click('#saveRating');
-      assert.match(await page.locator('#ratingModal .modal-message').textContent(), /alle vier/);
+      assert.ok(await page.locator('#saveRating').isDisabled(), 'no rating without all four categories');
+      assert.equal(await page.locator('#saveRating').textContent(), 'Noch 4 Kategorien bewerten');
       await rateAll(page, 0.5);
       await page.fill('#ratingComment', '   ');
       await page.click('#saveRating');
@@ -1511,7 +1530,8 @@ async function rateAll(page, value) {
       try {
         const content = page.locator('#dashboard');
         await content.locator('[data-action="rotation-submit"]').first().waitFor();
-        assert.match(await page.locator('#rotationSummary').innerText(), /5 von 7 abgegeben/);
+        const people = page.locator('#nextMeal .hero-people-text');
+        assert.match(await people.innerText(), /5 von 7 sind drin/);
         assert.doesNotMatch(await content.innerText(), /Geheimtipp/, 'other proposals stay hidden (4b)');
         assert.equal(await page.locator('.bottom-nav [data-view="dashboard"] .nav-badge, .sidebar [data-view="dashboard"] .nav-badge').first().innerText(), '1');
         await geometry(page, `rotation collecting ${width}`);
@@ -1532,7 +1552,7 @@ async function rateAll(page, value) {
         await page.click('#saveCreate');
         await page.locator('#createModal').waitFor({state: 'hidden'});
         await content.locator('.rotation-own', {hasText: 'Ramen Jun'}).waitFor();
-        assert.match(await page.locator('#rotationSummary').innerText(), /6 von 7 abgegeben/);
+        assert.match(await people.innerText(), /6 von 7 sind drin/);
         assert.equal(await page.locator('.nav-badge').count(), 0, 'nothing left to do');
         await rotationShot(page, `rotation-own-proposal-${width}`);
 
@@ -1545,9 +1565,9 @@ async function rateAll(page, value) {
         await page.locator('#toastMessage', {hasText: 'Die Rotation startet'}).waitFor();
         await content.locator('.rotation-draw', {hasText: 'Gezogen wird von Cerell'}).waitFor();
         assert.equal(await content.locator('[data-action="draw-now"]').count(), 0, 'only Cerell can draw');
-        assert.match(await content.innerText(), /Geheimtipp von Tom/, 'proposals are visible once everyone submitted');
-        assert.match(await content.innerText(), /Ramen Jun/);
-        assert.match(await page.locator('#rotationSummary').innerText(), /0 von 7 erledigt/);
+        assert.doesNotMatch(await content.innerText(), /Geheimtipp von Tom|Ramen Jun/, 'other proposals stay sealed in the pot until drawn');
+        assert.match(await content.locator('.rotation-ticket-row').innerText(), /Letzter Vorschlag/, 'the own proposal stays visible to oneself');
+        assert.match(await page.locator('#nextMeal').innerText(), /Fressung 1 von 7/i);
         await geometry(page, `rotation running ${width}`);
         await rotationShot(page, `rotation-running-${width}`);
         assert.deepEqual(pageErrors, []);
@@ -1561,10 +1581,10 @@ async function rateAll(page, value) {
       try {
         const content = page.locator('#dashboard');
         const hero = page.locator('#nextMeal');
-        assert.match(await content.innerText(), /Geheimtipp von Rune[\s\S]*länger weg/);
+        assert.match(await content.locator('.pot-cards').innerText(), /Rune[\s\S]*länger weg/);
         await hero.locator('.next-meal-title .card-title').click();
         const lastMeal = hero.locator('.next-meal-flip.is-flipped .next-meal-back');
-        assert.match(await lastMeal.innerText(), /Zuletzt · 4\. Oktober · bei Cerell[\s\S]*Mamas Küche[\s\S]*4,0[\s\S]*Essen/, 'before the draw the card turns over to the last meal');
+        assert.match(await lastMeal.innerText(), /Zuletzt · 4\. Oktober · bei Cerell[\s\S]*Mamas Küche[\s\S]*4,0[\s\S]*Essen/i, 'before the draw the card turns over to the last meal');
         await hero.locator('.next-meal-turn').click();
         await hero.locator('.next-meal-flip:not(.is-flipped)').waitFor();
         await content.locator('.rotation-draw', {hasText: 'Gezogen wird von Cerell'}).waitFor();
@@ -1573,11 +1593,20 @@ async function rateAll(page, value) {
         await content.locator('.rotation-draw', {hasText: 'Du ziehst'}).waitFor();
         await geometry(page, `rotation draw ${width}`);
         await rotationShot(page, `rotation-draw-cerell-${width}`);
-        page.once('dialog', dialog => dialog.dismiss());
         await content.locator('[data-action="draw-now"]').click();
-        assert.equal(await page.evaluate(() => window.__fixture.db.rotation_draws.length), 0, 'cancelling the confirm draws nothing');
-        page.once('dialog', dialog => dialog.accept());
+        await page.locator('#drawModal[open]').waitFor();
+        assert.match(await page.locator('#drawModal').innerText(), /7 Lose im Topf/, 'the live draw shows who is in the pot');
+        await geometry(page, `rotation live draw ${width}`, {dialog: true});
+        await rotationShot(page, `rotation-live-draw-${width}`);
+        await closeDialog(page);
+        assert.equal(await page.evaluate(() => window.__fixture.db.rotation_draws.length), 0, 'closing the live draw draws nothing');
         await content.locator('[data-action="draw-now"]').click();
+        await page.click('#drawConfirm');
+        await page.locator('#drawModal', {hasText: 'Lucas'}).locator('#drawDone').waitFor();
+        assert.match(await page.locator('#drawModal').innerText(), /Lucas[\s\S]*ist dran![\s\S]*Geheimtipp von Lucas/, 'the drawer sees the result in the live draw');
+        await rotationShot(page, `rotation-live-draw-result-${width}`);
+        await page.click('#drawDone');
+        await page.locator('#drawModal').waitFor({state: 'hidden'});
         await hero.locator('.next-meal.is-fresh', {hasText: '1× neu gezogen'}).waitFor();
         assert.match(await hero.locator('.next-meal').innerText(), /Lucas ist dran[\s\S]*Geheimtipp von Lucas[\s\S]*1× neu gezogen/i);
         assert.match(await hero.locator('.next-meal .plea').innerText(), /Lucas’ Plädoyer/i);
@@ -1594,7 +1623,7 @@ async function rateAll(page, value) {
         await hero.locator('.next-meal-flip:not(.is-flipped)').waitFor();
         assert.equal(await page.locator('#pendingList').getByText('Geheimtipp von Lucas').count(), 0, 'the drawn meal is shown once, as the hero');
         await content.locator('[data-action="pot-view"][data-pot-view="drawn"]').click();
-        await content.locator('.drawn-item', {hasText: 'Geheimtipp von Lucas'}).getByText('Dran', {exact: true}).waitFor();
+        await content.locator('.drawn-item', {hasText: 'Geheimtipp von Lucas'}).getByText('Dran').waitFor();
         await content.locator('[data-action="pot-view"][data-pot-view="pot"]').click();
         assert.match(await content.locator('.pot-cards').innerText(), /länger weg/, 'who is away has no chance in the pot');
         await geometry(page, `rotation reveal ${width}`);
@@ -1655,7 +1684,6 @@ async function rateAll(page, value) {
       assert.equal(await menu.locator('[data-action="rotation-pause"]').count(), 1, 'everyone can pause the rotation');
       assert.ok(await hero.locator('[data-action="rotation-report"]').isHidden(), '„Geht nicht“ is folded away');
       await hero.locator('.next-meal-title .card-title').click();
-      await hero.locator('.next-meal-more summary').click();
       await hero.locator('[data-action="rotation-report"]').click();
       await page.locator('#reportModal[open]').waitFor();
       assert.match(await page.locator('#reportHint').innerText(), /4 von 7/);
@@ -1689,10 +1717,10 @@ async function rateAll(page, value) {
 
       // Kein Tisch meldet nur, wer dran ist (oder wer zieht); das gilt sofort, ohne Abstimmung.
       const openReport = async () => {
-        // Die Karte bleibt beim Namenswechsel umgedreht; nur umdrehen/aufklappen, wenn nötig.
-        if (!(await hero.locator('.next-meal-flip.is-flipped').count())) await hero.locator('.next-meal-title .card-title').click();
-        if (!(await hero.locator('[data-action="rotation-report"]').isVisible())) await hero.locator('.next-meal-more summary').click();
-        await hero.locator('[data-action="rotation-report"]').click();
+        // Wer dran ist, findet „Geht nicht?“ unter „So geht’s weiter“, alle anderen auf der Rückseite der Karte.
+        const report = hero.locator('[data-action="rotation-report"]:visible');
+        if (!(await report.count())) await hero.locator('.next-meal-title .card-title').click();
+        await report.click();
         await page.locator('#reportModal[open]').waitFor();
       };
       await changeMember(page, 'm2');
@@ -1711,8 +1739,7 @@ async function rateAll(page, value) {
       assert.equal(entry.late, true, 'no table: not in the very next draw');
       await content.locator('.pot-card', {hasText: 'erst ab der nächsten Ziehung'}).waitFor();
       await changeMember(page, 'm1');
-      page.once('dialog', dialog => dialog.accept());
-      await content.locator('[data-action="draw-now"]').click();
+      await drawNow(page);
       await page.waitForFunction(() => window.__fixture.db.rotation_draws.some(draw => draw.status === 'done'));
       const redrawn = await page.evaluate(() => { const db = window.__fixture.db; const draw = db.rotation_draws.find(item => item.status === 'done'); return db.rotation_entries.find(item => item.id === draw.drawn_entry_id).member_id; });
       assert.notEqual(redrawn, 'm1', 'the reported person is not drawn again right away');
@@ -1724,10 +1751,13 @@ async function rateAll(page, value) {
     const {page, context} = await open({width: 390, db: rotationData({status: 'running', submitted: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7'], drawn: 'm1'})});
     try {
       const content = page.locator('#dashboard');
+      assert.match(await page.locator('#nextMeal .steps-card').innerText(), /So geht’s weiter[\s\S]*Anrufen und Tisch reservieren[\s\S]*Fressung beginnen/);
+      await geometry(page, 'rotation organiser steps');
+      await rotationShot(page, 'rotation-organiser');
+      await page.locator('#nextMeal .steps-card [data-action="rotation-report"]').click();
+      await page.locator('#reportModal[open]').waitFor();
       page.once('dialog', dialog => dialog.accept());
-      await page.locator('#nextMeal .next-meal-title .card-title').click();
-      await page.locator('#nextMeal .next-meal-more summary').click();
-      await page.locator('#nextMeal [data-action="rotation-skip"]').click();
+      await page.locator('#reportModal [data-action="rotation-skip"]').click();
       await content.locator('[data-action="draw-now"]').waitFor();
       assert.equal(await page.evaluate(() => window.__fixture.db.rotation_entries.find(item => item.member_id === 'm1').state), 'pot', 'short-notice absence goes back into the pot (2a)');
       const menu = page.locator('.account-menu');
@@ -1764,7 +1794,7 @@ async function rateAll(page, value) {
       await hero.locator('.next-meal.needs-me').waitFor();
       await hero.locator('.next-meal-title .card-title').click();
       const ideas = hero.locator('.next-meal-flip.is-flipped .next-meal-back');
-      assert.match(await ideas.innerText(), /Rotation 1 · Vorschläge[\s\S]*Aus deiner Merkliste[\s\S]*Nur für m1 sichtbar/);
+      assert.match(await ideas.innerText(), /Rotation 1 · Vorschläge[\s\S]*Aus deiner Merkliste[\s\S]*Nur für m1 sichtbar/i);
       assert.doesNotMatch(await ideas.innerText(), /Nur für m2 sichtbar|Mamas/, 'only your own ideas the group does not know yet');
       await geometry(page, 'rotation collecting ideas');
       await rotationShot(page, 'rotation-collecting-ideas');
@@ -1784,7 +1814,7 @@ async function rateAll(page, value) {
       const own = content.locator('.rotation-own');
       const back = hero.locator('.next-meal-flip.is-flipped .next-meal-back');
       await own.waitFor();
-      assert.equal(await own.locator('.ticket-row-btn').count(), 0, 'before the first draw the front shows no ticket');
+      assert.equal(await own.locator('.ticket-btn').count(), 0, 'before the first draw the front shows no ticket');
       await hero.locator('.next-meal-title .card-title').click();
       assert.doesNotMatch(await back.innerText(), /Ticket/, 'changing before the first draw has nothing to do with the ticket');
       await geometry(page, 'rotation change free');
@@ -1816,49 +1846,41 @@ async function rateAll(page, value) {
       await changeMember(page, 'm3');
       const row = content.locator('.rotation-ticket-row');
       await row.filter({hasText: 'Geheimtipp von Lucas'}).waitFor();
-      assert.match(await row.locator('.ticket-row-btn').innerText(), /Dein Los tauschen/);
+      assert.equal(await row.getAttribute('data-action'), 'rotation-submit');
+      assert.match(await row.innerText(), /Dein Los tauschen/);
       assert.doesNotMatch(await row.innerText(), /Einmal pro Rotation kannst/, 'the rule is explained in the warning, not on the card');
       await rotationShot(page, 'rotation-ticket-running');
-      await row.locator('[data-action="rotation-submit"]').click();
+      await row.click();
       await page.locator('#ticketModal[open]').waitFor();
-      assert.match(await page.locator('#ticketModal').innerText(), /nur einmal in der ganzen Rotation/);
+      assert.match(await page.locator('#ticketModal').innerText(), /Nur eins pro Rotation[\s\S]*Geheimtipp von Lucas/);
       await geometry(page, 'rotation ticket warning', {dialog: true});
       await rotationShot(page, 'rotation-ticket-warning');
       await closeDialog(page);
       assert.equal(await page.locator('#createModal[open]').count(), 0, 'cancelling the warning keeps the proposal');
-      // Wischen am Riss: ein kurzer Zug federt zurück, ein langer zerreißt das Ticket und öffnet das Formular.
-      await row.locator('[data-action="rotation-submit"]').click();
-      await page.locator('#ticketModal[open]').waitFor();
-      const tear = await page.locator('#ticketSwipe .ticket-big').boundingBox();
-      const swipe = async distance => {
-        await page.mouse.move(tear.x + tear.width * .7, tear.y + 20);
-        await page.mouse.down();
-        await page.mouse.move(tear.x + tear.width * .7, tear.y + 20 + distance, {steps: 6});
-        await page.mouse.up();
-      };
-      await swipe(40);
-      assert.equal(await page.locator('#ticketModal.is-torn').count(), 0, 'a short swipe springs back');
-      assert.equal(await page.locator('#ticketModal[open]').count(), 1);
-      await swipe(160);
-      await page.locator('#createModal[open]').waitFor();
-      assert.match(await page.locator('#createDescription').innerText(), /goldenes Ticket/);
-      await closeDialog(page);
-      assert.match(await row.innerText(), /Dein Los tauschen/, 'closing the form without saving keeps the ticket');
-      await row.locator('[data-action="rotation-submit"]').click();
+      // Am Riss entlang wischen zerreißt das Ticket.
+      await row.click();
       await page.emulateMedia({reducedMotion: 'no-preference'});
-      await page.click('#redeemTicket');
-      await page.locator('dialog.ticket-tear').waitFor();
+      const ticket = await page.locator('#ticketDrag').boundingBox();
+      await page.mouse.move(ticket.x + ticket.width * .71, ticket.y + 20);
+      await page.mouse.down();
+      await page.mouse.move(ticket.x + ticket.width * .71, ticket.y + 90, {steps: 4});
+      assert.equal(await page.locator('#ticketModal').getAttribute('data-state'), 'ask', 'a short swipe does not tear yet');
+      await page.mouse.move(ticket.x + ticket.width * .71, ticket.y + 180, {steps: 4});
+      await page.mouse.up();
+      await page.locator('#ticketModal[data-state="torn"]').waitFor();
+      await rotationShot(page, 'rotation-ticket-torn');
+      await page.click('#ticketChoose');
       await page.locator('#createModal[open]').waitFor();
       await page.emulateMedia({reducedMotion: 'reduce'});
-      assert.equal(await page.locator('dialog.ticket-tear').count(), 0, 'the torn ticket is cleaned up');
+      assert.equal(await page.locator('#ticketModal[open]').count(), 0, 'the ticket screen is closed');
       assert.match(await page.locator('#createDescription').innerText(), /goldenes Ticket/);
       await page.fill('#restaurant', 'Tausch von Lucas');
       await page.click('#saveCreate');
       await page.locator('#toastMessage', {hasText: 'goldenes Ticket ist eingelöst'}).waitFor();
       await row.filter({hasText: 'Tausch von Lucas'}).waitFor();
       assert.match(await row.innerText(), /eingelöst.*fix, bis du dran bist/s);
-      assert.equal(await row.locator('[data-action="rotation-submit"]').count(), 0, 'no second change');
-      assert.match(await content.locator('.pot-cards').innerText(), /Tausch von Lucas/);
+      assert.equal(await content.locator('.rotation-ticket-row[data-action="rotation-submit"]').count(), 0, 'no second change');
+      assert.doesNotMatch(await content.locator('.pot-cards').innerText(), /Tausch von|Geheimtipp von/, 'the pot shows sealed lots only');
       await rotationShot(page, 'rotation-ticket-used');
       const rpc = await page.evaluate(() => window.supabase.createClient().rpc('submit_rotation_entry', {p_member_id: 'm3', p_restaurant_name: 'Dritter Versuch', p_place: 'Berlin', p_maps_url: null, p_note: 'x'}));
       assert.match(rpc.error?.message || '', /schon eingelöst/, 'server refuses a second change');
@@ -1869,10 +1891,12 @@ async function rateAll(page, value) {
 
       // Wer beim Sammeln schon geändert hat, hat sein Ticket noch.
       await changeMember(page, 'm2');
-      await row.filter({hasText: 'Neuer Tipp von Tom'}).locator('[data-action="rotation-submit"]').click();
+      await row.filter({hasText: 'Neuer Tipp von Tom'}).click();
       await page.click('#redeemTicket');
+      assert.equal(await page.locator('#ticketModal').getAttribute('data-state'), 'torn', 'redeeming without swiping tears the ticket too');
+      await page.click('#ticketChoose');
       await page.locator('#createModal[open]').waitFor();
-      assert.equal(await page.locator('dialog.ticket-tear').count(), 0, 'no ticket animation with reduced motion');
+      assert.equal(await page.locator('#ticketModal[open]').count(), 0, 'the ticket screen is closed');
       assert.ok(await page.locator('body').evaluate(body => body.classList.contains('modal-open')), 'the closed warning must not unlock scrolling behind the form');
       assert.deepEqual(pageErrors, []);
     } finally { await context.close(); }
@@ -1888,7 +1912,7 @@ async function rateAll(page, value) {
       const content = page.locator('#dashboard');
       await content.getByText('schon dran').waitFor();
       assert.match(await content.innerText(), /Du warst in dieser Rotation schon dran: Mamas Küche/);
-      assert.match(await page.locator('#rotationSummary').innerText(), /4 von 7 abgegeben/);
+      assert.match(await page.locator('#nextMeal .hero-people-text').innerText(), /4 von 7 sind drin/);
       assert.equal(await content.locator('[data-action="rotation-submit"]').count(), 0, 'who already hosted does not submit again');
       assert.equal(await page.locator('.nav-badge').count(), 0);
       await content.locator('[data-action="rotation-deadline"]').click();
@@ -1913,7 +1937,7 @@ async function rateAll(page, value) {
       await page.evaluate(() => { window.__fixture.db.rotations[0].submit_until = '2020-01-01T10:00:00Z'; });
       await changeMember(page, 'm4');
       await content.locator('.rotation-cta.needs-me', {hasText: 'Die Frist ist vorbei'}).waitFor();
-      assert.match(await page.locator('#rotationSummary').innerText(), /von 4 erledigt/, 'the rotation started without who is missing');
+      assert.match(await page.locator('#nextMeal').innerText(), /Fressung \d von 4/i, 'the rotation started without who is missing');
       await geometry(page, 'rotation overdue');
       await content.locator('[data-action="rotation-submit"]').first().click();
       await page.fill('#restaurant', 'Nachzügler-Tipp');
@@ -1925,11 +1949,30 @@ async function rateAll(page, value) {
       assert.equal(late.late, true);
       assert.equal(late.ticket_used, true, 'a late proposal uses the golden ticket');
       await changeMember(page, 'm1');
-      page.once('dialog', dialog => dialog.accept());
-      await content.locator('[data-action="draw-now"]').click();
+      await drawNow(page);
       await page.locator('#nextMeal .next-meal', {hasText: 'ist dran'}).waitFor();
       assert.notEqual(await page.evaluate(() => window.__fixture.db.meals.find(meal => meal.status === 'waiting')?.creator_member_id), 'm4', 'the late person is not in this draw');
       assert.equal(await page.evaluate(() => window.__fixture.db.rotation_entries.find(entry => entry.member_id === 'm4').late), false, 'but in the next one');
+      assert.deepEqual(pageErrors, []);
+    } finally { await context.close(); }
+  });
+
+  await check('rotation: who missed the draw sees the old card turn over to the result, once per draw', async () => {
+    const drawer = await open({db: rotationData({status: 'running', submitted: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7']}), options: {drawOrder: ['m3']}});
+    let db;
+    try {
+      await drawNow(drawer.page);
+      db = await drawer.page.evaluate(() => window.__fixture.db);
+    } finally { await drawer.context.close(); }
+    const {page, context} = await open({db, member: 'm4'});
+    try {
+      const hero = page.locator('#nextMeal');
+      await hero.locator('.rotation-draw', {hasText: 'Wer ist dran?'}).waitFor();
+      await hero.locator('.next-meal.is-fresh', {hasText: 'Lucas ist dran'}).waitFor();
+      assert.equal(await hero.getAttribute('inert'), null, 'the new card can be used once it has turned');
+      await page.reload();
+      await hero.locator('.next-meal', {hasText: 'Lucas ist dran'}).waitFor();
+      assert.equal(await hero.locator('.rotation-draw, .is-fresh').count(), 0, 'reopening the app does not turn the card again');
       assert.deepEqual(pageErrors, []);
     } finally { await context.close(); }
   });
@@ -1947,12 +1990,17 @@ async function rateAll(page, value) {
       const content = page.locator('#dashboard');
       const hero = page.locator('#nextMeal');
       await content.locator('[data-action="rotation-start"]').waitFor();
-      assert.match(await hero.innerText(), /Rotation 1 ist durch[\s\S]*Alle waren dran/i);
+      assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem('connoisseure.revealed-draws')).includes('finished:rot-1')), 'the last meal turns over to the awards once');
+      assert.match(await hero.innerText(), /Rotation 1 · durch[\s\S]*Der Topf ist leer[\s\S]*Beste Fressung\s+Mamas Küche[\s\S]*Schlusslicht\s+Geheimtipp von Lucas[\s\S]*Rotation 2 starten/i);
       assert.match(await page.locator('#rotationContent').innerText(), /Geheimtipp von Tom/, 'the finished rotation shows how it went');
       assert.equal(await page.evaluate(() => window.__fixture.db.rotations[0].status), 'finished');
-      // Die Auszeichnungen stehen direkt vorn auf der kupfernen Karte.
-      assert.match(await hero.innerText(), /2 Fressungen · Ø 3,5 ★[\s\S]*Bestes Essen\s+Mamas Küche\s*4,0 ★[\s\S]*Schlusslicht\s+Geheimtipp von Lucas\s*3,0 ★[\s\S]*Strengste Kritik\s+Cerell\s*3,0 ★[\s\S]*Großzügigste Kritik\s+Tom\s*4,0 ★/);
+      await hero.locator('.next-meal-title .card-title').click();
+      const awards = hero.locator('.next-meal-flip.is-flipped .next-meal-back');
+      assert.match(await awards.innerText(), /Rotation 1 · 2 Fressungen · Ø 3,5 ★[\s\S]*Bestes Essen\s+Mamas Küche\s*4,0 ★[\s\S]*Schlusslicht\s+Geheimtipp von Lucas\s*3,0 ★[\s\S]*Strengste Kritik\s+Cerell\s*3,0 ★[\s\S]*Großzügigste Kritik\s+Tom\s*4,0 ★/i);
       await geometry(page, 'rotation finished awards');
+      await rotationShot(page, 'rotation-finished-awards');
+      await hero.locator('.next-meal-turn').click();
+      await hero.locator('.next-meal-flip:not(.is-flipped)').waitFor();
       await rotationShot(page, 'rotation-finished');
       await content.locator('[data-action="rotation-start"]').click();
       await page.locator('#drawDateModal[open]').waitFor();
@@ -1964,9 +2012,9 @@ async function rateAll(page, value) {
       await page.fill('#drawDate', '2099-01-10');
       await page.click('#saveDrawDate');
       await content.locator('[data-action="rotation-submit"]').waitFor();
-      assert.match(await page.locator('#rotationRound').innerText(), /Rotation 2/);
+      assert.match(await page.locator('#rotationSummary').innerText(), /Rotation 2/);
       assert.match(await content.innerText(), /Vorschläge bis/);
-      assert.match(await page.locator('#rotationSummary').innerText(), /0 von 7 abgegeben/);
+      assert.match(await page.locator('#nextMeal .hero-people-text').innerText(), /0 von 7 sind drin/);
       assert.deepEqual(pageErrors, []);
     } finally { await context.close(); }
   });
@@ -2110,6 +2158,244 @@ async function rateAll(page, value) {
       });
     }
   }
+
+  await check('running card shows the interim score once you have rated', async () => {
+    const {db, options} = scenarios.bewertet.build();
+    const {page, context} = await open({width: 390, db, options, member: scenarios.bewertet.member});
+    try {
+      const interim = page.locator('#nextMeal .interim-score');
+      await interim.waitFor();
+      assert.match(await interim.innerText(), /Zwischenstand\s*4,1\s*aus 2 Bewertungen/i);
+    } finally { await context.close(); }
+  });
+
+  // ---- Screens aus dem Design (Claude-Design-Canvas „Connoisseure – App-Design“), mit den realistischen Testdaten ----
+  const openScenario = (key, member = scenarios[key].member, adjust = () => {}) => {
+    const {db, options} = scenarios[key].build();
+    adjust(db);
+    return open({width: 390, db, options, member});
+  };
+  // textContent, weil die Pille per CSS in Großbuchstaben steht.
+  const heroPill = page => page.locator('#nextMeal .phase-pill').first().textContent();
+
+  await check('design „Pott · alle Stimmungen“: the pot mascot and its line follow each phase', async () => {
+    const cases = [
+      {key: 'sammeln', mood: 'hungrig', quote: '„boch boch … Hunger!“', hint: 'Alles verdeckt, bis gezogen wird. Du siehst nur, wer schon drin ist.'},
+      {key: 'abgegeben', mood: 'satt', quote: '„Mmh, vier Lose drin.“'},
+      {key: 'ziehen', mood: 'gespannt', quote: '„Gleich wird gezogen …“', hint: 'Alles verdeckt, bis gezogen wird. Wer gezogen wird, organisiert die nächste Fressung.'},
+      {key: 'ziehen', member: 'm7', mood: 'schläft', quote: '„Zzz … du bist länger weg.“'},
+      {key: 'ziehen', adjust: db => { db.rotations[0].paused = true; }, mood: 'schläft', quote: '„Zzz … Pause.“', hint: 'Pause: Der Topf ist eingefroren.'},
+      {key: 'gezogen', mood: 'gespannt', quote: '„Wer kommt als Nächstes?“', hint: 'Nach der Fressung wird wieder gezogen.'},
+      {key: 'gezogen', member: 'm3', mood: 'telefoniert', quote: '„Ruf schnell an!“'},
+      {key: 'bewerten', mood: 'kritisch', quote: '„Na? Wie war’s denn?“', hint: 'Sobald alle bewertet haben, wird wieder gezogen.'},
+      // Eigene Note 3,8 (Essen ×3): „zufrieden“ ab 3,8.
+      {key: 'bewertet', mood: 'zufrieden', quote: '„boch! Lässt sich essen.“'}
+    ];
+    for (const {key, member, adjust, mood, quote, hint} of cases) {
+      const {page, context} = await openScenario(key, member, adjust);
+      try {
+        await page.locator('#rotationHint', {hasText: quote}).waitFor();
+        assert.equal(await page.locator('#potMascot svg.pott').getAttribute('aria-label'), `Pott, das Topf-Maskottchen, ${mood}`, `${key}/${member || 'default'}`);
+        if (hint) assert.equal(await page.locator('#rotationContent .pot-hint').innerText(), hint, `${key} hint`);
+      } finally { await context.close(); }
+    }
+    const {page, context} = await openScenario('vorbei');
+    try {
+      await page.locator('#potMascot.is-icon svg.pot-icon').waitFor();
+      assert.equal(await page.locator('#potMascot svg.pott').count(), 0, 'a finished rotation shows the plain pot, no mood');
+      assert.equal(await page.locator('#rotationHint').innerText(), '');
+      assert.deepEqual(pageErrors, []);
+    } finally { await context.close(); }
+  });
+
+  await check('design 1a/1b: while collecting the pot shows sealed, open and your own lot', async () => {
+    let {page, context} = await openScenario('sammeln');
+    try {
+      const lots = page.locator('#rotationContent .pot-card');
+      await lots.first().waitFor();
+      const states = await lots.evaluateAll(cards => cards.map(card => [card.className.match(/is-(\w+)/)[1], card.querySelector('.lot-name').textContent, card.querySelector('.lot-label').textContent]));
+      assert.deepEqual(states.filter(([state]) => state === 'sealed').map(([, name]) => name).sort(), ['Bea', 'Lucas', 'Peer']);
+      assert.deepEqual(states.filter(([state]) => state === 'open').map(([, name, label]) => `${name} ${label}`).sort(), ['Daniel noch offen', 'Sophie noch offen', 'Tom noch offen']);
+      assert.deepEqual(states.at(-1), ['missing', 'Du', 'fehlst noch'], 'your own missing lot comes last');
+      assert.doesNotMatch(await page.locator('#rotationContent').innerText(), /Geheimtipp/, 'proposals stay sealed');
+      await geometry(page, 'design 1a collecting');
+      await screenshot(page, 'design-1a-sammeln');
+      // Reiterwechsel: Die Reiter bleiben stehen (die Pille gleitet zum zweiten), nur der Inhalt wechselt.
+      const tabs = page.locator('#rotationContent .pot-tabs');
+      const drawnTab = await tabs.locator('[data-pot-view="drawn"]').elementHandle();
+      await drawnTab.click();
+      assert.match(await page.locator('#rotationContent .pot-empty').innerText(), /Noch nichts gezogen\s*Gezogen wird, sobald der Topf zu ist\./);
+      assert.equal(await drawnTab.evaluate(tab => tab.isConnected && tab.getAttribute('aria-selected')), 'true', 'the tab is kept, not redrawn');
+      assert.equal(await tabs.evaluate(element => new DOMMatrix(getComputedStyle(element, '::before').transform).m41 > 0), true, 'the pill sits on the second tab');
+    } finally { await context.close(); }
+    ({page, context} = await openScenario('abgegeben'));
+    try {
+      const own = page.locator('#rotationContent .pot-card.is-mine');
+      await own.waitFor();
+      assert.match(await own.innerText(), /Du\s*versiegelt/);
+      assert.equal(await page.locator('#rotationContent .pot-card.is-missing').count(), 0);
+      await geometry(page, 'design 1b submitted');
+      await screenshot(page, 'design-1b-abgegeben');
+      assert.deepEqual(pageErrors, []);
+    } finally { await context.close(); }
+  });
+
+  await check('design 3a/3b: drawn Fressung – organiser gets call, steps and the drawn list, everyone else the sealed pot', async () => {
+    let {page, context} = await openScenario('gezogen');
+    try {
+      const hero = page.locator('#nextMeal');
+      const pot = page.locator('#rotationContent');
+      await hero.locator('.next-meal', {hasText: 'Lucas ist dran.'}).waitFor();
+      assert.equal(await heroPill(page), 'Gezogen · Fressung 4 von 7');
+      assert.equal(await page.locator('#nextMeal .hero-call, .steps-card').count(), 0, 'only the organiser calls and starts');
+      assert.deepEqual(await pot.locator('.pot-tabs [role="tab"]').allInnerTexts(), ['Im Topf · 3', 'Gezogen · 4']);
+      assert.equal(await pot.locator('[data-pot-view="pot"]').getAttribute('aria-selected'), 'true', 'others see the pot first');
+      assert.equal(await pot.locator('.pot-card').count(), 3);
+      assert.doesNotMatch(await pot.innerText(), /Izakaya Taka|Zum Goldenen Kalb|Trattoria Da Vito/, 'lots in the pot stay sealed');
+      await geometry(page, 'design 3b drawn others');
+      await screenshot(page, 'design-3b-gezogen-alle');
+    } finally { await context.close(); }
+    ({page, context} = await openScenario('gezogen', 'm3'));
+    try {
+      const hero = page.locator('#nextMeal');
+      const pot = page.locator('#rotationContent');
+      await hero.locator('.next-meal', {hasText: 'Du bist dran, Lucas.'}).waitFor();
+      const call = hero.locator('.hero-call a.moment-btn');
+      assert.equal(await call.getAttribute('href'), 'tel:+49301234567');
+      assert.equal(await hero.locator('.hero-call-number').innerText(), '+49 30 1234567');
+      assert.match(await hero.locator('.steps-card').innerText(), /Anrufen und Tisch reservieren\s*Für 7 Personen, mindestens 4 müssen kommen/);
+      assert.equal(await pot.locator('[data-pot-view="drawn"]').getAttribute('aria-selected'), 'true', 'whoever is up sees the drawn list first');
+      assert.deepEqual(await pot.locator('.drawn-item h3').allInnerTexts(), ['Mamas Küche', 'Ramen Jun', 'Shabba', 'Brasserie Colette'], 'in the order they were drawn');
+      assert.match(await pot.locator('.drawn-item.is-current').innerText(), /von dir[\s\S]*Dran/i);
+      assert.equal(await pot.locator('.drawn-item:not(.is-current) .score-badge[role="img"]').count(), 3, 'past Fressungen show their score');
+      await geometry(page, 'design 3a drawn organiser');
+      await screenshot(page, 'design-3a-gezogen-orga');
+      assert.deepEqual(pageErrors, []);
+    } finally { await context.close(); }
+  });
+
+  await check('design 4a + „Dialog · Bewerten“: scores stay locked until you rate; the sheet says what is missing and weighs food ×3', async () => {
+    const {page, context} = await openScenario('bewerten');
+    try {
+      const hero = page.locator('#nextMeal');
+      await hero.locator('.locked', {hasText: 'Erst bewerten, dann gucken.'}).waitFor();
+      assert.equal(await heroPill(page), 'Läuft · Bewertung offen');
+      assert.match(await hero.locator('.hero-panel').innerText(), /1 von 5\s*haben bewertet/);
+      assert.equal(await hero.locator('.interim-score, .vote-pills, .hero-quote').count(), 0, 'no scores before the own rating');
+      assert.doesNotMatch(await hero.innerText(), /Die Butter/, 'comments stay hidden too');
+      await geometry(page, 'design 4a running unrated');
+      await screenshot(page, 'design-4a-laeuft-offen');
+
+      await hero.locator('[data-action="rate"]').click();
+      await page.locator('#ratingModal[open]').waitFor();
+      const save = page.locator('#saveRating');
+      const note = page.locator('#ratingNote');
+      const status = page.locator('#ratingStatus');
+      const tap = (category, score) => page.locator(`[data-rating="${category}"] [data-score="${score}"]`).click();
+      assert.equal(await save.innerText(), 'Noch 4 Kategorien bewerten');
+      assert.ok(await save.isDisabled(), 'nothing to submit yet');
+      assert.equal(await note.innerText(), '–');
+      assert.equal(await status.innerText(), 'Noch Essen, Service, Ambiente und Preis-Leistung offen.');
+      await tap('food', 5);
+      assert.equal(await save.innerText(), 'Noch 3 Kategorien bewerten');
+      await tap('service', 4);
+      await tap('ambience', 4);
+      assert.equal(await save.innerText(), 'Noch Preis-Leistung bewerten', 'a single missing category is named');
+      assert.equal(await status.innerText(), 'Noch Preis-Leistung offen.');
+      assert.equal(await page.locator('#ratingMascot').getAttribute('data-mood'), 'kritisch');
+      await tap('value_for_money', 4);
+      assert.ok(await save.isEnabled());
+      assert.equal(await save.innerText(), 'Bewertung abgeben');
+      assert.equal(await note.innerText(), '4,5', 'food counts three times: (3 × 5 + 4 + 4 + 4) / 6');
+      assert.equal(await status.innerText(), '„boch boch! Ein Fest.“');
+      assert.equal(await page.locator('#ratingMascot').getAttribute('data-mood'), 'begeistert');
+      await geometry(page, 'design rating sheet', {dialog: true});
+      await screenshot(page, 'design-bewerten');
+      await save.click();
+      await page.locator('#ratingModal .modal-message', {hasText: 'Kommentar'}).waitFor();
+      assert.ok(await page.locator('#ratingModal').evaluate(dialog => dialog.open), 'without a comment the sheet stays open');
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'ratingComment');
+      await page.fill('#ratingComment', 'Steak top.');
+      await save.click();
+      await page.locator('#ratingModal').waitFor({state: 'hidden'});
+      await hero.locator('.own-note', {hasText: '4,5'}).waitFor();
+      assert.equal(await heroPill(page), 'Läuft · 2 von 5 bewertet');
+      await page.locator('#rotationHint', {hasText: '„boch boch! Ein Fest.“'}).waitFor();
+      assert.deepEqual(pageErrors, []);
+    } finally { await context.close(); }
+  });
+
+  await check('design 4b: after rating the card shows your note, the others’ totals, who is missing and the latest comment', async () => {
+    let {page, context} = await openScenario('bewertet');
+    try {
+      const hero = page.locator('#nextMeal');
+      await hero.locator('.own-note').waitFor();
+      assert.equal(await heroPill(page), 'Läuft · 2 von 5 bewertet');
+      assert.match(await hero.locator('.own-note').innerText(), /Deine Note\s*3,8\s*von 5/i);
+      assert.deepEqual(await hero.locator('.note-bar > b').allInnerTexts(), ['4,0', '3,5', '4,5', '3,0']);
+      assert.deepEqual(await hero.locator('.vote-pill').evaluateAll(pills => pills.map(pill => pill.getAttribute('aria-label'))), ['Du: 3,8', 'Bea: 4,3']);
+      assert.equal(await hero.locator('.vote-missing').innerText(), 'Lucas, Sophie & Tom fehlen');
+      assert.match(await hero.locator('.hero-quote').innerText(), /„Die Butter!“[\s\S]*Bea · Essen 4,5 Sterne/, 'the latest comment of someone else');
+      await geometry(page, 'design 4b running rated');
+      await screenshot(page, 'design-4b-laeuft-bewertet');
+      await hero.locator('[data-action="open-meal"]:visible', {hasText: 'Alle Bewertungen ansehen'}).click();
+      await page.locator('#details.active').waitFor();
+      assert.equal(await page.locator('#detailsTitle').innerText(), 'Brasserie Colette');
+    } finally { await context.close(); }
+    ({page, context} = await openScenario('bewertet', 'm5'));
+    try {
+      const hero = page.locator('#nextMeal');
+      await hero.locator('.locked', {hasText: 'Du warst nicht dabei.'}).waitFor();
+      assert.equal(await heroPill(page), 'Läuft · 2 von 5 bewertet');
+      assert.equal(await hero.locator('[data-action="rate"], .own-note, .vote-pills, .hero-quote').count(), 0, 'who was not there neither rates nor sees scores');
+      await hero.locator('[data-action="open-meal"]:visible', {hasText: 'Zur Fressung'}).click();
+      await page.locator('#details.active').waitFor();
+      assert.deepEqual(pageErrors, []);
+    } finally { await context.close(); }
+  });
+
+  await check('design „Statistik“: scope switches between all rotations and the current one; critics run from strict to lenient', async () => {
+    // Eine Sonder-Fressung außerhalb der Rotation, bei der Tom eine 1,0 vergibt.
+    const {page, context} = await openScenario('ziehen', undefined, db => {
+      db.meals.push({id: 'sonder', restaurant_name: 'Sonder-Fressung', place: 'Berlin', maps_url: null, note: 'Geburtstag', creator_member_id: 'm2', is_neutral: false,
+        status: 'completed', created_at: '2026-09-01T12:00:00Z', started_at: '2026-09-02T18:00:00Z', completed_at: '2026-09-03T18:00:00Z'});
+      db.meal_participants.push({meal_id: 'sonder', member_id: 'm2'}, {meal_id: 'sonder', member_id: 'm1'});
+      db.ratings.push(makeReview('sonder', 'm1', [1, 1, 1, 1], 'Nie wieder'), makeReview('sonder', 'm2', [5, 5, 5, 5], 'Eigene Fressung'));
+    });
+    try {
+      await navigate(page, 'stats');
+      const scope = page.locator('#statsScope [data-action="stats-scope"]');
+      const critics = () => page.locator('#criticStats .critic-name').allInnerTexts();
+      assert.deepEqual(await scope.allInnerTexts(), ['Alle Rotationen', 'Rotation 1']);
+      assert.equal(await scope.first().getAttribute('aria-pressed'), 'true');
+      assert.equal(await page.locator('#statsMeals').innerText(), '4');
+      assert.equal(await page.locator('#statsGroupAverage').innerText(), '3,2');
+      assert.deepEqual(await page.locator('#criticStats .critic-scale span').allInnerTexts(), ['← streng', 'gnädig →']);
+      assert.deepEqual(await critics(), ['Tom', 'Bea', 'Lucas', 'Daniel', 'Du', 'Peer', 'Sophie'], 'Tom’s 1,0 makes him the strictest overall');
+      assert.equal(await page.locator('#criticStats .critic.is-me .critic-value').innerText(), '3,9');
+      await geometry(page, 'design statistik all');
+      await screenshot(page, 'design-statistik');
+      await scope.nth(1).click();
+      await page.locator('#statsScope [data-scope="rotation"][aria-pressed="true"]').waitFor();
+      assert.equal(await page.evaluate(() => document.activeElement.dataset.scope), 'rotation', 'focus stays on the scope switch');
+      assert.equal(await page.locator('#statsMeals').innerText(), '3', 'the special meal is not part of rotation 1');
+      assert.equal(await page.locator('#statsGroupAverage').innerText(), '4,0');
+      assert.deepEqual(await critics(), ['Bea', 'Lucas', 'Daniel', 'Du', 'Peer', 'Tom', 'Sophie']);
+      await geometry(page, 'design statistik rotation');
+      assert.deepEqual(pageErrors, []);
+    } finally { await context.close(); }
+  });
+
+  await check('design „Grundlagen“: Bricolage Grotesque, Inter and Fraunces italic are served locally and load', async () => {
+    const {page, context} = await open();
+    try {
+      const faces = await page.evaluate(async () => {
+        await Promise.all([...document.fonts].map(face => face.load().catch(() => null)));
+        return [...document.fonts].map(face => `${face.family.replaceAll('"', '')} ${face.style} ${face.status}`).sort();
+      });
+      assert.deepEqual(faces, ['Bricolage Grotesque normal loaded', 'Fraunces italic loaded', 'Inter normal loaded']);
+    } finally { await context.close(); }
+  });
 
   await check('dev build replaces Supabase with test data, keeps its own storage and switches test cases', async () => {
     const {execFileSync} = require('node:child_process');
