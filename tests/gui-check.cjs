@@ -1847,7 +1847,7 @@ async function rateAll(page, value) {
       const row = content.locator('.rotation-ticket-row');
       await row.filter({hasText: 'Geheimtipp von Lucas'}).waitFor();
       assert.equal(await row.getAttribute('data-action'), 'rotation-submit');
-      assert.match(await row.innerText(), /Dein Los tauschen/);
+      assert.match(await row.innerText(), /Dein goldenes Ticket einlösen/);
       assert.doesNotMatch(await row.innerText(), /Einmal pro Rotation kannst/, 'the rule is explained in the warning, not on the card');
       await rotationShot(page, 'rotation-ticket-running');
       await row.click();

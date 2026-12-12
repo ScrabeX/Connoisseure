@@ -2089,11 +2089,11 @@
 
   const TICKET_ICON = '<svg class="ticket-icon" viewBox="0 0 26 18" aria-hidden="true"><path d="M1 3a2 2 0 0 1 2-2h20a2 2 0 0 1 2 2v3.5a2.5 2.5 0 0 0 0 5V15a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2v-3.5a2.5 2.5 0 0 0 0-5z"/><path class="ticket-icon-perforation" d="M18 3.5v11"/></svg>';
 
-  // Unter dem Topf: das eigene Los tauschen (goldenes Ticket) oder der Hinweis, dass es eingelöst ist.
+  // Unter dem Topf: das goldene Ticket einlösen oder der Hinweis, dass es eingelöst ist.
   function renderTicketRow(mine) {
     if (mine?.state !== 'pot' || rotationState?.rotation?.status !== 'running') return '';
     if (canUseTicket(mine)) {
-      return `<button type="button" class="rotation-ticket-row" data-action="rotation-submit">${TICKET_ICON}<span class="ticket-row-text"><b>Dein Los tauschen</b><span>${escapeHtml(mine.restaurant_name)} · Notfall · Goldenes Ticket, 1× pro Rotation</span></span>${icon('chevron')}</button>`;
+      return `<button type="button" class="rotation-ticket-row" data-action="rotation-submit">${TICKET_ICON}<span class="ticket-row-text"><b>Dein goldenes Ticket einlösen</b><span>${escapeHtml(mine.restaurant_name)} · Notfall · 1× pro Rotation</span></span>${icon('chevron')}</button>`;
     }
     return `<div class="rotation-ticket-row is-used">${TICKET_ICON}<span class="ticket-row-text"><b>${escapeHtml(mine.restaurant_name)}</b><span>${escapeHtml(ticketNote(mine) || 'Dein Vorschlag liegt im Topf.')}</span></span></div>`;
   }
