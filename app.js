@@ -2787,7 +2787,7 @@
       : swapping
         ? `Ersetzt deinen Vorschlag „${mine.restaurant_name}“.${changeIsFree(mine) ? '' : ' Das löst dein goldenes Ticket ein, danach bleibt er fix, bis du dran bist.'}`
         : 'Das Plädoyer steht auf der Karte, sobald dein Vorschlag gezogen wird.';
-    $('#savePlea').textContent = mine?.state === 'replace' ? 'Als Ersatz nehmen' : swapping ? 'Tauschen' : 'Vorschlagen';
+    $('#savePlea').textContent = mine?.state === 'replace' ? 'Als Ersatz nehmen' : swapping ? (changeIsFree(mine) ? 'Tauschen' : 'Goldenes Ticket einlösen') : 'Vorschlagen';
     openModal('pleaModal', opener);
   }
 
@@ -2800,6 +2800,17 @@
     if (!note) {
       toast('Ein Vorschlag braucht ein Plädoyer: Warum müssen wir genau dort hin?', {error: true});
       $('#pleaNote').focus();
+      return;
+    }
+    // Kostet der Tausch das goldene Ticket, wird erst aufgerissen; gespeichert wird danach im Ticket-Screen.
+    const mine = myRotationEntry();
+    if (mine && mine.state !== 'replace' && canUseTicket(mine) && !changeIsFree(mine)) {
+      const opener = modalOpener;
+      const dialog = $('#pleaModal');
+      const closed = new Promise(resolve => dialog.addEventListener('close', resolve, {once: true}));
+      closeModal('pleaModal');
+      await closed;
+      openTicketStage(opener, mine, {restaurant: pleaItem.restaurant_name, place: pleaItem.place, mapsUrl: pleaItem.maps_url, note});
       return;
     }
     const button = $('#savePlea');
@@ -2888,6 +2899,7 @@
   const TICKET_TEAR_DISTANCE = 140;
   let ticketGesture = null;
   let ticketCueTimer = null;
+  let ticketPlea = null;
 
   function openProposal(opener) {
     const mine = myRotationEntry();
@@ -2895,12 +2907,17 @@
     else openCreateModal({currentTarget: opener}, 'proposal');
   }
 
-  function openTicketStage(opener, mine) {
+  // plea: Vorschlag aus der Merkliste, der nach dem Aufreißen direkt gespeichert wird.
+  function openTicketStage(opener, mine, plea = null) {
+    ticketPlea = plea;
     const number = rotationState.rotation.number;
     $('#ticketRound').textContent = `Rotation ${number}`;
     $('#ticketGraphic').setAttribute('aria-label', `Goldenes Ticket, Rotation ${number}, gilt einmal`);
     $('#ticketDescription').innerHTML = `Nur eins pro Rotation. Wisch mit dem Finger am Riss entlang, dann tauschst du <strong>${escapeHtml(mine.restaurant_name)}</strong> gegen einen neuen Vorschlag. Danach bleibt er fix, bis du dran bist.`;
-    $('#ticketTornText').textContent = `Jetzt such dir etwas aus, das es wirklich verdient. ${mine.restaurant_name} fliegt aus dem Topf, sobald du den neuen Vorschlag speicherst.`;
+    $('#ticketTornText').textContent = plea
+      ? `${plea.restaurant} kommt in den Topf, ${mine.restaurant_name} fliegt raus.`
+      : `Jetzt such dir etwas aus, das es wirklich verdient. ${mine.restaurant_name} fliegt aus dem Topf, sobald du den neuen Vorschlag speicherst.`;
+    $('#ticketChooseLabel').textContent = plea ? `${plea.restaurant} vorschlagen` : 'Neuen Vorschlag wählen';
     $('#ticketNext').textContent = `Nächstes Ticket gibt’s in Rotation ${number + 1}.`;
     setTicketState('ask');
     openModal('ticketModal', opener);
@@ -2937,6 +2954,20 @@
   }
 
   async function chooseTicketProposal() {
+    if (ticketPlea) {
+      const button = $('#ticketChoose');
+      button.disabled = true;
+      try {
+        const message = await submitRotationEntry(ticketPlea);
+        closeModal('ticketModal');
+        toast(message);
+      } catch (error) {
+        toast(error.message, {error: true});
+      } finally {
+        button.disabled = false;
+      }
+      return;
+    }
     const opener = modalOpener;
     const stage = $('#ticketModal');
     // Erst den Schließen-Handler abwarten, sonst gibt er das Scrollen hinter dem Formular wieder frei.
