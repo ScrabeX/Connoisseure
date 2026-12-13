@@ -107,6 +107,13 @@ const scenarios = {
       state: 'pot', away: false, ticket_used: false, meal_id: null, drawn_at: null, submitted_at: daysFromNow(0)});
     return db;
   }},
+  statistik: {hint: 'Rotation 1 ist vorbei, Rotation 2 läuft mit einer abgeschlossenen Fressung: In der Statistik lässt sich rechts die Rotation wählen.', build() {
+    const db = baseData();
+    db.rotations = [{...db.rotations[0], status: 'finished'}, {id: 'rot-2', number: 2, status: 'running', paused: false, next_draw_on: null, submit_until: null}];
+    db.rotation_entries.find(entry => entry.member_id === idOf('Peer')).rotation_id = 'rot-2';
+    db.rotation_entries.filter(entry => entry.state === 'pot').forEach(entry => { entry.rotation_id = 'rot-2'; });
+    return db;
+  }},
   neu: {hint: 'Alle waren dran, die Rotation ist vorbei. Jetzt kann eine neue Rotation gestartet werden.', build() {
     const db = baseData();
     db.rotation_entries.forEach(entry => { entry.state = 'done'; });

@@ -2606,6 +2606,32 @@ async function rateAll(page, value) {
     } finally { await context.close(); }
   });
 
+  await check('design „Statistik“: with two rotations the right half becomes a picker for earlier rotations', async () => {
+    const {page, context} = await openScenario('ziehen', undefined, db => {
+      db.rotations = [{...db.rotations[0], status: 'finished'}, {id: 'rot-2', number: 2, status: 'running', paused: false, next_draw_on: null, submit_until: null}];
+      db.rotation_entries.filter(entry => entry.state === 'pot').forEach(entry => { entry.rotation_id = 'rot-2'; });
+      const moved = db.rotation_entries.find(entry => entry.state === 'done');
+      moved.rotation_id = 'rot-2';
+    });
+    try {
+      await navigate(page, 'stats');
+      const picker = page.locator('#statsScope select');
+      assert.deepEqual(await picker.locator('option:not([hidden])').allInnerTexts(), ['Rotation 2', 'Rotation 1']);
+      assert.equal(await page.locator('#statsMeals').innerText(), '3');
+      await picker.selectOption('1');
+      await page.locator('#statsScope [data-scope="rotation"].active', {hasText: 'Rotation 1'}).waitFor();
+      assert.equal(await page.locator('#statsMeals').innerText(), '2');
+      await picker.selectOption('2');
+      await page.locator('#statsScope [data-scope="rotation"].active', {hasText: 'Rotation 2'}).waitFor();
+      assert.equal(await page.locator('#statsMeals').innerText(), '1');
+      assert.match(await page.locator('#topMeals').innerText(), /Rotation 2/);
+      await page.locator('#statsScope [data-scope="all"]').click();
+      assert.equal(await page.locator('#statsMeals').innerText(), '3');
+      await geometry(page, 'design statistik picker');
+      assert.deepEqual(pageErrors, []);
+    } finally { await context.close(); }
+  });
+
   await check('design „Grundlagen“: Bricolage Grotesque, Inter and Fraunces italic are served locally and load', async () => {
     const {page, context} = await open();
     try {
