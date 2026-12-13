@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Statistik</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Fraunces:ital,opsz,wght@1,9..144,400..600&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#1F4D3A}a:hover{color:#143628}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:2px solid rgba(31,77,58,.45);outline-offset:2px}
+@keyframes wachsen{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.balken{transform-origin:left center;animation:wachsen .7s cubic-bezier(.2,.8,.3,1) both}
+button,a{transition:transform .14s cubic-bezier(.3,.7,.4,1),box-shadow .2s ease}
+button:active:not(:disabled),a:active{transform:scale(.97)}
+@keyframes auftauchen{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.auftauchen{animation:auftauchen .45s cubic-bezier(.2,.8,.3,1) backwards}
+@keyframes ploppen{0%{opacity:0;transform:scale(.6)}70%{opacity:1;transform:scale(1.06)}100%{opacity:1;transform:none}}
+.ploppen{animation:ploppen .4s cubic-bezier(.2,.8,.3,1.2) backwards}
+@keyframes reinfallen{0%{opacity:0;transform:translateY(-22px) rotate(-5deg)}60%{opacity:1;transform:translateY(3px) rotate(1deg)}100%{opacity:1;transform:none}}
+.reinfallen{animation:reinfallen .5s cubic-bezier(.3,.8,.4,1) backwards}
+@keyframes deckel{0%,100%{transform:none}45%{transform:translateY(-3px) rotate(-14deg)}}
+.deckel{transform-box:fill-box;transform-origin:0 100%;animation:deckel .9s .4s ease-in-out}
+@keyframes andeuten{0%,100%{transform:none}50%{transform:rotate(-50deg)}}
+.dreh-knopf svg{transition:transform .45s cubic-bezier(.3,1.3,.5,1);animation:andeuten .8s 1.4s ease-in-out}
+.dreh-knopf:active svg{transform:rotate(-180deg)}
+@keyframes stupsen{0%,80%,100%{transform:none}84%{transform:rotate(-3deg)}88%{transform:rotate(3deg)}92%{transform:rotate(-2deg)}96%{transform:rotate(1deg)}}
+.stupsen{animation:stupsen 4.5s 2s ease-in-out infinite}
+@keyframes leuchten{0%{box-shadow:0 0 0 0 rgba(184,80,47,.45)}100%{box-shadow:0 0 0 12px rgba(184,80,47,0)}}
+.leuchten{animation:leuchten 1.2s 1s ease-out 2}
+@media (prefers-reduced-motion: reduce){button:active,a:active{transform:none!important}}
+.pott-wippen,.pott-schunkeln,.pott-schuetteln,.pott-huepfen,.pott-zittern,.pott-atmen,.pott-nicken{transform-box:view-box;transform-origin:60px 110px}
+@keyframes pott-wippen{from{transform:translateY(0)}to{transform:translateY(-2.5px)}}
+.pott-wippen{animation:pott-wippen 1.6s ease-in-out infinite alternate}
+@keyframes pott-schunkeln{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
+.pott-schunkeln{animation:pott-schunkeln 1.8s ease-in-out infinite alternate}
+@keyframes pott-schuetteln{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
+.pott-schuetteln{animation:pott-schuetteln .14s ease-in-out infinite alternate}
+@keyframes pott-huepfen{0%{transform:translateY(0) scale(1.04,.96)}40%{transform:translateY(-9px) scale(.97,1.03)}80%{transform:translateY(0) scale(1,1)}100%{transform:translateY(0) scale(1.04,.96)}}
+.pott-huepfen{animation:pott-huepfen .7s ease-in-out infinite}
+@keyframes pott-zittern{from{transform:translateX(-1px)}to{transform:translateX(1px)}}
+.pott-zittern{animation:pott-zittern .07s linear infinite alternate}
+@keyframes pott-atmen{from{transform:scale(1)}to{transform:scale(1.03,1.02)}}
+.pott-atmen{animation:pott-atmen 2.6s ease-in-out infinite alternate}
+@keyframes pott-nicken{0%,60%,100%{transform:rotate(0)}70%{transform:rotate(4deg)}85%{transform:rotate(-1deg)}}
+.pott-nicken{animation:pott-nicken 2.4s ease-in-out infinite}
+@keyframes pott-lid{0%,90%,100%{transform:scaleY(0)}94%{transform:scaleY(1)}}
+.pott-lid{transform-box:fill-box;transform-origin:50% 0;transform:scaleY(0);animation:pott-lid 4.2s 1s infinite}
+@keyframes pott-schielen{0%,20%{transform:translateX(-2.5px)}50%,70%{transform:translateX(2.5px)}100%{transform:translateX(-2.5px)}}
+.pott-schielen{animation:pott-schielen 3s ease-in-out infinite}
+@keyframes pott-mampf{from{transform:rotate(-30deg)}to{transform:rotate(-8deg)}}
+.pott-mampf{animation:pott-mampf .8s ease-in-out infinite alternate}
+@keyframes pott-mampfen{from{transform:scaleY(1)}to{transform:scaleY(.45)}}
+.pott-mampfen{transform-box:fill-box;transform-origin:50% 30%;animation:pott-mampfen .8s ease-in-out infinite alternate}
+@keyframes pott-reden{from{transform:scaleY(1)}to{transform:scaleY(.4)}}
+.pott-reden{transform-box:fill-box;transform-origin:50% 50%;animation:pott-reden .22s ease-in-out infinite alternate}
+@keyframes pott-hopsen{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px) rotate(-6deg)}}
+.pott-hopsen{transform-box:view-box;transform-origin:60px 47px;animation:pott-hopsen .3s ease-in-out infinite}
+@keyframes pott-braue{0%,70%,100%{transform:translateY(0)}80%,90%{transform:translateY(-3px)}}
+.pott-braue{animation:pott-braue 2.8s ease-in-out infinite}
+@keyframes pott-glanz{0%,80%,100%{opacity:.9}88%{opacity:.1}}
+.pott-glanz{animation:pott-glanz 3.6s 1s infinite}
+@keyframes pott-klingeln{0%,60%,100%{transform:rotate(0)}66%{transform:rotate(-10deg)}72%{transform:rotate(9deg)}78%{transform:rotate(-7deg)}84%{transform:rotate(4deg)}}
+.pott-klingeln{transform-box:view-box;transform-origin:108px 45px;animation:pott-klingeln 2.2s infinite}
+@keyframes pott-ring{0%,55%,100%{opacity:0}65%,85%{opacity:1}}
+.pott-ring{animation:pott-ring 2.2s infinite}
+@keyframes pott-tippen{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
+.pott-tippen{transform-box:view-box;transform-origin:108px 46px;animation:pott-tippen .9s ease-in-out infinite alternate}
+@keyframes pott-ruehren{from{transform:rotate(-22deg)}to{transform:rotate(22deg)}}
+.pott-ruehren{transform-box:view-box;transform-origin:60px 60px;animation:pott-ruehren .35s ease-in-out infinite alternate}
+@keyframes pott-flug1{0%{opacity:0;transform:translate(0,6px) rotate(0)}20%{opacity:1}100%{opacity:0;transform:translate(-18px,-30px) rotate(-50deg)}}
+@keyframes pott-flug2{0%{opacity:0;transform:translate(0,6px) rotate(0)}20%{opacity:1}100%{opacity:0;transform:translate(18px,-32px) rotate(55deg)}}
+.pott-flug1{transform-box:fill-box;transform-origin:50% 50%;animation:pott-flug1 .9s ease-out infinite}
+.pott-flug2{transform-box:fill-box;transform-origin:50% 50%;animation:pott-flug2 .9s .45s ease-out infinite}
+@keyframes pott-z{0%{opacity:0;transform:translate(0,4px)}30%{opacity:1}100%{opacity:0;transform:translate(8px,-14px)}}
+.pott-z1{animation:pott-z 2.6s ease-out infinite}
+.pott-z2{animation:pott-z 2.6s 1.3s ease-out infinite}
+@keyframes pott-stern{0%,100%{transform:scale(0);opacity:0}40%{transform:scale(1.2);opacity:1}70%{transform:scale(1);opacity:1}}
+.pott-stern{transform-box:fill-box;transform-origin:50% 50%;animation:pott-stern 1.4s ease-out infinite}
+.pott-stern.s2{animation-delay:.45s}
+.pott-stern.s3{animation-delay:.9s}
+@keyframes pott-funkeln{0%,100%{opacity:1}50%{opacity:.25}}
+.pott-konf{animation:pott-funkeln 1.1s ease-in-out infinite}
+.pott-konf.k2{animation-delay:.3s}
+.pott-konf.k3{animation-delay:.6s}
+@keyframes pott-winken-l{from{transform:rotate(8deg)}to{transform:rotate(-14deg)}}
+@keyframes pott-winken-r{from{transform:rotate(-8deg)}to{transform:rotate(14deg)}}
+.pott-winken-l{transform-box:view-box;transform-origin:25px 70px;animation:pott-winken-l .35s ease-in-out infinite alternate}
+.pott-winken-r{transform-box:view-box;transform-origin:95px 70px;animation:pott-winken-r .35s ease-in-out infinite alternate}
+.seg-pille{transition:transform .38s cubic-bezier(.3,1.25,.5,1)}
+.seg-knopf{transition:transform .14s cubic-bezier(.3,.7,.4,1),color .25s ease}
+@keyframes zahl-a{0%{opacity:0;transform:translateY(10px) scale(.9)}60%{opacity:1;transform:translateY(-2px) scale(1.04)}100%{opacity:1;transform:none}}
+@keyframes zahl-b{0%{opacity:0;transform:translateY(10px) scale(.9)}60%{opacity:1;transform:translateY(-2px) scale(1.04)}100%{opacity:1;transform:none}}
+.zahl-a{animation:zahl-a .4s cubic-bezier(.2,.8,.3,1)}
+.zahl-b{animation:zahl-b .4s cubic-bezier(.2,.8,.3,1)}
+@keyframes rein-a{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes rein-b{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.rein-a{animation:rein-a .35s cubic-bezier(.2,.8,.3,1) backwards}
+.rein-b{animation:rein-b .35s cubic-bezier(.2,.8,.3,1) backwards}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="width: 390px; height: 2030px; box-sizing: border-box; background: #F5F2EE; color: #231A1D; font-family: Inter, system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+  <main style="flex: 1; min-height: 0; box-sizing: border-box; padding: 54px 16px 28px; display: flex; flex-direction: column; gap: 20px">
+
+    <header style="display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 48px">
+      <h1 style="margin: 0; font-family: 'Bricolage Grotesque', 'Arial Narrow', sans-serif; font-weight: 800; font-stretch: 85%; font-size: 36px; line-height: 1; letter-spacing: -0.02em">Statistik</h1>
+      <button aria-label="Menü öffnen" style="width: 44px; height: 44px; border-radius: 999px; border: 0; background: #231A1D; color: #FFFFFF; font-weight: 600; font-size: 16px; display: flex; align-items: center; justify-content: center">F</button>
+    </header>
+
+      <div style="position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; background: #EBE5DF; border-radius: 999px; margin-top: -4px">
+        <span class="seg-pille" aria-hidden="true" style="position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 6px); border-radius: 999px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(35,26,29,0.12); transform: {{segX}}"></span>
+        <button class="seg-knopf" onClick="{{zeigeAlle}}" aria-pressed="{{alleAn}}" style="position: relative; height: 44px; border: 0; border-radius: 999px; background: transparent; font-size: 14px; font-weight: 600; color: {{alleFarbe}}">Alle Rotationen</button>
+        <button class="seg-knopf" onClick="{{zeigeR4}}" aria-pressed="{{rFourAn}}" style="position: relative; height: 44px; border: 0; border-radius: 999px; background: transparent; font-size: 14px; font-weight: 600; color: {{rFourFarbe}}">Rotation 4</button>
+      </div>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+      <div class="auftauchen" style="animation-delay: 100ms; padding: 16px; border-radius: 24px; background: #FFFFFF; display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #6A5D61">Gruppenschnitt</span>
+        <span style="font-family: 'Bricolage Grotesque', 'Arial Narrow', sans-serif; font-weight: 800; font-size: 56px; line-height: 0.95; letter-spacing: -0.03em; color: #1F4D3A; display: inline-block" class="{{zahlKlasse}}">{{schnitt}}</span>
+        <span style="font-size: 13px; line-height: 1.35; color: #6A5D61">{{schnittSub}}</span>
+      </div>
+      <div class="auftauchen" style="animation-delay: 180ms; padding: 16px; border-radius: 24px; background: #1F4D3A; color: #FFFFFF; display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #CFE2D6">Dein Platz</span>
+        <span style="display: flex; align-items: baseline; gap: 6px"><span style="font-family: 'Bricolage Grotesque', 'Arial Narrow', sans-serif; font-weight: 800; font-size: 56px; line-height: 0.95; letter-spacing: -0.03em; color: #F2A98B; display: inline-block" class="{{zahlKlasse}}">{{platz}}</span><span style="font-size: 15px; color: #CFE2D6">von 7</span></span>
+        <span style="font-size: 13px; line-height: 1.35; color: #CFE2D6">{{platzSub}}</span>
+      </div>
+    </div>
+
+    <section aria-labelledby="rang-titel" style="display: flex; flex-direction: column; gap: 12px; margin-top: 8px">
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <h2 id="rang-titel" style="margin: 0; font-family: 'Bricolage Grotesque', 'Arial Narrow', sans-serif; font-weight: 800; font-stretch: 85%; font-size: 24px; line-height: 1.05">Wer sucht am besten aus?</h2>
+        <span style="font-size: 13px; color: #6A5D61">Durchschnittsnote der eigenen Vorschläge</span>
+      </div>
+      <ol style="margin: 0; padding: 8px; list-style: none; border-radius: 24px; background: #FFFFFF; display: flex; flex-direction: column; gap: 2px">
+        <sc-for list="{{rang}}" as="r" hint-placeholder-count="7">
+          <li class="{{reinKlasse}}" style="animation-delay: {{r.delay}}; height: 52px; box-sizing: border-box; padding: 0 10px; border-radius: 16px; display: flex; align-items: center; gap: 10px; background: {{r.bg}}">
+            <span style="width: 18px; flex-shrink: 0; text-align: center; font-family: 'Bricolage Grotesque', 'Arial Narrow', sans-serif; font-weight: 700; font-size: 17px; color: #6A5D61">{{r.platz}}</span>
+            <span style="width: 32px; height: 32px; flex-shrink: 0; border-radius: 999px; background: {{r.color}}; color: #FFFFFF; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center">{{r.initial}}</span>
+            <span style="width: 58px; flex-shrink: 0; font-size: 15px; font-weight: 600">{{r.name}}</span>
+            <span style="flex: 1; height: 8px; border-radius: 999px; background: #EFE9E4; overflow: hidden"><span class="balken" style="animation-delay: {{r.delay}}; display: block; height: 100%; border-radius: 0 4px 4px 0; background: #1F4D3A; transition: width .5s cubic-bezier(.3,.8,.4,1); width: {{r.pct}}"></span></span>
+            <span style="width: 30px; flex-shrink: 0; text-align: right; font-family: 'Bricolage Grotesque', 'Arial Narrow', sans-serif; font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums">{{r.wert}}</span>
+          </li>
+        </sc-for>
+      </ol>
+    </section>
+
+    <section aria-labelledby="beste-titel" style="display: flex; flex-direction: column; gap: 12px; margin-top: 8px">
+      <h2 id="beste-titel" style="margin: 0; font-family: 'Bricolage Grotesque', 'Arial Narrow', sans-serif; font-weight: 800; font-stretch: 85%; font-size: 24px; line-height: 1.05">Die besten Fressungen</h2>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <sc-for list="{{beste}}" as="b" hint-placeholder-count="3">
+          <a href="#fressung" class="{{b.klasse}}" style="animation-delay: {{b.delay}}; min-height: 64px; box-sizing: border-box; padding: 12px 14px; border-radius: 18px; background: #FFFFFF; text-decoration: none; color: #231A1D; display: flex; align-items: center; gap: 14px">
+            <span style="font-family: Fraunces, Georgia, serif; font-style: italic; font-weight: 500; font-size: 30px; line-height: 1; width: 24px; color: #1F4D3A">{{b.nr}}</span>
+            <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">{{b.name}}</span><span style="font-size: 13px; color: #6A5D61">{{b.sub}}</span></span>
+            <span style="display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 10px; border-radius: 999px; background: {{b.bg}}; color: {{b.fg}}; font-family: 'Bricolage Grotesque', 'Arial Narrow', sans-serif; font-weight: 700; font-size: 15px"><svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.7 6.3.9-4.55 4.45 1.07 6.25L12 17.1l-5.62 2.95 1.07-6.25L2.9 9.4l6.3-.9z" fill="{{b.stern}}"></path></svg>{{b.score}}</span>
+          </a>
+        </sc-for>
+      </div>
+    </section>
+
+    <section aria-labelledby="kat-titel" style="display: flex; flex-direction: column; gap: 12px; margin-top: 8px">
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <h2 id="kat-titel" style="margin: 0; font-family: 'Bricolage Grotesque', 'Arial Narrow', sans-serif; font-weight: 800; font-stretch: 85%; font-size: 24px; line-height: 1.05">Nach Kategorie</h2>
+        <span style="font-size: 13px; color: #6A5D61">Gruppenschnitt, 0 bis 5 Sterne</span>
+      </div>
+      <div style="padding: 18px; border-radius: 24px; background: #FFFFFF; display: flex; flex-direction: column; gap: 16px">
+        <sc-for list="{{kats}}" as="k" hint-placeholder-count="4">
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+              <span style="display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600">{{k.label}}<sc-if value="{{k.triple}}" hint-placeholder-val="{{ false }}"><span style="height: 20px; padding: 0 7px; border-radius: 6px; background: #F7DED3; color: #231A1D; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center">zählt ×3</span></sc-if></span>
+              <span style="font-family: 'Bricolage Grotesque', 'Arial Narrow', sans-serif; font-weight: 700; font-size: 17px; font-variant-numeric: tabular-nums">{{k.wert}}</span>
+            </div>
+            <span style="display: block; height: 10px; border-radius: 999px; background: #EFE9E4; overflow: hidden"><span class="balken" style="animation-delay: {{k.delay}}; display: block; height: 100%; border-radius: 0 4px 4px 0; background: #1F4D3A; transition: width .5s cubic-bezier(.3,.8,.4,1); width: {{k.pct}}"></span></span>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+    <section aria-labelledby="streng-titel" style="display: flex; flex-direction: column; gap: 12px; margin-top: 8px">
+      <div style="display: flex; align-items: center; gap: 12px">
+        <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+          <h2 id="streng-titel" style="margin: 0; font-family: 'Bricolage Grotesque', 'Arial Narrow', sans-serif; font-weight: 800; font-stretch: 85%; font-size: 24px; line-height: 1.05">Wer bewertet wie streng?</h2>
+          <span style="font-size: 13px; color: #6A5D61">Durchschnitt der Noten, die jede Person vergibt</span>
+        </div>
+        <dc-import name="Pott" stimmung="kritisch" groesse="60" hint-size="60px,60px"></dc-import>
+      </div>
+      <div style="padding: 16px 18px; border-radius: 24px; background: #FFFFFF; display: flex; flex-direction: column">
+        <div style="display: flex; gap: 10px; height: 24px; align-items: center">
+          <span style="width: 58px; flex-shrink: 0"></span>
+          <span style="flex: 1; display: flex; justify-content: space-between; font-size: 12px; color: #6A5D61"><span style="font-family: Fraunces, Georgia, serif; font-style: italic; font-size: 13px">← streng</span><span style="font-family: Fraunces, Georgia, serif; font-style: italic; font-size: 13px">gnädig →</span></span>
+          <span style="width: 30px; flex-shrink: 0"></span>
+        </div>
+        <sc-for list="{{streng}}" as="s" hint-placeholder-count="7">
+          <div style="display: flex; gap: 10px; height: 40px; align-items: center">
+            <span style="width: 58px; flex-shrink: 0; font-size: 14px; font-weight: {{s.weight}}">{{s.name}}</span>
+            <span style="position: relative; flex: 1; height: 40px">
+              <span aria-hidden="true" style="position: absolute; left: 20%; top: 0; bottom: 0; width: 1px; background: #EFE9E4"></span>
+              <span aria-hidden="true" style="position: absolute; left: 60%; top: 0; bottom: 0; width: 1px; background: #EFE9E4"></span>
+              <span aria-hidden="true" style="position: absolute; right: 0; top: 0; bottom: 0; width: 1px; background: #EFE9E4"></span>
+              <span aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 19px; height: 2px; border-radius: 999px; background: #E6E0DB"></span>
+              <span class="ploppen" aria-hidden="true" style="animation-delay: {{s.delay}}; position: absolute; top: 12px; width: 16px; height: 16px; margin-left: -8px; box-sizing: border-box; border-radius: 999px; border: 2px solid #FFFFFF; box-shadow: 0 0 0 1px {{s.ring}}; background: {{s.fill}}; transition: left .55s cubic-bezier(.3,1.2,.5,1); left: {{s.left}}"></span>
+            </span>
+            <span style="width: 30px; flex-shrink: 0; text-align: right; font-family: 'Bricolage Grotesque', 'Arial Narrow', sans-serif; font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums">{{s.wert}}</span>
+          </div>
+        </sc-for>
+        <div style="display: flex; gap: 10px; height: 22px; align-items: flex-end">
+          <span style="width: 58px; flex-shrink: 0"></span>
+          <span aria-hidden="true" style="position: relative; flex: 1; height: 16px; font-size: 11px; color: #6A5D61; font-variant-numeric: tabular-nums">
+            <span style="position: absolute; left: 20%; transform: translateX(-50%)">3,0</span>
+            <span style="position: absolute; left: 60%; transform: translateX(-50%)">4,0</span>
+            <span style="position: absolute; right: 0">5,0</span>
+          </span>
+          <span style="width: 30px; flex-shrink: 0"></span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dc-import name="TabBar" active="statistik" hint-size="390px,84px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":2030}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const zeit = (this.state && this.state.zeit) || 'alle';
+    const n = (this.state && this.state.n) || 0;
+    const r4 = zeit === 'r4';
+    const fmt = (x) => x.toFixed(1).replace('.', ',');
+    const P = { Lea: '#A33D5E', Paula: '#5E6B2E', Du: '#231A1D', Mira: '#2E6E64', Jonas: '#2F5D8A', Niklas: '#8A5A1F', Ben: '#7A4E8C' };
+    const rang = r4
+      ? [['Lea', 4.6], ['Du', 4.4], ['Paula', 4.3], ['Niklas', 4.2], ['Mira', 4.1], ['Jonas', 3.9], ['Ben', 2.9]]
+      : [['Lea', 4.5], ['Paula', 4.3], ['Du', 4.2], ['Mira', 4.0], ['Jonas', 3.9], ['Niklas', 3.8], ['Ben', 3.4]];
+    const beste = r4
+      ? [['Osteria Lupo', '27. Nov. · von Lea', 4.6], ['Mezze Mezze', '8. Jan. · von dir', 4.4], ['Kimchi Garten', '18. Dez. · von Paula', 4.3]]
+      : [['Osteria Lupo', 'Rotation 4 · von Lea', 4.6], ['Trattoria Nonna Pia', 'Rotation 2 · von Paula', 4.5], ['Mezze Mezze', 'Rotation 4 · von dir', 4.4]];
+    const kats = [['Essen', r4 ? 4.4 : 4.3, true], ['Service', r4 ? 3.9 : 3.8], ['Ambiente', r4 ? 4.0 : 3.9], ['Preis-Leistung', r4 ? 3.7 : 3.6]];
+    const streng = [['Niklas', 3.1, 3.1], ['Lea', 3.6, 3.4], ['Jonas', 3.9, 4.0], ['Du', 4.0, 4.1], ['Mira', 4.2, 4.3], ['Ben', 4.4, 4.6], ['Paula', 4.5, 4.4]];
+    const rein = n === 0 ? 'auftauchen' : (n % 2 ? 'rein-a' : 'rein-b');
+    const wechsel = (z) => () => { if (z !== zeit) this.setState({ zeit: z, n: n + 1 }); };
+    return {
+      alleAn: !r4,
+      rFourAn: r4,
+      segX: r4 ? 'translateX(calc(100% + 4px))' : 'translateX(0)',
+      alleFarbe: r4 ? '#6A5D61' : '#231A1D',
+      rFourFarbe: r4 ? '#231A1D' : '#6A5D61',
+      zeigeAlle: wechsel('alle'),
+      zeigeR4: wechsel('r4'),
+      zahlKlasse: n === 0 ? '' : (n % 2 ? 'zahl-a' : 'zahl-b'),
+      reinKlasse: rein,
+      schnitt: r4 ? '4,1' : '4,0',
+      schnittSub: r4 ? 'aus 7 Fressungen in Rotation 4' : 'aus 28 Fressungen in 4 Rotationen',
+      platz: r4 ? '2.' : '3.',
+      platzSub: r4 ? 'Mezze Mezze holte 4,4' : 'Deine Vorschläge holen im Schnitt 4,2',
+      rang: rang.map(([name, v], i) => ({
+        delay: (n === 0 ? 300 + i * 60 : 30 + i * 40) + 'ms',
+        platz: i + 1,
+        name,
+        initial: name === 'Du' ? 'F' : name.charAt(0),
+        color: P[name],
+        wert: fmt(v),
+        pct: (v / 5 * 100) + '%',
+        bg: name === 'Du' ? '#F7DED3' : 'transparent'
+      })),
+      beste: beste.map(([name, sub, v], i) => ({
+        klasse: rein,
+        delay: (n === 0 ? 200 + i * 60 : 30 + i * 50) + 'ms',
+        nr: i + 1,
+        name,
+        sub,
+        score: fmt(v),
+        bg: v >= 4.5 ? '#1F4D3A' : '#E3EEE7',
+        fg: v >= 4.5 ? '#FFFFFF' : '#1F4D3A',
+        stern: v >= 4.5 ? '#F2A98B' : '#1F4D3A'
+      })),
+      kats: kats.map(([label, v, triple], i) => ({ delay: (200 + i * 90) + 'ms', label, triple: !!triple, wert: fmt(v), pct: (v / 5 * 100) + '%' })),
+      streng: streng.map(([name, alle, vier], i) => {
+        const v = r4 ? vier : alle;
+        return {
+          delay: (300 + i * 80) + 'ms',
+          name,
+          wert: fmt(v),
+          left: ((v - 2.5) / 2.5 * 100) + '%',
+          fill: name === 'Du' ? '#B8502F' : '#1F4D3A',
+          ring: name === 'Du' ? '#8C3A20' : '#1F4D3A',
+          weight: name === 'Du' ? '700' : '500'
+        };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

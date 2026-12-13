@@ -1,0 +1,404 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-11T14:20:00Z"
+  },
+  "title": "Connoisseure – App-Design",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 1270,
+      "title": "1a · Sammeln – Vorschlag offen",
+      "is_interactive": true
+    },
+    "Sammeln-abgegeben.dc.html": {
+      "x": 470,
+      "y": 0,
+      "w": 390,
+      "h": 1290,
+      "title": "1b · Sammeln – abgegeben",
+      "is_interactive": true
+    },
+    "Ziehung.dc.html": {
+      "x": 940,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "2 · Live-Ziehung",
+      "is_interactive": true
+    },
+    "Gezogen-Orga.dc.html": {
+      "x": 1410,
+      "y": 0,
+      "w": 390,
+      "h": 1510,
+      "title": "3a · Gezogen – Paula organisiert",
+      "is_interactive": true
+    },
+    "Gezogen-Alle.dc.html": {
+      "x": 1880,
+      "y": 0,
+      "w": 390,
+      "h": 1280,
+      "title": "3b · Gezogen – alle anderen",
+      "is_interactive": true
+    },
+    "Laeuft-offen.dc.html": {
+      "x": 2350,
+      "y": 0,
+      "w": 390,
+      "h": 1320,
+      "title": "4a · Läuft – noch nicht bewertet",
+      "is_interactive": true
+    },
+    "Laeuft-bewertet.dc.html": {
+      "x": 2820,
+      "y": 0,
+      "w": 390,
+      "h": 1640,
+      "title": "4b · Läuft – schon bewertet",
+      "is_interactive": true
+    },
+    "Rotation-durch.dc.html": {
+      "x": 3290,
+      "y": 0,
+      "w": 390,
+      "h": 1540,
+      "title": "5 · Rotation durch – Auszeichnungen",
+      "is_interactive": true
+    },
+    "Karte-umdrehen.dc.html": {
+      "x": 0,
+      "y": 2040,
+      "w": 390,
+      "h": 844,
+      "title": "Karte umdrehen",
+      "is_interactive": true
+    },
+    "Goldenes-Ticket.dc.html": {
+      "x": 470,
+      "y": 2040,
+      "w": 390,
+      "h": 844,
+      "title": "Goldenes Ticket zerreißen (Wischen)",
+      "is_interactive": true
+    },
+    "Bewerten.dc.html": {
+      "x": 940,
+      "y": 2040,
+      "w": 390,
+      "h": 980,
+      "title": "Dialog · Bewerten",
+      "is_interactive": true
+    },
+    "Statistik.dc.html": {
+      "x": 1410,
+      "y": 2040,
+      "w": 390,
+      "h": 2030,
+      "title": "Statistik",
+      "is_interactive": true
+    },
+    "Fotos.dc.html": {
+      "x": 1880,
+      "y": 2040,
+      "w": 390,
+      "h": 1120,
+      "title": "Historie · Fotos"
+    },
+    "Fotos-Vollbild.dc.html": {
+      "x": 2350,
+      "y": 2040,
+      "w": 390,
+      "h": 844,
+      "title": "Fotos · Vollbild",
+      "is_interactive": true
+    },
+    "Grundlagen.dc.html": {
+      "x": 0,
+      "y": 5900,
+      "w": 1200,
+      "h": 1180,
+      "title": "Grundlagen · Farben, Schrift, Bausteine"
+    },
+    "TabBar.dc.html": {
+      "x": 1280,
+      "y": 5900,
+      "w": 390,
+      "h": 84,
+      "title": "Baustein · Tab-Leiste"
+    },
+    "Pott.dc.html": {
+      "x": 1750,
+      "y": 5900,
+      "w": 120,
+      "h": 120,
+      "title": "Baustein · Pott"
+    },
+    "Pott-Stimmungen.dc.html": {
+      "x": 1280,
+      "y": 6140,
+      "w": 1200,
+      "h": 1110,
+      "title": "Pott · alle Stimmungen"
+    },
+    "Gruppe-Einstieg-A.dc.html": {
+      "x": 0,
+      "y": 7770,
+      "w": 390,
+      "h": 380,
+      "title": "Einstieg A · Wahl im Dialog (Empfehlung)"
+    },
+    "Gruppe-Einstieg-B.dc.html": {
+      "x": 470,
+      "y": 7770,
+      "w": 390,
+      "h": 460,
+      "title": "Einstieg B · eigener Eintrag"
+    },
+    "Gruppe-Einstieg-C.dc.html": {
+      "x": 940,
+      "y": 7770,
+      "w": 390,
+      "h": 844,
+      "title": "Einstieg C · Avatar-Menü"
+    },
+    "Gruppe-Dialog.dc.html": {
+      "x": 1410,
+      "y": 7770,
+      "w": 390,
+      "h": 1100,
+      "title": "Anlegen · Dialog (Variante A)",
+      "is_interactive": true
+    },
+    "Gruppe-Ausstehend.dc.html": {
+      "x": 1880,
+      "y": 7770,
+      "w": 390,
+      "h": 740,
+      "title": "Ausstehende Fressungen · Gruppen-Fressung",
+      "is_interactive": true
+    },
+    "Gruppe-Historie.dc.html": {
+      "x": 2350,
+      "y": 7770,
+      "w": 390,
+      "h": 760,
+      "title": "Historie & Details · Kennzeichnung"
+    },
+    "Los-einwerfen.dc.html": {
+      "x": 0,
+      "y": 4420,
+      "w": 390,
+      "h": 844,
+      "title": "Vorschlag abgeben → Einwurf → zurück zur Startseite",
+      "is_interactive": true
+    },
+    "Topf-schliesst.dc.html": {
+      "x": 470,
+      "y": 4420,
+      "w": 390,
+      "h": 844,
+      "title": "Topf schließt → Live-Ziehung (läuft von selbst)",
+      "is_interactive": true
+    },
+    "Geht-nicht.dc.html": {
+      "x": 940,
+      "y": 4420,
+      "w": 390,
+      "h": 844,
+      "title": "„Geht nicht“ → Pott pustet weg → Neuziehung",
+      "is_interactive": true
+    },
+    "Ticket-tauschen.dc.html": {
+      "x": 1410,
+      "y": 4420,
+      "w": 390,
+      "h": 844,
+      "title": "Goldenes Ticket → Pott spuckt aus → neuer Vorschlag",
+      "is_interactive": true
+    },
+    "Noten-aufdecken.dc.html": {
+      "x": 1880,
+      "y": 4420,
+      "w": 390,
+      "h": 844,
+      "title": "Bewertung abgeben → Pott deckt die Noten auf → 4b",
+      "is_interactive": true
+    },
+    "Aktualisieren.dc.html": {
+      "x": 2350,
+      "y": 4420,
+      "w": 390,
+      "h": 844,
+      "title": "Aktualisieren – zum Ausprobieren runterziehen",
+      "is_interactive": true
+    },
+    "Laden.dc.html": {
+      "x": 2820,
+      "y": 4420,
+      "w": 390,
+      "h": 844,
+      "title": "Erster Start – Pott köchelt"
+    },
+    "Melden-Einstieg.dc.html": {
+      "x": 0,
+      "y": 9360,
+      "w": 390,
+      "h": 844,
+      "title": "Einstieg · Avatar-Menü"
+    },
+    "Melden.dc.html": {
+      "x": 470,
+      "y": 9360,
+      "w": 390,
+      "h": 844,
+      "title": "Idee oder Bug → abschicken → zurück",
+      "is_interactive": true
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Sammeln-abgegeben.dc.html",
+    "Ziehung.dc.html",
+    "Gezogen-Orga.dc.html",
+    "Gezogen-Alle.dc.html",
+    "Laeuft-offen.dc.html",
+    "Laeuft-bewertet.dc.html",
+    "Rotation-durch.dc.html",
+    "Karte-umdrehen.dc.html",
+    "Goldenes-Ticket.dc.html",
+    "Bewerten.dc.html",
+    "Statistik.dc.html",
+    "Fotos.dc.html",
+    "Fotos-Vollbild.dc.html",
+    "Grundlagen.dc.html",
+    "TabBar.dc.html",
+    "Pott.dc.html",
+    "Pott-Stimmungen.dc.html",
+    "Gruppe-Einstieg-A.dc.html",
+    "Gruppe-Einstieg-B.dc.html",
+    "Gruppe-Einstieg-C.dc.html",
+    "Gruppe-Dialog.dc.html",
+    "Gruppe-Ausstehend.dc.html",
+    "Gruppe-Historie.dc.html",
+    "Los-einwerfen.dc.html",
+    "Topf-schliesst.dc.html",
+    "Geht-nicht.dc.html",
+    "Ticket-tauschen.dc.html",
+    "Noten-aufdecken.dc.html",
+    "Aktualisieren.dc.html",
+    "Laden.dc.html",
+    "Melden-Einstieg.dc.html",
+    "Melden.dc.html"
+  ],
+  "notes": {
+    "t1": {
+      "x": 0,
+      "y": -260,
+      "text": "Startseite „Fressung“ – alle Phasen",
+      "kind": "title1",
+      "maxW": 3680
+    },
+    "t2": {
+      "x": 0,
+      "y": 1780,
+      "text": "Besondere Momente & weitere Screens",
+      "kind": "title1",
+      "maxW": 2740
+    },
+    "t3": {
+      "x": 0,
+      "y": 5640,
+      "text": "Grundlagen & Maskottchen",
+      "kind": "title1",
+      "maxW": 2480
+    },
+    "t4": {
+      "x": 0,
+      "y": 7510,
+      "text": "Gruppen-Fressung (bisher „neutral“)",
+      "kind": "title1",
+      "maxW": 2740
+    },
+    "g-a": {
+      "x": 0,
+      "y": 8210,
+      "w": 390,
+      "fill": "green",
+      "text": "A · Empfehlung: Ein Einstieg für alles außer der Reihe, und „mir oder allen?“ wird genau dort entschieden, wo es zählt – dafür braucht die Karte einen breiteren Titel als „Sonder-Fressung anlegen“."
+    },
+    "g-b": {
+      "x": 470,
+      "y": 8290,
+      "w": 390,
+      "fill": "gray",
+      "text": "B · Sofort sichtbar und selbsterklärend – aber ein seltener Fall bekommt auf der Startseite so viel Gewicht wie die Sonder-Fressung, und zwei fast gleiche Wege stehen nebeneinander."
+    },
+    "g-c": {
+      "x": 940,
+      "y": 8674,
+      "w": 390,
+      "fill": "gray",
+      "text": "C · Hält die Startseite komplett ruhig – aber das Avatar-Menü steht für persönliche Einstellungen, eine Gruppen-Aktion sucht dort niemand."
+    },
+    "g-name": {
+      "x": 2350,
+      "y": 8590,
+      "w": 390,
+      "fill": "teal",
+      "text": "Name: „Gruppen-Fressung“ – Gegenstück zur Sonder-Fressung, sagt sofort, wem sie gehört. In Listen kurz „von allen“ statt „von <Name>“."
+    },
+    "t5": {
+      "x": 0,
+      "y": 4160,
+      "text": "Pott in Aktion – Momente mit dem Maskottchen",
+      "kind": "title1",
+      "maxW": 3210
+    },
+    "p-regel": {
+      "x": 0,
+      "y": 5330,
+      "w": 390,
+      "fill": "teal",
+      "text": "Faustregel: Pott nur bei Übergängen und Gefühlsmomenten, höchstens einer pro Screen. Große Auftritte dauern höchstens etwa 2,5 s und lassen sich mit einem Tipp überspringen. Bei „Bewegung reduzieren“ steht nur die Stimmung als Standbild da."
+    },
+    "p-link": {
+      "x": 470,
+      "y": 5330,
+      "w": 390,
+      "fill": "gray",
+      "text": "Kommt von selbst: Topf schließt → Live-Ziehung, „Geht nicht“ → Neuziehung. Verlinkt: „Bewertung abgeben“ → Noten aufdecken, Goldenes Ticket zerreißen → Ticket tauschen, „Geht nicht?“ auf 3a → Abstimmung."
+    },
+    "t6": {
+      "x": 0,
+      "y": 9100,
+      "text": "Ideen & Bugs melden",
+      "kind": "title1",
+      "maxW": 860
+    },
+    "m-info": {
+      "x": 0,
+      "y": 10260,
+      "w": 390,
+      "fill": "gray",
+      "text": "Bewusst schlank: keine Liste, kein Status, keine Kommentare in der App. Meldungen landen direkt bei euch, zum Beispiel als Issue oder Mail."
+    },
+    "stand": {
+      "x": 0,
+      "y": -1100,
+      "w": 520,
+      "fill": "orange",
+      "size": "m",
+      "text": "Vor jeder Änderung lesen: project/STAND-DER-APP.md. Dort steht, was die App heute wirklich kann, welche Daten es gibt und welche Screens dem Code voraus sind. Neue Ideen bitte mit „NEU ·“ im Titel kennzeichnen."
+    }
+  },
+  "designSystems": []
+}
