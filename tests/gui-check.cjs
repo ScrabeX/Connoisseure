@@ -1773,13 +1773,7 @@ async function rateAll(page, value) {
       await menu.locator('[data-action="rotation-away"][data-away="true"]').click();
       await menu.locator('[data-action="rotation-away"][data-away="false"]').waitFor({state: 'attached'});
       assert.equal(await menu.evaluate(element => element.open), false, 'menu closes after the away toggle');
-      await content.locator('[data-action="draw-date"]').click();
-      await page.locator('#drawDateModal[open]').waitFor();
-      await geometry(page, 'rotation draw date', {dialog: true});
-      await page.fill('#drawDate', '2099-01-15');
-      await page.click('#saveDrawDate');
-      await content.getByText('Nächste Ziehung').waitFor();
-      assert.equal(await content.locator('[data-action="draw-now"]').count(), 0, 'no draw before the fixed date (7a)');
+      assert.equal(await content.locator('[data-action="draw-date"]').count(), 0, 'no draw date button');
       page.once('dialog', dialog => dialog.accept());
       await menu.locator('summary').click();
       await menu.locator('[data-action="rotation-pause"][data-paused="true"]').click();
@@ -1787,7 +1781,7 @@ async function rateAll(page, value) {
       await geometry(page, 'rotation paused');
       await rotationShot(page, 'rotation-paused');
       await content.locator('[data-action="rotation-pause"][data-paused="false"]').click();
-      await content.getByText('Nächste Ziehung').waitFor();
+      await content.locator('[data-action="draw-now"]').waitFor();
       assert.deepEqual(pageErrors, []);
     } finally { await context.close(); }
   });
