@@ -3730,9 +3730,9 @@
     if (statsScope !== 'all' && !rotations.some(rotation => rotation.number === statsScope)) statsScope = 'all';
     const selected = statsScope === 'all' ? null : statsScope;
     const label = `Rotation ${selected ?? rotations[0]?.number}`;
-    // Ab zwei Rotationen wird die rechte Hälfte zur Auswahl (natives Select, auf dem iPhone das Rad).
+    // Ab zwei Rotationen öffnet die rechte Hälfte ein eigenes Menü mit allen Rotationen.
     const picker = rotations.length > 1
-      ? `<label class="view-tab stats-scope-pick" data-scope="rotation"><span>${label}</span><select data-action="stats-scope-select" aria-label="Rotation wählen">${selected === null ? '<option value="" selected disabled hidden>Rotation wählen</option>' : ''}${rotations.map(rotation => `<option value="${rotation.number}"${rotation.number === selected ? ' selected' : ''}>Rotation ${rotation.number}</option>`).join('')}</select></label>`
+      ? `<div class="view-tab stats-scope-pick" data-scope="rotation"><button type="button" class="stats-scope-toggle" data-action="stats-scope-toggle" aria-haspopup="true" aria-expanded="false">${label}</button><div class="stats-scope-menu" hidden>${rotations.map(rotation => `<button type="button" data-action="stats-scope" data-scope="${rotation.number}" aria-pressed="${rotation.number === selected}">Rotation ${rotation.number}</button>`).join('')}</div></div>`
       : `<button type="button" class="view-tab" data-action="stats-scope" data-scope="rotation">${label}</button>`;
     const markup = rotations.length
       ? `<div class="segmented stats-scope" role="group" aria-label="Zeitraum"><button type="button" class="view-tab" data-action="stats-scope" data-scope="all">Alle Rotationen</button>${picker}</div>`
@@ -3740,6 +3740,14 @@
     if (markup !== statsScopeMarkup) $('#statsScope').innerHTML = statsScopeMarkup = markup;
     const active = $(`#statsScope [data-scope="${statsScope === 'all' ? 'all' : 'rotation'}"]`);
     if (active) selectSegment(active);
+  }
+
+  function toggleStatsMenu(open) {
+    const toggle = $('#statsScope .stats-scope-toggle');
+    if (!toggle) return;
+    toggle.nextElementSibling.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+    if (open) toggle.nextElementSibling.querySelector('[aria-pressed="true"], button').focus({preventScroll: true});
   }
 
   function setStatsScope(scope) {
@@ -4279,10 +4287,13 @@
     if (action === 'propose-saved') proposeSavedRestaurant(target.dataset.id, target);
     if (action === 'retry-contact') ensureContact(contactItemByKey(target.dataset.id));
     if (action === 'open-saved') setView('saved');
+    if (action === 'stats-scope-toggle') toggleStatsMenu(target.getAttribute('aria-expanded') !== 'true');
     if (action === 'stats-scope') {
-      const scope = target.dataset.scope === 'all' ? 'all' : statsRotations()[0]?.number ?? 'all';
+      const fromMenu = Boolean(target.closest('.stats-scope-menu'));
+      const scope = target.dataset.scope === 'all' ? 'all' : Number(target.dataset.scope) || (statsRotations()[0]?.number ?? 'all');
+      toggleStatsMenu(false);
       setStatsScope(scope);
-      target.focus({preventScroll: true});
+      (fromMenu ? $('#statsScope .stats-scope-toggle') : $(`#statsScope [data-scope="${target.dataset.scope}"]`))?.focus({preventScroll: true});
     }
     handleRotationAction(action, target);
   }
@@ -4338,8 +4349,15 @@
       void enterApplication(member);
     });
     $('#memberSelect').addEventListener('change', updateSelectedMemberName);
-    $('#statsScope').addEventListener('change', event => {
-      if (event.target.dataset.action === 'stats-scope-select') setStatsScope(Number(event.target.value));
+    // Rotations-Menü schließt bei Tipp daneben und mit Escape.
+    document.addEventListener('click', event => {
+      if (!event.target.closest('.stats-scope-pick')) toggleStatsMenu(false);
+    });
+    $('#statsScope').addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !$('#statsScope .stats-scope-menu')?.hidden) {
+        toggleStatsMenu(false);
+        $('#statsScope .stats-scope-toggle').focus();
+      }
     });
     $('#createMember').addEventListener('click', () => void createMember());
     $('#newMemberName').addEventListener('keydown', event => {
