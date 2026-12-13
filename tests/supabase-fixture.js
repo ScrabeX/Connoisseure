@@ -164,6 +164,12 @@
         db.meals = db.meals.filter(entry => entry.id !== meal.id);
         return result(null);
       }
+      if (name === 'get_rotation_meals') {
+        if (options.noRotation) return result(null, {code: 'PGRST202', message: `Could not find the function public.${name}`});
+        return result((db.rotations || []).map(rotation => ({number: rotation.number,
+          meal_ids: (db.rotation_entries || []).filter(entry => entry.rotation_id === rotation.id && entry.meal_id).map(entry => entry.meal_id)}))
+          .sort((left, right) => right.number - left.number));
+      }
       // ---- Rotation (bildet die Regeln aus 20261210170000_rotation_draw.sql nach) ----
       const rotationNames = ['get_rotation', 'submit_rotation_entry', 'set_rotation_away', 'set_rotation_paused', 'set_rotation_draw_date',
         'draw_rotation', 'report_rotation_entry',
@@ -250,7 +256,7 @@
           const newKey = key(args.p_restaurant_name);
           if (own?.state === 'done') return fail('Du warst in dieser Rotation schon dran.');
           if (own?.state === 'drawn') return fail('Du bist schon gezogen. Dein Vorschlag steht bei den ausstehenden Fressungen.');
-          if (own?.state === 'pot' && own.ticket_used) return fail('Dein goldenes Ticket ist schon eingelöst. Dein Vorschlag bleibt fix, bis du dran bist.');
+          if (own?.state === 'pot' && rotation.status === 'running' && own.ticket_used) return fail('Dein goldenes Ticket ist schon eingelöst. Dein Vorschlag bleibt fix, bis du dran bist.');
           if (db.meals.some(meal => key(meal.restaurant_name) === newKey)) return fail('Dort wart ihr schon. In die Rotation kommen nur Restaurants, die die Gruppe noch nicht kennt.');
           if (entries().some(entry => entry.member_id !== me && key(entry.restaurant_name) === newKey)) return fail('Dieses Restaurant hat schon jemand vorgeschlagen. Such dir bitte ein anderes aus.');
           const fields = {restaurant_name: args.p_restaurant_name, place: args.p_place, maps_url: args.p_maps_url, note: args.p_note};
@@ -258,7 +264,7 @@
             const late = Boolean(rotation.submit_until && Date.now() >= new Date(rotation.submit_until).getTime());
             db.rotation_entries.push({id: `entry-${me}-${db.rotation_entries.length + 1}`, rotation_id: rotation.id, member_id: me, state: 'pot', away: false, ticket_used: late, late, meal_id: null, drawn_at: null, submitted_at: now(), ...fields});
           } else {
-            if (own.state === 'pot') own.ticket_used = true;
+            if (own.state === 'pot' && rotation.status === 'running') own.ticket_used = true;
             Object.assign(own, fields);
             if (own.state === 'replace') createMeal(own);
           }
@@ -334,6 +340,14 @@
           release(entry, 'pot');
           return result(null);
         }
+      }
+      if (name === 'confirm_rotation_meal') {
+        const entry = db.rotation_entries.find(item => item.meal_id === args.p_meal_id && item.state === 'drawn');
+        if (!meal || meal.status !== 'waiting' || entry?.member_id !== args.p_member_id) {
+          return result(null, {message: 'Bestätigen kann nur, wer dran ist, solange die Fressung noch nicht läuft.'});
+        }
+        meal.confirmed_at = meal.confirmed_at || new Date().toISOString();
+        return result(null);
       }
       if (name === 'start_meal') {
         if (!meal || meal.creator_member_id !== args.p_actor_member_id || meal.status !== 'waiting') {

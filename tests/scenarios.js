@@ -101,23 +101,19 @@
     sammeln: {title: 'Vorschläge sammeln', member: 'Cerell',
       hint: 'Neue Rotation, Frist in 5 Tagen. Bea, Lucas und Peer haben abgegeben, du noch nicht.',
       build: () => newRotation(baseData(), ['Bea', 'Lucas', 'Peer'])},
-    abgegeben: {title: 'Abgegeben, Ticket frei', member: 'Cerell',
-      hint: 'Du hast abgegeben und kannst deinen Vorschlag mit dem goldenen Ticket einmal ändern.',
+    abgegeben: {title: 'Abgegeben', member: 'Cerell',
+      hint: 'Du hast abgegeben und kannst deinen Vorschlag ändern, bis die Rotation startet.',
       build() {
         const db = newRotation(baseData(), ['Bea', 'Lucas', 'Peer']);
         db.rotation_entries.push({id: 'entry-2-m4', rotation_id: 'rot-2', member_id: idOf('Cerell'), ...proposals.Tom, state: 'pot', away: false,
           ticket_used: false, late: false, meal_id: null, drawn_at: null, submitted_at: daysFromNow(0)});
         return db;
       }},
-    ticket: {title: 'Ticket eingelöst', member: 'Cerell',
-      hint: 'Du hast dein goldenes Ticket schon eingelöst, dein Vorschlag ist fix.',
-      build() {
-        const db = list.abgegeben.build();
-        db.rotation_entries.find(entry => entry.id === 'entry-2-m4').ticket_used = true;
-        return db;
-      }},
     ziehen: {title: 'Ziehung bereit', member: 'Cerell',
       hint: 'Alle haben abgegeben, niemand ist dran. Als Cerell kannst du ziehen, Daniel ist gerade weg.',
+      build: baseData},
+    ticket: {title: 'Goldenes Ticket frei', member: 'Tom',
+      hint: 'Die Rotation läuft und dein Vorschlag liegt im Topf. Du kannst ihn einmal mit dem goldenen Ticket tauschen.',
       build: baseData},
     gezogen: {title: 'Lucas ist gezogen', member: 'Cerell',
       hint: 'Lucas ist dran, die Fressung wartet auf den Start. Wechsle zu Lucas, um sie zu starten.',
@@ -135,16 +131,33 @@
       hint: 'Die Fressung bei Lucas läuft, Bea hat schon bewertet, du noch nicht.',
       build() { const db = baseData(); runningMeal(db); return db; }},
     bewertet: {title: 'Selbst bewertet', member: 'Cerell',
-      hint: 'Du hast bewertet und siehst jetzt die anderen Bewertungen. Tom fehlt noch.',
+      hint: 'Du hast bewertet und siehst jetzt die anderen Bewertungen. Lucas, Sophie und Tom fehlen noch.',
       build() {
         const db = baseData();
         const meal = runningMeal(db);
         db.ratings.push({meal_id: meal.id, member_id: idOf('Cerell'), food: 4, service: 3.5, ambience: 4.5, value_for_money: 3, comment: 'Steak top, Pommes kalt.', rated_at: daysFromNow(0), photo_path: null});
         return db;
       }},
+    letzte: {title: 'Letzte Bewertung fehlt', member: 'Tom',
+      hint: 'Alle außer dir haben bewertet. Deine Bewertung schließt die Fressung ab, dann ist wieder Ziehung: Wechsle danach zu Cerell und zieh live.',
+      build() {
+        const db = baseData();
+        const meal = runningMeal(db);
+        [['Cerell', 4, 3.5, 4.5, 3], ['Lucas', 4.5, 4, 4, 4], ['Sophie', 3.5, 4, 4, 3.5]].forEach(([name, food, service, ambience, value]) => db.ratings.push(
+          {meal_id: meal.id, member_id: idOf(name), food, service, ambience, value_for_money: value, comment: null, rated_at: daysFromNow(0), photo_path: null}));
+        return db;
+      }},
     vorbei: {title: 'Rotation durch', member: 'Cerell',
       hint: 'Alle waren dran. Jetzt kann eine neue Rotation mit Frist gestartet werden.',
       build() { const db = baseData(); db.rotation_entries.forEach(entry => { entry.state = 'done'; }); return db; }},
+    statistik: {title: 'Zweite Rotation', member: 'Cerell',
+      hint: 'Rotation 1 ist vorbei, in Rotation 2 war schon Peer dran. In der Statistik kannst du rechts zwischen den Rotationen wählen.',
+      build() {
+        const db = baseData();
+        db.rotations = [{...db.rotations[0], status: 'finished'}, {id: 'rot-2', number: 2, status: 'running', paused: false, next_draw_on: null, submit_until: null}];
+        db.rotation_entries.filter(entry => entry.state === 'pot' || entry.member_id === idOf('Peer')).forEach(entry => { entry.rotation_id = 'rot-2'; });
+        return db;
+      }},
     leer: {title: 'Neue Gruppe', member: 'Cerell',
       hint: 'Noch keine Fressung, keine Rotation. So sieht die App für eine frische Gruppe aus.',
       build() {
@@ -153,6 +166,19 @@
         return db;
       }}
   };
+  // Nummer des Screens im Claude-Design-Canvas („1a · Sammeln – Vorschlag offen“ …), aus Sicht von memberId.
+  function designStep(db, memberId) {
+    const rotation = db.rotations.find(item => item.status !== 'finished');
+    if (!rotation) return null;
+    const entries = db.rotation_entries.filter(entry => entry.rotation_id === rotation.id);
+    if (rotation.status === 'collecting') return entries.some(entry => entry.member_id === memberId) ? '1b' : '1a';
+    const turn = entries.find(entry => entry.state === 'drawn');
+    if (!turn) return entries.some(entry => entry.state === 'pot') ? '2' : '5';
+    const meal = db.meals.find(item => item.id === turn.meal_id);
+    if (meal?.status === 'running') return db.ratings.some(rating => rating.meal_id === meal.id && rating.member_id === memberId) ? '4b' : '4a';
+    return turn.member_id === memberId ? '3a' : '3b';
+  }
+
   const scenarios = {};
   Object.entries(list).forEach(([key, scenario]) => {
     scenarios[key] = {key, title: scenario.title, hint: scenario.hint, member: idOf(scenario.member), build() {
@@ -160,5 +186,5 @@
       return {db, options: {storagePaths: storagePaths(db), drawOrder: ['m3', 'm1', 'm6', 'm7', 'm2', 'm4', 'm5']}};
     }};
   });
-  return {names, idOf, scenarios, defaultScenario: 'ziehen'};
+  return {names, idOf, designStep, scenarios, defaultScenario: 'ziehen'};
 });
