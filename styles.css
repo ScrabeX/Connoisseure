@@ -961,12 +961,13 @@ div.rotation-ticket-row { display: flex; align-items: center; }
 #toastMessage { min-width: 0; overflow-wrap: anywhere; }
 html.standalone, html.standalone body { overscroll-behavior-y: none; }
 .pull-refresh { position: fixed; top: env(safe-area-inset-top); left: 0; right: 0; height: 0; display: flex; justify-content: center; pointer-events: none; z-index: 6; }
-/* Pott hebt mit dem Finger den Deckel und rührt beim Laden. Die Blase läuft schneller als der Zug, damit sie an der Schwelle ganz zu sehen ist. */
-.pull-refresh-bubble { display: flex; flex-direction: column; align-items: center; margin-top: -96px; padding: 6px 14px 8px; border-radius: 22px; background: var(--card); box-shadow: 0 4px 14px #231a1d33; opacity: 0; transform: translateY(calc(var(--pull, 0px) * 1.35)); }
+.pull-refresh-bubble { width: 40px; height: 40px; margin-top: -48px; border-radius: 50%; display: grid; place-items: center; background: var(--card); box-shadow: 0 4px 14px #231a1d33; color: var(--sage-dark); opacity: 0; transform: translateY(var(--pull, 0px)); }
 .pull-refresh.visible .pull-refresh-bubble { opacity: calc(.35 + var(--pull-progress, 0) * .65); }
 .pull-refresh.settling .pull-refresh-bubble { transition: transform .2s ease, opacity .2s ease; }
-.pull-refresh-pott { transform: scale(calc(.6 + var(--pull-progress, 0) * .4)); transform-origin: 50% 100%; }
-.pull-refresh-label { font-size: 12px; font-weight: 600; line-height: 16px; color: var(--muted); white-space: nowrap; }
+.pull-refresh.armed .pull-refresh-bubble { background: var(--sage-dark); color: white; }
+.pull-refresh-icon { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transform: rotate(calc(var(--pull-progress, 0) * 270deg)); }
+.pull-refresh.loading .pull-refresh-icon { animation: pull-refresh-spin .8s linear infinite; }
+@keyframes pull-refresh-spin { to { transform: rotate(360deg); } }
 
 /* ---- Fokus nur bei Tastatur: dezente Unterstreichung bzw. Hintergrundton, keine Rahmen ---- */
 .keyboard-navigation :is(button, a):focus { text-decoration: underline; text-underline-offset: 4px; }
@@ -1098,7 +1099,6 @@ html.standalone, html.standalone body { overscroll-behavior-y: none; }
 .pott-seitenblick { transform: translate(-2.6px, -1.8px); }
 .pott-dampf { transform-box: fill-box; transform-origin: 50% 100%; }
 .pott-summen { transform-box: fill-box; transform-origin: 50% 50%; }
-.pott-lid-pulled { transform-box: view-box; transform-origin: 20px 47px; transform: rotate(calc(var(--pull-progress, 0) * -42deg)); }
 
 /* Beim Start, bis klar ist, ob Anmelden, Profil oder Startseite kommt: Pott köchelt. */
 .boot-card { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }

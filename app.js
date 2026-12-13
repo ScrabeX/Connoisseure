@@ -1590,13 +1590,11 @@
     feiern: {lid: 'closed', eyes: 'happy', mouth: 'grin', arms: 'up', wave: true, body: 'pott-huepfen', hat: true, confetti: true, monocle: true},
     ungeduldig: {lid: 'closed', lidMotion: 'pott-ruckeln', eyes: 'normal', pupils: 'pott-seitenblick', mouth: 'flat', arms: 'right', spoon: true, spoonMotion: 'pott-trommeln', footMotion: 'pott-fuss', monocle: true},
     aufdecken: {lid: 'raised', eyes: 'happy', mouth: 'grin', arms: 'none', sparks: true, monocle: true},
-    koecheln: {lid: 'closed', lidMotion: 'pott-blubbern', eyes: 'happy', mouth: 'o', mouthMotion: 'pott-summen', arms: 'down', body: 'pott-atmen', steam: true, monocle: true},
-    // Wie „erwarten“, nur folgt der Deckel beim Aktualisieren dem Finger (--pull-progress).
-    aufziehen: {lid: 'pulled', eyes: 'normal', pupils: 'pott-hochschauen', mouth: 'o', arms: 'up', body: 'pott-wippen', notes: true, monocle: true}
+    koecheln: {lid: 'closed', lidMotion: 'pott-blubbern', eyes: 'happy', mouth: 'o', mouthMotion: 'pott-summen', arms: 'down', body: 'pott-atmen', steam: true, monocle: true}
   };
   const POTT_LABELS = {hungrig: 'hungrig', erwarten: 'erwartet etwas', kauen: 'kaut', satt: 'satt', gespannt: 'gespannt', ruehren: 'rührt', telefon: 'telefoniert', kritisch: 'kritisch',
     zufrieden: 'zufrieden', begeistert: 'begeistert', skeptisch: 'skeptisch', entsetzt: 'entsetzt', schlafen: 'schläft', feiern: 'feiert',
-    ungeduldig: 'ist ungeduldig', aufdecken: 'hebt den Deckel', koecheln: 'köchelt', aufziehen: 'erwartet etwas'};
+    ungeduldig: 'ist ungeduldig', aufdecken: 'hebt den Deckel', koecheln: 'köchelt'};
   const POTT_PARTS = {
     stir: '<g class="pott-ruehren"><path d="M60 62L86 12" stroke="#b9834f" stroke-width="4.5" stroke-linecap="round"/><circle cx="86" cy="12" r="3" fill="#9a6a3c"/></g>',
     notes: '<rect x="38" y="34" width="12" height="16" rx="2" fill="#f7ded3" transform="rotate(-14 44 42)"/><rect x="55" y="30" width="12" height="18" rx="2" fill="#b8502f" transform="rotate(6 61 39)"/><rect x="71" y="35" width="11" height="15" rx="2" fill="#f7ded3" transform="rotate(18 76 42)"/>',
@@ -1647,8 +1645,7 @@
     const lid = {
       closed: `<g class="${look.lidMotion || ''}">${POTT_PARTS.lidShape}${POTT_PARTS.lidShine}</g>`,
       open: `<g class="pott-lid-open pott-mampf">${POTT_PARTS.lidShape}</g>`,
-      wide: `<g class="pott-lid-wide pott-weit">${POTT_PARTS.lidShape}${POTT_PARTS.lidShine}</g>`,
-      pulled: `<g class="pott-lid-pulled">${POTT_PARTS.lidShape}${POTT_PARTS.lidShine}</g>`
+      wide: `<g class="pott-lid-wide pott-weit">${POTT_PARTS.lidShape}${POTT_PARTS.lidShine}</g>`
     }[look.lid] || '';
     // Der gehobene Deckel liegt hinter dem Topf, weil die Arme ihn von hinten hochhalten.
     const body = [look.stir ? POTT_PARTS.stir : '', look.notes ? POTT_PARTS.notes : '', look.lid === 'raised' ? POTT_PARTS.raisedLid : '', feet, arms, POTT_PARTS.body, eyes,
@@ -5040,30 +5037,18 @@
     const indicator = document.createElement('div');
     indicator.className = 'pull-refresh';
     indicator.setAttribute('aria-hidden', 'true');
-    indicator.innerHTML = '<div class="pull-refresh-bubble"><span class="pull-refresh-pott"></span><span class="pull-refresh-label"></span></div>';
+    indicator.innerHTML = '<div class="pull-refresh-bubble"><svg class="pull-refresh-icon" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg></div>';
     document.body.append(indicator);
 
     let startY = null;
     let distance = 0;
-    let pullMood = null;
-
-    // Pott nur neu zeichnen, wenn die Stimmung wechselt, sonst startet seine Animation bei jeder Fingerbewegung neu.
-    const showPullMood = (mood, label) => {
-      if (mood === pullMood) return;
-      pullMood = mood;
-      indicator.querySelector('.pull-refresh-pott').innerHTML = renderPott(mood, {size: 56});
-      indicator.querySelector('.pull-refresh-label').textContent = label;
-    };
-
     const setPull = value => {
       distance = value;
       const progress = Math.min(value / PULL_REFRESH_THRESHOLD, 1);
-      const armed = value >= PULL_REFRESH_THRESHOLD;
       indicator.style.setProperty('--pull', `${value}px`);
       indicator.style.setProperty('--pull-progress', String(progress));
       indicator.classList.toggle('visible', value > 0);
-      indicator.classList.toggle('armed', armed);
-      if (!indicator.classList.contains('loading')) showPullMood(armed ? 'erwarten' : 'aufziehen', armed ? 'Loslassen' : 'Zum Aktualisieren ziehen');
+      indicator.classList.toggle('armed', value >= PULL_REFRESH_THRESHOLD);
     };
 
     const reset = () => {
@@ -5101,7 +5086,6 @@
       }
       startY = null;
       indicator.classList.add('settling', 'loading');
-      showPullMood('ruehren', 'Pott rührt um …');
       setPull(PULL_REFRESH_THRESHOLD);
       await runPullRefresh();
       indicator.classList.remove('loading');
