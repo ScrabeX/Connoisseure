@@ -150,6 +150,14 @@
     vorbei: {title: 'Rotation durch', member: 'Cerell',
       hint: 'Alle waren dran. Jetzt kann eine neue Rotation mit Frist gestartet werden.',
       build() { const db = baseData(); db.rotation_entries.forEach(entry => { entry.state = 'done'; }); return db; }},
+    statistik: {title: 'Zweite Rotation', member: 'Cerell',
+      hint: 'Rotation 1 ist vorbei, in Rotation 2 war schon Peer dran. In der Statistik kannst du rechts zwischen den Rotationen wählen.',
+      build() {
+        const db = baseData();
+        db.rotations = [{...db.rotations[0], status: 'finished'}, {id: 'rot-2', number: 2, status: 'running', paused: false, next_draw_on: null, submit_until: null}];
+        db.rotation_entries.filter(entry => entry.state === 'pot' || entry.member_id === idOf('Peer')).forEach(entry => { entry.rotation_id = 'rot-2'; });
+        return db;
+      }},
     leer: {title: 'Neue Gruppe', member: 'Cerell',
       hint: 'Noch keine Fressung, keine Rotation. So sieht die App für eine frische Gruppe aus.',
       build() {
