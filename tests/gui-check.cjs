@@ -2482,6 +2482,16 @@ async function rateAll(page, value) {
     } finally { await context.close(); }
   });
 
+  await check('design 3a without a phone number: the map keeps its height above the hint', async () => {
+    const {page, context} = await openScenario('gezogen', 'm3', db => { db.restaurant_contacts[0].phone = null; });
+    try {
+      const hero = page.locator('#nextMeal');
+      await hero.locator('.hero-hint', {hasText: 'Keine Telefonnummer in OpenStreetMap.'}).waitFor();
+      assert.equal(await hero.locator('.next-meal .mini-map').evaluate(element => element.offsetHeight), 120, 'the map does not shrink into a strip');
+      assert.deepEqual(pageErrors, []);
+    } finally { await context.close(); }
+  });
+
   await check('design 4a + „Dialog · Bewerten“: scores stay locked until you rate; the sheet says what is missing and weighs food ×3', async () => {
     const {page, context} = await openScenario('bewerten');
     try {

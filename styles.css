@@ -282,7 +282,7 @@ body[data-screen="dashboard"] .main { padding-top: calc(78px + env(safe-area-ins
 .stamp.is-sealed { position: absolute; top: 34px; right: 12px; transform: rotate(-8deg); opacity: .9; }
 
 /* Kleine Karte mit Pin (OSM-Kacheln als Hintergrund, damit nichts überläuft). */
-.mini-map { position: relative; display: block; height: 120px; border-radius: 18px; overflow: hidden; background: #f3ece6; color: white; text-decoration: none; }
+.mini-map { position: relative; display: block; flex-shrink: 0; height: 120px; border-radius: 18px; overflow: hidden; background: #f3ece6; color: white; text-decoration: none; }
 .mini-map-tiles { position: absolute; inset: 0; background-repeat: no-repeat; background-size: 256px 256px; filter: saturate(.5) sepia(.12) brightness(1.04) contrast(.94); }
 .mini-map-pin { position: absolute; left: calc(50% - 18px); top: 27px; width: 36px; height: 50px; }
 .mini-map-pin svg { position: relative; display: block; width: 36px; height: 50px; }
