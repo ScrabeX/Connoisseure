@@ -2012,10 +2012,6 @@
     return `${card}${report ? renderReport(report, turn) : ''}`;
   }
 
-  function formatDrawDate(value) {
-    return new Date(`${value}T12:00:00`).toLocaleDateString('de-DE', {weekday: 'short', day: 'numeric', month: 'long'});
-  }
-
   // Frist ist ein Zeitpunkt, z. B. „Do., 17. Dezember, 20:00 Uhr“.
   function formatDeadline(value) {
     const date = new Date(value);
@@ -2054,18 +2050,14 @@
         body: `<p class="hero-lead">Pause. Danach geht es weiter, wo ihr aufgehört habt.</p>${lots}`,
         actions: '<button class="moment-btn" data-action="rotation-pause" data-paused="false">Weitermachen</button>'});
     }
-    const waitDate = rotation.next_draw_on && rotation.next_draw_on > todayIso() ? rotation.next_draw_on : null;
-    const dateLabel = rotation.next_draw_on ? 'Termin ändern' : 'Termin festlegen';
     const mayDraw = canDrawRotation();
     const drawerNames = rotationDrawers().map(memberName).join(' oder ') || 'die ziehende Person';
     return renderHeroCard({tone: 'ink', classes: 'rotation-draw', pill,
-      title: waitDate ? `Nächste Ziehung: ${escapeHtml(formatDrawDate(waitDate))}` : rotation.next_draw_on ? 'Heute wird gezogen.' : 'Wer ist dran?',
+      title: 'Wer ist dran?',
       body: `${lots}<p class="hero-lead">${mayDraw
         ? 'Du ziehst, auch wenn sonst niemand dabei ist. Die anderen bekommen danach eine Push-Nachricht, wer dran ist.'
         : `Gezogen wird von ${escapeHtml(drawerNames)}. Du bekommst eine Push-Nachricht, wer dran ist.`}</p>`,
-      actions: mayDraw && !waitDate
-        ? `<button class="moment-btn" data-action="draw-now">Jetzt ziehen</button><button class="icon-btn on-dark" data-action="draw-date" aria-label="${dateLabel}" title="${dateLabel}">${icon('clock')}</button>`
-        : `<button class="outline-btn on-dark" data-action="draw-date">${icon('clock')}${dateLabel}</button>`});
+      actions: mayDraw ? '<button class="moment-btn" data-action="draw-now">Jetzt ziehen</button>' : ''});
   }
 
   const TICKET_ICON = '<svg class="ticket-icon" viewBox="0 0 26 18" aria-hidden="true"><path d="M1 3a2 2 0 0 1 2-2h20a2 2 0 0 1 2 2v3.5a2.5 2.5 0 0 0 0 5V15a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2v-3.5a2.5 2.5 0 0 0 0-5z"/><path class="ticket-icon-perforation" d="M18 3.5v11"/></svg>';
@@ -2675,13 +2667,12 @@
     openModal('reportModal', opener);
   }
 
-  // Ein Datums-Dialog für drei Zwecke: Ziehungstermin, Frist einer neuen Rotation, Frist ändern.
+  // Ein Datums-Dialog für zwei Zwecke: Frist einer neuen Rotation, Frist ändern.
   const DATE_MODES = {
-    draw: {title: 'Ziehungstermin', label: 'Gezogen wird am', description: 'Z. B. zwei Wochen vor der nächsten Fressung. Vorher kann nicht gezogen werden.', save: 'Speichern', clear: 'Termin entfernen'},
     start: {title: 'Neue Rotation starten', label: 'Vorschläge bis', description: 'Bis dahin gibt jede Person einen Vorschlag ab. Wer noch fehlt, wird 2 Tage, 1 Tag, 2 Stunden, 1 Stunde und 30 Minuten vorher erinnert.', save: 'Rotation starten', clear: '', withTime: true},
     deadline: {title: 'Frist für Vorschläge', label: 'Vorschläge bis', description: 'Bis dahin soll jede Person einen Vorschlag abgeben. Wer noch fehlt, wird 2 Tage, 1 Tag, 2 Stunden, 1 Stunde und 30 Minuten vorher erinnert.', save: 'Speichern', clear: 'Frist entfernen', withTime: true}
   };
-  let dateModalMode = 'draw';
+  let dateModalMode = 'deadline';
 
   function plusDaysIso(days) {
     const date = new Date();
@@ -2697,7 +2688,7 @@
     dateModalMode = mode;
     const config = DATE_MODES[mode];
     const rotation = rotationState?.rotation;
-    const current = mode === 'draw' ? rotation?.next_draw_on : mode === 'deadline' ? rotation?.submit_until : null;
+    const current = mode === 'deadline' ? rotation?.submit_until : null;
     $('#drawDateTitle').textContent = config.title;
     $('#drawDateLabel').textContent = config.label;
     $('#drawDateDescription').textContent = config.description;
@@ -2739,12 +2730,9 @@
     if (dateModalMode === 'start') {
       await runAction('start_rotation', {p_member_id: me, p_submit_until: deadlineIso},
         `Rotation gestartet. Vorschläge bis ${formatDeadline(deadlineIso)}.`, 'Rotation konnte nicht gestartet werden');
-    } else if (dateModalMode === 'deadline') {
+    } else {
       await runAction('set_rotation_submit_until', {p_member_id: me, p_submit_until: deadlineIso},
         deadlineIso ? `Vorschläge bis ${formatDeadline(deadlineIso)}.` : 'Frist entfernt.', 'Frist konnte nicht gespeichert werden');
-    } else {
-      await runAction('set_rotation_draw_date', {p_member_id: me, p_date: value},
-        value ? `Ziehung am ${formatDrawDate(value)}.` : 'Termin entfernt.', 'Termin konnte nicht gespeichert werden');
     }
   }
 
@@ -3039,7 +3027,6 @@
     }
     if (action === 'report-withdraw') void runAction('withdraw_rotation_report', {p_member_id: me, p_report_id: target.dataset.id}, 'Meldung zurückgezogen.', 'Meldung konnte nicht zurückgezogen werden');
     if (action === 'draw-now') openDrawStage(target);
-    if (action === 'draw-date') openDateModal('draw', target);
     if (action === 'rotation-start') openDateModal('start', target);
     if (action === 'rotation-deadline') openDateModal('deadline', target);
     if (action === 'round-stats') {
