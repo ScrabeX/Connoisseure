@@ -521,7 +521,7 @@ div.rotation-ticket-row { display: flex; align-items: center; }
 .history-card-top > div { min-width: 0; }
 .history-card .card-title { font-size: 19px; }
 .history-note { margin: 0; font: italic 400 15px/1.4 var(--font-voice); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.history-card-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: auto; }
+.history-card-foot { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: auto; }
 [data-card-action]:active:not(:has(button:active, a:active)):not(.next-meal) { background-color: var(--paper); }
 .view-tabs { margin: -4px 0 20px; }
 .view-tab .icon { width: 18px; height: 18px; flex-basis: 18px; }
