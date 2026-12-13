@@ -2281,9 +2281,9 @@ async function rateAll(page, value) {
     }},
     statistik: {from: '2', to: '2', async run(page) {
       await navigate(page, 'stats');
-      const picker = page.locator('#statsScope select');
-      assert.deepEqual(await picker.locator('option:not([hidden])').allInnerTexts(), ['Rotation 2', 'Rotation 1']);
-      await picker.selectOption('1');
+      await page.locator('#statsScope .stats-scope-toggle').click();
+      assert.deepEqual(await page.locator('#statsScope .stats-scope-menu button').allInnerTexts(), ['Rotation 2', 'Rotation 1']);
+      await page.locator('#statsScope .stats-scope-menu [data-scope="1"]').click();
       await page.locator('#statsScope [data-scope="rotation"].active', {hasText: 'Rotation 1'}).waitFor();
       assert.equal(await page.locator('#statsMeals').innerText(), '2');
     }},
@@ -2623,13 +2623,20 @@ async function rateAll(page, value) {
     });
     try {
       await navigate(page, 'stats');
-      const picker = page.locator('#statsScope select');
-      assert.deepEqual(await picker.locator('option:not([hidden])').allInnerTexts(), ['Rotation 2', 'Rotation 1']);
+      const pick = async number => {
+        await page.locator('#statsScope .stats-scope-toggle').click();
+        await page.locator(`#statsScope .stats-scope-menu [data-scope="${number}"]`).click();
+      };
+      await page.locator('#statsScope .stats-scope-toggle').click();
+      assert.deepEqual(await page.locator('#statsScope .stats-scope-menu button').allInnerTexts(), ['Rotation 2', 'Rotation 1']);
+      await geometry(page, 'design statistik menu open');
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator('#statsScope .stats-scope-menu').isHidden(), true, 'Escape closes the menu');
       assert.equal(await page.locator('#statsMeals').innerText(), '3');
-      await picker.selectOption('1');
+      await pick(1);
       await page.locator('#statsScope [data-scope="rotation"].active', {hasText: 'Rotation 1'}).waitFor();
       assert.equal(await page.locator('#statsMeals').innerText(), '2');
-      await picker.selectOption('2');
+      await pick(2);
       await page.locator('#statsScope [data-scope="rotation"].active', {hasText: 'Rotation 2'}).waitFor();
       assert.equal(await page.locator('#statsMeals').innerText(), '1');
       assert.match(await page.locator('#topMeals').innerText(), /Rotation 2/);
