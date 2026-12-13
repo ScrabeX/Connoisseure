@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Pott – alle Stimmungen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Fraunces:ital,opsz,wght@1,9..144,400..600&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+.pott-wippen,.pott-schunkeln,.pott-schuetteln,.pott-huepfen,.pott-zittern,.pott-atmen,.pott-nicken{transform-box:view-box;transform-origin:60px 110px}
+@keyframes pott-wippen{from{transform:translateY(0)}to{transform:translateY(-2.5px)}}
+.pott-wippen{animation:pott-wippen 1.6s ease-in-out infinite alternate}
+@keyframes pott-schunkeln{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
+.pott-schunkeln{animation:pott-schunkeln 1.8s ease-in-out infinite alternate}
+@keyframes pott-schuetteln{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
+.pott-schuetteln{animation:pott-schuetteln .14s ease-in-out infinite alternate}
+@keyframes pott-huepfen{0%{transform:translateY(0) scale(1.04,.96)}40%{transform:translateY(-9px) scale(.97,1.03)}80%{transform:translateY(0) scale(1,1)}100%{transform:translateY(0) scale(1.04,.96)}}
+.pott-huepfen{animation:pott-huepfen .7s ease-in-out infinite}
+@keyframes pott-zittern{from{transform:translateX(-1px)}to{transform:translateX(1px)}}
+.pott-zittern{animation:pott-zittern .07s linear infinite alternate}
+@keyframes pott-atmen{from{transform:scale(1)}to{transform:scale(1.03,1.02)}}
+.pott-atmen{animation:pott-atmen 2.6s ease-in-out infinite alternate}
+@keyframes pott-nicken{0%,60%,100%{transform:rotate(0)}70%{transform:rotate(4deg)}85%{transform:rotate(-1deg)}}
+.pott-nicken{animation:pott-nicken 2.4s ease-in-out infinite}
+@keyframes pott-lid{0%,90%,100%{transform:scaleY(0)}94%{transform:scaleY(1)}}
+.pott-lid{transform-box:fill-box;transform-origin:50% 0;transform:scaleY(0);animation:pott-lid 4.2s 1s infinite}
+@keyframes pott-schielen{0%,20%{transform:translateX(-2.5px)}50%,70%{transform:translateX(2.5px)}100%{transform:translateX(-2.5px)}}
+.pott-schielen{animation:pott-schielen 3s ease-in-out infinite}
+@keyframes pott-mampf{from{transform:rotate(-30deg)}to{transform:rotate(-8deg)}}
+.pott-mampf{animation:pott-mampf .8s ease-in-out infinite alternate}
+@keyframes pott-mampfen{from{transform:scaleY(1)}to{transform:scaleY(.45)}}
+.pott-mampfen{transform-box:fill-box;transform-origin:50% 30%;animation:pott-mampfen .8s ease-in-out infinite alternate}
+@keyframes pott-reden{from{transform:scaleY(1)}to{transform:scaleY(.4)}}
+.pott-reden{transform-box:fill-box;transform-origin:50% 50%;animation:pott-reden .22s ease-in-out infinite alternate}
+@keyframes pott-hopsen{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px) rotate(-6deg)}}
+.pott-hopsen{transform-box:view-box;transform-origin:60px 47px;animation:pott-hopsen .3s ease-in-out infinite}
+@keyframes pott-braue{0%,70%,100%{transform:translateY(0)}80%,90%{transform:translateY(-3px)}}
+.pott-braue{animation:pott-braue 2.8s ease-in-out infinite}
+@keyframes pott-glanz{0%,80%,100%{opacity:.9}88%{opacity:.1}}
+.pott-glanz{animation:pott-glanz 3.6s 1s infinite}
+@keyframes pott-klingeln{0%,60%,100%{transform:rotate(0)}66%{transform:rotate(-10deg)}72%{transform:rotate(9deg)}78%{transform:rotate(-7deg)}84%{transform:rotate(4deg)}}
+.pott-klingeln{transform-box:view-box;transform-origin:108px 45px;animation:pott-klingeln 2.2s infinite}
+@keyframes pott-ring{0%,55%,100%{opacity:0}65%,85%{opacity:1}}
+.pott-ring{animation:pott-ring 2.2s infinite}
+@keyframes pott-tippen{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
+.pott-tippen{transform-box:view-box;transform-origin:108px 46px;animation:pott-tippen .9s ease-in-out infinite alternate}
+@keyframes pott-ruehren{from{transform:rotate(-22deg)}to{transform:rotate(22deg)}}
+.pott-ruehren{transform-box:view-box;transform-origin:60px 60px;animation:pott-ruehren .35s ease-in-out infinite alternate}
+@keyframes pott-flug1{0%{opacity:0;transform:translate(0,6px) rotate(0)}20%{opacity:1}100%{opacity:0;transform:translate(-18px,-30px) rotate(-50deg)}}
+@keyframes pott-flug2{0%{opacity:0;transform:translate(0,6px) rotate(0)}20%{opacity:1}100%{opacity:0;transform:translate(18px,-32px) rotate(55deg)}}
+.pott-flug1{transform-box:fill-box;transform-origin:50% 50%;animation:pott-flug1 .9s ease-out infinite}
+.pott-flug2{transform-box:fill-box;transform-origin:50% 50%;animation:pott-flug2 .9s .45s ease-out infinite}
+@keyframes pott-z{0%{opacity:0;transform:translate(0,4px)}30%{opacity:1}100%{opacity:0;transform:translate(8px,-14px)}}
+.pott-z1{animation:pott-z 2.6s ease-out infinite}
+.pott-z2{animation:pott-z 2.6s 1.3s ease-out infinite}
+@keyframes pott-stern{0%,100%{transform:scale(0);opacity:0}40%{transform:scale(1.2);opacity:1}70%{transform:scale(1);opacity:1}}
+.pott-stern{transform-box:fill-box;transform-origin:50% 50%;animation:pott-stern 1.4s ease-out infinite}
+.pott-stern.s2{animation-delay:.45s}
+.pott-stern.s3{animation-delay:.9s}
+@keyframes pott-funkeln{0%,100%{opacity:1}50%{opacity:.25}}
+.pott-konf{animation:pott-funkeln 1.1s ease-in-out infinite}
+.pott-konf.k2{animation-delay:.3s}
+.pott-konf.k3{animation-delay:.6s}
+@keyframes pott-winken-l{from{transform:rotate(8deg)}to{transform:rotate(-14deg)}}
+@keyframes pott-winken-r{from{transform:rotate(-8deg)}to{transform:rotate(14deg)}}
+.pott-winken-l{transform-box:view-box;transform-origin:25px 70px;animation:pott-winken-l .35s ease-in-out infinite alternate}
+.pott-winken-r{transform-box:view-box;transform-origin:95px 70px;animation:pott-winken-r .35s ease-in-out infinite alternate}
+@keyframes pott-klappern{from{transform:translateY(0) rotate(0)}to{transform:translateY(-3px) rotate(-3deg)}}
+.pott-klappern{transform-box:view-box;transform-origin:60px 47px;animation:pott-klappern .16s ease-in-out infinite alternate}
+.pott-hochschauen{transform:translateY(-2.5px)}
+@keyframes pott-wackeldeckel{from{transform:rotate(-44deg)}to{transform:rotate(-36deg)}}
+.pott-weit{animation:pott-wackeldeckel .45s ease-in-out infinite alternate}
+.pott-spuck,.pott-stauchen{transform-box:view-box;transform-origin:60px 110px}
+@keyframes pott-trommeln{0%,100%{transform:rotate(-40deg)}42%{transform:rotate(-74deg)}52%{transform:rotate(-69deg)}}
+.pott-trommeln{transform-box:view-box;transform-origin:108px 46px;transform:rotate(-60deg);animation:pott-trommeln .36s ease-in infinite}
+@keyframes pott-ruckeln{0%,38%,100%{transform:translateY(0)}46%{transform:translateY(1.4px) rotate(.8deg)}}
+.pott-ruckeln{transform-box:view-box;transform-origin:60px 47px;animation:pott-ruckeln .36s ease-out infinite}
+@keyframes pott-fuss{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.pott-fuss{animation:pott-fuss .72s ease-in-out infinite}
+@keyframes pott-seitenblick{0%,40%{transform:translate(-2.6px,-1.8px)}50%,82%{transform:translate(.6px,.4px)}92%,100%{transform:translate(-2.6px,-1.8px)}}
+.pott-seitenblick{transform:translate(-2.6px,-1.8px);animation:pott-seitenblick 2.6s ease-in-out infinite}
+@keyframes pott-zuklappen{0%{transform:translateY(-10px) rotate(-30deg)}55%{transform:translateY(0) rotate(0)}70%{transform:translateY(-3px) rotate(-2deg)}100%{transform:none}}
+.pott-zuklappen{transform-box:view-box;transform-origin:20px 47px;animation:pott-zuklappen .45s cubic-bezier(.5,0,.6,1) both}
+@keyframes pott-stauchen{0%,30%{transform:none}45%{transform:scale(1.06,.9)}70%{transform:scale(.98,1.03)}100%{transform:none}}
+.pott-stauchen{animation:pott-stauchen .6s ease-out both}
+@keyframes pott-schloss{0%{opacity:0;transform:translateY(-34px)}55%{opacity:1;transform:translateY(0)}72%{transform:translateY(-4px)}86%,100%{opacity:1;transform:none}}
+.pott-schloss{animation:pott-schloss .6s .35s ease-in both}
+@keyframes pott-hopp{0%,6%{transform:translateY(0) rotate(0)}18%{transform:translateY(-20px) rotate(-12deg)}36%{transform:translateY(-6px) rotate(-4deg)}50%,100%{transform:translateY(0) rotate(0)}}
+.pott-hopp{transform-box:view-box;transform-origin:60px 47px;transform:translateY(-14px) rotate(-8deg);animation:pott-hopp 1.4s cubic-bezier(.2,.8,.3,1) infinite}
+@keyframes pott-spuck{0%{transform:none}9%{transform:scale(1.07,.9)}20%{transform:scale(.95,1.07)}34%,100%{transform:none}}
+.pott-spuck{animation:pott-spuck 1.4s ease-out infinite}
+@keyframes pott-pusten{0%,6%{transform:scale(.6,.5)}18%{transform:scale(1.25,1.3)}40%,100%{transform:none}}
+.pott-pusten{transform-box:fill-box;transform-origin:50% 50%;animation:pott-pusten 1.4s ease-out infinite}
+@keyframes pott-backen{0%,8%{transform:scale(1.5)}20%,100%{transform:scale(1)}}
+.pott-backen{transform-box:fill-box;transform-origin:50% 50%;animation:pott-backen 1.4s ease-out infinite}
+@keyframes pott-speed{0%,12%{opacity:0;transform:translateY(8px)}22%{opacity:1}48%,100%{opacity:0;transform:translateY(-10px)}}
+.pott-speed{animation:pott-speed 1.4s ease-out infinite}
+@keyframes pott-hoch{from{transform:translateY(21px)}to{transform:none}}
+.pott-hoch{animation:pott-hoch .4s cubic-bezier(.2,.9,.3,1.3) both}
+@keyframes pott-heben{from{transform:translateY(0)}to{transform:translateY(-3px)}}
+.pott-heben{animation:pott-heben 1.1s .4s ease-in-out infinite alternate}
+@keyframes pott-schein{from{opacity:.35}to{opacity:1}}
+.pott-schein{animation:pott-schein 1.1s ease-in-out infinite alternate}
+@keyframes pott-blubbern{0%,55%{transform:translateY(0) rotate(0)}75%{transform:translateY(-2.5px) rotate(-2deg)}100%{transform:translateY(0) rotate(0)}}
+.pott-blubbern{transform-box:view-box;transform-origin:60px 47px;animation:pott-blubbern .7s ease-in-out infinite}
+@keyframes pott-dampf{0%{opacity:0;transform:translateY(4px) scale(.8)}30%{opacity:.9}100%{opacity:0;transform:translateY(-16px) scale(1.2)}}
+.pott-dampf{transform-box:fill-box;transform-origin:50% 100%;animation:pott-dampf 1.8s ease-out infinite backwards}
+.pott-dampf.d2{animation-delay:.6s}
+.pott-dampf.d3{animation-delay:1.2s}
+@keyframes pott-summen{from{transform:scale(1,1)}to{transform:scale(.8,1.2)}}
+.pott-summen{transform-box:fill-box;transform-origin:50% 50%;animation:pott-summen .9s ease-in-out infinite alternate}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="width: 1200px; height: 1110px; box-sizing: border-box; padding: 56px; background: #F5F2EE; color: #231A1D; font-family: Inter, system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; gap: 36px; overflow: hidden">
+  <header style="display: flex; align-items: center; justify-content: space-between; gap: 32px">
+    <div style="display: flex; flex-direction: column; gap: 10px; max-width: 640px">
+      <h1 style="margin: 0; font-family: 'Bricolage Grotesque', 'Arial Narrow', sans-serif; font-weight: 800; font-stretch: 80%; font-size: 64px; line-height: 0.95; letter-spacing: -0.02em; color: #1F4D3A">Pott</h1>
+      <span style="font-family: Fraunces, Georgia, serif; font-style: italic; font-size: 22px; line-height: 1.3">Das Topf-Maskottchen. boch boch boch boch.</span>
+      <p style="margin: 0; font-size: 15px; line-height: 1.5; color: #6A5D61">Der Topf ist die Figur: Deckel als Hut, Henkel als Arme, Monokel immer dabei. Seine Laune folgt der Phase und deiner Note.</p>
+    </div>
+    <div style="width: 180px; height: 180px; flex-shrink: 0; border-radius: 999px; background: #FFFFFF; display: flex; align-items: center; justify-content: center">
+      <dc-import name="Pott" stimmung="feiern" groesse="150" hint-size="150px,150px"></dc-import>
+    </div>
+  </header>
+
+  <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 16px">
+    <sc-for list="{{stimmungen}}" as="s" hint-placeholder-count="19">
+      <div style="padding: 16px 10px; border-radius: 24px; background: #FFFFFF; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center">
+        <dc-import name="Pott" stimmung="{{s.id}}" groesse="112" hint-size="112px,112px"></dc-import>
+        <span style="font-family: 'Bricolage Grotesque', 'Arial Narrow', sans-serif; font-weight: 700; font-stretch: 90%; font-size: 18px; line-height: 1.1">{{s.name}}</span>
+        <span style="font-size: 13px; line-height: 1.4; color: #6A5D61">{{s.wann}}</span>
+      </div>
+    </sc-for>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":1110}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      stimmungen: [
+        { id: 'hungrig', name: 'Hungrig', wann: 'Sammeln, Vorschläge her' },
+        { id: 'erwarten', name: 'Erwartet', wann: 'Dein Los fliegt gleich' },
+        { id: 'kauen', name: 'Kaut', wann: 'Los gefangen, mampf' },
+        { id: 'satt', name: 'Satt', wann: 'Dein Los ist drin' },
+        { id: 'ungeduldig', name: 'Ungeduldig', wann: 'Topf schließt gleich' },
+        { id: 'versiegelt', name: 'Versiegelt', wann: 'Topf ist zu' },
+        { id: 'gespannt', name: 'Gespannt', wann: 'Kurz vor der Ziehung' },
+        { id: 'ruehren', name: 'Rührt', wann: 'Ziehung, Aktualisieren' },
+        { id: 'spucken', name: 'Spuckt aus', wann: 'Goldenes Ticket, „Geht nicht“' },
+        { id: 'telefon', name: 'Telefoniert', wann: 'Du organisierst den Abend' },
+        { id: 'kritisch', name: 'Kritisch', wann: 'Bewertung offen' },
+        { id: 'aufdecken', name: 'Deckt auf', wann: 'Noten der anderen' },
+        { id: 'zufrieden', name: 'Zufrieden', wann: 'Note ab 3,8' },
+        { id: 'begeistert', name: 'Begeistert', wann: 'Note ab 4,5 · gezogen' },
+        { id: 'skeptisch', name: 'Skeptisch', wann: 'Note ab 2,8' },
+        { id: 'entsetzt', name: 'Entsetzt', wann: 'Note unter 2,8' },
+        { id: 'schlafen', name: 'Schläft', wann: 'Pause, „Bin länger weg“' },
+        { id: 'feiern', name: 'Feiert', wann: 'Rotation durch' },
+        { id: 'koecheln', name: 'Köchelt', wann: 'Lädt' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Tab-Leiste</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Fraunces:ital,opsz,wght@1,9..144,400..600&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+@keyframes ploppen{0%{opacity:0;transform:scale(.5)}70%{opacity:1;transform:scale(1.08)}100%{opacity:1;transform:none}}
+.ploppen{animation:ploppen .4s .2s cubic-bezier(.2,.8,.3,1.2) backwards}
+a{transition:transform .14s cubic-bezier(.3,.7,.4,1)}
+a:active{transform:scale(.94)}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}a:active{transform:none}}
+</style>
+</helmet>
+<nav aria-label="Hauptnavigation" style="width: 390px; height: 84px; box-sizing: border-box; padding: 6px 8px 28px; background: rgba(255,255,255,0.94); border-top: 1px solid #E6E0DB; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; font-family: Inter, system-ui, -apple-system, sans-serif; color: #231A1D">
+  <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+    <a href="{{t.href}}" aria-current="{{t.current}}" style="height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; border-radius: 14px; color: {{t.color}}">
+      <span style="position: relative; width: 56px; height: 28px; display: flex; align-items: center; justify-content: center">
+        <sc-if value="{{t.active}}" hint-placeholder-val="{{ false }}"><span class="ploppen" aria-hidden="true" style="position: absolute; inset: 0; border-radius: 999px; background: #E3EEE7"></span></sc-if>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="position: relative"><path d="{{t.d}}"></path></svg>
+      </span>
+      <span style="font-size: 11px; font-weight: 600; line-height: 1">{{t.label}}</span>
+    </a>
+  </sc-for>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["fressung","historie","merkliste","statistik"],"default":"fressung"},"$preview":{"width":390,"height":84}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const active = this.props.active ?? 'fressung';
+    const defs = [
+      { id: 'fressung', label: 'Fressung', href: 'Main.dc.html', d: 'M3 19h18M5 19a7 7 0 0 1 14 0M12 12V9.5M10 9.5h4' },
+      { id: 'historie', label: 'Historie', href: 'Fotos.dc.html', d: 'M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17zM12 7.5V12l3 2' },
+      { id: 'merkliste', label: 'Merkliste', href: '#merkliste', d: 'M7 3.5h10a1 1 0 0 1 1 1V20l-6-4-6 4V4.5a1 1 0 0 1 1-1z' },
+      { id: 'statistik', label: 'Statistik', href: 'Statistik.dc.html', d: 'M5 20v-7M12 20V5M19 20V10' }
+    ];
+    return {
+      tabs: defs.map((t) => ({
+        ...t,
+        active: t.id === active,
+        current: t.id === active ? 'page' : undefined,
+        color: t.id === active ? '#1F4D3A' : '#6A5D61',
+        bg: t.id === active ? '#E3EEE7' : 'transparent'
+      }))
+    };
+  }
+}
+</script>
+</body>
+</html>
