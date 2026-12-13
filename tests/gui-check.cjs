@@ -2279,6 +2279,14 @@ async function rateAll(page, value) {
       await page.click('#saveDrawDate');
       await page.locator('#rotationSummary', {hasText: 'Rotation 2'}).waitFor();
     }},
+    statistik: {from: '2', to: '2', async run(page) {
+      await navigate(page, 'stats');
+      const picker = page.locator('#statsScope select');
+      assert.deepEqual(await picker.locator('option:not([hidden])').allInnerTexts(), ['Rotation 2', 'Rotation 1']);
+      await picker.selectOption('1');
+      await page.locator('#statsScope [data-scope="rotation"].active', {hasText: 'Rotation 1'}).waitFor();
+      assert.equal(await page.locator('#statsMeals').innerText(), '2');
+    }},
     leer: {from: '1a', to: '1b', run: submitFirstProposal}
   };
 
