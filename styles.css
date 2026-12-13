@@ -1147,7 +1147,7 @@ html.standalone, html.standalone body { overscroll-behavior-y: none; }
 .score-reveal-scene { position: relative; width: 200px; height: 200px; flex: 0 0 auto; }
 .score-reveal-scene::before { content: ""; position: absolute; left: -40px; top: -40px; width: 280px; height: 280px; border-radius: 50%; background: radial-gradient(closest-side, #f2a98b42, #f2a98b00); }
 .score-reveal-pott { position: absolute; inset: 0; }
-.score-reveal-bubble { position: absolute; left: 186px; top: 96px; width: max-content; padding: 8px 12px; border-radius: 16px; background: white; box-shadow: 0 6px 16px -6px #00000059; font: italic 400 16px/1.3 var(--font-voice); color: var(--ink); transform-origin: 0 50%; }
+.score-reveal-bubble { position: absolute; left: 186px; top: 96px; width: max-content; max-width: calc(50vw - 98px); padding: 8px 12px; border-radius: 16px; background: white; box-shadow: 0 6px 16px -6px #00000059; font: italic 400 16px/1.3 var(--font-voice); color: var(--ink); transform-origin: 0 50%; }
 .score-reveal-bubble::after { content: ""; position: absolute; left: -4px; top: 14px; width: 10px; height: 10px; background: white; transform: rotate(45deg); }
 /* Unsichtbar statt ausgeblendet: Die Noten brauchen ihren Platz schon vorher, damit ihr Flug aus dem Topf berechnet werden kann. */
 .score-reveal[data-step="auftritt"] :is(.score-reveal-chips, .score-reveal-bubble), .score-reveal:is([data-step="auftritt"], [data-step="chips"]) .score-reveal-total { visibility: hidden; }

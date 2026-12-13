@@ -4133,7 +4133,6 @@
     const selected = mealParticipants(meal.id).map(participant => participant.member_id);
     const rated = selected.filter(id => memberRating(meal.id, id));
     const others = rated.filter(id => id !== currentMember.id);
-    if (!others.length) return;
     const score = mealScore(meal);
     $('#scoreRevealTotal').innerHTML = `<span class="score-reveal-kicker">${escapeHtml(meal.restaurant_name)} · ${meal.status === 'running' ? 'Zwischenstand' : 'Ergebnis'}</span>
       <b class="score-reveal-number">${score === null ? '–' : formatScore(score)}</b><span class="score-reveal-count">${rated.length} von ${selected.length} haben bewertet</span>`;
@@ -4142,6 +4141,9 @@
       const value = formatScore(weightedScore(CATEGORY_DEFS.map(category => Number(review[category.key]))));
       return `<span class="score-chip" style="--i:${index}"><span class="score-chip-pill">${memberAvatar(memberById(id))}${value}</span><span class="score-chip-name">${escapeHtml(memberName(id))}</span></span>`;
     }).join('');
+    $('#scoreRevealChips').hidden = !others.length;
+    // Als erste Bewertung fliegt nichts aus dem Topf: Pott hebt den Deckel trotzdem, der Topf ist noch leer.
+    $('#scoreReveal .score-reveal-bubble').textContent = others.length ? '„Voilà!“' : '„Du legst vor!“';
     const stage = $('#scoreReveal');
     stage.dataset.step = 'auftritt';
     stage.hidden = false;

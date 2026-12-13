@@ -2373,6 +2373,31 @@ async function rateAll(page, value) {
     } finally { await context.close(); }
   });
 
+  await check('design „Noten aufdecken“: the first rater still sees Pott lift the lid, with an empty pot and no chips', async () => {
+    const {page, context} = await openScenario('bewerten', undefined, db => { db.ratings = []; });
+    try {
+      await page.locator('#nextMeal [data-action="rate"]').click();
+      await page.locator('#ratingModal[open]').waitFor();
+      await rateAll(page, 4);
+      await page.emulateMedia({reducedMotion: 'no-preference'});
+      await page.click('#saveRating');
+      const stage = page.locator('#scoreReveal');
+      await page.locator('#scoreReveal[data-step="chips"]').waitFor();
+      assert.equal(await page.locator('#scoreRevealPott svg.pott').getAttribute('aria-label'), 'Pott, das Topf-Maskottchen, hebt den Deckel');
+      assert.equal(await stage.locator('.score-chip').count(), 0, 'nothing flies out of an empty pot');
+      assert.equal(await stage.locator('.score-reveal-bubble').innerText(), '„Du legst vor!“');
+      await page.locator('#scoreReveal[data-step="zahl"]').waitFor();
+      assert.match(await page.locator('#scoreRevealTotal').innerText(), /Zwischenstand\s*4,0\s*1 von 5 haben bewertet/i);
+      const bubble = await stage.locator('.score-reveal-bubble').boundingBox();
+      assert.ok(bubble.x + bubble.width <= 390, `bubble fits the phone screen (right edge ${bubble.x + bubble.width})`);
+      await page.screenshot({path: path.join(screenshots, 'score-reveal-first-rater.png')});
+      await stage.click();
+      await stage.waitFor({state: 'hidden', timeout: 2500});
+      await page.emulateMedia({reducedMotion: 'reduce'});
+      assert.deepEqual(pageErrors, []);
+    } finally { await context.close(); }
+  });
+
   await check('design 1a/1b: while collecting the pot shows sealed, open and your own lot', async () => {
     let {page, context} = await openScenario('sammeln');
     try {
