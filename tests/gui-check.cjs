@@ -1816,6 +1816,32 @@ async function rateAll(page, value) {
     } finally { await context.close(); }
   });
 
+  await check('rotation: swapping in a Merkliste entry while running redeems the golden ticket on the ticket screen', async () => {
+    const {page, context} = await open({width: 390, db: rotationData({status: 'running', submitted: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7']})});
+    try {
+      await navigate(page, 'saved');
+      await page.locator('#savedRestaurantsList [data-action="propose-saved"][data-id="saved-m1"]').click();
+      await page.locator('#pleaModal[open]').waitFor();
+      assert.equal(await page.locator('#savePlea').textContent(), 'Goldenes Ticket einlösen');
+      await rotationShot(page, 'saved-ticket-plea');
+      await page.click('#savePlea');
+      await page.locator('#ticketModal[open][data-state="ask"]').waitFor();
+      assert.equal(await page.locator('#pleaModal[open]').count(), 0);
+      await rotationShot(page, 'saved-ticket-ask');
+      await page.click('#redeemTicket');
+      await page.locator('#ticketModal[data-state="torn"]').waitFor();
+      assert.match(await page.locator('#ticketChoose').innerText(), /Nur für m1 sichtbar vorschlagen/);
+      await rotationShot(page, 'saved-ticket-torn');
+      await page.click('#ticketChoose');
+      await page.locator('#toastMessage', {hasText: 'goldenes Ticket ist eingelöst'}).waitFor();
+      assert.equal(await page.locator('#ticketModal[open]').count(), 0);
+      const entry = await page.evaluate(() => window.__fixture.db.rotation_entries.find(item => item.member_id === 'm1'));
+      assert.equal(entry.restaurant_name, 'Nur für m1 sichtbar');
+      assert.ok(entry.ticket_used);
+      assert.deepEqual(pageErrors, []);
+    } finally { await context.close(); }
+  });
+
   await check('rotation: while collecting the proposal changes freely from the card back; once running the golden ticket allows one change', async () => {
     const {page, context} = await open({width: 390, db: rotationData({submitted: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6']}), member: 'm2'});
     try {
