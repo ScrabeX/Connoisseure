@@ -91,6 +91,8 @@
   let savedRestaurants = [];
   let rotationState = null;
   let rotationAvailable = true;
+  // Alle Rotationen mit ihren Fressungen (für den Statistik-Filter); leer, solange die Migration fehlt.
+  let pastRotations = [];
   let rotationPollTimer = null;
   let rotationReveal = null;
   let participants = [];
@@ -317,6 +319,7 @@
   async function fetchWorkspaceData(memberId = currentMember?.id) {
     const contactsRequest = fetchRestaurantContacts();
     const rotationLoaded = fetchRotation(memberId);
+    const rotationMealsLoaded = fetchRotationMeals(memberId);
     const [mealsResult, participantsResult, ratingsResult, savedRestaurantsResult] = await Promise.all([
       fetchMeals(),
       supabase.from('meal_participants')
@@ -336,6 +339,7 @@
     ratings = ratingsResult.data || [];
     savedRestaurants = savedRestaurantsResult.data || [];
     await rotationLoaded;
+    await rotationMealsLoaded;
     await contactsRequest;
   }
 
@@ -1485,6 +1489,12 @@
     rotationState = data || null;
   }
 
+  async function fetchRotationMeals(memberId = currentMember?.id) {
+    if (!memberId) return;
+    const {data, error} = await supabase.rpc('get_rotation_meals', {p_member_id: memberId});
+    if (!error) pastRotations = data || [];
+  }
+
   function rotationEntries() {
     return rotationState?.entries || [];
   }
@@ -2630,8 +2640,11 @@
         return;
       }
       const before = JSON.stringify(rotationState);
+      const beforeNumber = rotationState?.rotation?.number;
       try {
         await fetchRotation();
+        // Neue Rotation gestartet: die eben beendete gehört jetzt in den Statistik-Filter.
+        if (rotationState?.rotation?.number !== beforeNumber) await fetchRotationMeals();
       } catch {
         // Nächster Versuch beim nächsten Takt.
       }
@@ -2999,7 +3012,7 @@
     if (action === 'rotation-start') openDateModal('start', target);
     if (action === 'rotation-deadline') openDateModal('deadline', target);
     if (action === 'round-stats') {
-      statsScope = 'rotation';
+      statsScope = rotationState?.rotation?.number ?? 'all';
       renderStatistics();
       setView('stats');
     }
@@ -3685,40 +3698,61 @@
     if (navigate) setView('details', {mealId: meal.id});
   }
 
-  // Statistik über alle Rotationen oder nur über die aktuelle (bzw. zuletzt abgeschlossene) Rotation.
+  // Statistik über alle Rotationen oder nur über eine (Nummer). Die aktuelle Rotation kommt frisch aus get_rotation,
+  // frühere aus get_rotation_meals. Wählbar sind nur Rotationen mit mindestens einer abgeschlossenen Fressung.
   let statsScope = 'all';
 
-  function roundMealIds() {
-    return new Set(rotationEntries().map(entry => entry.meal_id).filter(Boolean));
+  function statsRotations() {
+    const current = rotationAvailable ? rotationState?.rotation : null;
+    const list = pastRotations.filter(rotation => rotation.number !== current?.number);
+    if (current) list.push({number: current.number, meal_ids: rotationEntries().map(entry => entry.meal_id).filter(Boolean)});
+    const completed = new Set(meals.filter(meal => meal.status === 'completed').map(meal => meal.id));
+    return list
+      .filter(rotation => rotation.meal_ids.some(id => completed.has(id)))
+      .sort((left, right) => right.number - left.number);
+  }
+
+  function rotationNumberOfMeal(mealId) {
+    return statsRotations().find(rotation => rotation.meal_ids.includes(mealId))?.number ?? null;
   }
 
   function statsMeals() {
     const completed = meals.filter(meal => meal.status === 'completed');
-    if (statsScope !== 'rotation') return completed;
-    const ids = roundMealIds();
+    if (statsScope === 'all') return completed;
+    const ids = new Set(statsRotations().find(rotation => rotation.number === statsScope)?.meal_ids || []);
     return completed.filter(meal => ids.has(meal.id));
   }
 
   let statsScopeMarkup = null;
 
   function renderStatsScope() {
-    const rotation = rotationAvailable ? rotationState?.rotation : null;
-    const ids = roundMealIds();
-    const available = Boolean(rotation) && meals.some(meal => meal.status === 'completed' && ids.has(meal.id));
-    if (!available) statsScope = 'all';
-    const option = (scope, label) => `<button type="button" class="view-tab" data-action="stats-scope" data-scope="${scope}">${label}</button>`;
-    const markup = available
-      ? `<div class="segmented stats-scope" role="group" aria-label="Zeitraum">${option('all', 'Alle Rotationen')}${option('rotation', `Rotation ${rotation.number}`)}</div>`
+    const rotations = statsRotations();
+    if (statsScope !== 'all' && !rotations.some(rotation => rotation.number === statsScope)) statsScope = 'all';
+    const selected = statsScope === 'all' ? null : statsScope;
+    const label = `Rotation ${selected ?? rotations[0]?.number}`;
+    // Ab zwei Rotationen wird die rechte Hälfte zur Auswahl (natives Select, auf dem iPhone das Rad).
+    const picker = rotations.length > 1
+      ? `<label class="view-tab stats-scope-pick" data-scope="rotation"><span>${label}</span><select data-action="stats-scope-select" aria-label="Rotation wählen">${selected === null ? '<option value="" selected disabled hidden>Rotation wählen</option>' : ''}${rotations.map(rotation => `<option value="${rotation.number}"${rotation.number === selected ? ' selected' : ''}>Rotation ${rotation.number}</option>`).join('')}</select></label>`
+      : `<button type="button" class="view-tab" data-action="stats-scope" data-scope="rotation">${label}</button>`;
+    const markup = rotations.length
+      ? `<div class="segmented stats-scope" role="group" aria-label="Zeitraum"><button type="button" class="view-tab" data-action="stats-scope" data-scope="all">Alle Rotationen</button>${picker}</div>`
       : '';
     if (markup !== statsScopeMarkup) $('#statsScope').innerHTML = statsScopeMarkup = markup;
-    const selected = $(`#statsScope [data-scope="${statsScope}"]`);
-    if (selected) selectSegment(selected);
+    const active = $(`#statsScope [data-scope="${statsScope === 'all' ? 'all' : 'rotation'}"]`);
+    if (active) selectSegment(active);
   }
 
-  function renderTopMeal({meal, score}, index, roundIds) {
+  function setStatsScope(scope) {
+    if (scope === statsScope) return;
+    statsScope = scope;
+    glideAfterRender($('#stats'), () => renderStatistics({rescoped: true}));
+  }
+
+  function renderTopMeal({meal, score}, index) {
     const creator = isNeutralMeal(meal) ? null : meal.creator_member_id;
-    const when = roundIds.has(meal.id) && rotationState?.rotation
-      ? `Rotation ${rotationState.rotation.number}`
+    const rotationNumber = rotationNumberOfMeal(meal.id);
+    const when = rotationNumber !== null
+      ? `Rotation ${rotationNumber}`
       : formatDate(meal.completed_at || meal.created_at, {month: 'long', year: 'numeric'});
     const by = creator ? `von ${creator === currentMember.id ? 'dir' : memberName(creator)}` : 'neutrale Fressung';
     return `<article class="top-meal" data-card-action="details" data-id="${escapeHtml(meal.id)}" style="--i:${index}"><span class="top-meal-rank" aria-hidden="true">${index + 1}</span><div class="top-meal-text">${cardTitle(meal)}<p class="meta">${escapeHtml(when)} · ${escapeHtml(by)}</p></div>${scoreBadge(score)}</article>`;
@@ -3814,14 +3848,13 @@
       ? `Deine Vorschläge holen im Schnitt ${formatScore(myStats.average)}`
       : 'Noch ohne bewerteten Vorschlag';
 
-    const roundIds = roundMealIds();
     const topMeals = completedMeals
       .map(meal => ({meal, score: mealScore(meal)}))
       .filter(entry => entry.score !== null)
       .sort((left, right) => right.score - left.score)
       .slice(0, 3);
     $('#topMeals').innerHTML = topMeals.length
-      ? topMeals.map((entry, index) => renderTopMeal(entry, index, roundIds)).join('')
+      ? topMeals.map((entry, index) => renderTopMeal(entry, index)).join('')
       : '<div class="empty-state">Noch keine bewerteten Fressungen.</div>';
 
     $('#categoryStats').innerHTML = completedMeals.length
@@ -4246,9 +4279,9 @@
     if (action === 'propose-saved') proposeSavedRestaurant(target.dataset.id, target);
     if (action === 'retry-contact') ensureContact(contactItemByKey(target.dataset.id));
     if (action === 'open-saved') setView('saved');
-    if (action === 'stats-scope' && target.dataset.scope !== statsScope) {
-      statsScope = target.dataset.scope;
-      glideAfterRender($('#stats'), () => renderStatistics({rescoped: true}));
+    if (action === 'stats-scope') {
+      const scope = target.dataset.scope === 'all' ? 'all' : statsRotations()[0]?.number ?? 'all';
+      setStatsScope(scope);
       target.focus({preventScroll: true});
     }
     handleRotationAction(action, target);
@@ -4305,6 +4338,9 @@
       void enterApplication(member);
     });
     $('#memberSelect').addEventListener('change', updateSelectedMemberName);
+    $('#statsScope').addEventListener('change', event => {
+      if (event.target.dataset.action === 'stats-scope-select') setStatsScope(Number(event.target.value));
+    });
     $('#createMember').addEventListener('click', () => void createMember());
     $('#newMemberName').addEventListener('keydown', event => {
       if (event.key === 'Enter') {

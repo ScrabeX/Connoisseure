@@ -164,6 +164,12 @@
         db.meals = db.meals.filter(entry => entry.id !== meal.id);
         return result(null);
       }
+      if (name === 'get_rotation_meals') {
+        if (options.noRotation) return result(null, {code: 'PGRST202', message: `Could not find the function public.${name}`});
+        return result((db.rotations || []).map(rotation => ({number: rotation.number,
+          meal_ids: (db.rotation_entries || []).filter(entry => entry.rotation_id === rotation.id && entry.meal_id).map(entry => entry.meal_id)}))
+          .sort((left, right) => right.number - left.number));
+      }
       // ---- Rotation (bildet die Regeln aus 20261210170000_rotation_draw.sql nach) ----
       const rotationNames = ['get_rotation', 'submit_rotation_entry', 'set_rotation_away', 'set_rotation_paused', 'set_rotation_draw_date',
         'draw_rotation', 'report_rotation_entry',
