@@ -13,5 +13,7 @@ if [ "$mode" = dev ]; then
   sed -i "s|<script src=\"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2\"></script>|<script src=\"./tests/scenarios.js?v=${sha}\"></script><script src=\"./demo/demo.js?v=${sha}\"></script><script src=\"./tests/supabase-fixture.js?v=${sha}\"></script>|" "$index"
   grep -q 'demo/demo.js' "$index"
   ! grep -q 'supabase-js@2' "$index"
+  # Testversion bekommt das Kupfer-Logo, damit man sie auf dem Homescreen von der echten App unterscheidet.
+  cp "$dir"/icons/dev/*.png "$dir/icons/"
   sed -i 's|"name": "Connoisseure"|"name": "Connoisseure DEV"|; s|"short_name": "Connoisseure"|"short_name": "Conn. DEV"|' "$dir/manifest.webmanifest"
 fi
