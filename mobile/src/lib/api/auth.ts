@@ -11,7 +11,8 @@ export async function signInWithGroupPin(pin: string) {
 }
 
 export async function signOut() {
-  const { error } = await supabase.auth.signOut();
+  // Nur dieses Gerät: Der Standard („global“) würde die ganze Gruppe auf allen Geräten abmelden, weil alle dasselbe Konto nutzen.
+  const { error } = await supabase.auth.signOut({ scope: 'local' });
   if (error) throw new Error(authErrorMessage(error));
 }
 
