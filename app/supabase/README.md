@@ -12,8 +12,10 @@ Eigenes Supabase-Projekt **Connoisseure-app** (`mdkgrmtobdjxtvatuirw`, eu-west-1
 | --- | --- | --- |
 | `20261215150000_core_groups` | profiles (automatisch beim ersten Login), groups mit Regeln, group_members, group_invites, places, saved_places, RLS | ja, 15.12.2026 |
 | `20261215150100_group_functions` | create_group, create_invite, preview_invite, join_group, revoke_invite, set_member_role, set_my_group_name, upsert_place | ja, 15.12.2026 |
+| `20261215170000_ritual` | rotations, rotation_entries, draws, ticket_uses, entry_reports(+votes), meals, meal_participants, ratings, RLS (fremde Vorschläge beim Sammeln und fremde Bewertungen vor der eigenen verdeckt) | ja, 15.12.2026 |
+| `20261215170100_ritual_functions` | start_rotation, submit_entry, set_entry_away, draw_rotation, confirm_meal, start_meal, rate_meal, finish_meal, report_entry, vote_report, replace_entry, leave_group, remove_member, delete_my_account | ja, 15.12.2026 |
 
-Bewusst noch nicht drin, weil die Gruppe es erst entscheiden muss: Gruppe verlassen, Mitglied entfernen und Konto löschen.
+Entscheidungen (15.12.): nur die 4 festen Kategorien; wer geht oder sein Konto löscht, bleibt in Bewertungen als "Gelöschter User"; Zieh-Raum kommt später.
 
 ## Lokal testen
 
@@ -24,6 +26,7 @@ createdb t
 psql -d t -f tests/stub_supabase.sql
 for f in migrations/*.sql; do psql -v ON_ERROR_STOP=1 -d t -f "$f"; done
 psql -d t -f tests/groups_test.sql   # endet mit "ALLE TESTS OK"
+# ritual_test.sql in einer frischen Datenbank (gleiche Schritte), endet mit "RITUAL-TESTS OK"
 ```
 
 `groups_test.sql` prüft unter anderem, dass Gruppe A nichts von Gruppe B sieht, dass nur Admins einladen und Rollen vergeben, dass die Merkliste privat ist und dass ein importiertes Mitglied per persönlicher Einladung übernommen werden kann.
