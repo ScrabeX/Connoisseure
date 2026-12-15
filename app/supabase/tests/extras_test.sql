@@ -114,5 +114,20 @@ select public.answer_friend(pg_temp.u(1), false);
 select pg_temp.as_user(1);
 do $$ begin assert (select count(*) from public.ratings where meal_id is null) = 0, 'nach Ende kein Feed mehr'; end $$;
 
+-- Vertretung: U2 vertritt U1 für einen Tag
+select pg_temp.as_user(2);
+select pg_temp.expect_error($$select public.create_invite(pg_temp.v('g'))$$, 'Nur Admins');
+select pg_temp.as_user(1);
+select public.set_deputy(pg_temp.mem(2), now() + interval '1 day');
+select pg_temp.as_user(2);
+select public.create_invite(pg_temp.v('g'));
+select pg_temp.expect_error($$select public.set_member_role(pg_temp.mem(2), 'admin')$$, 'Nur Admins');
+select pg_temp.expect_error($$select public.set_deputy(pg_temp.mem(3), now() + interval '1 day')$$, 'Nur Admins');
+select pg_temp.expect_error($$select public.remove_member(pg_temp.mem(1))$$, 'Admins entfernt nur ein Admin');
+select pg_temp.as_user(1);
+select public.set_deputy(pg_temp.mem(2), null);
+select pg_temp.as_user(2);
+select pg_temp.expect_error($$select public.create_invite(pg_temp.v('g'))$$, 'Nur Admins');
+
 reset role;
 select 'EXTRAS-TESTS OK';

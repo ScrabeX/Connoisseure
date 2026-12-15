@@ -35,7 +35,7 @@ select pg_temp.as_user(5); select public.join_group((select v from t where k='in
 insert into t select 'p' || i, public.upsert_place('Ort ' || i, null, 'Hannover', null, null, 'manual', null)
   from generate_series(1, 8) i;
 
--- Rotation starten: nur Admin/Ziehende
+-- Rotation starten: nur Admins
 select pg_temp.as_user(2);
 select pg_temp.expect_error($$select public.start_rotation(pg_temp.v('g'))$$, 'Nur Admins');
 select pg_temp.as_user(1);
@@ -51,7 +51,7 @@ do $$ begin
   assert (select count(*) from public.rotation_entries) = 1, 'fremde Vorschläge beim Sammeln verdeckt';
   assert (select count(*) from public.ticket_uses) = 0, 'Ändern beim Sammeln kostet nichts';
 end $$;
-select pg_temp.expect_error($$select public.draw_rotation(pg_temp.v('r'))$$, 'nicht ziehen');
+select pg_temp.expect_error($$select public.draw_rotation(pg_temp.v('r'))$$, 'Nur Admins ziehen');
 select pg_temp.as_user(3); select public.submit_entry(pg_temp.v('r'), pg_temp.v('p3'), 'Burger');
 select pg_temp.as_user(4); select public.submit_entry(pg_temp.v('r'), pg_temp.v('p4'), 'Thai');
 select pg_temp.as_user(1);
@@ -152,7 +152,7 @@ do $$ begin
   assert not exists (select 1 from auth.users where id = pg_temp.u(1));
   assert (select display_name from public.group_members where id = pg_temp.v('mem1')) = 'Gelöschter User';
   assert (select count(*) from public.ratings where member_id = pg_temp.v('mem1') and user_id is null) = 1, 'Bewertung bleibt ohne Konto';
-  assert (select role = 'admin' and can_draw from public.group_members where user_id = pg_temp.u(2)), 'Nachfolger';
+  assert (select role = 'admin' from public.group_members where user_id = pg_temp.u(2)), 'Nachfolger';
 end $$;
 
 -- Direktes Schreiben ist gesperrt

@@ -27,7 +27,7 @@ set role authenticated;
 select pg_temp.as_user(:a);
 insert into t values ('ga', public.create_group('Connoisseure'));
 insert into t values ('inv', public.create_invite((select v::uuid from t where k='ga')));
-do $$ begin assert (select count(*) from public.group_members) = 1; assert private.can_draw((select v::uuid from t where k='ga')); end $$;
+do $$ begin assert (select count(*) from public.group_members) = 1; assert (select role from public.group_members) = 'admin'; end $$;
 
 -- C gründet eigene Gruppe B
 select pg_temp.as_user(:c);
@@ -53,16 +53,16 @@ do $$ begin
   assert (select count(*) from public.profiles) = 2, 'B sieht Cerell';
   assert (select count(*) from public.group_invites) = 0, 'Mitglied sieht keine Einladungen';
 end $$;
-select pg_temp.expect_error($$select public.set_member_role((select id from public.group_members where role='admin'), 'member', false)$$, 'Nur Admins');
+select pg_temp.expect_error($$select public.set_member_role((select id from public.group_members where role='admin'), 'member')$$, 'Nur Admins');
 select pg_temp.expect_error($$insert into public.group_members (group_id, user_id, role) values ((select v::uuid from t where k='ga'), auth.uid(), 'admin')$$, 'permission denied');
 select pg_temp.expect_error($$update public.group_members set role='admin'$$, 'permission denied');
 select public.set_my_group_name((select v::uuid from t where k='ga'), 'Luki');
 
 -- Admin: letzter Admin bleibt, Rolle vergeben
 select pg_temp.as_user(:a);
-select pg_temp.expect_error($$select public.set_member_role((select id from public.group_members where user_id=auth.uid()), 'member', true)$$, 'mindestens einen Admin');
-select public.set_member_role((select id from public.group_members where user_id='bbbbbbbb-0000-0000-0000-000000000002'), 'member', true);
-do $$ begin assert (select can_draw from public.group_members where display_name='Luki'); end $$;
+select pg_temp.expect_error($$select public.set_member_role((select id from public.group_members where user_id=auth.uid()), 'member')$$, 'mindestens einen Admin');
+select public.set_member_role((select id from public.group_members where user_id='bbbbbbbb-0000-0000-0000-000000000002'), 'admin');
+do $$ begin assert (select role from public.group_members where display_name='Luki') = 'admin'; end $$;
 update public.groups set min_participants = 5 where id=(select v::uuid from t where k='ga');
 do $$ begin assert (select min_participants from public.groups) = 5; end $$;
 select pg_temp.expect_error($$update public.groups set premium_until=now()$$, 'permission denied');
