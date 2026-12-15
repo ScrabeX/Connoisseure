@@ -572,6 +572,7 @@ export type Database = {
           host_member_id: string | null
           id: string
           place_id: string
+          rating_reminder_sent: boolean
           reserved_for: string | null
           started_at: string | null
           status: string
@@ -587,6 +588,7 @@ export type Database = {
           host_member_id?: string | null
           id?: string
           place_id: string
+          rating_reminder_sent?: boolean
           reserved_for?: string | null
           started_at?: string | null
           status?: string
@@ -601,6 +603,7 @@ export type Database = {
           host_member_id?: string | null
           id?: string
           place_id?: string
+          rating_reminder_sent?: boolean
           reserved_for?: string | null
           started_at?: string | null
           status?: string
@@ -787,6 +790,50 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pokes: {
+        Row: {
+          from_member: string
+          poked_at: string
+          rotation_id: string
+          to_member: string
+        }
+        ComputedFields: never
+        Insert: {
+          from_member: string
+          poked_at?: string
+          rotation_id: string
+          to_member: string
+        }
+        Update: {
+          from_member?: string
+          poked_at?: string
+          rotation_id?: string
+          to_member?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pokes_from_member_fkey"
+            columns: ["from_member"]
+            isOneToOne: false
+            referencedRelation: "group_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pokes_rotation_id_fkey"
+            columns: ["rotation_id"]
+            isOneToOne: false
+            referencedRelation: "rotations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pokes_to_member_fkey"
+            columns: ["to_member"]
+            isOneToOne: false
+            referencedRelation: "group_members"
             referencedColumns: ["id"]
           },
         ]
@@ -1223,6 +1270,7 @@ export type Database = {
         Args: { p_available: boolean; p_date: string }
         Returns: undefined
       }
+      cancel_meal: { Args: { p_meal: string }; Returns: undefined }
       check_push_secret: { Args: { p_secret: string }; Returns: boolean }
       claim_notifications: {
         Args: { p_limit?: number }
@@ -1267,6 +1315,18 @@ export type Database = {
       delete_solo_rating: { Args: { p_rating: string }; Returns: undefined }
       draw_rotation: { Args: { p_rotation: string }; Returns: string }
       finish_meal: { Args: { p_meal: string }; Returns: undefined }
+      group_place_scores: {
+        Args: { p_group: string; p_rotation?: string }
+        Returns: {
+          last_visit: string
+          name: string
+          place_id: string
+          ranking_score: number
+          ratings: number
+          score: number
+          visits: number
+        }[]
+      }
       guest_meal: {
         Args: { p_token: string }
         Returns: {
@@ -1286,6 +1346,10 @@ export type Database = {
       leave_group: { Args: { p_group: string }; Returns: undefined }
       mark_notifications_read: {
         Args: { p_ids?: string[] }
+        Returns: undefined
+      }
+      poke_member: {
+        Args: { p_member: string; p_rotation: string }
         Returns: undefined
       }
       preview_invite: {
@@ -1311,6 +1375,7 @@ export type Database = {
         Args: { p_platform: string; p_token: string }
         Returns: undefined
       }
+      remove_entry: { Args: { p_entry: string }; Returns: undefined }
       remove_member: { Args: { p_member: string }; Returns: undefined }
       replace_entry: {
         Args: { p_entry: string; p_note: string; p_place: string }
@@ -1321,6 +1386,13 @@ export type Database = {
         Returns: string
       }
       revoke_invite: { Args: { p_invite: string }; Returns: undefined }
+      rotation_submitters: {
+        Args: { p_rotation: string }
+        Returns: {
+          member_id: string
+          submitted_at: string
+        }[]
+      }
       save_solo_rating: {
         Args: {
           p_ambience: number
@@ -1346,6 +1418,10 @@ export type Database = {
         Args: { p_rotation: string; p_starts_at: string }
         Returns: string
       }
+      set_member_paused: {
+        Args: { p_member: string; p_paused: boolean }
+        Returns: undefined
+      }
       set_member_role: {
         Args: { p_member: string; p_role: string }
         Returns: undefined
@@ -1356,6 +1432,23 @@ export type Database = {
       }
       set_notification_pref: {
         Args: { p_enabled: boolean; p_event: string; p_group?: string }
+        Returns: undefined
+      }
+      set_place_contact: {
+        Args: {
+          p_opening_hours?: string
+          p_phone?: string
+          p_place: string
+          p_website?: string
+        }
+        Returns: undefined
+      }
+      set_rotation_deadline: {
+        Args: { p_rotation: string; p_submit_until: string }
+        Returns: undefined
+      }
+      set_rotation_paused: {
+        Args: { p_paused: boolean; p_rotation: string }
         Returns: undefined
       }
       skip_drawn: { Args: { p_meal: string }; Returns: undefined }
@@ -1399,6 +1492,7 @@ export type Database = {
         Args: { p_approve: boolean; p_report: string }
         Returns: string
       }
+      withdraw_report: { Args: { p_report: string }; Returns: undefined }
     }
     Enums: {
       [_ in never]: never

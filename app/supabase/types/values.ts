@@ -17,7 +17,7 @@ export const values = {
   pushPlatform: ["ios", "android"],
   notificationEvent: [
     "rotation_started", "deadline_reminder", "rotation_closed", "meal_date", "drawn", "meal_confirmed",
-    "meal_started", "meal_completed", "report", "meal_day", "friend", "all",
+    "meal_started", "meal_completed", "report", "meal_day", "friend", "poke", "rating_reminder", "all",
   ],
 } as const
 
