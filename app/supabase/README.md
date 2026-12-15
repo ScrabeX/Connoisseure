@@ -45,3 +45,12 @@ Quelle: `functions/push/index.ts`. Live mit Verify JWT aus; schützt sich selbst
 `x-push-secret` (Abgleich mit dem Vault per `check_push_secret`). Holt neue Mitteilungen ab und
 schickt sie an den Expo Push Service; abgemeldete Geräte (DeviceNotRegistered) werden gelöscht.
 Keine eigenen Secrets nötig (nur SUPABASE_URL / SERVICE_ROLE_KEY, die Supabase selbst setzt).
+
+## Typen und Testdaten
+
+- `types/database.ts`: erzeugte TypeScript-Typen (Tabellen, Funktionen) für `createClient<Database>()` in der Expo-App.
+  Nach jeder Migration neu erzeugen. `types/values.ts`: erlaubte Werte der Textspalten (status, role, ...).
+- `seed/testgruppe.sql`: "Testgruppe" mit 7 Personen ohne Konto, 10 ausgedachten Restaurants in Hannover,
+  11 Fressungen, 57 Bewertungen; Rotation 2 läuft gerade. Live eingespielt am 15.12.2026; erneut ausführen
+  setzt sie zurück. Mit eigenem Konto anmelden und per Code eine Person samt Verlauf übernehmen:
+  `CERELL22` (Admin), `TOMTOM22`, `LENA2222`, `JONAS222`, `MIRA2222`, `PAUL2222`, `SVEN2222`.
