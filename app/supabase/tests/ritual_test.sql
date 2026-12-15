@@ -27,6 +27,7 @@ set role authenticated;
 -- Gruppe mit 5 Mitgliedern, U1 ist Admin und zieht
 select pg_temp.as_user(1);
 insert into t values ('g', public.create_group('Ritual'));
+update public.groups set scheduling = 'spontaneous';  -- Termin-Modus testet extras_test
 insert into t values ('inv', public.create_invite(pg_temp.v('g')));
 select pg_temp.as_user(2); select public.join_group((select v from t where k='inv'));
 select pg_temp.as_user(3); select public.join_group((select v from t where k='inv'));

@@ -25,6 +25,7 @@ grant execute on all functions in schema pg_temp to authenticated, anon;
 set role authenticated;
 select pg_temp.as_user(1);
 insert into t values ('g', public.create_group('Extras'));
+update public.groups set scheduling = 'spontaneous';  -- Termin-Modus testet extras_test
 insert into t values ('inv', public.create_invite(pg_temp.v('g')));
 select pg_temp.as_user(2); select public.join_group(pg_temp.s('inv'));
 select pg_temp.as_user(3); select public.join_group(pg_temp.s('inv'));
@@ -128,6 +129,47 @@ select pg_temp.as_user(1);
 select public.set_deputy(pg_temp.mem(2), null);
 select pg_temp.as_user(2);
 select pg_temp.expect_error($$select public.create_invite(pg_temp.v('g'))$$, 'Nur Admins');
+
+-- Spontan: Ausgeloster kann nicht -> raus, neu ziehen (noch läuft Rotation r mit 3 Vorschlägen im Topf)
+select pg_temp.as_user(1);
+insert into t values ('m2', public.draw_rotation(pg_temp.v('r')));
+insert into t select 'skipped', entry_id from public.meals where id = pg_temp.v('m2');
+select pg_temp.as_user(3);
+select pg_temp.expect_error($$select public.skip_drawn(pg_temp.v('m2'))$$, 'Nur der Ausgeloste') where (select host_member_id from public.meals where id = pg_temp.v('m2')) <> pg_temp.mem(3);
+select pg_temp.as_user(1);
+select public.skip_drawn(pg_temp.v('m2'));
+do $$ begin
+  assert (select status from public.meals where id = pg_temp.v('m2')) = 'cancelled';
+  assert (select state = 'pot' and sits_out_next from public.rotation_entries where id = pg_temp.v('skipped'));
+end $$;
+insert into t values ('m3', public.draw_rotation(pg_temp.v('r')));
+do $$ begin assert (select entry_id from public.meals where id = pg_temp.v('m3')) <> pg_temp.v('skipped'), 'neu gezogen, nicht derselbe'; end $$;
+select public.skip_drawn(pg_temp.v('m3'));
+
+-- Mit Termin (Standard): ohne Termin kein Ziehen, nur wer zusagt kommt in Frage
+update public.groups set scheduling = 'planned';
+select pg_temp.expect_error($$select public.draw_rotation(pg_temp.v('r'))$$, 'Erst einen Termin');
+select pg_temp.as_user(3);
+select pg_temp.expect_error($$select public.set_meal_date(pg_temp.v('r'), now() + interval '3 days')$$, 'Nur Admins');
+select pg_temp.as_user(1);
+insert into t values ('d', public.set_meal_date(pg_temp.v('r'), now() + interval '3 days'));
+select pg_temp.expect_error($$select public.draw_rotation(pg_temp.v('r'))$$, 'niemand mit Vorschlag hat Zeit');
+insert into t select 'yes', member_id::text from public.rotation_entries where rotation_id = pg_temp.v('r') and state = 'pot' order by submitted_at limit 1;
+select set_config('request.jwt.claim.sub', (select user_id::text from public.group_members where id = pg_temp.v('yes')), false);
+select public.answer_meal_date(pg_temp.v('d'), true);
+select pg_temp.as_user(1);
+insert into t values ('m4', public.draw_rotation(pg_temp.v('r')));
+do $$ begin
+  assert (select host_member_id from public.meals where id = pg_temp.v('m4')) = pg_temp.v('yes'), 'nur Zusager gezogen';
+  assert (select reserved_for is not null from public.meals where id = pg_temp.v('m4')), 'Termin übernommen';
+  assert (select status from public.meal_dates where id = pg_temp.v('d')) = 'drawn';
+end $$;
+-- Zusager sagt doch ab: Termin wieder offen, neu ziehen findet niemanden
+select set_config('request.jwt.claim.sub', (select user_id::text from public.group_members where id = pg_temp.v('yes')), false);
+select public.skip_drawn(pg_temp.v('m4'));
+do $$ begin assert (select status from public.meal_dates where id = pg_temp.v('d')) = 'open'; end $$;
+select pg_temp.as_user(1);
+select pg_temp.expect_error($$select public.draw_rotation(pg_temp.v('r'))$$, 'niemand mit Vorschlag hat Zeit');
 
 reset role;
 select 'EXTRAS-TESTS OK';

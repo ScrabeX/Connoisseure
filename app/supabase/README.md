@@ -17,6 +17,8 @@ Eigenes Supabase-Projekt **Connoisseure-app** (`mdkgrmtobdjxtvatuirw`, eu-west-1
 | `20261215180000_photos` | Bucket rating-photos (privat), rating_photos mit Gang, add/delete_rating_photo; 3 Fotos, mit Gruppen-Premium 10 | ja, 15.12.2026 |
 | `20261215180100_guests` | guest_links, add_meal_guest, guest_meal + submit_guest_rating (ohne Anmeldung, für die Gast-Webseite); Fressung fertig, wenn alle inkl. Gäste bewertet haben | ja, 15.12.2026 |
 | `20261215180200_friends_solo` | profiles.friend_code, friendships, Freunde per Code oder aus der Gruppe, Sonderfressung (save/delete_solo_rating) im Freunde-Feed | ja, 15.12.2026 |
+| `20261215190000_admin_draws` | Nur Admins ziehen und starten Rotationen, Vertretung (set_deputy), can_draw entfernt | ja, 15.12.2026 |
+| `20261215200000_meal_dates` | groups.scheduling (planned = Termin mit Zu-/Absage, spontaneous = einfach ziehen), meal_dates, meal_date_answers, set_meal_date, answer_meal_date, skip_drawn | ja, 15.12.2026 |
 
 Entscheidungen (15.12.): nur die 4 festen Kategorien; wer geht oder sein Konto löscht, bleibt in Bewertungen als "Gelöschter User"; Zieh-Raum kommt später.
 
