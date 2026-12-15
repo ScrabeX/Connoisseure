@@ -19,6 +19,8 @@ Eigenes Supabase-Projekt **Connoisseure-app** (`mdkgrmtobdjxtvatuirw`, eu-west-1
 | `20261215180200_friends_solo` | profiles.friend_code, friendships, Freunde per Code oder aus der Gruppe, Sonderfressung (save/delete_solo_rating) im Freunde-Feed | ja, 15.12.2026 |
 | `20261215190000_admin_draws` | Nur Admins ziehen und starten Rotationen, Vertretung (set_deputy), can_draw entfernt | ja, 15.12.2026 |
 | `20261215200000_meal_dates` | groups.scheduling (planned = Termin mit Zu-/Absage, spontaneous = einfach ziehen), meal_dates, meal_date_answers, set_meal_date, answer_meal_date, skip_drawn | ja, 15.12.2026 |
+| `20261215210000_push` | push_devices, notification_prefs (global/pro Gruppe, 'all' = stumm), notifications (Postausgang + Mitteilungsliste), Trigger für alle Ritual-Ereignisse, private.tick (Auto-Start nach Frist, Erinnerungen, Tag der Fressung), claim_notifications | ja, 15.12.2026 |
+| `20261215210100_push_schedule` | pg_cron + pg_net, Vault-Geheimnis push_cron_secret, Cron-Job `ritual-tick` jede Minute ruft die Edge Function `push` | ja, 15.12.2026 |
 
 Entscheidungen (15.12.): nur die 4 festen Kategorien; wer geht oder sein Konto löscht, bleibt in Bewertungen als "Gelöschter User"; Zieh-Raum kommt später.
 
@@ -31,8 +33,15 @@ createdb t
 psql -d t -f tests/stub_supabase.sql
 for f in migrations/*.sql; do psql -v ON_ERROR_STOP=1 -d t -f "$f"; done
 psql -d t -f tests/groups_test.sql   # endet mit "ALLE TESTS OK"
-# ritual_test.sql und extras_test.sql je in einer frischen Datenbank (gleiche Schritte),
+# ritual_test.sql, extras_test.sql und push_test.sql je in einer frischen Datenbank (gleiche Schritte),
 # enden mit "RITUAL-TESTS OK" bzw. "EXTRAS-TESTS OK"
 ```
 
 `groups_test.sql` prüft unter anderem, dass Gruppe A nichts von Gruppe B sieht, dass nur Admins einladen und Rollen vergeben, dass die Merkliste privat ist und dass ein importiertes Mitglied per persönlicher Einladung übernommen werden kann.
+
+## Edge Function `push`
+
+Quelle: `functions/push/index.ts`. Live mit Verify JWT aus; schützt sich selbst über den Header
+`x-push-secret` (Abgleich mit dem Vault per `check_push_secret`). Holt neue Mitteilungen ab und
+schickt sie an den Expo Push Service; abgemeldete Geräte (DeviceNotRegistered) werden gelöscht.
+Keine eigenen Secrets nötig (nur SUPABASE_URL / SERVICE_ROLE_KEY, die Supabase selbst setzt).
