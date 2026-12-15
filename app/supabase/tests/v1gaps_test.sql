@@ -90,6 +90,8 @@ end $$;
 
 -- Neu ziehen, essen, Bewertungs-Erinnerung, Restaurantnote mit Gast
 insert into t values ('m2', public.draw_rotation(pg_temp.v('r')));
+-- Die Ziehung ist zufällig: der Ausgeloste wird hier auf U1 gesetzt, damit der Ablauf feststeht
+reset role; update public.meals set host_member_id = pg_temp.mem(1) where id = pg_temp.v('m2'); set role authenticated; select pg_temp.as_user(1);
 select public.start_meal(pg_temp.v('m2'), array[pg_temp.mem(1), pg_temp.mem(2), pg_temp.mem(3), pg_temp.mem(4)]);
 select public.add_meal_guest(pg_temp.v('m2'), 'Oma');
 select public.rate_meal(pg_temp.v('m2'), 4, 4, 4, 4, 'gut');

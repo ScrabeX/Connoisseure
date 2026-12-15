@@ -22,6 +22,7 @@ Eigenes Supabase-Projekt **Connoisseure-app** (`mdkgrmtobdjxtvatuirw`, eu-west-1
 | `20261215210000_push` | push_devices, notification_prefs (global/pro Gruppe, 'all' = stumm), notifications (Postausgang + Mitteilungsliste), Trigger für alle Ritual-Ereignisse, private.tick (Auto-Start nach Frist, Erinnerungen, Tag der Fressung), claim_notifications | ja, 15.12.2026 |
 | `20261215210100_push_schedule` | pg_cron + pg_net, Vault-Geheimnis push_cron_secret, Cron-Job `ritual-tick` jede Minute ruft die Edge Function `push` | ja, 15.12.2026 |
 | `20261215220000_v1_gaps` | Lücken zu Version 1: set_rotation_paused, set_rotation_deadline, remove_entry, cancel_meal, withdraw_report, set_member_paused, rotation_submitters, pokes + poke_member, Bewertungs-Erinnerung im tick, Bucket avatars, set_place_contact, group_place_scores | ja, 15.12.2026 |
+| `20261215230000_locale` | profiles.locale (de/en, Standard de), set_my_locale. Texte selbst bleiben Deutsch, bis die Übersetzung kommt | noch nicht live (geplant 19:01) |
 
 Entscheidungen (15.12.): nur die 4 festen Kategorien; wer geht oder sein Konto löscht, bleibt in Bewertungen als "Gelöschter User"; Zieh-Raum kommt später.
 
@@ -34,7 +35,7 @@ createdb t
 psql -d t -f tests/stub_supabase.sql
 for f in migrations/*.sql; do psql -v ON_ERROR_STOP=1 -d t -f "$f"; done
 psql -d t -f tests/groups_test.sql   # endet mit "ALLE TESTS OK"
-# ritual_test.sql, extras_test.sql, push_test.sql und v1gaps_test.sql je in einer frischen Datenbank (gleiche Schritte),
+# ritual_test.sql, extras_test.sql, push_test.sql und v1gaps_test.sql und locale_test.sql je in einer frischen Datenbank (gleiche Schritte),
 # enden mit "RITUAL-TESTS OK" bzw. "EXTRAS-TESTS OK"
 ```
 
