@@ -23,6 +23,7 @@ Eigenes Supabase-Projekt **Connoisseure-app** (`mdkgrmtobdjxtvatuirw`, eu-west-1
 | `20261215210100_push_schedule` | pg_cron + pg_net, Vault-Geheimnis push_cron_secret, Cron-Job `ritual-tick` jede Minute ruft die Edge Function `push` | ja, 15.12.2026 |
 | `20261215220000_v1_gaps` | Lücken zu Version 1: set_rotation_paused, set_rotation_deadline, remove_entry, cancel_meal, withdraw_report, set_member_paused, rotation_submitters, pokes + poke_member, Bewertungs-Erinnerung im tick, Bucket avatars, set_place_contact, group_place_scores | ja, 15.12.2026 |
 | `20261215230000_locale` | profiles.locale (de/en, Standard de), set_my_locale. Texte selbst bleiben Deutsch, bis die Übersetzung kommt | ja, 15.12.2026 |
+| `20261215231000_health` | public.health() ohne Anmeldung, für die Überwachung | ja, 15.12.2026 |
 
 Entscheidungen (15.12.): nur die 4 festen Kategorien; wer geht oder sein Konto löscht, bleibt in Bewertungen als "Gelöschter User"; Zieh-Raum kommt später.
 
@@ -56,3 +57,13 @@ Keine eigenen Secrets nötig (nur SUPABASE_URL / SERVICE_ROLE_KEY, die Supabase 
   11 Fressungen, 57 Bewertungen; Rotation 2 läuft gerade. Live eingespielt am 15.12.2026; erneut ausführen
   setzt sie zurück. Mit eigenem Konto anmelden und per Code eine Person samt Verlauf übernehmen:
   `CERELL22` (Admin), `TOMTOM22`, `LENA2222`, `JONAS222`, `MIRA2222`, `PAUL2222`, `SVEN2222`.
+
+## Überwachung und Backup (GitHub Actions)
+
+- `.github/workflows/app-health.yml`: zweimal täglich Login-Dienst und Datenbank anfragen. Bei Fehler Mail von GitHub.
+- `.github/workflows/app-backup.yml`: sonntags `pg_dump` von `public` und `auth.users`, mit `BACKUP_PASSPHRASE`
+  verschlüsselt, als Artifact 90 Tage. Gratis-Tarif hat keine eigenen Backups; ab Pro übernimmt Supabase das
+  (7 Tage), dann kann der Workflow weg. Fotos (Storage) sind nicht enthalten.
+- Beide laufen erst, wenn sie auf `main` sind (Zeitpläne starten nur dort). Danach auch von Hand startbar.
+- Wiederherstellen in ein leeres Projekt (alle Migrationen zuerst einspielen, dann):
+  `gpg -d app-DATUM.dump.gpg > app.dump && pg_restore --data-only --disable-triggers -d "<DB-URL>" app.dump`
