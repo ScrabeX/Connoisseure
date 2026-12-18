@@ -40,7 +40,7 @@ jobs:
         run: |
           stamp=$(date -u +%Y-%m-%d)
           /usr/lib/postgresql/17/bin/pg_dump "$SUPABASE_DB_URL" -Fc --no-owner --no-privileges \
-            --schema=public --table=auth.users -f "app-$stamp.dump"
+            --table='public.*' --table=auth.users -f "app-$stamp.dump"
           test "$(stat -c %s "app-$stamp.dump")" -gt 10000
           gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" \
             --symmetric --cipher-algo AES256 -o "app-$stamp.dump.gpg" "app-$stamp.dump"

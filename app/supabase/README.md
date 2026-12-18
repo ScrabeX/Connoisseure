@@ -24,6 +24,7 @@ Eigenes Supabase-Projekt **Connoisseure-app** (`mdkgrmtobdjxtvatuirw`, eu-west-1
 | `20261215220000_v1_gaps` | Lücken zu Version 1: set_rotation_paused, set_rotation_deadline, remove_entry, cancel_meal, withdraw_report, set_member_paused, rotation_submitters, pokes + poke_member, Bewertungs-Erinnerung im tick, Bucket avatars, set_place_contact, group_place_scores | ja, 15.12.2026 |
 | `20261215230000_locale` | profiles.locale (de/en, Standard de), set_my_locale. Texte selbst bleiben Deutsch, bis die Übersetzung kommt | ja, 15.12.2026 |
 | `20261215231000_health` | public.health() ohne Anmeldung, für die Überwachung | ja, 15.12.2026 |
+| `20261218100000_review_fixes` | Korrekturen aus Toms Review (Kontaktdaten nur ergänzen, Avatar ersetzen, Kein Tisch setzt aus, kein Restaurant doppelt im Topf, Mitglieder ohne Konto blockieren nichts, Sonderfressungen beim Konto löschen weg, nur Aktive werden gezogen, places.created_by leer) | ja, 18.12.2026 |
 
 Entscheidungen (15.12.): nur die 4 festen Kategorien; wer geht oder sein Konto löscht, bleibt in Bewertungen als "Gelöschter User"; Zieh-Raum kommt später.
 

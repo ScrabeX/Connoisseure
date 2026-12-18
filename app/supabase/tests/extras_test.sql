@@ -34,9 +34,9 @@ insert into t values ('p', public.upsert_place('Ort', null, 'Hannover', null, nu
 select pg_temp.as_user(1);
 insert into t values ('r', public.start_rotation(pg_temp.v('g')));
 select pg_temp.as_user(1); select public.submit_entry(pg_temp.v('r'), pg_temp.v('p'), 'a');
-select pg_temp.as_user(2); select public.submit_entry(pg_temp.v('r'), pg_temp.v('p'), 'b');
-select pg_temp.as_user(3); select public.submit_entry(pg_temp.v('r'), pg_temp.v('p'), 'c');
-select pg_temp.as_user(4); select public.submit_entry(pg_temp.v('r'), pg_temp.v('p'), 'd');
+select pg_temp.as_user(2); select public.submit_entry(pg_temp.v('r'), public.upsert_place('Ort 2'), 'b');
+select pg_temp.as_user(3); select public.submit_entry(pg_temp.v('r'), public.upsert_place('Ort 3'), 'c');
+select pg_temp.as_user(4); select public.submit_entry(pg_temp.v('r'), public.upsert_place('Ort 4'), 'd');
 select pg_temp.as_user(1);
 insert into t values ('m', public.draw_rotation(pg_temp.v('r')));
 select set_config('request.jwt.claim.sub', (select gm.user_id::text from public.meals m join public.group_members gm on gm.id = m.host_member_id where m.id = pg_temp.v('m')), false);

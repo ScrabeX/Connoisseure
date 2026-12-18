@@ -47,6 +47,8 @@ do $$ begin assert (select submit_until > now() + interval '6 days' from public.
 -- Sammeln: geheim, frei änderbar
 select public.submit_entry(pg_temp.v('r'), pg_temp.v('p1'), 'Pizza');
 select public.submit_entry(pg_temp.v('r'), pg_temp.v('p6'), 'doch lieber das');  -- beim Sammeln kostenlos
+select pg_temp.as_user(2);
+select pg_temp.expect_error($$select public.submit_entry(pg_temp.v('r'), pg_temp.v('p6'), 'auch')$$, 'schon im Topf');
 select pg_temp.as_user(2); select public.submit_entry(pg_temp.v('r'), pg_temp.v('p2'), 'Sushi');
 do $$ begin
   assert (select count(*) from public.rotation_entries) = 1, 'fremde Vorschläge beim Sammeln verdeckt';
@@ -91,6 +93,8 @@ select pg_temp.as_user(4); do $$ begin assert public.vote_report(pg_temp.v('rep'
 do $$ begin
   assert (select status from public.meals where id = pg_temp.v('m1')) = 'cancelled';
   assert (select count(*) from public.rotation_entries where state = 'pot') = 5, 'zurück im Topf';
+  assert (select e.sits_out_next from public.rotation_entries e join public.entry_reports r on r.entry_id = e.id
+           where r.id = pg_temp.v('rep')), 'kein Tisch setzt eine Ziehung aus';
 end $$;
 
 -- Neu ziehen, Gastgeber startet mit zu wenigen, dann mit genug Leuten
