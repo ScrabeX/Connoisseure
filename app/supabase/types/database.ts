@@ -1,0 +1,1627 @@
+// Automatisch erzeugt aus dem Live-Backend (Supabase "Connoisseure-app"), nicht von Hand ändern.
+// Neu erzeugen nach jeder Migration: Supabase MCP generate_typescript_types oder
+// `npx supabase gen types typescript --project-id mdkgrmtobdjxtvatuirw > app/supabase/types/database.ts`
+// Erlaubte Werte der Textspalten (status, role, ...) stehen in ./values.ts.
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "17.1"
+  }
+  public: {
+    Tables: {
+      draws: {
+        Row: {
+          drawn_at: string
+          drawn_by: string | null
+          drawn_entry_id: string
+          id: string
+          rotation_id: string
+          skipped_entry_ids: string[]
+        }
+        ComputedFields: never
+        Insert: {
+          drawn_at?: string
+          drawn_by?: string | null
+          drawn_entry_id: string
+          id?: string
+          rotation_id: string
+          skipped_entry_ids?: string[]
+        }
+        Update: {
+          drawn_at?: string
+          drawn_by?: string | null
+          drawn_entry_id?: string
+          id?: string
+          rotation_id?: string
+          skipped_entry_ids?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "draws_drawn_by_fkey"
+            columns: ["drawn_by"]
+            isOneToOne: false
+            referencedRelation: "group_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "draws_drawn_entry_id_fkey"
+            columns: ["drawn_entry_id"]
+            isOneToOne: false
+            referencedRelation: "rotation_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "draws_rotation_id_fkey"
+            columns: ["rotation_id"]
+            isOneToOne: false
+            referencedRelation: "rotations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      entry_report_votes: {
+        Row: {
+          approve: boolean
+          member_id: string
+          report_id: string
+          voted_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          approve: boolean
+          member_id: string
+          report_id: string
+          voted_at?: string
+        }
+        Update: {
+          approve?: boolean
+          member_id?: string
+          report_id?: string
+          voted_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "entry_report_votes_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "group_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "entry_report_votes_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
+            referencedRelation: "entry_reports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      entry_reports: {
+        Row: {
+          created_at: string
+          entry_id: string
+          id: string
+          kind: string
+          reported_by: string | null
+          resolved_at: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          entry_id: string
+          id?: string
+          kind: string
+          reported_by?: string | null
+          resolved_at?: string | null
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          entry_id?: string
+          id?: string
+          kind?: string
+          reported_by?: string | null
+          resolved_at?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "entry_reports_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "rotation_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "entry_reports_reported_by_fkey"
+            columns: ["reported_by"]
+            isOneToOne: false
+            referencedRelation: "group_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      friendships: {
+        Row: {
+          accepted_at: string | null
+          created_at: string
+          requested_by: string
+          status: string
+          user_a: string
+          user_b: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_at?: string | null
+          created_at?: string
+          requested_by: string
+          status?: string
+          user_a: string
+          user_b: string
+        }
+        Update: {
+          accepted_at?: string | null
+          created_at?: string
+          requested_by?: string
+          status?: string
+          user_a?: string
+          user_b?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "friendships_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "friendships_user_a_fkey"
+            columns: ["user_a"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "friendships_user_b_fkey"
+            columns: ["user_b"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      group_invites: {
+        Row: {
+          claims_member_id: string | null
+          code: string
+          created_at: string
+          created_by: string | null
+          expires_at: string
+          group_id: string
+          id: string
+          max_uses: number | null
+          revoked_at: string | null
+          use_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          claims_member_id?: string | null
+          code: string
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string
+          group_id: string
+          id?: string
+          max_uses?: number | null
+          revoked_at?: string | null
+          use_count?: number
+        }
+        Update: {
+          claims_member_id?: string | null
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string
+          group_id?: string
+          id?: string
+          max_uses?: number | null
+          revoked_at?: string | null
+          use_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_invites_claims_member_id_fkey"
+            columns: ["claims_member_id"]
+            isOneToOne: false
+            referencedRelation: "group_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_invites_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "group_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_invites_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      group_members: {
+        Row: {
+          deputy_until: string | null
+          display_name: string | null
+          group_id: string
+          id: string
+          joined_at: string
+          left_at: string | null
+          legacy_member_id: string | null
+          role: string
+          status: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          deputy_until?: string | null
+          display_name?: string | null
+          group_id: string
+          id?: string
+          joined_at?: string
+          left_at?: string | null
+          legacy_member_id?: string | null
+          role?: string
+          status?: string
+          user_id?: string | null
+        }
+        Update: {
+          deputy_until?: string | null
+          display_name?: string | null
+          group_id?: string
+          id?: string
+          joined_at?: string
+          left_at?: string | null
+          legacy_member_id?: string | null
+          role?: string
+          status?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_members_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_members_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      groups: {
+        Row: {
+          avatar_path: string | null
+          created_at: string
+          created_by: string | null
+          default_deadline_days: number
+          default_deadline_time: string
+          id: string
+          min_participants: number
+          name: string
+          premium_until: string | null
+          reminder_offsets: string[]
+          scheduling: string
+          tickets_per_rotation: number
+          weight_ambience: number
+          weight_food: number
+          weight_service: number
+          weight_value: number
+        }
+        ComputedFields: never
+        Insert: {
+          avatar_path?: string | null
+          created_at?: string
+          created_by?: string | null
+          default_deadline_days?: number
+          default_deadline_time?: string
+          id?: string
+          min_participants?: number
+          name: string
+          premium_until?: string | null
+          reminder_offsets?: string[]
+          scheduling?: string
+          tickets_per_rotation?: number
+          weight_ambience?: number
+          weight_food?: number
+          weight_service?: number
+          weight_value?: number
+        }
+        Update: {
+          avatar_path?: string | null
+          created_at?: string
+          created_by?: string | null
+          default_deadline_days?: number
+          default_deadline_time?: string
+          id?: string
+          min_participants?: number
+          name?: string
+          premium_until?: string | null
+          reminder_offsets?: string[]
+          scheduling?: string
+          tickets_per_rotation?: number
+          weight_ambience?: number
+          weight_food?: number
+          weight_service?: number
+          weight_value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "groups_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      guest_links: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          expires_at: string
+          guest_member_id: string
+          id: string
+          meal_id: string
+          token: string
+          used_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string
+          guest_member_id: string
+          id?: string
+          meal_id: string
+          token?: string
+          used_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string
+          guest_member_id?: string
+          id?: string
+          meal_id?: string
+          token?: string
+          used_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "guest_links_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "group_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "guest_links_guest_member_id_fkey"
+            columns: ["guest_member_id"]
+            isOneToOne: false
+            referencedRelation: "group_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "guest_links_meal_id_fkey"
+            columns: ["meal_id"]
+            isOneToOne: false
+            referencedRelation: "meals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      meal_date_answers: {
+        Row: {
+          answered_at: string
+          available: boolean
+          date_id: string
+          member_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          answered_at?: string
+          available: boolean
+          date_id: string
+          member_id: string
+        }
+        Update: {
+          answered_at?: string
+          available?: boolean
+          date_id?: string
+          member_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meal_date_answers_date_id_fkey"
+            columns: ["date_id"]
+            isOneToOne: false
+            referencedRelation: "meal_dates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meal_date_answers_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "group_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      meal_dates: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          meal_id: string | null
+          rotation_id: string
+          starts_at: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          meal_id?: string | null
+          rotation_id: string
+          starts_at: string
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          meal_id?: string | null
+          rotation_id?: string
+          starts_at?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meal_dates_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "group_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meal_dates_meal_id_fkey"
+            columns: ["meal_id"]
+            isOneToOne: false
+            referencedRelation: "meals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meal_dates_rotation_id_fkey"
+            columns: ["rotation_id"]
+            isOneToOne: false
+            referencedRelation: "rotations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      meal_participants: {
+        Row: {
+          meal_id: string
+          member_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          meal_id: string
+          member_id: string
+        }
+        Update: {
+          meal_id?: string
+          member_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meal_participants_meal_id_fkey"
+            columns: ["meal_id"]
+            isOneToOne: false
+            referencedRelation: "meals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meal_participants_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "group_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      meals: {
+        Row: {
+          completed_at: string | null
+          confirmed_at: string | null
+          created_at: string
+          day_reminder_sent: boolean
+          entry_id: string | null
+          group_id: string
+          host_member_id: string | null
+          id: string
+          place_id: string
+          rating_reminder_sent: boolean
+          reserved_for: string | null
+          started_at: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string | null
+          confirmed_at?: string | null
+          created_at?: string
+          day_reminder_sent?: boolean
+          entry_id?: string | null
+          group_id: string
+          host_member_id?: string | null
+          id?: string
+          place_id: string
+          rating_reminder_sent?: boolean
+          reserved_for?: string | null
+          started_at?: string | null
+          status?: string
+        }
+        Update: {
+          completed_at?: string | null
+          confirmed_at?: string | null
+          created_at?: string
+          day_reminder_sent?: boolean
+          entry_id?: string | null
+          group_id?: string
+          host_member_id?: string | null
+          id?: string
+          place_id?: string
+          rating_reminder_sent?: boolean
+          reserved_for?: string | null
+          started_at?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meals_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: true
+            referencedRelation: "rotation_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meals_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meals_host_member_id_fkey"
+            columns: ["host_member_id"]
+            isOneToOne: false
+            referencedRelation: "group_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meals_place_id_fkey"
+            columns: ["place_id"]
+            isOneToOne: false
+            referencedRelation: "places"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notification_prefs: {
+        Row: {
+          enabled: boolean
+          event: string
+          group_id: string | null
+          id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          enabled: boolean
+          event: string
+          group_id?: string | null
+          id?: string
+          user_id: string
+        }
+        Update: {
+          enabled?: boolean
+          event?: string
+          group_id?: string | null
+          id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_prefs_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notification_prefs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notifications: {
+        Row: {
+          body: string
+          created_at: string
+          data: NonNullable<Json>
+          event: string
+          group_id: string | null
+          id: string
+          read_at: string | null
+          sent_at: string | null
+          title: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          data?: NonNullable<Json>
+          event: string
+          group_id?: string | null
+          id?: string
+          read_at?: string | null
+          sent_at?: string | null
+          title: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          data?: NonNullable<Json>
+          event?: string
+          group_id?: string | null
+          id?: string
+          read_at?: string | null
+          sent_at?: string | null
+          title?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      places: {
+        Row: {
+          address: string | null
+          city: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          lat: number | null
+          lng: number | null
+          name: string
+          opening_hours: string | null
+          phone: string | null
+          provider: string | null
+          provider_ref: string | null
+          updated_at: string
+          website: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          city?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          lat?: number | null
+          lng?: number | null
+          name: string
+          opening_hours?: string | null
+          phone?: string | null
+          provider?: string | null
+          provider_ref?: string | null
+          updated_at?: string
+          website?: string | null
+        }
+        Update: {
+          address?: string | null
+          city?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          lat?: number | null
+          lng?: number | null
+          name?: string
+          opening_hours?: string | null
+          phone?: string | null
+          provider?: string | null
+          provider_ref?: string | null
+          updated_at?: string
+          website?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "places_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pokes: {
+        Row: {
+          from_member: string
+          poked_at: string
+          rotation_id: string
+          to_member: string
+        }
+        ComputedFields: never
+        Insert: {
+          from_member: string
+          poked_at?: string
+          rotation_id: string
+          to_member: string
+        }
+        Update: {
+          from_member?: string
+          poked_at?: string
+          rotation_id?: string
+          to_member?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pokes_from_member_fkey"
+            columns: ["from_member"]
+            isOneToOne: false
+            referencedRelation: "group_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pokes_rotation_id_fkey"
+            columns: ["rotation_id"]
+            isOneToOne: false
+            referencedRelation: "rotations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pokes_to_member_fkey"
+            columns: ["to_member"]
+            isOneToOne: false
+            referencedRelation: "group_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          avatar_path: string | null
+          created_at: string
+          deleted_at: string | null
+          display_name: string
+          friend_code: string
+          home_city: string | null
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          avatar_path?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          display_name?: string
+          friend_code?: string
+          home_city?: string | null
+          id: string
+        }
+        Update: {
+          avatar_path?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          display_name?: string
+          friend_code?: string
+          home_city?: string | null
+          id?: string
+        }
+        Relationships: []
+      }
+      push_devices: {
+        Row: {
+          created_at: string
+          expo_token: string
+          id: string
+          last_seen_at: string
+          platform: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expo_token: string
+          id?: string
+          last_seen_at?: string
+          platform: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          expo_token?: string
+          id?: string
+          last_seen_at?: string
+          platform?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_devices_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rating_photos: {
+        Row: {
+          course: string | null
+          created_at: string
+          id: string
+          path: string
+          position: number
+          rating_id: string
+          thumb_path: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          course?: string | null
+          created_at?: string
+          id?: string
+          path: string
+          position?: number
+          rating_id: string
+          thumb_path?: string | null
+        }
+        Update: {
+          course?: string | null
+          created_at?: string
+          id?: string
+          path?: string
+          position?: number
+          rating_id?: string
+          thumb_path?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rating_photos_rating_id_fkey"
+            columns: ["rating_id"]
+            isOneToOne: false
+            referencedRelation: "ratings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ratings: {
+        Row: {
+          ambience: number
+          comment: string
+          food: number
+          id: string
+          meal_id: string | null
+          member_id: string | null
+          place_id: string
+          rated_at: string
+          service: number
+          updated_at: string
+          user_id: string | null
+          value: number
+          visibility: string
+        }
+        ComputedFields: never
+        Insert: {
+          ambience: number
+          comment: string
+          food: number
+          id?: string
+          meal_id?: string | null
+          member_id?: string | null
+          place_id: string
+          rated_at?: string
+          service: number
+          updated_at?: string
+          user_id?: string | null
+          value: number
+          visibility?: string
+        }
+        Update: {
+          ambience?: number
+          comment?: string
+          food?: number
+          id?: string
+          meal_id?: string | null
+          member_id?: string | null
+          place_id?: string
+          rated_at?: string
+          service?: number
+          updated_at?: string
+          user_id?: string | null
+          value?: number
+          visibility?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ratings_meal_id_fkey"
+            columns: ["meal_id"]
+            isOneToOne: false
+            referencedRelation: "meals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ratings_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "group_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ratings_place_id_fkey"
+            columns: ["place_id"]
+            isOneToOne: false
+            referencedRelation: "places"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ratings_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rotation_entries: {
+        Row: {
+          away: boolean
+          id: string
+          member_id: string
+          note: string
+          place_id: string
+          rotation_id: string
+          sits_out_next: boolean
+          state: string
+          submitted_at: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          away?: boolean
+          id?: string
+          member_id: string
+          note: string
+          place_id: string
+          rotation_id: string
+          sits_out_next?: boolean
+          state?: string
+          submitted_at?: string
+          updated_at?: string
+        }
+        Update: {
+          away?: boolean
+          id?: string
+          member_id?: string
+          note?: string
+          place_id?: string
+          rotation_id?: string
+          sits_out_next?: boolean
+          state?: string
+          submitted_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rotation_entries_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "group_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rotation_entries_place_id_fkey"
+            columns: ["place_id"]
+            isOneToOne: false
+            referencedRelation: "places"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rotation_entries_rotation_id_fkey"
+            columns: ["rotation_id"]
+            isOneToOne: false
+            referencedRelation: "rotations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rotations: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          finished_at: string | null
+          group_id: string
+          id: string
+          number: number
+          paused: boolean
+          reminders_sent: string[]
+          started_at: string | null
+          status: string
+          submit_until: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          finished_at?: string | null
+          group_id: string
+          id?: string
+          number: number
+          paused?: boolean
+          reminders_sent?: string[]
+          started_at?: string | null
+          status?: string
+          submit_until: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          finished_at?: string | null
+          group_id?: string
+          id?: string
+          number?: number
+          paused?: boolean
+          reminders_sent?: string[]
+          started_at?: string | null
+          status?: string
+          submit_until?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rotations_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "group_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rotations_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      saved_places: {
+        Row: {
+          created_at: string
+          id: string
+          note: string | null
+          place_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          note?: string | null
+          place_id: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          note?: string | null
+          place_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "saved_places_place_id_fkey"
+            columns: ["place_id"]
+            isOneToOne: false
+            referencedRelation: "places"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "saved_places_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ticket_uses: {
+        Row: {
+          id: string
+          member_id: string
+          new_place_id: string | null
+          old_place_id: string | null
+          reason: string
+          rotation_id: string
+          used_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          member_id: string
+          new_place_id?: string | null
+          old_place_id?: string | null
+          reason: string
+          rotation_id: string
+          used_at?: string
+        }
+        Update: {
+          id?: string
+          member_id?: string
+          new_place_id?: string | null
+          old_place_id?: string | null
+          reason?: string
+          rotation_id?: string
+          used_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ticket_uses_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "group_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ticket_uses_new_place_id_fkey"
+            columns: ["new_place_id"]
+            isOneToOne: false
+            referencedRelation: "places"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ticket_uses_old_place_id_fkey"
+            columns: ["old_place_id"]
+            isOneToOne: false
+            referencedRelation: "places"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ticket_uses_rotation_id_fkey"
+            columns: ["rotation_id"]
+            isOneToOne: false
+            referencedRelation: "rotations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      add_friend_by_code: { Args: { p_code: string }; Returns: string }
+      add_friend_from_group: { Args: { p_member: string }; Returns: string }
+      add_meal_guest: {
+        Args: { p_meal: string; p_name: string }
+        Returns: string
+      }
+      add_rating_photo: {
+        Args: {
+          p_course?: string
+          p_path: string
+          p_rating: string
+          p_thumb_path?: string
+        }
+        Returns: string
+      }
+      answer_friend: {
+        Args: { p_accept: boolean; p_user: string }
+        Returns: undefined
+      }
+      answer_meal_date: {
+        Args: { p_available: boolean; p_date: string }
+        Returns: undefined
+      }
+      cancel_meal: { Args: { p_meal: string }; Returns: undefined }
+      check_push_secret: { Args: { p_secret: string }; Returns: boolean }
+      claim_notifications: {
+        Args: { p_limit?: number }
+        Returns: {
+          body: string
+          created_at: string
+          data: NonNullable<Json>
+          event: string
+          group_id: string | null
+          id: string
+          read_at: string | null
+          sent_at: string | null
+          title: string
+          user_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "notifications"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      confirm_meal: {
+        Args: { p_meal: string; p_reserved_for?: string }
+        Returns: undefined
+      }
+      create_group: { Args: { p_name: string }; Returns: string }
+      create_invite: {
+        Args: {
+          p_claims_member?: string
+          p_group: string
+          p_max_uses?: number
+          p_valid_days?: number
+        }
+        Returns: string
+      }
+      delete_my_account: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      delete_rating_photo: { Args: { p_photo: string }; Returns: undefined }
+      delete_solo_rating: { Args: { p_rating: string }; Returns: undefined }
+      draw_rotation: { Args: { p_rotation: string }; Returns: string }
+      finish_meal: { Args: { p_meal: string }; Returns: undefined }
+      group_place_scores: {
+        Args: { p_group: string; p_rotation?: string }
+        Returns: {
+          last_visit: string
+          name: string
+          place_id: string
+          ranking_score: number
+          ratings: number
+          score: number
+          visits: number
+        }[]
+      }
+      guest_meal: {
+        Args: { p_token: string }
+        Returns: {
+          ambience: number
+          comment: string
+          food: number
+          group_name: string
+          guest_name: string
+          meal_status: string
+          place_city: string
+          place_name: string
+          service: number
+          value: number
+        }[]
+      }
+      join_group: { Args: { p_code: string }; Returns: string }
+      leave_group: { Args: { p_group: string }; Returns: undefined }
+      mark_notifications_read: {
+        Args: { p_ids?: string[] }
+        Returns: undefined
+      }
+      poke_member: {
+        Args: { p_member: string; p_rotation: string }
+        Returns: undefined
+      }
+      preview_invite: {
+        Args: { p_code: string }
+        Returns: {
+          claims_name: string
+          group_name: string
+          member_count: number
+        }[]
+      }
+      rate_meal: {
+        Args: {
+          p_ambience: number
+          p_comment: string
+          p_food: number
+          p_meal: string
+          p_service: number
+          p_value: number
+        }
+        Returns: string
+      }
+      register_push_device: {
+        Args: { p_platform: string; p_token: string }
+        Returns: undefined
+      }
+      remove_entry: { Args: { p_entry: string }; Returns: undefined }
+      remove_member: { Args: { p_member: string }; Returns: undefined }
+      replace_entry: {
+        Args: { p_entry: string; p_note: string; p_place: string }
+        Returns: undefined
+      }
+      report_entry: {
+        Args: { p_entry: string; p_kind: string }
+        Returns: string
+      }
+      revoke_invite: { Args: { p_invite: string }; Returns: undefined }
+      rotation_submitters: {
+        Args: { p_rotation: string }
+        Returns: {
+          member_id: string
+          submitted_at: string
+        }[]
+      }
+      save_solo_rating: {
+        Args: {
+          p_ambience: number
+          p_comment: string
+          p_food: number
+          p_place: string
+          p_rating?: string
+          p_service: number
+          p_value: number
+          p_visibility?: string
+        }
+        Returns: string
+      }
+      set_deputy: {
+        Args: { p_member: string; p_until: string }
+        Returns: undefined
+      }
+      set_entry_away: {
+        Args: { p_away: boolean; p_entry: string }
+        Returns: undefined
+      }
+      set_meal_date: {
+        Args: { p_rotation: string; p_starts_at: string }
+        Returns: string
+      }
+      set_member_paused: {
+        Args: { p_member: string; p_paused: boolean }
+        Returns: undefined
+      }
+      set_member_role: {
+        Args: { p_member: string; p_role: string }
+        Returns: undefined
+      }
+      set_my_group_name: {
+        Args: { p_group: string; p_name: string }
+        Returns: undefined
+      }
+      set_notification_pref: {
+        Args: { p_enabled: boolean; p_event: string; p_group?: string }
+        Returns: undefined
+      }
+      set_place_contact: {
+        Args: {
+          p_opening_hours?: string
+          p_phone?: string
+          p_place: string
+          p_website?: string
+        }
+        Returns: undefined
+      }
+      set_rotation_deadline: {
+        Args: { p_rotation: string; p_submit_until: string }
+        Returns: undefined
+      }
+      set_rotation_paused: {
+        Args: { p_paused: boolean; p_rotation: string }
+        Returns: undefined
+      }
+      skip_drawn: { Args: { p_meal: string }; Returns: undefined }
+      start_meal: {
+        Args: { p_meal: string; p_participants: string[] }
+        Returns: undefined
+      }
+      start_rotation: {
+        Args: { p_group: string; p_submit_until?: string }
+        Returns: string
+      }
+      submit_entry: {
+        Args: { p_note: string; p_place: string; p_rotation: string }
+        Returns: string
+      }
+      submit_guest_rating: {
+        Args: {
+          p_ambience: number
+          p_comment: string
+          p_food: number
+          p_service: number
+          p_token: string
+          p_value: number
+        }
+        Returns: undefined
+      }
+      unregister_push_device: { Args: { p_token: string }; Returns: undefined }
+      upsert_place: {
+        Args: {
+          p_address?: string
+          p_city?: string
+          p_lat?: number
+          p_lng?: number
+          p_name: string
+          p_provider?: string
+          p_provider_ref?: string
+        }
+        Returns: string
+      }
+      vote_report: {
+        Args: { p_approve: boolean; p_report: string }
+        Returns: string
+      }
+      withdraw_report: { Args: { p_report: string }; Returns: undefined }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {},
+  },
+} as const
