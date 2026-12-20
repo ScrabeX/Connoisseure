@@ -59,10 +59,15 @@ select pg_temp.as_user(3); select public.submit_entry(pg_temp.v('r'), pg_temp.v(
 select pg_temp.as_user(4); select public.submit_entry(pg_temp.v('r'), pg_temp.v('p4'), 'Thai');
 select pg_temp.as_user(1);
 select pg_temp.expect_error($$select public.draw_rotation(pg_temp.v('r'))$$, 'noch gesammelt');
--- U5 gibt als Letzter ab: alle haben abgegeben, es geht los
+-- U5 gibt als Letzter ab: Topf bleibt offen bis zur Frist oder bis ein Admin schließt
 select pg_temp.as_user(5); select public.submit_entry(pg_temp.v('r'), pg_temp.v('p5'), 'Grieche');
+do $$ begin assert (select status from public.rotations) = 'collecting', 'alle abgegeben -> noch offen'; end $$;
+select pg_temp.expect_error($$select public.close_pot(pg_temp.v('r'))$$, 'Nur Admins');
+select pg_temp.expect_error($$select public.submit_entry(pg_temp.v('r'), pg_temp.v('p5'), repeat('x', 281))$$, 'check');
+select pg_temp.as_user(1); select public.close_pot(pg_temp.v('r'));
+select pg_temp.expect_error($$select public.close_pot(pg_temp.v('r'))$$, 'schon zu');
 do $$ begin
-  assert (select status from public.rotations) = 'running', 'alle abgegeben -> läuft';
+  assert (select status from public.rotations) = 'running', 'Admin schließt -> läuft';
   assert (select count(*) from public.rotation_entries) = 5, 'jetzt sieht man alle';
 end $$;
 
@@ -84,8 +89,8 @@ do $$ begin
   assert (select state from public.rotation_entries e join public.meals m on m.entry_id = e.id) = 'drawn';
 end $$;
 
--- Meldung "kein Tisch": Mehrheit (3 von 5) -> Fressung abgesagt, Vorschlag zurück in den Topf
-select pg_temp.as_user(2);
+-- Meldung "kein Tisch" von jemand anderem als der/dem Ausgelosten: Mehrheit (3 von 5) -> abgesagt, zurück in den Topf
+select set_config('request.jwt.claim.sub', (case when pg_temp.v('hostuser') = pg_temp.u(2) then pg_temp.u(5) else pg_temp.u(2) end)::text, false);
 insert into t values ('rep', public.report_entry((select entry_id from public.meals where id = pg_temp.v('m1')), 'no_table'));
 select pg_temp.expect_error($$select public.report_entry((select entry_id from public.meals where id = pg_temp.v('m1')), 'veto')$$, 'schon eine Abstimmung');
 select pg_temp.as_user(3); do $$ begin assert public.vote_report(pg_temp.v('rep'), true) = 'open'; end $$;

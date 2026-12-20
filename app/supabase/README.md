@@ -14,7 +14,7 @@ Eigenes Supabase-Projekt **Connoisseure-app** (`mdkgrmtobdjxtvatuirw`, eu-west-1
 | `20261215150100_group_functions` | create_group, create_invite, preview_invite, join_group, revoke_invite, set_member_role, set_my_group_name, upsert_place | ja, 15.12.2026 |
 | `20261215170000_ritual` | rotations, rotation_entries, draws, ticket_uses, entry_reports(+votes), meals, meal_participants, ratings, RLS (fremde Vorschläge beim Sammeln und fremde Bewertungen vor der eigenen verdeckt) | ja, 15.12.2026 |
 | `20261215170100_ritual_functions` | start_rotation, submit_entry, set_entry_away, draw_rotation, confirm_meal, start_meal, rate_meal, finish_meal, report_entry, vote_report, replace_entry, leave_group, remove_member, delete_my_account | ja, 15.12.2026 |
-| `20261215180000_photos` | Bucket rating-photos (privat), rating_photos mit Gang, add/delete_rating_photo; 3 Fotos, mit Gruppen-Premium 10 | ja, 15.12.2026 |
+| `20261215180000_photos` | Bucket rating-photos (privat), rating_photos mit Gang, add/delete_rating_photo; 3 Fotos (seit design_sync 6), mit Gruppen-Premium 10 | ja, 15.12.2026 |
 | `20261215180100_guests` | guest_links, add_meal_guest, guest_meal + submit_guest_rating (ohne Anmeldung, für die Gast-Webseite); Fressung fertig, wenn alle inkl. Gäste bewertet haben | ja, 15.12.2026 |
 | `20261215180200_friends_solo` | profiles.friend_code, friendships, Freunde per Code oder aus der Gruppe, Sonderfressung (save/delete_solo_rating) im Freunde-Feed | ja, 15.12.2026 |
 | `20261215190000_admin_draws` | Nur Admins ziehen und starten Rotationen, Vertretung (set_deputy), can_draw entfernt | ja, 15.12.2026 |
@@ -25,6 +25,7 @@ Eigenes Supabase-Projekt **Connoisseure-app** (`mdkgrmtobdjxtvatuirw`, eu-west-1
 | `20261215230000_locale` | profiles.locale (de/en, Standard de), set_my_locale. Texte selbst bleiben Deutsch, bis die Übersetzung kommt | ja, 15.12.2026 |
 | `20261215231000_health` | public.health() ohne Anmeldung, für die Überwachung | ja, 15.12.2026 |
 | `20261218100000_review_fixes` | Korrekturen aus Toms Review (Kontaktdaten nur ergänzen, Avatar ersetzen, Kein Tisch setzt aus, kein Restaurant doppelt im Topf, Mitglieder ohne Konto blockieren nichts, Sonderfressungen beim Konto löschen weg, nur Aktive werden gezogen, places.created_by leer) | ja, 18.12.2026 |
+| `20261220100000_design_sync` | Abgleich mit dem Design: keine Vertretung mehr, nachrückender Admin bekommt Bescheid, letzte Person geht = Gruppe weg; Topf schließt zur Frist oder per Admin (close_pot); Meldung der/des Ausgelosten gilt sofort; „länger weg bis“ (away_until) und „setzt aus“ auch durch Admins; Gast-Link bis nächsten Tag 12 Uhr; Gruppenbewertung im Freunde-Feed teilen (set_rating_shared); Solo mit Datum; Einladungsvorschau mit Gruppenbild; Statistik (group_member_stats, my_stats); 6 Fotos; Plädoyer max. 280 Zeichen | ja, 20.12.2026 |
 
 Entscheidungen (15.12.): nur die 4 festen Kategorien; wer geht oder sein Konto löscht, bleibt in Bewertungen als "Gelöschter User"; Zieh-Raum kommt später.
 
@@ -37,7 +38,7 @@ createdb t
 psql -d t -f tests/stub_supabase.sql
 for f in migrations/*.sql; do psql -v ON_ERROR_STOP=1 -d t -f "$f"; done
 psql -d t -f tests/groups_test.sql   # endet mit "ALLE TESTS OK"
-# ritual_test.sql, extras_test.sql, push_test.sql und v1gaps_test.sql und locale_test.sql je in einer frischen Datenbank (gleiche Schritte),
+# ritual_test.sql, extras_test.sql, push_test.sql und v1gaps_test.sql, locale_test.sql und design_sync_test.sql je in einer frischen Datenbank (gleiche Schritte),
 # enden mit "RITUAL-TESTS OK" bzw. "EXTRAS-TESTS OK"
 ```
 

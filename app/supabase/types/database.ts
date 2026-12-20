@@ -265,7 +265,6 @@ export type Database = {
       }
       group_members: {
         Row: {
-          deputy_until: string | null
           display_name: string | null
           group_id: string
           id: string
@@ -278,7 +277,6 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          deputy_until?: string | null
           display_name?: string | null
           group_id: string
           id?: string
@@ -290,7 +288,6 @@ export type Database = {
           user_id?: string | null
         }
         Update: {
-          deputy_until?: string | null
           display_name?: string | null
           group_id?: string
           id?: string
@@ -959,6 +956,7 @@ export type Database = {
           user_id: string | null
           value: number
           visibility: string
+          visited_on: string | null
         }
         ComputedFields: never
         Insert: {
@@ -975,6 +973,7 @@ export type Database = {
           user_id?: string | null
           value: number
           visibility?: string
+          visited_on?: string | null
         }
         Update: {
           ambience?: number
@@ -990,6 +989,7 @@ export type Database = {
           user_id?: string | null
           value?: number
           visibility?: string
+          visited_on?: string | null
         }
         Relationships: [
           {
@@ -1025,6 +1025,7 @@ export type Database = {
       rotation_entries: {
         Row: {
           away: boolean
+          away_until: string | null
           id: string
           member_id: string
           note: string
@@ -1038,6 +1039,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           away?: boolean
+          away_until?: string | null
           id?: string
           member_id: string
           note: string
@@ -1050,6 +1052,7 @@ export type Database = {
         }
         Update: {
           away?: boolean
+          away_until?: string | null
           id?: string
           member_id?: string
           note?: string
@@ -1293,6 +1296,7 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      close_pot: { Args: { p_rotation: string }; Returns: undefined }
       confirm_meal: {
         Args: { p_meal: string; p_reserved_for?: string }
         Returns: undefined
@@ -1315,6 +1319,18 @@ export type Database = {
       delete_solo_rating: { Args: { p_rating: string }; Returns: undefined }
       draw_rotation: { Args: { p_rotation: string }; Returns: string }
       finish_meal: { Args: { p_meal: string }; Returns: undefined }
+      group_member_stats: {
+        Args: { p_group: string; p_rotation?: string }
+        Returns: {
+          avg_given: number
+          member_id: string
+          name: string
+          pick_score: number
+          picks: number
+          ratings: number
+          strictness: number
+        }[]
+      }
       group_place_scores: {
         Args: { p_group: string; p_rotation?: string }
         Returns: {
@@ -1348,6 +1364,15 @@ export type Database = {
         Args: { p_ids?: string[] }
         Returns: undefined
       }
+      my_stats: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          avg_given: number
+          picks_drawn: number
+          solo: number
+          visits: number
+        }[]
+      }
       poke_member: {
         Args: { p_member: string; p_rotation: string }
         Returns: undefined
@@ -1356,6 +1381,7 @@ export type Database = {
         Args: { p_code: string }
         Returns: {
           claims_name: string
+          group_avatar: string
           group_name: string
           member_count: number
         }[]
@@ -1403,15 +1429,16 @@ export type Database = {
           p_service: number
           p_value: number
           p_visibility?: string
+          p_visited_on?: string
         }
         Returns: string
       }
-      set_deputy: {
-        Args: { p_member: string; p_until: string }
+      set_entry_away: {
+        Args: { p_away: boolean; p_entry: string; p_until?: string }
         Returns: undefined
       }
-      set_entry_away: {
-        Args: { p_away: boolean; p_entry: string }
+      set_entry_sits_out: {
+        Args: { p_entry: string; p_sits_out: boolean }
         Returns: undefined
       }
       set_meal_date: {
@@ -1441,6 +1468,10 @@ export type Database = {
           p_place: string
           p_website?: string
         }
+        Returns: undefined
+      }
+      set_rating_shared: {
+        Args: { p_rating: string; p_shared: boolean }
         Returns: undefined
       }
       set_rotation_deadline: {

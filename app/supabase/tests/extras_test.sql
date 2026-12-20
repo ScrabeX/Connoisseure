@@ -37,7 +37,7 @@ select pg_temp.as_user(1); select public.submit_entry(pg_temp.v('r'), pg_temp.v(
 select pg_temp.as_user(2); select public.submit_entry(pg_temp.v('r'), public.upsert_place('Ort 2'), 'b');
 select pg_temp.as_user(3); select public.submit_entry(pg_temp.v('r'), public.upsert_place('Ort 3'), 'c');
 select pg_temp.as_user(4); select public.submit_entry(pg_temp.v('r'), public.upsert_place('Ort 4'), 'd');
-select pg_temp.as_user(1);
+select pg_temp.as_user(1); select public.close_pot(pg_temp.v('r'));
 insert into t values ('m', public.draw_rotation(pg_temp.v('r')));
 select set_config('request.jwt.claim.sub', (select gm.user_id::text from public.meals m join public.group_members gm on gm.id = m.host_member_id where m.id = pg_temp.v('m')), false);
 select public.start_meal(pg_temp.v('m'), array[pg_temp.mem(1), pg_temp.mem(2), pg_temp.mem(3), pg_temp.mem(4)]);
@@ -53,22 +53,22 @@ select public.submit_guest_rating(pg_temp.s('tok'), 5, 4.5, 4, 4, 'Lecker');
 select public.submit_guest_rating(pg_temp.s('tok'), 4.5, 4.5, 4, 4, 'Doch 4,5');
 reset role; set role authenticated;
 
--- Fotos: eigener Ordner, höchstens 3, mit Premium 10
+-- Fotos: eigener Ordner, höchstens 6, mit Premium 10
 select pg_temp.as_user(1);
 insert into t values ('rt', public.rate_meal(pg_temp.v('m'), 4, 4, 4, 4, 'gut'));
 select pg_temp.expect_error($$select public.add_rating_photo(pg_temp.v('rt'), 'fremd/x.jpg')$$, 'Falscher Speicherort');
 select public.add_rating_photo(pg_temp.v('rt'), pg_temp.s('rt') || '/a.jpg') where false;  -- nur Syntax
 do $$ declare pre text := pg_temp.u(1)::text || '/' || pg_temp.s('rt') || '/'; begin
-  perform public.add_rating_photo(pg_temp.v('rt'), pre || i || '.jpg', pre || i || '-thumb.jpg', 'main') from generate_series(1, 3) i;
+  perform public.add_rating_photo(pg_temp.v('rt'), pre || i || '.jpg', pre || i || '-thumb.jpg', 'main') from generate_series(1, 6) i;
 end $$;
-select pg_temp.expect_error($$select public.add_rating_photo(pg_temp.v('rt'), pg_temp.u(1)::text || '/' || pg_temp.s('rt') || '/4.jpg')$$, 'Mehr als 3');
+select pg_temp.expect_error($$select public.add_rating_photo(pg_temp.v('rt'), pg_temp.u(1)::text || '/' || pg_temp.s('rt') || '/7.jpg')$$, 'Mehr als 6');
 reset role; update public.groups set premium_until = now() + interval '1 month'; set role authenticated;
-select public.add_rating_photo(pg_temp.v('rt'), pg_temp.u(1)::text || '/' || pg_temp.s('rt') || '/4.jpg');
+select public.add_rating_photo(pg_temp.v('rt'), pg_temp.u(1)::text || '/' || pg_temp.s('rt') || '/7.jpg');
 select pg_temp.as_user(2);
 select pg_temp.expect_error($$select public.add_rating_photo(pg_temp.v('rt'), pg_temp.u(2)::text || '/x.jpg')$$, 'eigenen Bewertung');
 do $$ begin assert (select count(*) from public.rating_photos) = 0, 'Fotos verdeckt, solange B nicht bewertet hat'; end $$;
 select public.rate_meal(pg_temp.v('m'), 3, 3, 3, 3, 'ok');
-do $$ begin assert (select count(*) from public.rating_photos) = 4, 'jetzt sichtbar'; end $$;
+do $$ begin assert (select count(*) from public.rating_photos) = 7, 'jetzt sichtbar'; end $$;
 select pg_temp.as_user(3); select public.rate_meal(pg_temp.v('m'), 3, 3, 3, 3, 'ok');
 do $$ begin assert (select status from public.meals where id = pg_temp.v('m')) = 'running', 'U4 fehlt noch'; end $$;
 select pg_temp.as_user(4); select public.rate_meal(pg_temp.v('m'), 3, 3, 3, 3, 'ok');
@@ -115,20 +115,10 @@ select public.answer_friend(pg_temp.u(1), false);
 select pg_temp.as_user(1);
 do $$ begin assert (select count(*) from public.ratings where meal_id is null) = 0, 'nach Ende kein Feed mehr'; end $$;
 
--- Vertretung: U2 vertritt U1 für einen Tag
+-- Mitglieder sind keine Admins
 select pg_temp.as_user(2);
 select pg_temp.expect_error($$select public.create_invite(pg_temp.v('g'))$$, 'Nur Admins');
-select pg_temp.as_user(1);
-select public.set_deputy(pg_temp.mem(2), now() + interval '1 day');
-select pg_temp.as_user(2);
-select public.create_invite(pg_temp.v('g'));
 select pg_temp.expect_error($$select public.set_member_role(pg_temp.mem(2), 'admin')$$, 'Nur Admins');
-select pg_temp.expect_error($$select public.set_deputy(pg_temp.mem(3), now() + interval '1 day')$$, 'Nur Admins');
-select pg_temp.expect_error($$select public.remove_member(pg_temp.mem(1))$$, 'Admins entfernt nur ein Admin');
-select pg_temp.as_user(1);
-select public.set_deputy(pg_temp.mem(2), null);
-select pg_temp.as_user(2);
-select pg_temp.expect_error($$select public.create_invite(pg_temp.v('g'))$$, 'Nur Admins');
 
 -- Spontan: Ausgeloster kann nicht -> raus, neu ziehen (noch läuft Rotation r mit 3 Vorschlägen im Topf)
 select pg_temp.as_user(1);
