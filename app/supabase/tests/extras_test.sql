@@ -154,9 +154,18 @@ do $$ begin
   assert (select reserved_for is not null from public.meals where id = pg_temp.v('m4')), 'Termin übernommen';
   assert (select status from public.meal_dates where id = pg_temp.v('d')) = 'drawn';
 end $$;
+-- Ausgeloste:r meldet "kein Tisch": gilt sofort, der Termin bleibt offen, gleich neu ziehen
+select set_config('request.jwt.claim.sub', (select user_id::text from public.group_members where id = pg_temp.v('yes')), false);
+select public.report_entry((select entry_id from public.meals where id = pg_temp.v('m4')), 'no_table');
+do $$ begin
+  assert (select status from public.meals where id = pg_temp.v('m4')) = 'cancelled';
+  assert (select status from public.meal_dates where id = pg_temp.v('d')) = 'open', 'Termin bleibt nach Meldung';
+end $$;
+select pg_temp.as_user(1);
+insert into t values ('m5', public.draw_rotation(pg_temp.v('r')));
 -- Zusager sagt doch ab: Termin wieder offen, neu ziehen findet niemanden
 select set_config('request.jwt.claim.sub', (select user_id::text from public.group_members where id = pg_temp.v('yes')), false);
-select public.skip_drawn(pg_temp.v('m4'));
+select public.skip_drawn(pg_temp.v('m5'));
 do $$ begin assert (select status from public.meal_dates where id = pg_temp.v('d')) = 'open'; end $$;
 select pg_temp.as_user(1);
 select pg_temp.expect_error($$select public.draw_rotation(pg_temp.v('r'))$$, 'niemand mit Vorschlag hat Zeit');
