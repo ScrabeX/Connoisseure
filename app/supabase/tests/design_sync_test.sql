@@ -48,15 +48,14 @@ select pg_temp.as_user(3); select public.submit_entry(pg_temp.v('r'), public.ups
 select pg_temp.as_user(4); select public.submit_entry(pg_temp.v('r'), public.upsert_place('D'), 'd');
 select pg_temp.as_user(1); select public.close_pot(pg_temp.v('r'));
 
--- Admin: U3 "setzt aus", wird nicht gezogen
-select pg_temp.as_user(2);
-select pg_temp.expect_error($$select public.set_entry_sits_out((select id from public.rotation_entries where member_id = pg_temp.mem(3)), true)$$, 'Nur Admins');
+-- Ziehen (länger weg, pausieren und "setzt aus" durch Admins gibt es nicht mehr)
 select pg_temp.as_user(1);
-select public.set_entry_sits_out((select id from public.rotation_entries where member_id = pg_temp.mem(3)), true);
 insert into t values ('m', public.draw_rotation(pg_temp.v('r')));
-do $$ begin assert (select host_member_id from public.meals where id = pg_temp.v('m')) <> pg_temp.mem(3), 'aussetzen nicht gezogen'; end $$;
 reset role;
-do $$ begin assert not exists (select 1 from information_schema.columns where table_name = 'rotation_entries' and column_name like 'away%'), 'länger weg ist raus'; end $$;
+do $$ begin
+  assert not exists (select 1 from information_schema.columns where table_name = 'rotation_entries' and column_name like 'away%'), 'länger weg ist raus';
+  assert not exists (select 1 from pg_proc where proname in ('set_member_paused', 'set_entry_sits_out', 'set_entry_away')), 'pausieren/aussetzen raus';
+end $$;
 set role authenticated;
 
 -- Andere melden kein "kein Tisch", sie legen ein Veto ein: Abstimmung, höchstens 24 Std.
@@ -166,14 +165,13 @@ set role authenticated;
 select pg_temp.as_user(1); select public.start_rotation(pg_temp.v('g2'));
 reset role;
 
--- Rollen: letzter Admin geht -> am längsten aktiv dabei wird Admin + Postfach (U2 pausiert, also U3); allein -> Gruppe weg
+-- Rollen: letzter Admin geht -> am längsten dabei (U2) wird Admin + Postfach; allein -> Gruppe weg
 set role authenticated;
-select pg_temp.as_user(2); select public.set_member_paused(pg_temp.mem(2), true);
 select pg_temp.as_user(1); select public.leave_group(pg_temp.v('g'));
 reset role;
 do $$ begin
-  assert (select role from public.group_members where user_id = pg_temp.u(3) and group_id = pg_temp.v('g')) = 'admin', 'U3 rückt nach, nicht die pausierte U2';
-  assert (select count(*) from public.notifications where event = 'role' and user_id = pg_temp.u(3)) = 1, 'U3 bekommt Bescheid';
+  assert (select role from public.group_members where user_id = pg_temp.u(2) and group_id = pg_temp.v('g')) = 'admin', 'U2 rückt nach';
+  assert (select count(*) from public.notifications where event = 'role' and user_id = pg_temp.u(2)) = 1, 'U2 bekommt Bescheid';
 end $$;
 set role authenticated;
 select pg_temp.as_user(3); select public.leave_group(pg_temp.v('g'));

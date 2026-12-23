@@ -2,7 +2,7 @@
 // Die erzeugten Typen in database.ts kennen dort nur `string`.
 export const values = {
   memberRole: ["admin", "member", "guest"],
-  memberStatus: ["active", "paused", "left"],
+  memberStatus: ["active", "left"],
   groupScheduling: ["planned", "spontaneous"],
   rotationStatus: ["collecting", "running", "finished"],
   entryState: ["pot", "drawn", "replace", "done", "dropped"],

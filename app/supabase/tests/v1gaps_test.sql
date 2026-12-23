@@ -58,8 +58,7 @@ reset role;
 do $$ begin assert (select count(*) from public.notifications where event = 'poke' and user_id = pg_temp.u(3)) = 1, 'Stups kommt an'; end $$;
 set role authenticated;
 
--- Mitglied pausieren: U5 pausiert sich, U3 und U4 geben ab -> wegen Pause der Rotation startet nichts
-select pg_temp.as_user(5); select public.set_member_paused(pg_temp.mem(5), true);
+-- U3 und U4 geben ab -> wegen Pause der Rotation startet nichts
 select pg_temp.as_user(3); select public.submit_entry(pg_temp.v('r'), pg_temp.v('p3'), 'Burger');
 select pg_temp.as_user(4); select public.submit_entry(pg_temp.v('r'), pg_temp.v('p4'), 'Thai');
 do $$ begin assert (select status from public.rotations) = 'collecting', 'pausierte Rotation startet nicht'; end $$;

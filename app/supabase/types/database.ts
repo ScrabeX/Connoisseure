@@ -1428,17 +1428,9 @@ export type Database = {
         }
         Returns: string
       }
-      set_entry_sits_out: {
-        Args: { p_entry: string; p_sits_out: boolean }
-        Returns: undefined
-      }
       set_meal_date: {
         Args: { p_rotation: string; p_starts_at: string }
         Returns: string
-      }
-      set_member_paused: {
-        Args: { p_member: string; p_paused: boolean }
-        Returns: undefined
       }
       set_member_role: {
         Args: { p_member: string; p_role: string }
