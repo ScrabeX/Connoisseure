@@ -89,12 +89,19 @@ do $$ begin
   assert (select state from public.rotation_entries e join public.meals m on m.entry_id = e.id) = 'drawn';
 end $$;
 
--- Meldung "kein Tisch" von jemand anderem als der/dem Ausgelosten: Mehrheit (3 von 5) -> abgesagt, zurück in den Topf
+-- Andere melden kein "kein Tisch", sie legen ein Veto ein: abgelehnt, wenn die Mehrheit dagegen ist (3 von 5)
 select set_config('request.jwt.claim.sub', (case when pg_temp.v('hostuser') = pg_temp.u(2) then pg_temp.u(5) else pg_temp.u(2) end)::text, false);
+select pg_temp.expect_error($$select public.report_entry((select entry_id from public.meals where id = pg_temp.v('m1')), 'no_table')$$, 'Ausgeloste');
+insert into t values ('veto', public.report_entry((select entry_id from public.meals where id = pg_temp.v('m1')), 'veto'));
+select set_config('request.jwt.claim.sub', (select v from t where k = 'hostuser'), false);
+select pg_temp.expect_error($$select public.report_entry((select entry_id from public.meals where id = pg_temp.v('m1')), 'no_table')$$, 'schon eine Abstimmung');
+select pg_temp.as_user(1); do $$ begin assert public.vote_report(pg_temp.v('veto'), false) = 'open'; end $$;
+select pg_temp.as_user(3); do $$ begin assert public.vote_report(pg_temp.v('veto'), false) = 'open'; end $$;
+select pg_temp.as_user(4); do $$ begin assert public.vote_report(pg_temp.v('veto'), false) = 'rejected'; end $$;
+
+-- "Kein Tisch" der/des Ausgelosten gilt sofort: abgesagt, zurück in den Topf
+select set_config('request.jwt.claim.sub', (select v from t where k = 'hostuser'), false);
 insert into t values ('rep', public.report_entry((select entry_id from public.meals where id = pg_temp.v('m1')), 'no_table'));
-select pg_temp.expect_error($$select public.report_entry((select entry_id from public.meals where id = pg_temp.v('m1')), 'veto')$$, 'schon eine Abstimmung');
-select pg_temp.as_user(3); do $$ begin assert public.vote_report(pg_temp.v('rep'), true) = 'open'; end $$;
-select pg_temp.as_user(4); do $$ begin assert public.vote_report(pg_temp.v('rep'), true) = 'accepted'; end $$;
 do $$ begin
   assert (select status from public.meals where id = pg_temp.v('m1')) = 'cancelled';
   assert (select count(*) from public.rotation_entries where state = 'pot') = 5, 'zurück im Topf';

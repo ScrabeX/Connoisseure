@@ -28,9 +28,17 @@ insert into t values ('g', public.create_group('Design'));
 update public.groups set scheduling = 'spontaneous', avatar_path = 'groups/x/a.jpg';
 insert into t values ('inv', public.create_invite(pg_temp.v('g')));
 do $$ begin assert (select group_avatar from public.preview_invite(pg_temp.s('inv'))) = 'groups/x/a.jpg', 'Vorschau mit Bild'; end $$;
+do $$ begin assert (select invited_by from public.preview_invite(pg_temp.s('inv'))) = 'U1', 'Vorschau zeigt, wer einlädt'; end $$;
 select pg_temp.as_user(2); select public.join_group(pg_temp.s('inv'));
 select pg_temp.as_user(3); select public.join_group(pg_temp.s('inv'));
 select pg_temp.as_user(4); select public.join_group(pg_temp.s('inv'));
+select pg_temp.as_user(1);
+-- Regeländerung: alle anderen bekommen Bescheid, Name/Bild ändern nicht
+update public.groups set min_participants = 3 where id = pg_temp.v('g');
+update public.groups set avatar_path = 'groups/x/b.jpg' where id = pg_temp.v('g');
+reset role;
+do $$ begin assert (select count(*) from public.notifications where event = 'rules') = 3, 'Regeln: 3 bekommen Bescheid'; end $$;
+set role authenticated;
 select pg_temp.as_user(1);
 insert into t values ('r', public.start_rotation(pg_temp.v('g')));
 select pg_temp.expect_error($$select public.close_pot(pg_temp.v('r'))$$, 'noch nichts');
@@ -40,34 +48,37 @@ select pg_temp.as_user(3); select public.submit_entry(pg_temp.v('r'), public.ups
 select pg_temp.as_user(4); select public.submit_entry(pg_temp.v('r'), public.upsert_place('D'), 'd');
 select pg_temp.as_user(1); select public.close_pot(pg_temp.v('r'));
 
--- Admin meldet U4 "länger weg bis" (Zukunft), U3 "setzt aus": nur U1 oder U2 kann gezogen werden
+-- Admin: U3 "setzt aus", wird nicht gezogen
 select pg_temp.as_user(2);
-select pg_temp.expect_error($$select public.set_entry_away((select id from public.rotation_entries where member_id = pg_temp.mem(4)), true)$$, 'Nur eigene');
 select pg_temp.expect_error($$select public.set_entry_sits_out((select id from public.rotation_entries where member_id = pg_temp.mem(3)), true)$$, 'Nur Admins');
 select pg_temp.as_user(1);
-select pg_temp.expect_error($$select public.set_entry_away((select id from public.rotation_entries where member_id = pg_temp.mem(4)), true, now() - interval '1 day')$$, 'Zukunft');
-select public.set_entry_away((select id from public.rotation_entries where member_id = pg_temp.mem(4)), true, now() + interval '2 weeks');
 select public.set_entry_sits_out((select id from public.rotation_entries where member_id = pg_temp.mem(3)), true);
 insert into t values ('m', public.draw_rotation(pg_temp.v('r')));
-do $$ begin assert (select host_member_id from public.meals where id = pg_temp.v('m')) in (pg_temp.mem(1), pg_temp.mem(2)), 'weg/aussetzen nicht gezogen'; end $$;
--- abgelaufenes "weg bis" zählt wieder
-reset role; update public.rotation_entries set away_until = now() - interval '1 minute' where member_id = pg_temp.mem(4); set role authenticated;
+do $$ begin assert (select host_member_id from public.meals where id = pg_temp.v('m')) <> pg_temp.mem(3), 'aussetzen nicht gezogen'; end $$;
+reset role;
+do $$ begin assert not exists (select 1 from information_schema.columns where table_name = 'rotation_entries' and column_name like 'away%'), 'länger weg ist raus'; end $$;
+set role authenticated;
 
--- Veto von anderen braucht Abstimmung
+-- Andere melden kein "kein Tisch", sie legen ein Veto ein: Abstimmung, höchstens 24 Std.
 insert into t select 'host', host_member_id from public.meals where id = pg_temp.v('m');
 select set_config('request.jwt.claim.sub', (select case when pg_temp.v('host') = pg_temp.mem(1) then pg_temp.u(3) else pg_temp.u(1) end)::text, false);
-insert into t values ('rep', public.report_entry((select entry_id from public.meals where id = pg_temp.v('m')), 'no_table'));
-do $$ begin assert (select status from public.entry_reports where id = pg_temp.v('rep')) = 'open', 'andere: Abstimmung'; end $$;
--- Ausgeloste:r stimmt mit Ja: entschieden, auch wenn andere zuerst gemeldet haben
+select pg_temp.expect_error($$select public.report_entry((select entry_id from public.meals where id = pg_temp.v('m')), 'no_table')$$, 'Ausgeloste');
+insert into t values ('rep', public.report_entry((select entry_id from public.meals where id = pg_temp.v('m')), 'veto'));
+do $$ begin assert (select status from public.entry_reports where id = pg_temp.v('rep')) = 'open', 'Veto: Abstimmung'; end $$;
+reset role; update public.entry_reports set created_at = now() - interval '25 hours' where id = pg_temp.v('rep'); set role authenticated;
 select set_config('request.jwt.claim.sub', (select user_id::text from public.group_members where id = pg_temp.v('host')), false);
-do $$ begin assert public.vote_report(pg_temp.v('rep'), true) = 'accepted', 'Ja der/des Ausgelosten reicht'; end $$;
-do $$ begin assert (select status from public.meals where id = pg_temp.v('m')) = 'cancelled', 'abgesagt'; end $$;
+select pg_temp.expect_error($$select public.vote_report(pg_temp.v('rep'), true)$$, 'schon entschieden');
+reset role;
+select private.expire_reports();
+do $$ begin
+  assert (select status from public.entry_reports where id = pg_temp.v('rep')) = 'rejected', 'Veto nach 24 Std. abgelehnt';
+  assert (select status from public.meals where id = pg_temp.v('m')) = 'planned', 'Festmahl bleibt';
+  assert exists (select 1 from cron.job where jobname = 'report-expiry'), 'Cron räumt ab';
+end $$;
+set role authenticated;
 
 -- Ausgeloste:r meldet selbst "kein Tisch": gilt sofort, Push sagt das auch
-select pg_temp.as_user(1);
-reset role; update public.rotation_entries set sits_out_next = false, away = false; set role authenticated;
-insert into t values ('mx', public.draw_rotation(pg_temp.v('r')));
-update t set v = (select host_member_id from public.meals where id = pg_temp.v('mx')) where k = 'host';
+insert into t values ('mx', pg_temp.s('m'));
 select set_config('request.jwt.claim.sub', (select user_id::text from public.group_members where id = pg_temp.v('host')), false);
 select public.report_entry((select entry_id from public.meals where id = pg_temp.v('mx')), 'no_table');
 do $$ begin
@@ -78,13 +89,13 @@ reset role;
 do $$ begin
   assert (select count(*) from public.notifications where title like '%fällt aus') = 3, 'die anderen 3 erfahren es';
   assert not exists (select 1 from public.notifications where body like '%Stimm ab!' and data->>'report_id' = (
-    select id::text from public.entry_reports where entry_id = (select entry_id from public.meals where id = pg_temp.v('mx')) limit 1)), 'kein Abstimmen';
+    select id::text from public.entry_reports where kind = 'no_table' and entry_id = (select entry_id from public.meals where id = pg_temp.v('mx')) limit 1)), 'kein Abstimmen';
 end $$;
 set role authenticated;
 
 -- Nächste Auslosung: U4 wieder dabei, Festmahl bis zum Ende
 select pg_temp.as_user(1);
-reset role; update public.rotation_entries set sits_out_next = false, away = false; set role authenticated;
+reset role; update public.rotation_entries set sits_out_next = false; set role authenticated;
 insert into t values ('m2', public.draw_rotation(pg_temp.v('r')));
 select set_config('request.jwt.claim.sub', (select gm.user_id::text from public.meals m join public.group_members gm on gm.id = m.host_member_id where m.id = pg_temp.v('m2')), false);
 select public.start_meal(pg_temp.v('m2'), array[pg_temp.mem(1), pg_temp.mem(2), pg_temp.mem(3), pg_temp.mem(4)]);
@@ -119,15 +130,9 @@ end $$;
 select pg_temp.as_user(5);
 do $$ begin assert (select count(*) from public.group_member_stats(pg_temp.v('g'))) = 0, 'Fremde sehen nichts'; end $$;
 
--- Abgelaufenes "weg bis" zählt wieder: nur noch weg-Vorschläge im Topf
-reset role;
-update public.rotation_entries set away = true, away_until = null, sits_out_next = false where state = 'pot';
-insert into t select 'expired', id from public.rotation_entries where state = 'pot' order by id limit 1;
-update public.rotation_entries set away_until = now() - interval '1 minute' where id = pg_temp.v('expired');
-set role authenticated;
+-- Nächstes Festmahl (für den Gast-Link)
 select pg_temp.as_user(1);
 insert into t values ('m3', public.draw_rotation(pg_temp.v('r')));
-do $$ begin assert (select entry_id from public.meals where id = pg_temp.v('m3')) = pg_temp.v('expired'), 'abgelaufen = wieder dabei'; end $$;
 
 -- Solo mit Datum
 select public.save_solo_rating(public.upsert_place('Solo'), 4, 4, 4, 4, 'x', 'friends', null, current_date - 3);

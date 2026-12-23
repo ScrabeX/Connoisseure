@@ -1024,8 +1024,6 @@ export type Database = {
       }
       rotation_entries: {
         Row: {
-          away: boolean
-          away_until: string | null
           id: string
           member_id: string
           note: string
@@ -1038,8 +1036,6 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          away?: boolean
-          away_until?: string | null
           id?: string
           member_id: string
           note: string
@@ -1051,8 +1047,6 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          away?: boolean
-          away_until?: string | null
           id?: string
           member_id?: string
           note?: string
@@ -1383,6 +1377,7 @@ export type Database = {
           claims_name: string
           group_avatar: string
           group_name: string
+          invited_by: string
           member_count: number
         }[]
       }
@@ -1432,10 +1427,6 @@ export type Database = {
           p_visited_on?: string
         }
         Returns: string
-      }
-      set_entry_away: {
-        Args: { p_away: boolean; p_entry: string; p_until?: string }
-        Returns: undefined
       }
       set_entry_sits_out: {
         Args: { p_entry: string; p_sits_out: boolean }
