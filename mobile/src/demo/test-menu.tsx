@@ -8,14 +8,12 @@ import { List, ListRow, SwitchRow } from '@/components/list';
 import { closeOverlay, Sheet } from '@/components/overlay';
 import { Text } from '@/components/text';
 import { ME } from './data';
+import { phaseNames } from './phases';
 import { stage } from './stage';
 import { nextSteps } from './steps';
 import { initialDemo, isAdmin, setDemo, updateGroup, useDemo, useGroup, type Condition, type Phase } from './store';
 
-const phases: [Phase, string][] = [
-  ['new', 'Neue Gruppe'], ['collecting', 'Sammeln'], ['closed', 'Topf zu'], ['voting', 'Termin'], ['ready', 'Bereit'], ['drawn', 'Ausgelost'], ['booked', 'Tisch steht'], ['today', 'Heute'], ['running', 'Bewerten'],
-  ['finished', 'Durch'], ['paused', 'Pause'],
-];
+const phases = Object.entries(phaseNames) as [Phase, string][];
 const conditions: [Condition, string][] = [['ok', 'Normal'], ['loading', 'Lädt'], ['error', 'Fehler'], ['offline', 'Offline']];
 
 function Choices<T>({ title, options, value, onChange }: { title: string; options: [T, string][]; value: T; onChange: (value: T) => void }) {

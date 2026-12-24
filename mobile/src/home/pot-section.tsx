@@ -51,7 +51,7 @@ function potHead(group: Group): { mood: PottMood; line: string } | null {
     const count = group.lots.length;
     return { mood: 'hungry', line: count ? `Mmh, ${numbers[count] ?? count} ${count === 1 ? 'Los' : 'Lose'} drin. Mehr!` : 'Leer. Ich habe Hunger!' };
   }
-  if (group.phase === 'drawn' && group.drawn?.by === ME) return { mood: 'phoning', line: 'Ruf schnell an!' };
+  if (group.phase === 'drawn' && group.drawn?.by === ME && !group.veto) return { mood: 'phoning', line: 'Ruf schnell an!' };
   return null;
 }
 

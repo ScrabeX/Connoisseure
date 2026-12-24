@@ -51,9 +51,10 @@ export function Tile({ icon, tone = 'neutral', size = 32, round = false }: { ico
 }
 
 /** Etikett für einen Status. */
-export function Badge({ label, icon, tone = 'neutral' }: { label: string; icon?: IconName; tone?: Tone }) {
+export function Badge({ label, icon, dot = false, tone = 'neutral' }: { label: string; icon?: IconName; dot?: boolean; tone?: Tone }) {
   return (
     <Row gap={6} style={{ minHeight: 24, paddingHorizontal: 10, borderRadius: 999, backgroundColor: colors[tones[tone].bg] }}>
+      {dot && <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors[tones[tone].text] }} />}
       {icon && <Icon name={icon} size={14} color={tones[tone].text} />}
       <Text v="labelS" color={tones[tone].text} numberOfLines={1}>{label}</Text>
     </Row>

@@ -8,6 +8,7 @@ import { LotPaper } from '@/components/lot-paper';
 import { showToast } from '@/components/overlay';
 import { HeaderAction, Screen } from '@/components/screen';
 import { Text } from '@/components/text';
+import { dayAndClock } from '@/demo/dates';
 import { dropMyLot, findRestaurant, replaceDrawn, useGroup } from '@/demo/store';
 import { Drop } from '@/propose/drop';
 
@@ -15,7 +16,7 @@ import { Drop } from '@/propose/drop';
 export default function PleaScreen() {
   const router = useRouter();
   const { change, replace, restaurant: picked, draft = '' } = useLocalSearchParams<{ change?: string; replace?: string; restaurant?: string; draft?: string }>();
-  const { round, myLot } = useGroup();
+  const { round, myLot, deadline } = useGroup();
   const [plea, setPlea] = useState(change ? (myLot?.plea ?? '') : draft);
   const [missing, setMissing] = useState(false);
   const [dropped, setDropped] = useState(false);
@@ -58,7 +59,7 @@ export default function PleaScreen() {
     return (
       <Screen left="close" title="Vorschlag ändern" right={<HeaderAction label="Sichern" onPress={submit} disabled={!lot.plea} />} gap={20} top={16}>
         {paper}
-        <Text v="bodyS" color="muted" center>Ändern geht, bis der Topf zu ist (So., 20:00). Danach nur noch mit Goldenem Ticket.</Text>
+        <Text v="bodyS" color="muted" center>Ändern geht, bis der Topf zu ist ({dayAndClock(deadline)}). Danach nur noch mit Goldenem Ticket.</Text>
       </Screen>
     );
   }

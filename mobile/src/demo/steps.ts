@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 
 import { listNames, ME, othersLots } from './data';
+import { lastHours } from './stage';
 import {
-  bookTable, closePot, closeVeto, finishFeast, getGroup, isAdmin, openVeto, putBack, readyToDraw, replaceDrawn, resumeRound, setFeastDate, startFeast, startRound, updateGroup, waitingFor, FEAST_DATE, type Group,
+  bookTable, closePot, closeVeto, finishFeast, getGroup, isAdmin, isLastDay, openVeto, putBack, readyToDraw, replaceDrawn, resumeRound, setFeastDate, startFeast, startRound, updateGroup, waitingFor, FEAST_DATE, type Group,
 } from './store';
 
 type Step = { label: string; run: () => void };
@@ -22,12 +23,12 @@ export function nextSteps(group: Group): Step[] {
       const missing = waitingFor(group).filter((name) => name !== ME);
       return [
         ...(missing.length ? [{ label: `${listNames(missing)} ${missing.length === 1 ? 'wirft ein Los' : 'werfen Lose'} ein`, run: () => updateGroup({ lots: [...group.lots, ...missing] }) }] : []),
-        ...(group.lastDay ? [] : [{ label: 'Der letzte Tag bricht an', run: () => updateGroup({ lastDay: true }) }]),
+        ...(isLastDay(group) ? [] : [{ label: 'Der letzte Tag bricht an', run: () => updateGroup(lastHours(group)) }]),
         { label: 'Die Frist läuft ab', run: closePot },
       ];
     }
     case 'closed':
-      return [{ label: `${boss(group)} legt den Termin fest`, run: () => setFeastDate(FEAST_DATE) }];
+      return [{ label: `${boss(group)} legt den Termin fest`, run: () => setFeastDate(FEAST_DATE, group.answerBy) }];
     case 'voting':
       return [{
         label: 'Alle antworten',
@@ -67,7 +68,7 @@ export function nextSteps(group: Group): Step[] {
       return [{ label: `${isAdmin(group) ? 'Das Festmahl wird' : `${boss(group)} hat das Festmahl`} abgeschlossen`, run: () => finishFeast() }];
     }
     case 'finished':
-      return [{ label: `${boss(group)} startet Runde ${group.round + 1}`, run: startRound }];
+      return [{ label: `${boss(group)} startet Runde ${group.round + 1}`, run: () => startRound(new Date(2027, 0, 3, 20, 0)) }];
     case 'paused':
       return [{ label: 'Die Runde geht weiter', run: resumeRound }];
   }

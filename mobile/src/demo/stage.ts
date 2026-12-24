@@ -1,5 +1,5 @@
 import { markthalle, ME, othersLots, saigon, wholeRound } from './data';
-import { eveningPhotos, FEAST_DATE, initialDemo, setDemo, type Demo, type Group, type Phase } from './store';
+import { before, eveningPhotos, FEAST_DATE, initialDemo, setDemo, type Demo, type Group, type Phase } from './store';
 
 const connoisseure = initialDemo.groups[0];
 export const broyhan = othersLots.Lucas;
@@ -30,6 +30,8 @@ export function stage(phase: Phase, patch: Partial<Group> = {}, demo: Partial<De
   setDemo((state) => ({ ...initialDemo, testButton: state.testButton, signedIn: true, groupId: 'dc', groups: [group, ...initialDemo.groups.slice(1)], ...demo }));
 }
 
+/** Noch drei Stunden, dann ist der Topf zu. */
+export const lastHours = (group: Group): Partial<Group> => ({ now: before(group.deadline, 3.211) });
 /** Als Mitglied statt als Admin. */
 export const asMember: Partial<Group> = { admins: ['Cerell'] };
 /** Dein eigener Vorschlag wurde gezogen. */

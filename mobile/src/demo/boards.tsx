@@ -6,12 +6,14 @@ import { ClosePotDialog } from '@/sheets/close-pot';
 import { GroupMenuSheet } from '@/sheets/group-menu';
 import { GroupsSheet } from '@/sheets/groups';
 import { LeaveDialog } from '@/sheets/leave-group';
+import { DeadlineSheet } from '@/sheets/deadline';
 import { NoTicketSheet } from '@/sheets/no-ticket';
+import { PauseSheet } from '@/sheets/pause';
 import { NotPossibleSheet, VetoSheet } from '@/sheets/not-possible';
 import { TableSheet } from '@/sheets/table';
 import { ME, myReview } from './data';
-import { asMember, drawnMe, jante, stage } from './stage';
-import { initialDemo, setDemo, type Group, type Phase } from './store';
+import { asMember, broyhan, drawnMe, jante, lastHours, stage } from './stage';
+import { defaultRules, initialDemo, setDemo, type Group, type Phase } from './store';
 
 /** Ein Screen aus dem Design mit seiner Nummer. `open` stellt die Beispieldaten passend ein. */
 export type Board = { id: string; title: string; open: () => void };
@@ -44,7 +46,7 @@ const at = (id: string, title: string, href: Href, prepare: () => void = () => s
 
 const rated: Partial<Group> = { rated: ['Cerell', 'Bea', 'Lucas', ME], myRating: { ...myReview, photos: [] } };
 const allRated: Partial<Group> = { ...drawnMe, rated: ['Cerell', 'Bea', 'Lucas', ME, 'Peer'], myRating: { ...myReview, photos: [] } };
-const veto = { by: 'Bea', state: 'open' as const, support: ['Bea', 'Cerell', 'Daniel'], against: ['Sophie'] };
+const veto = { by: 'Peer', state: 'open' as const, support: ['Peer', 'Bea', 'Sophie'], against: ['Daniel'] };
 
 export const areas: { title: string; boards: Board[] }[] = [
   {
@@ -53,7 +55,7 @@ export const areas: { title: string; boards: Board[] }[] = [
       home('B3.01a', 'Sammeln, dein Vorschlag fehlt', 'collecting'),
       home('B3.01b', 'Sammeln, dein Los ist drin', 'collecting', { ...asMember, lots: ['Cerell', 'Bea', 'Lucas', ME], myLot: jante }),
       home('B3.01c', 'Sammeln als Admin', 'collecting', { lots: ['Cerell', 'Bea', 'Lucas', ME, 'Peer'], myLot: jante }),
-      home('B3.01d', 'Sammeln, letzter Tag', 'collecting', { ...asMember, lots: ['Cerell', 'Bea', 'Lucas', 'Peer', 'Daniel', 'Sophie'], lastDay: true }),
+      home('B3.01d', 'Sammeln, letzter Tag', 'collecting', { ...asMember, lots: ['Cerell', 'Bea', 'Lucas', 'Peer', 'Daniel', 'Sophie'], ...lastHours(initialDemo.groups[0]) }),
       home('B3.01e', 'Alle Lose sind drin', 'collecting', { lots: ['Cerell', 'Bea', 'Lucas', ME, 'Peer', 'Sophie', 'Daniel'], myLot: jante }),
       home('B3.02a', 'Topf zu, warten auf den Termin', 'closed', asMember),
       home('B3.02b', 'Topf zu als Admin', 'closed'),
@@ -91,6 +93,36 @@ export const areas: { title: string; boards: Board[] }[] = [
       at('B3.13b', 'Plädoyer fehlt (auf „In den Topf werfen“ tippen)', '/propose/plea?restaurant=jante'),
       at('B3.14', 'Einwurf (auf „In den Topf werfen“ tippen)', { pathname: '/propose/plea', params: { restaurant: 'jante', draft: jante.plea } }),
       at('B3.15', 'Vorschlag ändern', '/propose/plea?change=1', () => stage('collecting', { lots: ['Cerell', 'Bea', 'Lucas', ME], myLot: jante })),
+    ],
+  },
+  {
+    title: 'Ticket, Termin und Auslosung',
+    boards: [
+      at('B3.16', 'Goldenes Ticket einlösen', '/ticket', () => stage('closed')),
+      home('B3.16b', 'Kein Ticket mehr', 'closed', { ticketsLeft: 0 }, <NoTicketSheet />),
+      home('B3.16c', 'Nachzügler mit Ticket', 'closed', { ...asMember, lots: ['Cerell', 'Bea', 'Lucas', 'Peer', 'Sophie', 'Daniel'], myLot: null }),
+      at('B3.17', 'Frist ändern', '/round/manage', () => stage('collecting'), <DeadlineSheet />),
+      at('B3.18', 'Runde pausieren', '/round/manage', () => stage('collecting'), <PauseSheet />),
+      at('B3.19', 'Neue Runde starten', '/round/new', () => stage('finished')),
+      at('B3.20', 'Termin festlegen', '/round/date', () => stage('closed')),
+      at('B3.21', 'Stand der Abstimmung', '/round/date-status', () => stage('voting', { yes: ['Cerell', 'Bea', 'Lucas', ME], no: ['Sophie'] })),
+      at('B3.22', 'Live-Auslosung', '/round/draw', () => stage('ready')),
+      at('B3.23', 'Du bist dran', '/round/drawn', () => stage('drawn', drawnMe)),
+      at('B3.24', 'Tisch bestätigen, mit Termin', '/round/drawn', () => stage('drawn', drawnMe), <TableSheet />),
+      at('B3.24b', 'Tisch bestätigen, spontan', '/round/drawn', () => stage('drawn', { ...drawnMe, rules: { ...defaultRules, planned: false }, date: new Date(2026, 11, 19, 19, 0) }), <TableSheet />),
+    ],
+  },
+  {
+    title: 'Absage und Veto',
+    boards: [
+      at('B3.25', 'Geht nicht? Du bist dran', '/round/drawn', () => stage('drawn', drawnMe), <NotPossibleSheet />),
+      home('B3.25b', 'Lucas hat abgesagt', 'ready', { ...asMember, cancelled: { ...broyhan, by: 'Lucas' } }),
+      home('B3.26', 'Geht nicht? Veto einlegen', 'drawn', asMember, <VetoSheet />),
+      home('B3.27', 'Veto, die Gruppe stimmt ab', 'drawn', { ...asMember, veto }),
+      home('B3.27b', 'Veto, du hast es eingelegt', 'drawn', { ...asMember, veto: { ...veto, by: ME, support: [ME, 'Bea', 'Sophie'] } }),
+      home('B3.28', 'Veto angenommen', 'drawn', { ...asMember, veto: { ...veto, state: 'accepted' } }),
+      home('B3.28b', 'Veto angenommen, du nennst Ersatz', 'drawn', { ...drawnMe, veto: { ...veto, state: 'accepted' } }),
+      home('B3.28c', 'Veto abgelehnt', 'booked', { ...asMember, veto: { ...veto, support: ['Peer', 'Bea'], state: 'rejected' } }),
     ],
   },
   {

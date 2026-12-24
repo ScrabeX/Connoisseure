@@ -15,13 +15,14 @@ import { BigScore, CategoryBars, OwnScore } from '@/components/score-board';
 import { Bold, Text } from '@/components/text';
 import { colors } from '@/components/theme';
 import { byWhom, listNames, ME, people, person, possessive, totalScore, type Scores } from '@/demo/data';
-import { clock, longDay, shortDay } from '@/demo/dates';
+import { clock, dayMonth, longDay, shortDay } from '@/demo/dates';
 import { leavesApp } from '@/demo/only';
-import { addPhoto, answerDate, average, currentReviews, findRestaurant, finishFeast, isAdmin, resumeRound, sitOut, waitingFor, type Group } from '@/demo/store';
+import { addPhoto, answerDate, average, currentReviews, findRestaurant, finishFeast, inPlay, isAdmin, isLastDay, resumeRound, sitOut, waitingFor, type Group } from '@/demo/store';
 import { formatScore } from '@/lib/format';
 import { NotPossibleSheet, VetoSheet } from '@/sheets/not-possible';
 import { TableSheet } from '@/sheets/table';
 import { FinishDialog } from '@/sheets/finish-dialog';
+import { NoTicketSheet } from '@/sheets/no-ticket';
 import { Countdown } from './countdown';
 import { ContactBack, IdeasBack, LotBack } from './hero-back';
 import { HeroCard } from './hero-card';
@@ -70,12 +71,12 @@ function Collecting({ group }: { group: Group }) {
             </Col>
           </Row>
         </>
-      ) : group.lastDay ? (
-        <Plain title="Nur noch heute!" text="Der Topf schließt heute um 20:00. Danach geht nur noch was mit Goldenem Ticket." />
+      ) : isLastDay(group) ? (
+        <Plain title="Nur noch heute!" text={`Der Topf schließt heute um ${clock(group.deadline)}. Danach geht nur noch was mit Goldenem Ticket.`} />
       ) : (
         <Plain title="Was kommt in den Topf?" text="Reich ein Restaurant ein, das noch keiner von euch kennt – mit einem kurzen Plädoyer, warum es sein muss." />
       )}
-      <Countdown key={String(group.lastDay)} lastDay={group.lastDay} />
+      <Countdown key={group.deadline.getTime() - group.now.getTime()} group={group} />
       <Row gap={12} style={{ flexWrap: 'wrap' }}>
         <AvatarStack people={people(group.members.filter((name) => !missing.includes(name)))} missing={people(missing)} size={28} />
         <Text><Bold>{count} von {total}</Bold> {missing.length === 1 && missing[0] === ME ? '– nur du fehlst' : 'sind drin'}</Text>
@@ -119,14 +120,15 @@ function Waiting({ group }: { group: Group }) {
   }
 
   if (group.phase === 'paused') {
+    const until = group.pausedUntil ? dayMonth(group.pausedUntil) : '';
     return (
       <HeroCard look="paused" pill={`Runde ${group.round} · pausiert`} back={<LotBack group={group} />}>
         <Plain
           title="Kleine Pause."
           text={
             admin
-              ? 'Angehalten bis 6. Jan. Die Frist steht still und läuft weiter, sobald ihr fortsetzt.'
-              : `${boss} hat die Runde bis 6. Jan. angehalten. Deine Lose bleiben im Topf, die Frist läuft danach weiter.`
+              ? `Angehalten${until ? ` bis ${until}` : '.'} Die Frist steht still und läuft weiter, sobald ihr fortsetzt.`
+              : `${boss} hat die Runde${until && ` bis ${until}`} angehalten. Deine Lose bleiben im Topf, die Frist läuft danach weiter.`
           }
           mood="sleeping"
         >
@@ -151,7 +153,7 @@ function Waiting({ group }: { group: Group }) {
         {late ? (
           <Plain title="Zu spät? Fast." text="Die Frist ist vorbei. Mit deinem Goldenen Ticket kannst du noch nachreichen, solange nicht ausgelost ist." mood="sealed">
             <Col gap={8}>
-              <Button variant="accent" icon="ticket" label="Mit Ticket nachreichen" onPress={() => router.push('/ticket')} />
+              <Button variant="accent" icon="ticket" label="Mit Ticket nachreichen" onPress={() => (group.ticketsLeft > 0 ? router.push('/ticket') : openOverlay(<NoTicketSheet />))} />
               <SitOutButton />
             </Col>
           </Plain>
@@ -173,7 +175,6 @@ function Waiting({ group }: { group: Group }) {
   }
 
   // Bereit zur Auslosung, vielleicht nach einer Absage.
-  const inPlay = group.lots.filter((name) => group.yes.includes(name)).length || inPot;
   const { cancelled } = group;
   const coming = group.members.filter((name) => group.yes.includes(name));
   if (cancelled) {
@@ -193,7 +194,7 @@ function Waiting({ group }: { group: Group }) {
   return (
     <HeroCard look="light" pill={`Runde ${group.round} · ${admin ? 'Bereit' : 'Gleich wird ausgelost'}`} back={<LotBack group={group} />}>
       {admin ? (
-        <Plain title="Alles bereit zur Auslosung." text={`${inPlay} Lose von allen, die ${shortDay(group.date)} dabei sind. Die anderen schauen live zu.`} mood="curious">
+        <Plain title="Alles bereit zur Auslosung." text={`${inPlay(group).length} Lose${group.rules.planned ? ` von allen, die ${shortDay(group.date)} dabei sind` : ' sind im Spiel'}. Die anderen schauen live zu.`} mood="curious">
           <Button variant="accent" icon="shuffle" label="Jetzt auslosen" onPress={() => router.push('/round/draw')} />
         </Plain>
       ) : (
@@ -251,7 +252,7 @@ function Drawn({ group }: { group: Group }) {
   if (veto?.state === 'accepted') {
     return (
       <HeroCard look="green" pill="Ausgelost · Ersatz nötig" back={<ContactBack group={group} />}>
-        <View style={{ alignSelf: 'center', width: 148, height: 148, borderRadius: 74, borderWidth: 10, borderColor: 'rgba(255,255,255,0.10)', backgroundColor: '#DCEBDD', alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ alignSelf: 'center', width: 128, height: 128, borderRadius: 64, boxShadow: '0 0 0 10px rgba(255,255,255,0.10)', backgroundColor: '#DCEBDD', alignItems: 'center', justifyContent: 'center' }}>
           <Pott mood="skeptical" size={100} />
         </View>
         <Col gap={12}>

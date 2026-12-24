@@ -15,7 +15,7 @@ import { Bold, Text } from '@/components/text';
 import { colors, shadows } from '@/components/theme';
 
 import { gino, ME, people, person, possessive } from '@/demo/data';
-import { clock, dayBefore, longDay, shortDay } from '@/demo/dates';
+import { clock, longDay, shortDay, weekday } from '@/demo/dates';
 import { answerDate, findRestaurant, isAdmin, setDemo, updateGroup, useDemo, useGroup, vetoNeeds, voteVeto, waitingFor, type Group } from '@/demo/store';
 import { formatScore } from '@/lib/format';
 import { ClosePotDialog } from '@/sheets/close-pot';
@@ -59,14 +59,14 @@ export function DateVote({ group, onStatus, onChange }: { group: Group; onStatus
       </Row>
       <Pressable disabled={!onStatus} accessibilityRole="button" onPress={onStatus} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
         <AvatarStack people={people(yes)} missing={people(open)} />
-        <Text v="bodyS" color="muted"><Bold style={{ color: colors.text }}>{yes.length}</Bold> dabei · {no.length} {no.length === 1 ? 'kann' : 'können'} nicht · {open.length} offen</Text>
+        <Text v="bodyS" color="muted"><Text v="numberM">{yes.length}</Text> dabei · {no.length} {no.length === 1 ? 'kann' : 'können'} nicht · {open.length} offen</Text>
       </Pressable>
       <Row gap={12}>
         <Button size={48} style={{ flex: 1, paddingHorizontal: 8, ...(mine === 'yes' && { borderWidth: 1.5, borderColor: colors.primary }) }} variant={mine === 'yes' ? 'soft' : mine ? 'outline' : 'primary'} icon="check" label="Bin dabei" onPress={() => vote(true)} />
         <Button size={48} style={{ flex: 1, paddingHorizontal: 8, ...(mine === 'no' && { borderWidth: 1.5, borderColor: colors.primary }) }} variant={mine === 'no' ? 'soft' : 'outline'} icon="close" label="Kann nicht" onPress={() => vote(false)} />
       </Row>
       <Text v="bodyS" color="muted">
-        {onStatus ? `Antwort bis ${shortDay(dayBefore(date))}, 20:00. Ausgelost wird nur unter denen, die dabei sind.` : open.length ? `Noch offen: ${open.join(', ')}.` : 'Alle haben geantwortet.'}
+        {onStatus ? `Antwort bis ${shortDay(group.answerBy)}, ${clock(group.answerBy)}. Ausgelost wird nur unter denen, die dabei sind.` : open.length ? `Noch offen: ${open.join(', ')}.` : 'Alle haben geantwortet.'}
       </Text>
     </Card>
   );
@@ -88,7 +88,7 @@ function VetoCard({ group }: { group: Group }) {
         </Col>
       </Row>
       <Col gap={8}>
-        <Text v="bodyS"><Bold>{veto.support.length}</Bold> von {needed} nötigen Stimmen</Text>
+        <Text v="bodyS"><Text v="numberM">{veto.support.length}</Text> von {needed} nötigen Stimmen</Text>
         <Progress value={veto.support.length / needed} />
         <Row gap={10}>
           <AvatarStack people={people(veto.support)} missing={people(quiet)} size={28} />
@@ -223,7 +223,7 @@ export function Current({ onStats }: { onStats: () => void }) {
             <Pott mood="impatient" size={80} />
             <Col gap={4} flex={1}>
               <Text v="titleS">Alle sind drin.</Text>
-              <Text v="bodyS" color="muted">Ihr müsst nicht bis Sonntag warten. Danach lassen sich die Vorschläge nicht mehr ändern.</Text>
+              <Text v="bodyS" color="muted">Ihr müsst nicht bis {weekday(group.deadline)} warten. Danach lassen sich die Vorschläge nicht mehr ändern.</Text>
             </Col>
           </Row>
           <Button size={48} icon="lock" label="Topf jetzt schließen" onPress={() => openOverlay(<ClosePotDialog />)} />

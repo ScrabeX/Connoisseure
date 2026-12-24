@@ -19,10 +19,10 @@ const reasons = [
 ];
 
 /** „Geht nicht?“ für die ausgeloste Person: gilt sofort, ohne Abstimmung. */
-export function NotPossibleSheet({ start = 'table' }: { start?: string }) {
+export function NotPossibleSheet() {
   const router = useRouter();
   const { drawn } = useGroup();
-  const [reason, setReason] = useState(start);
+  const [reason, setReason] = useState('table');
   if (!drawn) return null;
 
   const report = () => {

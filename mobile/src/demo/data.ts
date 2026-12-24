@@ -73,6 +73,9 @@ export const restaurants = [
 /** Straße ohne Hausnummer und Stadt */
 export const whereIs = ({ street, area, city }: Restaurant) => [street.replace(/ \d+\w?$/, '') || area, city].filter(Boolean);
 
+/** „broyhanhaus.de“ */
+export const website = ({ name }: Restaurant) => `${name.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '')}.de`;
+
 export type Feast = {
   id: string;
   restaurantId: string;
@@ -216,4 +219,8 @@ export const othersLots: Record<string, { restaurantId: string; plea: string }> 
   Daniel: { restaurantId: 'ramen', plea: 'Brühe, die zwölf Stunden zieht. Und wir ziehen mit.' },
   Jana: { restaurantId: 'trattoria', plea: 'Mittags stehen sie bis auf die Straße. Abends haben wir Platz.' },
   Ida: { restaurantId: 'taverne', plea: 'Der Wirt singt, wenn man ihn lässt.' },
+  Karl: { restaurantId: 'brauhaus', plea: 'Haxe, Kruste, fertig.' },
+  Hanne: { restaurantId: 'krone', plea: 'Da haben wir uns verlobt.' },
+  Rolf: { restaurantId: 'loewen', plea: 'Papa will Schnitzel.' },
+  Nele: { restaurantId: 'pho', plea: 'Einmal ohne Schnitzel, bitte.' },
 };

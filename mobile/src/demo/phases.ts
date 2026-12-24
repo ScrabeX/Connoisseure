@@ -1,6 +1,10 @@
 import type { Color } from '@/components/theme';
 import { ME } from './data';
-import type { Group } from './store';
+import type { Group, Phase } from './store';
+
+export const phaseNames: Record<Phase, string> = {
+  new: 'Neue Gruppe', collecting: 'Sammeln', closed: 'Topf zu', voting: 'Termin', ready: 'Bereit', drawn: 'Ausgelost', booked: 'Tisch steht', today: 'Heute', running: 'Bewerten', finished: 'Durch', paused: 'Pause',
+};
 
 /** Kurzer Stand einer Gruppe für Listen, mit dem Punkt in der Farbe der Hauptkarte. */
 export function phaseLine(group: Group): { text: string; dot: Color } {

@@ -13,6 +13,7 @@ import { Pott } from '@/components/pott';
 import { Bold, Text } from '@/components/text';
 import { colors } from '@/components/theme';
 import { ME, person } from '@/demo/data';
+import { dayAndClock } from '@/demo/dates';
 import { findRestaurant, useGroup, type Lot } from '@/demo/store';
 
 const LIFTED = 500;
@@ -139,7 +140,7 @@ export function Drop({ lot }: { lot: Lot }) {
             )}
           </Row>
           <Text v="bodyL"><Bold>{inside.length} von {group.members.length}</Bold> sind drin</Text>
-          <Text v="bodyS" color="muted">{group.phase === 'collecting' ? 'Ändern kannst du es noch bis So., 20:00.' : 'Dein Goldenes Ticket ist eingelöst.'}</Text>
+          <Text v="bodyS" color="muted">{group.phase === 'collecting' ? `Ändern kannst du es noch bis ${dayAndClock(group.deadline)}.` : 'Dein Goldenes Ticket ist eingelöst.'}</Text>
         </Animated.View>
       </View>
     </Pressable>

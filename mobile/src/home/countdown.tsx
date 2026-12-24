@@ -4,14 +4,18 @@ import { View } from 'react-native';
 import { Col, Row } from '@/components/layout';
 import { Text } from '@/components/text';
 import { colors } from '@/components/theme';
+import { clock, weekday } from '@/demo/dates';
+import { isLastDay, type Group } from '@/demo/store';
 
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 /** Zählt ab dem Öffnen herunter. Am letzten Tag in Kupfer und mit Sekunden. */
-export function Countdown({ lastDay }: { lastDay: boolean }) {
-  const [left, setLeft] = useState(lastDay ? 3 * HOUR + 12 * MINUTE + 40 : 2 * DAY + 14 * HOUR + 32 * MINUTE + 59);
+export function Countdown({ group }: { group: Group }) {
+  const { deadline, now } = group;
+  const lastDay = isLastDay(group);
+  const [left, setLeft] = useState(Math.max(0, Math.floor((deadline.getTime() - now.getTime()) / 1000)));
   useEffect(() => {
     const timer = setInterval(() => setLeft((seconds) => Math.max(0, seconds - 1)), 1000);
     return () => clearInterval(timer);
@@ -38,7 +42,7 @@ export function Countdown({ lastDay }: { lastDay: boolean }) {
           </Col>
         ))}
       </Row>
-      <Text v="bodyS">{lastDay ? 'Heute' : 'Sonntag'}, 20:00 Uhr – dann ist der Topf zu.</Text>
+      <Text v="bodyS">{lastDay ? 'Heute' : weekday(deadline)}, {clock(deadline)} Uhr – dann ist der Topf zu.</Text>
     </View>
   );
 }

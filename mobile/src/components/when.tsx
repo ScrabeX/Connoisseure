@@ -1,35 +1,74 @@
 import { useState } from 'react';
+import { Pressable } from 'react-native';
 
-import { DateField } from './date-field';
+import { Icon, type IconName } from './icon';
+import { Col } from './layout';
+import { Text } from './text';
+import { colors } from './theme';
 import { Wheel } from './wheel';
-import { clock, days, hours, longDay, minutes, wheelDay, withTime } from '@/demo/dates';
+import { clock, daysAround, hours, longDay, minutes, wheelDay, withTime } from '@/demo/dates';
 
-type WhenProps = { value: Date; onChange: (value: Date) => void; dateLabel?: string; timeLabel?: string; dateHint?: string; lockDate?: boolean; start?: 'day' | 'time' | 'none' };
+type Field = {
+  label: string;
+  kind: 'day' | 'time';
+  value: Date;
+  onChange: (value: Date) => void;
+  icon?: IconName;
+  /** Andere Schreibweise als „Freitag, 18. Dezember“. */
+  text?: string;
+  hint?: string;
+  locked?: boolean;
+};
 
-/** Datum und Uhrzeit. Ein Tipp auf das Feld klappt das Rad darunter auf. */
-export function When({ value, onChange, dateLabel = 'Datum', timeLabel = 'Uhrzeit', dateHint, lockDate = false, start = 'none' }: WhenProps) {
-  const [open, setOpen] = useState(start);
-  const [hour, minute] = clock(value).split(':');
-  const wheel = {
-    day: <Wheel key="day" columns={[{ options: days.map(wheelDay), value: wheelDay(value), onChange: (picked) => onChange(withTime(days.find((day) => wheelDay(day) === picked) ?? value, hour, minute)) }]} />,
-    time: (
-      <Wheel
-        key="time"
-        columns={[
-          { options: hours, value: hour, onChange: (picked) => onChange(withTime(value, picked, minute)) },
-          { options: minutes, value: minute, onChange: (picked) => onChange(withTime(value, hour, picked)) },
-        ]}
-      />
-    ),
-    none: null,
-  };
-  const toggle = (field: 'day' | 'time') => setOpen(open === field ? 'none' : field);
+/** Sieht aus wie ein Textfeld, öffnet aber das Datumsrad. */
+function DateField({ label, kind, value, icon = kind === 'day' ? 'calendar' : 'clock', text = kind === 'day' ? longDay(value) : clock(value), hint, locked = false, active, onPress }: Field & { active: boolean; onPress: () => void }) {
   return (
-    <>
-      <DateField label={dateLabel} icon="calendar" value={longDay(value)} hint={dateHint} active={open === 'day'} locked={lockDate} onPress={() => toggle('day')} />
-      {open === 'day' && wheel.day}
-      <DateField label={timeLabel} icon="clock" value={clock(value)} active={open === 'time'} onPress={() => toggle('time')} />
-      {open === 'time' && wheel.time}
-    </>
+    <Col gap={6}>
+      <Text v="labelS" color={locked ? 'disabled' : 'text'}>{label}</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${text}`}
+        accessibilityState={{ selected: active, disabled: locked }}
+        disabled={locked}
+        onPress={onPress}
+        style={{
+          flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: active ? 15 : 16, borderRadius: 16,
+          borderWidth: active ? 2 : 1, borderColor: active ? colors.primary : locked ? colors.line : colors.control, backgroundColor: locked ? colors.fill : colors.surface,
+        }}
+      >
+        <Icon name={icon} color="muted" />
+        <Text v="bodyL" color={locked ? 'disabled' : 'text'} style={{ flex: 1 }}>{text}</Text>
+      </Pressable>
+      {hint && <Text v="bodyS" color="muted">{hint}</Text>}
+    </Col>
   );
+}
+
+function DayWheel({ value, onChange }: Pick<Field, 'value' | 'onChange'>) {
+  const [days] = useState(() => daysAround(value));
+  const [hour, minute] = clock(value).split(':');
+  return <Wheel columns={[{ options: days.map(wheelDay), value: wheelDay(value), onChange: (picked) => onChange(withTime(days.find((day) => wheelDay(day) === picked) ?? value, hour, minute)) }]} />;
+}
+
+function TimeWheel({ value, onChange }: Pick<Field, 'value' | 'onChange'>) {
+  const [hour, minute] = clock(value).split(':');
+  return (
+    <Wheel
+      columns={[
+        { options: hours, value: hour, onChange: (picked) => onChange(withTime(value, picked, minute)) },
+        { options: minutes, value: minute, onChange: (picked) => onChange(withTime(value, hour, picked)) },
+      ]}
+    />
+  );
+}
+
+/** Felder für Datum und Uhrzeit. Das Rad zum aktiven Feld gehört wie eine Tastatur ganz nach unten, also als Letztes in den Fuß. */
+export function useWhen(fields: Field[], start?: string) {
+  const [active, setActive] = useState(start);
+  const field = fields.find(({ label }) => label === active);
+  const Rad = field?.kind === 'time' ? TimeWheel : DayWheel;
+  return {
+    fields: fields.map((item) => <DateField key={item.label} {...item} active={item === field} onPress={() => setActive(item === field ? undefined : item.label)} />),
+    wheel: field && <Rad key={field.label} value={field.value} onChange={field.onChange} />,
+  };
 }

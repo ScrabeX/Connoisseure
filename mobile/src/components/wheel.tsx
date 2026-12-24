@@ -1,33 +1,34 @@
-import { useEffect, useRef, type ComponentRef } from 'react';
-import { ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { useRef, type ComponentRef } from 'react';
+import { Platform, Pressable, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { haptic } from './button';
 import { Text } from './text';
 import { colors } from './theme';
 
 const ROW = 40;
-const VISIBLE = 5;
+const PAD = 8;
+/** Wie eine Walze: nach oben und unten flacher und blasser. */
+const depth = [{ opacity: 1, transform: [{ scaleY: 1 }] }, { opacity: 0.6, transform: [{ scaleY: 0.9 }] }, { opacity: 0.28, transform: [{ scaleY: 0.72 }] }];
+// Im Browser rastet die Liste nur über CSS ein.
+const web = (style: object): ViewStyle | undefined => (Platform.OS === 'web' ? style : undefined);
 
-function Column({ options, value, onChange, width }: { options: string[]; value: string; onChange: (value: string) => void; width: number | `${number}%` }) {
+type ColumnProps = { options: string[]; value: string; onChange: (value: string) => void };
+
+function Column({ options, value, onChange }: ColumnProps) {
   const list = useRef<ComponentRef<typeof ScrollView>>(null);
   const settle = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const placed = useRef(false);
   const index = Math.max(0, options.indexOf(value));
-
-  useEffect(() => {
-    list.current?.scrollTo({ y: index * ROW, animated: false });
-    // Nur beim Öffnen an die richtige Stelle springen, danach führt der Finger.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const pick = (y: number) => {
     const next = options[Math.min(options.length - 1, Math.max(0, Math.round(y / ROW)))];
-    if (next !== value) {
-      haptic('select');
-      onChange(next);
-    }
+    if (next === value) return;
+    haptic('select');
+    onChange(next);
   };
-  const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const { y } = event.nativeEvent.contentOffset;
+  const onScroll = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { y } = nativeEvent.contentOffset;
     clearTimeout(settle.current);
     settle.current = setTimeout(() => pick(y), 80);
   };
@@ -35,36 +36,46 @@ function Column({ options, value, onChange, width }: { options: string[]; value:
   return (
     <ScrollView
       ref={list}
-      nestedScrollEnabled
       showsVerticalScrollIndicator={false}
       snapToInterval={ROW}
       decelerationRate="fast"
       scrollEventThrottle={16}
       onScroll={onScroll}
-      contentOffset={{ x: 0, y: index * ROW }}
+      onLayout={() => {
+        // Beim Öffnen steht der gewählte Wert in der Mitte, danach führt der Finger.
+        if (!placed.current) list.current?.scrollTo({ y: index * ROW, animated: false });
+        placed.current = true;
+      }}
       contentContainerStyle={{ paddingVertical: ROW * 2 }}
-      style={{ width, height: ROW * VISIBLE, flexGrow: 0 }}
+      style={[{ height: ROW * 5, flexGrow: 0 }, web({ scrollSnapType: 'y mandatory' })]}
     >
-      {options.map((option, i) => {
-        const distance = Math.abs(i - index);
-        return (
-          <View key={option} style={{ height: ROW, alignItems: 'center', justifyContent: 'center', opacity: distance === 0 ? 1 : distance === 1 ? 0.55 : 0.28 }}>
-            <Text v="bodyL" maxFontSizeMultiplier={1.2} style={{ fontSize: distance === 0 ? 20 : 18 }}>{option}</Text>
-          </View>
-        );
-      })}
+      {options.map((option, i) => (
+        <Pressable
+          key={option}
+          accessibilityState={{ selected: i === index }}
+          onPress={() => list.current?.scrollTo({ y: i * ROW, animated: true })}
+          style={[{ height: ROW, minWidth: 64, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center' }, depth[Math.min(2, Math.abs(i - index))], web({ scrollSnapAlign: 'center' })]}
+        >
+          <Text v="bodyL" maxFontSizeMultiplier={1} style={{ fontFamily: 'Inter-Medium', fontSize: 22, lineHeight: 28 }}>{option}</Text>
+        </Pressable>
+      ))}
     </ScrollView>
   );
 }
 
-/** Datumsrad: eine oder zwei Spalten, die Mitte zählt. */
-export function Wheel({ columns }: { columns: { options: string[]; value: string; onChange: (value: string) => void }[] }) {
+/** Datumsrad: liegt ganz unten im Fuß eines Screens oder Sheets und reicht bis an die Ränder. Die Mitte zählt. */
+export function Wheel({ columns }: { columns: ColumnProps[] }) {
+  const insets = useSafeAreaInsets();
+  const bottom = Math.max(insets.bottom, 16) + 8;
   return (
-    <View style={{ height: ROW * VISIBLE, justifyContent: 'center' }}>
-      <View style={{ position: 'absolute', left: 16, right: 16, height: ROW, borderRadius: 10, backgroundColor: colors.fill }} />
-      <View style={{ flexDirection: 'row', justifyContent: 'center' }}>
-        {columns.map((column, i) => <Column key={i} {...column} width={columns.length > 1 ? 80 : '100%'} />)}
-      </View>
+    <View
+      style={{
+        flexDirection: 'row', justifyContent: 'center', gap: 4, marginTop: 4, marginHorizontal: -16, marginBottom: -bottom, paddingTop: PAD, paddingBottom: bottom,
+        borderTopWidth: 1, borderColor: colors.line, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: colors.surface,
+      }}
+    >
+      <View style={{ position: 'absolute', left: 16, right: 16, top: PAD + ROW * 2, height: ROW, borderRadius: 12, backgroundColor: colors.fill }} />
+      {columns.map((column, i) => <Column key={i} {...column} />)}
     </View>
   );
 }
