@@ -15,6 +15,7 @@ import { Name, Text } from '@/components/text';
 import { colors, shadows } from '@/components/theme';
 import { listNames, ME, person } from '@/demo/data';
 import { drawLot, findRestaurant, finishDraw, getGroup, inPlay, isAdmin } from '@/demo/store';
+import { plural } from '@/lib/format';
 
 const ROW = 96;
 /** So viele Namen laufen vorbei, dann steht die Walze. */
@@ -53,13 +54,16 @@ function prepare() {
   const group = getGroup();
   const drawn = drawLot();
   const players = inPlay(group);
+  const by = group.cancelled?.by;
+  const waiting = group.lots.filter((name) => !players.includes(name));
+  const paused = by && waiting.includes(by) ? `${by === ME ? 'Dein Los' : `Das Los von ${by}`} setzt diesmal aus. ` : '';
   const start = players.indexOf(drawn.by) - TURNS + players.length * TURNS;
   return {
     drawn,
     names: Array.from({ length: TURNS + 1 }, (_, i) => players[(start + i) % players.length]),
     title: `Runde ${group.round} · Festmahl ${group.done.length + 1}`,
     lots: group.lots.length,
-    text: `${whoWaits(group.lots.filter((name) => !players.includes(name)), group.date)}Im Spiel: ${players.map((name) => (name === ME ? 'du' : name)).join(', ')}.`,
+    text: `${whoWaits(waiting.filter((name) => name !== by), group.date)}${paused}Im Spiel: ${players.map((name) => (name === ME ? 'du' : name)).join(', ')}.`,
     live: !isAdmin(group),
   };
 }
@@ -101,7 +105,7 @@ export default function DrawScreen() {
           <>
             <Pott mood="curious" size={180} />
             <Text v="over" color="accentOnDark">{title}</Text>
-            <Text v="display" color="onDark" center accessibilityRole="header">{lots} {lots === 1 ? 'Los' : 'Lose'} im Topf.</Text>
+            <Text v="display" color="onDark" center accessibilityRole="header">{plural(lots, 'Los', 'Lose')} im Topf.</Text>
             <Text color="onDark" center style={{ opacity: 0.85 }}>{text}</Text>
           </>
         )}

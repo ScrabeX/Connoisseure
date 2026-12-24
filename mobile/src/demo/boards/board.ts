@@ -6,7 +6,7 @@ import { stage } from '../stage';
 import type { Group, Phase } from '../store';
 
 /** Ein Screen aus dem Design mit seiner Nummer. `open` stellt die Beispieldaten passend ein. */
-export type Board = { id: string; title: string; open: () => void };
+type Board = { id: string; title: string; open: () => void };
 export type Area = { title: string; boards: Board[] };
 
 const show = (href: Href, overlay?: ReactNode) => {

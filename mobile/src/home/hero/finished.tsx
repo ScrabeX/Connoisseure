@@ -10,7 +10,7 @@ import { Text } from '@/components/text';
 import { colors } from '@/components/theme';
 import { byWhom, called, ME } from '@/demo/data';
 import { findRestaurant, isAdmin, type Group } from '@/demo/store';
-import { formatScore } from '@/lib/format';
+import { formatScore, inWords } from '@/lib/format';
 import { LotBack } from './back';
 import { HeroCard } from './card';
 
@@ -58,7 +58,7 @@ export function Finished({ group }: { group: Group }) {
   const router = useRouter();
   const [{ feasts, strictest }] = group.rounds;
   const [best, last] = [feasts[0], feasts[feasts.length - 1]];
-  const evenings = ['Null', 'Ein', 'Zwei', 'Drei', 'Vier', 'Fünf', 'Sechs', 'Sieben'][feasts.length] ?? feasts.length;
+  const evenings = inWords(feasts.length);
   return (
     <HeroCard look="copper" pill={`Runde ${group.round} · durch`} back={<LotBack group={group} />}>
       <Col gap={8}>
@@ -66,7 +66,7 @@ export function Finished({ group }: { group: Group }) {
           <Text v="display" color="onAccent" accessibilityRole="header" style={{ flex: 1 }}>Der Topf ist leer.</Text>
           <View style={{ width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface }}><Pott mood="partying" size={80} /></View>
         </Row>
-        <Text v="voice" color="onAccent">{evenings} {feasts.length === 1 ? 'Abend' : 'Abende'}, ein Urteil. Die Auszeichnungen gehen an:</Text>
+        <Text v="voice" color="onAccent">{evenings[0].toUpperCase() + evenings.slice(1)} {feasts.length === 1 ? 'Abend' : 'Abende'}, ein Urteil. Die Auszeichnungen gehen an:</Text>
       </Col>
       <Col gap={10}>
         <Award picture={medal} name="Bestes Festmahl" title={findRestaurant(best.restaurantId).name} text={`vorgeschlagen ${byWhom(best.by)}`} score={best.score} />

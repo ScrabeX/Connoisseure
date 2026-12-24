@@ -18,6 +18,7 @@ import { MY_CODE } from '@/demo/friends';
 import { allFeasts } from '@/demo/history';
 import { isAdmin, setDemo, useDemo } from '@/demo/store';
 import { groupSubtitle } from '@/home/group-header';
+import { plural } from '@/lib/format';
 import { AddGroupSheet } from '@/sheets/add-group';
 import { ShareSheet } from '@/sheets/share';
 
@@ -51,10 +52,10 @@ function FriendsCard() {
         <ListRow
           strong
           leading={friends.length > 0 && <AvatarStack people={people(friends)} size={32} max={4} />}
-          title={friends.length === 1 ? '1 Freund' : `${friends.length} Freunde`}
+          title={plural(friends.length, 'Freund', 'Freunde')}
           trailing={
             <Row gap={12}>
-              {requests.length > 0 && <Badge tone="accentFull" label={requests.length === 1 ? '1 Anfrage' : `${requests.length} Anfragen`} />}
+              {requests.length > 0 && <Badge tone="accentFull" label={plural(requests.length, 'Anfrage', 'Anfragen')} />}
               <Icon name="chevron" color="muted" />
             </Row>
           }

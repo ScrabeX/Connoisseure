@@ -48,7 +48,7 @@ export function TestMenu() {
       )}
       <Choices title="Zu einer Phase springen" options={phases} value={groupId === 'dc' ? group.phase : null} onChange={(phase) => phase && run(() => { stage(phase); router.dismissTo('/'); })()} />
       <Choices title="Du bist" options={[[true, 'Admin'], [false, 'Mitglied']]} value={isAdmin(group)} onChange={(admin) => updateGroup({ admins: admin ? [...new Set([...group.admins, ME])] : [group.members.find((name) => name !== ME) ?? 'Cerell'] })} />
-      <Choices title="Pott zieht als Nächstes" options={[[ME, 'Dich'], ['Lucas', 'Lucas']]} value={nextDrawn} onChange={(name) => setDemo({ nextDrawn: name })} />
+      <Choices title="Pott zieht als Nächstes" options={[[ME, 'Dich'], ['Lucas', 'Jemand anderen']]} value={nextDrawn} onChange={(name) => setDemo({ nextDrawn: name })} />
       <Choices title="Verbindung" options={conditions} value={condition} onChange={(next) => setDemo({ condition: next })} />
       <List look="sunken" inset={16}>
         <ListRow title="Alle Screens des Designs" subtitle="Jeden Screen direkt öffnen, nach Nummer sortiert" onPress={run(() => router.push('/test'))} />

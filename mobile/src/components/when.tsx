@@ -68,9 +68,9 @@ export function TimeWheel({ value, onChange }: Pick<Field, 'value' | 'onChange' 
 export function useWhen(fields: Field[], start?: string) {
   const [active, setActive] = useState(start);
   const field = fields.find(({ label }) => label === active);
-  const Rad = field?.kind === 'time' ? TimeWheel : DayWheel;
+  const FieldWheel = field?.kind === 'time' ? TimeWheel : DayWheel;
   return {
     fields: fields.map((item) => <DateField key={item.label} {...item} active={item === field} onPress={() => setActive(item === field ? undefined : item.label)} />),
-    wheel: field && <Rad key={field.label} value={field.value} onChange={field.onChange} days={field.days} />,
+    wheel: field && <FieldWheel key={field.label} value={field.value} onChange={field.onChange} days={field.days} />,
   };
 }

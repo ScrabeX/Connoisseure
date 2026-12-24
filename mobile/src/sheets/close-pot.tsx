@@ -2,15 +2,16 @@ import { useRouter } from 'expo-router';
 
 import { Dialog } from '@/components/overlay';
 import { Pott } from '@/components/pott';
-import { listNames } from '@/demo/data';
+import { whoIsMissing } from '@/demo/data';
 import { closePot, useGroup, waitingFor } from '@/demo/store';
 
 export function ClosePotDialog() {
   const router = useRouter();
-  const missing = waitingFor(useGroup());
+  const group = useGroup();
+  const missing = waitingFor(group);
   const late = missing.length === 0
     ? 'Danach lassen sich die Vorschläge nicht mehr ändern.'
-    : `${listNames(missing)} ${missing.length === 1 ? 'fehlt' : 'fehlen'} noch. Danach geht nachreichen nur noch mit einem Goldenen Ticket.`;
+    : `${whoIsMissing(missing)} noch. ${group.rules.tickets > 0 ? 'Danach geht nachreichen nur noch mit einem Goldenen Ticket.' : 'Danach kann niemand mehr nachreichen.'}`;
   return (
     <Dialog
       picture={<Pott mood="sealed" size={80} />}

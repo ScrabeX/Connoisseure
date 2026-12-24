@@ -35,7 +35,6 @@ export const colors = {
   danger: '#B3261E',
   dangerPressed: '#8E1D17',
   dangerSoft: '#F9E1DE',
-  dangerOnDark: '#F2948B',
   info: '#2F5D8A',
   infoSoft: '#DDE7F3',
   dark: '#231A1D',

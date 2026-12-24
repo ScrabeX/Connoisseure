@@ -70,7 +70,7 @@ export default function FeastScreen() {
             <View key={i} style={{ marginLeft: -12, borderWidth: 2, borderColor: colors.bg, borderRadius: 18, backgroundColor: colors.bg }}><Tile icon="person" tone="quiet" round /></View>
           ))}
         </Row>
-        <Text v="bodyS" color="muted">{members.length} von {id === 'current' ? group.attending.length : group.members.length} haben bewertet</Text>
+        <Text v="bodyS" color="muted">{members.length} von {id === 'current' ? group.attending.length : group.members.length + group.former} haben bewertet</Text>
       </Col>
       {photos.length > 0 && (
         <Col gap={12}>

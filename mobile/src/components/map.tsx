@@ -36,7 +36,7 @@ export function StreetMap({ turn = 0, pin = 48, street: name, style }: { turn?: 
   );
 }
 
-export type MapPin = {
+type MapPin = {
   key: string;
   /** Punkt auf dem 390 × 844 großen Stadtplan. */
   x: number;

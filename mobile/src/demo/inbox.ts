@@ -26,7 +26,7 @@ const messages: Message[] = [
   { id: 'request', today: true, by: 'Daniel', title: 'Daniel möchte mit dir befreundet sein', source: 'Freunde · vor 3 Std.', href: '/my-friends' },
   { id: 'nudge', by: 'Bea', title: 'Bea hat dich angestupst', text: 'Du hast noch keinen Vorschlag im Topf.', source: 'Die Connoisseure · gestern', groupId: 'dc' },
   { id: 'date', icon: ['calendar', 'primary'], title: 'Termin steht fest', text: 'Fr., 18. Dez., 19:30. Du bist dabei.', source: 'Mittagstisch Linden · Mo.', groupId: 'ml' },
-  { id: 'closed', icon: ['check', 'primary'], title: 'Festmahl abgeschlossen', text: 'Gasthaus Krone: Gruppennote 4,1. Die Noten sind aufgedeckt.', source: 'Mittagstisch Linden · So.', groupId: 'ml', href: '/feast/krone' },
+  { id: 'closed', icon: ['check', 'primary'], title: 'Festmahl abgeschlossen', text: 'Gasthaus Krone: Gruppennote 4,1. Die Noten sind aufgedeckt.', source: 'Mittagstisch Linden · So.', groupId: 'ml', href: '/feast/krone-2' },
   { id: 'round', icon: ['play', 'primary'], title: 'Runde 4 startet', text: 'Wirf bis So., 15. Nov., 20:00 ein Restaurant in den Topf.', source: 'Die Connoisseure · 8. Nov.', groupId: 'dc' },
 ];
 

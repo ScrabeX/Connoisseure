@@ -52,6 +52,22 @@ export function Tile({ icon, tone = 'neutral', size = 32, round = false }: { ico
   );
 }
 
+/** Ganze Karte als Knopf: Icon, zwei Zeilen und Pfeil. */
+export function LinkCard({ icon, tone, title, text, onPress }: { icon: IconName; tone: Tone; title: string; text: string; onPress: () => void }) {
+  return (
+    <Card onPress={onPress}>
+      <Row gap={12}>
+        <Tile icon={icon} tone={tone} size={40} />
+        <Col gap={2} flex={1}>
+          <Text v="label">{title}</Text>
+          <Text v="bodyS" color="muted">{text}</Text>
+        </Col>
+        <Icon name="chevron" color="muted" />
+      </Row>
+    </Card>
+  );
+}
+
 /** Etikett für einen Status. */
 export function Badge({ label, icon, dot = false, tone = 'neutral' }: { label: string; icon?: IconName; dot?: boolean; tone?: Tone }) {
   return (

@@ -7,20 +7,18 @@ import { Col, Row } from '@/components/layout';
 import { List, ListRow } from '@/components/list';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
-import { restaurants, whereIs } from '@/demo/data';
-import { findRestaurant, useDemo } from '@/demo/store';
+import { whereIs } from '@/demo/data';
+import { findRestaurant, useDemo, useSearch } from '@/demo/store';
 
 /** Erster Schritt zum Sonderfestmahl: das Restaurant. */
 export default function NewSpecialScreen() {
   const router = useRouter();
   const { q = '' } = useLocalSearchParams<{ q?: string }>();
   const [query, setQuery] = useState(q);
-  const { saved, ownRestaurants } = useDemo();
-
+  const saved = useDemo((state) => state.saved);
+  const hits = useSearch(query);
   const name = query.trim();
-  const matches = (text: string) => text.toLowerCase().includes(name.toLowerCase());
-  const hits = name ? [...ownRestaurants, ...restaurants].filter((restaurant) => matches(restaurant.name)).slice(0, 5) : [];
-  const remembered = saved.map((entry) => ({ ...entry, restaurant: findRestaurant(entry.restaurantId) })).filter(({ restaurant }) => matches(restaurant.name));
+  const remembered = saved.map((entry) => ({ ...entry, restaurant: findRestaurant(entry.restaurantId) })).filter(({ restaurant }) => restaurant.name.toLowerCase().includes(name.toLowerCase()));
   const pick = (restaurant: string) => router.push({ pathname: '/special/rate', params: { restaurant } });
 
   return (

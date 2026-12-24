@@ -9,7 +9,7 @@ import { Name, Text, textStyles } from './text';
 import { colors, shadows } from './theme';
 import { ME, person, type Restaurant } from '@/demo/data';
 
-export const PLEA_MAX = 280;
+const PLEA_MAX = 280;
 const LINE = 32;
 const LINES = 8;
 const CORNER = 40;

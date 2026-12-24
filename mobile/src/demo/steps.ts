@@ -1,12 +1,15 @@
 import { router } from 'expo-router';
 
-import { listNames, ME, othersLots } from './data';
+import { listNames, ME } from './data';
 import { lastHours } from './stage';
 import {
-  bookTable, closePot, closeVeto, finishFeast, getGroup, isLastDay, openVeto, othersRate, putBack, readyToDraw, replaceDrawn, resumeRound, setFeastDate, startFeast, startRound, updateGroup, waitingFor, type Group,
+  bookTable, closePot, closeVeto, finishFeast, getGroup, isLastDay, nextDeadline, openVeto, othersRate, putBack, readyToDraw, replaceDrawn, resumeRound, setFeastDate, startFeast, startRound, updateGroup, waitingFor, type Group,
 } from './store';
 
 type Step = { label: string; run: () => void };
+
+/** Was jemand nennt, wenn das Veto durch ist. Das hat sonst niemand vorgeschlagen. */
+const planB = { restaurantId: 'titus', plea: 'Dann eben Plan B: kleine Karte, guter Wein, nette Leute.' };
 
 /** „Cerell startet“, oder „Du startest“, wenn es sonst keinen Admin gibt. */
 function admin(group: Group, does: string, youDo: string) {
@@ -28,7 +31,7 @@ export function nextSteps(group: Group): Step[] {
       return [
         ...(missing.length ? [{ label: `${listNames(missing)} ${missing.length === 1 ? 'wirft ein Los' : 'werfen Lose'} ein`, run: () => updateGroup({ lots: [...group.lots, ...missing] }) }] : []),
         ...(isLastDay(group) ? [] : [{ label: 'Der letzte Tag bricht an', run: () => updateGroup(lastHours(group)) }]),
-        { label: 'Die Frist läuft ab', run: closePot },
+        ...(group.lots.length ? [{ label: 'Die Frist läuft ab', run: closePot }] : []),
       ];
     }
     case 'closed':
@@ -47,7 +50,7 @@ export function nextSteps(group: Group): Step[] {
     case 'drawn': {
       const by = drawn?.by === ME ? 'Du' : (drawn?.by ?? '');
       if (veto?.state === 'open') return [{ label: 'Die Mehrheit unterstützt das Veto', run: () => closeVeto('accepted') }, { label: 'Das Veto wird abgelehnt', run: () => closeVeto('rejected') }];
-      if (veto?.state === 'accepted') return [{ label: `${by === 'Du' ? 'Du nennst' : `${by} nennt`} einen Ersatz`, run: () => replaceDrawn(othersLots.Peer) }];
+      if (veto?.state === 'accepted') return [{ label: `${by === 'Du' ? 'Du nennst' : `${by} nennt`} einen Ersatz`, run: () => replaceDrawn(planB) }];
       return [
         { label: by === 'Du' ? 'Der Tisch ist reserviert' : `${by} reserviert den Tisch`, run: () => bookTable(group.date) },
         ...group.members.filter((name) => name !== ME && name !== drawn?.by).slice(-1).map((name) => ({ label: `${name} legt ein Veto ein`, run: () => openVeto(name) })),
@@ -74,7 +77,7 @@ export function nextSteps(group: Group): Step[] {
       return [{ label: `${admin(group, 'schließt', 'schließt')} das Festmahl ab`, run: () => finishFeast() }];
     }
     case 'finished':
-      return [{ label: `${admin(group, 'startet', 'startest')} Runde ${group.round + 1}`, run: () => startRound(new Date(2027, 0, 3, 20, 0)) }];
+      return [{ label: `${admin(group, 'startet', 'startest')} Runde ${group.round + 1}`, run: () => startRound(nextDeadline(group)) }];
     case 'paused':
       return [{ label: 'Die Runde geht weiter', run: resumeRound }];
   }

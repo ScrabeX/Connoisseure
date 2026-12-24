@@ -13,8 +13,7 @@ import { BottomFade, PlaceCard, PlaceRow } from '@/components/place-card';
 import { Pott } from '@/components/pott';
 import { Screen, useBack } from '@/components/screen';
 import { Text } from '@/components/text';
-import { restaurants } from '@/demo/data';
-import { findRestaurant, useDemo } from '@/demo/store';
+import { findRestaurant, useDemo, useSearch } from '@/demo/store';
 
 export default function ProposeSearchScreen() {
   const router = useRouter();
@@ -22,13 +21,11 @@ export default function ProposeSearchScreen() {
   const insets = useSafeAreaInsets();
   const { q = '', ...params } = useLocalSearchParams<{ q?: string; replace?: string }>();
   const [query, setQuery] = useState(q);
-  const { saved, ownRestaurants } = useDemo();
-
-  const text = query.trim().toLowerCase();
-  const hits = text ? [...ownRestaurants, ...restaurants].filter((restaurant) => restaurant.name.toLowerCase().includes(text)).slice(0, 5) : [];
-  const [first, ...more] = hits;
+  const saved = useDemo((state) => state.saved);
+  const [first, ...more] = useSearch(query);
+  const text = query.trim();
   const pick = (restaurant: string) => router.push({ pathname: '/propose/plea', params: { ...params, restaurant } });
-  const byHand = () => router.push({ pathname: '/propose/create', params: { ...params, name: query.trim() } });
+  const byHand = () => router.push({ pathname: '/propose/create', params: { ...params, name: text } });
 
   return (
     <Screen
@@ -55,7 +52,7 @@ export default function ProposeSearchScreen() {
           <Pott mood="skeptical" size={132} />
           <Col gap={8}>
             <Text v="titleL" center accessibilityRole="header">Nichts gefunden</Text>
-            <Text v="bodyL" color="muted" center>Wir kennen „{query.trim()}“ nicht. Leg es einfach selbst an.</Text>
+            <Text v="bodyL" color="muted" center>Wir kennen „{text}“ nicht. Leg es einfach selbst an.</Text>
           </Col>
           <Button icon="plus" label="Von Hand anlegen" onPress={byHand} />
         </Col>
@@ -71,18 +68,20 @@ export default function ProposeSearchScreen() {
                   <View style={{ width: 48, alignItems: 'center' }}><Icon name="plus" size={22} color="link" /></View>
                   <Col flex={1} gap={2}>
                     <Text v="labelL" color="link">Nicht dabei?</Text>
-                    <Text v="bodyS" color="muted">„{query.trim()}“ von Hand anlegen</Text>
+                    <Text v="bodyS" color="muted">„{text}“ von Hand anlegen</Text>
                   </Col>
                   <Icon name="chevron" color="muted" />
                 </Pressable>
               </List>
             </Col>
           )}
-          <List title="Aus deiner Merkliste" inset={76}>
-            {saved.slice(0, first ? 2 : undefined).map(({ restaurantId }) => (
-              <PlaceRow key={restaurantId} restaurant={findRestaurant(restaurantId)}><Button size={36} variant="soft" label="Vorschlagen" onPress={() => pick(restaurantId)} /></PlaceRow>
-            ))}
-          </List>
+          {saved.length > 0 && (
+            <List title="Aus deiner Merkliste" inset={76}>
+              {saved.slice(0, first ? 2 : undefined).map(({ restaurantId }) => (
+                <PlaceRow key={restaurantId} restaurant={findRestaurant(restaurantId)}><Button size={36} variant="soft" label="Vorschlagen" onPress={() => pick(restaurantId)} /></PlaceRow>
+              ))}
+            </List>
+          )}
         </>
       )}
     </Screen>

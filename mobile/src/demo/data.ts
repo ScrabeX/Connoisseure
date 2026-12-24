@@ -17,8 +17,8 @@ export const heirOf = (members: string[]) => members.find((name) => name !== ME)
 
 /** „Die Connoisseure“ wird zu „DC“, „Stammtisch“ zu „ST“. */
 export function initialsOf(name: string) {
-  const [first = '?', second] = name.trim().split(/\s+/);
-  return (second ? first[0] + second[0] : first.slice(0, 2)).toUpperCase();
+  const [first, second] = name.trim().split(/\s+/);
+  return (second ? first[0] + second[0] : first.slice(0, 2)).toUpperCase() || '?';
 }
 
 /** „Du“ statt des eigenen Namens. */
@@ -30,6 +30,8 @@ export const byWhom = (name: string) => (name === ME ? 'von dir' : name === FORM
 export const possessive = (name: string) => (/[sßxz]$/.test(name) ? `${name}’` : `${name}s`);
 /** „Bea, Lucas und Peer“ */
 export const listNames = (names: string[]) => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} und ${names.at(-1)}`);
+/** „Bea und Lucas fehlen“, „Du fehlst“ */
+export const whoIsMissing = (names: string[]) => `${listNames(names.map(called))} ${names.length > 1 ? 'fehlen' : names[0] === ME ? 'fehlst' : 'fehlt'}`;
 
 export type Restaurant = {
   id: string;

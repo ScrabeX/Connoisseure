@@ -9,6 +9,7 @@ import { openOverlay } from '@/components/overlay';
 import { Text } from '@/components/text';
 import { colors, shadows } from '@/components/theme';
 import { isAdmin, useGroup } from '@/demo/store';
+import { plural } from '@/lib/format';
 import { GroupMenuSheet } from '@/sheets/group-menu';
 import { GroupsSheet } from '@/sheets/groups';
 
@@ -37,5 +38,5 @@ export function GroupHeader() {
 }
 
 export function groupSubtitle({ members, phase, round }: ReturnType<typeof useGroup>) {
-  return `${members.length} ${members.length === 1 ? 'Mitglied' : 'Mitglieder'} · ${phase === 'new' ? 'noch keine Runde' : `Runde ${round}`}`;
+  return `${plural(members.length, 'Mitglied', 'Mitglieder')} · ${phase === 'new' ? 'noch keine Runde' : `Runde ${round}`}`;
 }

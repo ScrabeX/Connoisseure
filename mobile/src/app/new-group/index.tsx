@@ -23,7 +23,7 @@ export default function NewGroupScreen() {
       <PottTitle title="Wie heißt eure Gruppe?" mood="hungry" />
       <GroupNameField hint="Sehen alle Mitglieder." value={name} onChange={(next) => changeNewGroup({ name: next })} />
       <Row gap={16}>
-        <GroupBadge group={{ initials: name.trim() ? initialsOf(name) : '?', picture }} size={80} />
+        <GroupBadge group={{ initials: initialsOf(name), picture }} size={80} />
         <Col gap={4} flex={1}>
           <Text v="label">Gruppenbild</Text>
           <Text v="bodyS" color="muted">Ohne Bild nehmen wir die Anfangsbuchstaben.</Text>

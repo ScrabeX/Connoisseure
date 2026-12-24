@@ -16,10 +16,8 @@ const looks = {
   copper: { bg: 'accent', pill: 'dark', pillText: 'accentOnDark' },
 } satisfies Record<string, { bg: Color; pill: Color; pillText: Color }>;
 
-export type HeroLook = keyof typeof looks;
-
 type HeroCardProps = {
-  look: HeroLook;
+  look: keyof typeof looks;
   pill: string;
   /** Pulsierender Punkt: Das Festmahl läuft gerade. */
   live?: boolean;

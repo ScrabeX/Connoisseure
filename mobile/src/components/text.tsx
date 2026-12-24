@@ -38,7 +38,7 @@ const maxScale: Partial<Record<TextVariant, number>> = {
   display: 1.3, titleL: 1.3, number80: 1.3, numberXl: 1.3, titleM: 1.5, titleS: 1.5, numberL: 1.5, voiceL: 1.5, over: 1.6, tab: 1.35,
 };
 
-export type TextProps = RNTextProps & { v?: TextVariant; color?: Color; center?: boolean };
+type TextProps = RNTextProps & { v?: TextVariant; color?: Color; center?: boolean };
 
 export function Text({ v = 'body', color = 'text', center, style, ...props }: TextProps) {
   return (

@@ -5,7 +5,7 @@ import { RoundButton } from '@/components/button';
 import { List, ListRow } from '@/components/list';
 import { openOverlay, showToast } from '@/components/overlay';
 import { Screen } from '@/components/screen';
-import { called, listNames, ME, person } from '@/demo/data';
+import { called, person, whoIsMissing } from '@/demo/data';
 import { clock, shortDay } from '@/demo/dates';
 import { phaseNames } from '@/demo/phases';
 import { nextRound, resumeRound, useGroup, waitingFor } from '@/demo/store';
@@ -29,7 +29,8 @@ export default function ManageRoundScreen() {
           <ListRow
             icon="lock"
             title="Topf jetzt schließen"
-            subtitle={missing.length > 0 ? `${listNames(missing.map(called))} ${missing.length > 1 ? 'fehlen' : missing[0] === ME ? 'fehlst' : 'fehlt'} noch` : 'Alle Lose sind drin'}
+            disabled={lots.length === 0}
+            subtitle={lots.length === 0 ? 'Noch ist kein Los drin' : missing.length > 0 ? `${whoIsMissing(missing)} noch` : 'Alle Lose sind drin'}
             onPress={() => openOverlay(<ClosePotDialog />)}
           />
         )}

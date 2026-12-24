@@ -13,6 +13,7 @@ import { colors } from '@/components/theme';
 import { ME, people } from '@/demo/data';
 import { clock, dayMonth, shortDay } from '@/demo/dates';
 import { findRestaurant, inPlay, isAdmin, isLastDay, resumeRound, sitOut, waitingFor, type Group } from '@/demo/store';
+import { plural } from '@/lib/format';
 import { NoTicketSheet } from '@/sheets/no-ticket';
 import { Countdown } from '../countdown';
 import { IdeasBack, LotBack } from './back';
@@ -55,7 +56,7 @@ export function Collecting({ group }: { group: Group }) {
           </Row>
         </>
       ) : isLastDay(group) ? (
-        <Plain title="Nur noch heute!" text={`Der Topf schließt heute um ${clock(group.deadline)}. Danach geht nur noch was mit Goldenem Ticket.`} />
+        <Plain title="Nur noch heute!" text={`Der Topf schließt heute um ${clock(group.deadline)}. ${group.rules.tickets > 0 ? 'Danach geht nur noch was mit Goldenem Ticket.' : 'Danach geht nichts mehr.'}`} />
       ) : (
         <Plain title="Was kommt in den Topf?" text="Reich ein Restaurant ein, das noch keiner von euch kennt – mit einem kurzen Plädoyer, warum es sein muss." />
       )}
@@ -79,8 +80,7 @@ export function Waiting({ group }: { group: Group }) {
   const admin = isAdmin(group);
   // Nur für Mitglieder, da ist man selbst kein Admin.
   const [boss] = group.admins;
-  const lots = (count: number) => `${count} ${count === 1 ? 'Los' : 'Lose'}`;
-  const inPot = `${lots(group.lots.length)} ${group.lots.length === 1 ? 'ist' : 'sind'} drin.`;
+  const inPot = `${plural(group.lots.length, 'Los', 'Lose')} ${group.lots.length === 1 ? 'ist' : 'sind'} drin.`;
 
   if (group.phase === 'new') {
     return (
@@ -133,7 +133,7 @@ export function Waiting({ group }: { group: Group }) {
   }
 
   if (group.phase === 'closed') {
-    const late = waitingFor(group).includes(ME) && !group.sittingOut;
+    const late = waitingFor(group).includes(ME) && !group.sittingOut && group.rules.tickets > 0;
     return (
       <HeroCard look="light" pill={`Runde ${group.round} · Topf zu`} back={<LotBack group={group} />}>
         {late ? (
@@ -180,7 +180,7 @@ export function Waiting({ group }: { group: Group }) {
   return (
     <HeroCard look="light" pill={`Runde ${group.round} · ${admin ? 'Bereit' : 'Gleich wird ausgelost'}`} back={<LotBack group={group} />}>
       {admin ? (
-        <Plain title="Alles bereit zur Auslosung." text={`${lots(inPlay(group).length)}${group.rules.planned ? ` von allen, die ${shortDay(group.date)} dabei sind` : ' im Spiel'}. Die anderen schauen live zu.`} mood="curious">
+        <Plain title="Alles bereit zur Auslosung." text={`${plural(inPlay(group).length, 'Los', 'Lose')}${group.rules.planned ? ` von allen, die ${shortDay(group.date)} dabei sind` : ' im Spiel'}. Die anderen schauen live zu.`} mood="curious">
           <Button variant="accent" icon="shuffle" label="Jetzt auslosen" onPress={() => router.push('/round/draw')} />
         </Plain>
       ) : (

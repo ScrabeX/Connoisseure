@@ -10,9 +10,9 @@ import { Tile, type Tone } from './card';
 import { Icon, type IconName } from './icon';
 import { Col, Row } from './layout';
 import { Text } from './text';
-import { colors, shadows, type Color } from './theme';
+import { colors, shadows } from './theme';
 
-type Toast = { text: string; icon?: IconName; iconColor?: Color; action?: { label: string; onPress: () => void }; /** Abstand nach unten, wenn dort hohe Knöpfe stehen. */ bottom?: number };
+type Toast = { text: string; icon?: IconName; action?: { label: string; onPress: () => void }; /** Abstand nach unten, wenn dort hohe Knöpfe stehen. */ bottom?: number };
 
 // Sheets, Dialoge und Hinweise liegen in einer Ebene über der ganzen App (OverlayHost im Root-Layout).
 const useOverlay = create<{ overlay: ReactNode; toast: Toast | null }>(() => ({ overlay: null, toast: null }));
@@ -66,7 +66,7 @@ export function OverlayHost() {
           }}
         >
           <Row gap={12} style={{ minHeight: 52, paddingVertical: 8, paddingLeft: 16, paddingRight: toast.action ? 6 : 16 }}>
-            {toast.icon && <Icon name={toast.icon} size={20} color={toast.iconColor ?? 'accentOnDark'} />}
+            {toast.icon && <Icon name={toast.icon} size={20} color="accentOnDark" />}
             <Text v="body" color="onDark" style={{ flexShrink: 1 }}>{toast.text}</Text>
             {toast.action && (
               <Pressable

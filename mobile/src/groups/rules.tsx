@@ -1,9 +1,7 @@
 import { Stepper } from '@/components/field';
 import { categories, type Scores } from '@/demo/data';
 import type { Rules } from '@/demo/store';
-
-export const dayCount = (days: number) => (days === 1 ? '1 Tag' : `${days} Tage`);
-export const adminCount = (admins: string[]) => (admins.length === 1 ? '1 Admin' : `${admins.length} Admins`);
+import { plural } from '@/lib/format';
 
 function weighting(weights: Scores) {
   const special = weights.flatMap((weight, i) => (weight === 1 ? [] : `${categories[i]} ×${weight}`));
@@ -15,7 +13,7 @@ export const inShort = ({ planned, minimum, tickets, days, time, weights, remind
   planning: planned ? 'Mit Termin' : 'Spontan',
   minimum: `${minimum} Leute`,
   tickets: String(tickets),
-  deadline: `${dayCount(days)}, ${time}`,
+  deadline: `${plural(days, 'Tag', 'Tage')}, ${time}`,
   weights: weighting(weights),
   reminders: reminders.length === 0 ? 'Aus' : `${reminders.length}-mal`,
 });

@@ -16,7 +16,7 @@ import { Drop } from '@/propose/drop';
 export default function PleaScreen() {
   const router = useRouter();
   const { change, replace, restaurant: picked, draft } = useLocalSearchParams<{ change?: string; replace?: string; restaurant?: string; draft?: string }>();
-  const { round, myLot, deadline } = useGroup();
+  const { round, myLot, deadline, rules } = useGroup();
   // Die Notiz aus der Merkliste ist ein guter Anfang.
   const note = useDemo((state) => state.saved.find((entry) => entry.restaurantId === picked)?.note);
   const [plea, setPlea] = useState(change ? (myLot?.plea ?? '') : (draft ?? note ?? ''));
@@ -61,7 +61,7 @@ export default function PleaScreen() {
     return (
       <Screen left="close" title="Vorschlag ändern" right={<HeaderAction label="Sichern" onPress={submit} disabled={!lot.plea} />} gap={20} top={16}>
         {paper}
-        <Text v="bodyS" color="muted" center>Ändern geht, bis der Topf zu ist ({dayAndClock(deadline)}). Danach nur noch mit Goldenem Ticket.</Text>
+        <Text v="bodyS" color="muted" center>Ändern geht, bis der Topf zu ist ({dayAndClock(deadline)}). {rules.tickets > 0 ? 'Danach nur noch mit Goldenem Ticket.' : 'Danach steht er fest.'}</Text>
       </Screen>
     );
   }

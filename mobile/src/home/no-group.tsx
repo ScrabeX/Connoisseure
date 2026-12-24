@@ -2,27 +2,10 @@ import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Card, EmptyState, Tile } from '@/components/card';
-import { Icon, type IconName } from '@/components/icon';
+import { EmptyState, LinkCard } from '@/components/card';
 import { InboxButton } from '@/components/inbox-button';
-import { Col, Row } from '@/components/layout';
+import { Col } from '@/components/layout';
 import { TabHeader } from '@/components/screen';
-import { Text } from '@/components/text';
-
-function LinkCard({ icon, tone, title, text, onPress }: { icon: IconName; tone: 'accent' | 'info'; title: string; text: string; onPress: () => void }) {
-  return (
-    <Card onPress={onPress}>
-      <Row gap={12}>
-        <Tile icon={icon} tone={tone} size={40} />
-        <Col gap={2} flex={1}>
-          <Text v="label">{title}</Text>
-          <Text v="bodyS" color="muted">{text}</Text>
-        </Col>
-        <Icon name="chevron" color="muted" />
-      </Row>
-    </Card>
-  );
-}
 
 /** Direkt nach der Anmeldung: noch in keiner Gruppe. */
 export function NoGroup() {

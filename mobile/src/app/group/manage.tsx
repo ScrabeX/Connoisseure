@@ -10,8 +10,8 @@ import { Screen } from '@/components/screen';
 import { Name, Text } from '@/components/text';
 import { phaseNames } from '@/demo/phases';
 import { useGroup } from '@/demo/store';
-import { adminCount, dayCount } from '@/groups/rules';
 import { groupSubtitle } from '@/home/group-header';
+import { plural } from '@/lib/format';
 import { LeaveDialog } from '@/sheets/leave-group';
 
 export default function ManageGroupScreen() {
@@ -22,8 +22,8 @@ export default function ManageGroupScreen() {
   const rows: [IconName, string, string, Href][] = [
     ['edit', 'Gruppe einrichten', 'Name und Bild', '/group/setup'],
     ['link', 'Einladungen', invites.length > 0 ? `${invites.length} aktiv` : 'Keine aktiv', '/group/invites'],
-    ['people', 'Mitglieder', `${members.length} · ${adminCount(admins)}`, '/group/members'],
-    ['settings', 'Regeln', `Mind. ${minimum} · ${tickets === 1 ? '1 Goldenes Ticket' : `${tickets} Goldene Tickets`} · ${dayCount(days)}`, '/group/rules'],
+    ['people', 'Mitglieder', `${members.length} · ${plural(admins.length, 'Admin', 'Admins')}`, '/group/members'],
+    ['settings', 'Regeln', `Mind. ${minimum} · ${plural(tickets, 'Goldenes Ticket', 'Goldene Tickets')} · ${plural(days, 'Tag', 'Tage')}`, '/group/rules'],
     ['lot', 'Runde verwalten', `Runde ${round} · ${phaseNames[phase]}`, '/round/manage'],
   ];
   return (

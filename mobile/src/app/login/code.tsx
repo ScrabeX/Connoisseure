@@ -13,6 +13,7 @@ import { Bold, Text } from '@/components/text';
 import { colors } from '@/components/theme';
 import { isWrongLoginCode } from '@/demo/only';
 import { initialDemo } from '@/demo/store';
+import { plural } from '@/lib/format';
 
 const TRIES = 3;
 const WAIT_SECONDS = 24;
@@ -79,7 +80,7 @@ export default function CodeScreen() {
         {state === 'wrong' && (
           <Row gap={6} justify="center" accessibilityRole="alert">
             <Icon name="error" size={16} color="danger" />
-            <Text v="bodyS" color="danger">Der Code stimmt nicht. Noch {triesLeft} {triesLeft === 1 ? 'Versuch' : 'Versuche'}.</Text>
+            <Text v="bodyS" color="danger">Der Code stimmt nicht. Noch {plural(triesLeft, 'Versuch', 'Versuche')}.</Text>
           </Row>
         )}
         {state === 'expired' && <Banner tone="warning" icon="clock" title="Dieser Code ist abgelaufen" text="Codes gelten 10 Minuten oder drei Versuche lang. Hol dir einfach einen neuen." />}

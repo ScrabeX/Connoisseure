@@ -8,11 +8,11 @@ import { PottTitle } from '@/components/pott-title';
 import { Screen } from '@/components/screen';
 import { untilIn, updateGroup, useGroup } from '@/demo/store';
 import { InviteCard } from '@/groups/invite-card';
-import { dayCount } from '@/groups/rules';
+import { plural } from '@/lib/format';
 import { StepBar } from '@/groups/step-bar';
 import { ChoiceSheet } from '@/sheets/choice';
 
-const validity = [1, 7, 30].map((days): [number, string] => [days, dayCount(days)]);
+const validity = [1, 7, 30].map((days): [number, string] => [days, plural(days, 'Tag', 'Tage')]);
 const uses = [0, 5, 10, 20].map((limit): [number, string] => [limit, limit === 0 ? 'Beliebig oft' : `${limit}-mal`]);
 
 export default function InvitePeopleScreen() {
@@ -29,7 +29,7 @@ export default function InvitePeopleScreen() {
         <ListRow
           icon="clock"
           title="Gültig"
-          value={dayCount(days)}
+          value={plural(days, 'Tag', 'Tage')}
           onPress={() => openOverlay(<ChoiceSheet title="Wie lange gilt die Einladung?" options={validity} value={days} onPick={(next) => { setDays(next); updateGroup({ invites: [{ ...invite, until: untilIn(next) }] }); }} />)}
         />
         <ListRow

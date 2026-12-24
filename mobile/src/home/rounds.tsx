@@ -16,9 +16,9 @@ import { Score } from '@/components/stars';
 import { Text } from '@/components/text';
 import { colors } from '@/components/theme';
 import { byWhom, people, person, type Feast, type Round } from '@/demo/data';
-import { allFeasts, photosOf, visits } from '@/demo/history';
+import { allFeasts, feastDetails, visits } from '@/demo/history';
 import { average, findRestaurant, useDemo, useGroup } from '@/demo/store';
-import { formatScore } from '@/lib/format';
+import { formatScore, plural } from '@/lib/format';
 import { RoundFilterSheet } from '@/sheets/round-filter';
 
 const views = [{ value: 'list', label: 'Liste', icon: undefined }, { value: 'map', label: 'Karte', icon: 'map' }, { value: 'photos', label: 'Fotos', icon: 'image' }] as const;
@@ -30,7 +30,6 @@ export function Rounds({ onCurrent }: { onCurrent: () => void }) {
   const group = useGroup();
   const condition = useDemo((state) => state.condition);
   const { show = 'list', round } = useLocalSearchParams<{ show?: RoundsView; round?: string }>();
-  const filter = round ? Number(round) : null;
 
   if (condition === 'loading') return [0, 1, 2].map((i) => <LoadingCard key={i} />);
   if (group.phase === 'new' && group.rounds.length === 0) {
@@ -44,7 +43,10 @@ export function Rounds({ onCurrent }: { onCurrent: () => void }) {
     );
   }
 
-  const feasts = allFeasts(group).filter((feast) => filter === null || feast.round === filter);
+  const all = allFeasts(group);
+  // Nach einem Gruppenwechsel kann die gewählte Runde fehlen.
+  const filter = all.find((feast) => String(feast.round) === round)?.round ?? null;
+  const feasts = all.filter((feast) => filter === null || feast.round === filter);
   return (
     <>
       <Row gap={5}>
@@ -80,7 +82,7 @@ function RoundCards({ onCurrent }: { onCurrent: () => void }) {
             </Row>
             <Progress value={done.length / members.length} />
           </Col>
-          <RoundFoot names={done.map((feast) => feast.by)} text={group.lots.length ? `Noch ${group.lots.length} ${group.lots.length === 1 ? 'Los' : 'Lose'} im Topf` : 'Der Topf ist leer'} />
+          <RoundFoot names={done.map((feast) => feast.by)} text={group.lots.length ? `Noch ${plural(group.lots.length, 'Los', 'Lose')} im Topf` : 'Der Topf ist leer'} />
         </Card>
       )}
       {group.rounds.map((item) => <FinishedRound key={item.no} round={item} onPress={() => router.push(`/round/${item.no}`)} />)}
@@ -104,7 +106,7 @@ function FinishedRound({ round, onPress }: { round: Round; onPress: () => void }
         </Col>
         <Score value={winner.score} />
       </Row>
-      <RoundFoot names={round.feasts.map((feast) => feast.by)} text={`${round.feasts.length} Festmahle · Ø ${formatScore(average(round.feasts.map((feast) => feast.score)))}`} />
+      <RoundFoot names={round.feasts.map((feast) => feast.by)} text={`${plural(round.feasts.length, 'Festmahl', 'Festmahle')} · Ø ${formatScore(average(round.feasts.map((feast) => feast.score)))}`} />
     </Card>
   );
 }
@@ -134,7 +136,7 @@ function RoundFoot({ names, text }: { names: string[]; text: string }) {
 function FeastList({ feasts, running }: { feasts: Feast[]; running: boolean }) {
   const router = useRouter();
   return (
-    <List title={`Runde ${feasts[0]?.round ?? ''}${running ? ' · läuft' : ''}`} inset={68}>
+    <List title={`Runde ${feasts[0].round}${running ? ' · läuft' : ''}`} inset={68}>
       {feasts.map((feast) => (
         <ListRow
           key={feast.id}
@@ -171,7 +173,7 @@ function FeastMap({ feasts }: { feasts: Feast[] }) {
             <Tile icon="restaurant" tone="primary" size={40} />
             <Col gap={2} flex={1}>
               <Text v="labelL">{shown.restaurant.name}</Text>
-              <Text v="bodyS" color="muted">{shown.restaurant.area} · {shown.feasts.length === 1 ? '1 Besuch' : `${shown.feasts.length} Besuche`}</Text>
+              <Text v="bodyS" color="muted">{shown.restaurant.area} · {plural(shown.feasts.length, 'Besuch', 'Besuche')}</Text>
             </Col>
             <Score value={shown.score} />
           </Row>
@@ -183,16 +185,15 @@ function FeastMap({ feasts }: { feasts: Feast[] }) {
 
 function FeastPhotos({ feasts }: { feasts: Feast[] }) {
   const router = useRouter();
-  return (
-    <>
-      {feasts.slice(0, 6).map((feast, i) => (
-        <Col key={feast.id} gap={8}>
-          <Text v="over" color="muted">{findRestaurant(feast.restaurantId).name} · {feast.date}</Text>
-          <PhotoGrid photos={photosOf(feast, i === 0 ? 6 : 3)} onOpen={(index) => router.push(`/feast/photos?feast=${feast.id}&start=${index}`)} />
-        </Col>
-      ))}
-    </>
-  );
+  const group = useGroup();
+  const albums = feasts.map((feast) => ({ feast, photos: feastDetails(group, feast.id)?.photos ?? [] })).filter(({ photos }) => photos.length > 0);
+  if (albums.length === 0) return <Text color="muted" center style={{ paddingVertical: 24 }}>Noch keine Fotos. Sie kommen mit dem ersten Festmahl.</Text>;
+  return albums.slice(0, 6).map(({ feast, photos }, i) => (
+    <Col key={feast.id} gap={8}>
+      <Text v="over" color="muted">{findRestaurant(feast.restaurantId).name} · {feast.date}</Text>
+      <PhotoGrid photos={photos.slice(0, i === 0 ? 6 : 3)} onOpen={(index) => router.push(`/feast/photos?feast=${feast.id}&start=${index}`)} />
+    </Col>
+  ));
 }
 
 function LoadingCard() {

@@ -11,7 +11,7 @@ import { Name, Text } from '@/components/text';
 import { colors, shadows } from '@/components/theme';
 import { byWhom, called, type Feast } from '@/demo/data';
 import { average, findRestaurant, useGroup } from '@/demo/store';
-import { formatScore } from '@/lib/format';
+import { formatScore, plural } from '@/lib/format';
 
 export default function RoundScreen() {
   const router = useRouter();
@@ -21,7 +21,7 @@ export default function RoundScreen() {
   if (!round) return null;
   const open = (feast: Feast) => router.push(`/feast/${feast.id}`);
   const facts = [
-    { value: formatScore(average(round.feasts.map((feast) => feast.score))), label: 'Schnitt', text: `${round.feasts.length} Festmahle` },
+    { value: formatScore(average(round.feasts.map((feast) => feast.score))), label: 'Schnitt', text: plural(round.feasts.length, 'Festmahl', 'Festmahle') },
     { value: formatScore(round.strictest.score), label: 'Strengste Kritik', text: called(round.strictest.name) },
     { value: String(round.photos.count), label: 'Meiste Fotos', text: called(round.photos.name) },
   ];
@@ -39,19 +39,21 @@ export default function RoundScreen() {
         </Row>
         <Podium feasts={round.feasts.slice(0, 3)} height={156} onOpen={open} />
       </View>
-      <List inset={0}>
-        {round.feasts.slice(3).map((feast, i) => (
-          <ListRow
-            key={feast.id}
-            strong
-            leading={<Text v="numberM" color="muted" style={{ width: 16 }}>{i + 4}</Text>}
-            title={findRestaurant(feast.restaurantId).name}
-            subtitle={`${byWhom(feast.by)} · ${feast.date}`}
-            trailing={<Score value={feast.score} plain />}
-            onPress={() => open(feast)}
-          />
-        ))}
-      </List>
+      {round.feasts.length > 3 && (
+        <List inset={0}>
+          {round.feasts.slice(3).map((feast, i) => (
+            <ListRow
+              key={feast.id}
+              strong
+              leading={<Text v="numberM" color="muted" style={{ width: 16 }}>{i + 4}</Text>}
+              title={findRestaurant(feast.restaurantId).name}
+              subtitle={`${byWhom(feast.by)} · ${feast.date}`}
+              trailing={<Score value={feast.score} plain />}
+              onPress={() => open(feast)}
+            />
+          ))}
+        </List>
+      )}
       <Col gap={12}>
         <Text v="titleS" accessibilityRole="header">Sonst noch</Text>
         <Row gap={8} align="stretch">

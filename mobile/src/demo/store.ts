@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import type { TablePhoto } from '@/components/photo';
 import type { Story } from '@/feast/story-card';
 import { defaultWeights, feast, finishedRounds, FORMER, initialsOf, inventReview, lindenRound, ME, othersLots, person, restaurants, reviews, totalScore, type Feast, type Restaurant, type Review, type Round, type Scores } from './data';
-import { addDays, dayMonth, withTime } from './dates';
+import { addDays, dayMonth, withoutWeekday, withTime } from './dates';
 import { formatCode, relativeTime } from '@/lib/format';
 import type { Topic } from '@/settings/topics';
 
@@ -267,18 +267,23 @@ export const removeAdmin = (name: string) => updateGroup({ admins: without(getGr
 const forget = <Data>(data: Data, name: string): Data => JSON.parse(JSON.stringify(data).replaceAll(`"${name}"`, `"${FORMER}"`));
 /** Das Los geht mit, die Bewertungen bleiben. Wer gerade ausgelost ist, macht den Topf wieder frei. */
 export const removeMember = (name: string) => {
-  const { members, admins, former, phase, lots, yes, no, attending, rated, drawn, done, rounds } = getGroup();
+  const group = getGroup();
+  const { members, admins, former, lots, yes, no, attending, rated, drawn, done, rounds } = group;
+  const phase = group.phase === 'paused' ? group.pausedFrom : group.phase;
   const drawAgain = drawn?.by === name && (phase === 'drawn' || phase === 'booked' || phase === 'today');
-  updateGroup({
-    members: without(members, name), admins: without(admins, name), former: former + 1, lots: without(lots, name), yes: without(yes, name), no: without(no, name),
+  const next: Group = {
+    ...group, members: without(members, name), admins: without(admins, name), former: former + 1, lots: without(lots, name), yes: without(yes, name), no: without(no, name),
     attending: rated.includes(name) ? attending : without(attending, name), done: forget(done, name), rounds: forget(rounds, name),
     ...(drawAgain && { phase: 'ready', drawn: null, veto: null }),
-  });
+  };
+  // Vielleicht war es das letzte Los.
+  updateGroup({ ...next, ...(next.lots.length === 0 && (drawAgain || isSealed(phase)) && goOn(next)) });
 };
 
 /** Neue Regeln gelten sofort, auch für die laufende Runde. */
 export const changeRules = (patch: Partial<Rules>) => {
-  const { rules, phase, deadline, ticketsLeft } = getGroup();
+  const group = getGroup();
+  const { rules, phase, deadline, ticketsLeft } = group;
   const next = { ...rules, ...patch };
   const [hour, minute] = next.time.split(':');
   const moved = phase === 'collecting' && (next.days !== rules.days || next.time !== rules.time);
@@ -287,8 +292,7 @@ export const changeRules = (patch: Partial<Rules>) => {
     ticketsLeft: Math.max(0, ticketsLeft + next.tickets - rules.tickets),
     ...(moved && { deadline: withTime(addDays(deadline, next.days - rules.days), hour, minute) }),
     // Spontane Runden brauchen keinen Termin, geplante schon.
-    ...(!next.planned && phase === 'closed' && { phase: 'ready' }),
-    ...(next.planned && !rules.planned && phase === 'ready' && { phase: 'closed' }),
+    ...(next.planned !== rules.planned && isSealed(phase) && goOn({ ...group, rules: next })),
   });
 };
 
@@ -300,6 +304,13 @@ export const save = (restaurantId: string, note = '') =>
 export const unsave = (restaurantId: string) => setDemo((state) => ({ saved: state.saved.filter((entry) => entry.restaurantId !== restaurantId) }));
 export const setNote = (restaurantId: string, note: string) =>
   setDemo((state) => ({ saved: state.saved.map((entry) => (entry.restaurantId === restaurantId ? { ...entry, note } : entry)) }));
+
+/** Treffer für einen Namen, eigene Restaurants zuerst. */
+export function useSearch(query: string) {
+  const own = useDemo((state) => state.ownRestaurants);
+  const text = query.trim().toLowerCase();
+  return text ? [...own, ...restaurants].filter(({ name }) => name.toLowerCase().includes(text)).slice(0, 5) : [];
+}
 
 /** Legt ein Restaurant von Hand an und gibt seine Kennung zurück. */
 export function addRestaurant({ name, street, city }: Pick<Restaurant, 'name' | 'street' | 'city'>) {
@@ -343,6 +354,16 @@ export const removeSpecial = (id: string) => {
 
 /* ---------- Ablauf einer Runde ---------- */
 
+/** Der Topf ist zu, aber noch niemand ausgelost. */
+export const isSealed = (phase?: Phase) => phase === 'closed' || phase === 'voting' || phase === 'ready';
+
+/** Was kommt, wenn gerade niemand dran ist: der nächste Termin, in spontanen Runden gleich die Auslosung. Ist der Topf leer, ist die Runde durch. */
+function goOn({ lots, done, round, rounds, rules }: Group): Partial<Group> {
+  if (lots.length > 0) return { phase: rules.planned ? 'closed' : 'ready' };
+  if (done.length > 0) return { phase: 'finished', done: [], rounds: [finishedRound(round, done), ...rounds] };
+  return { phase: 'collecting' };
+}
+
 /** Wer schon ausgelost wurde, wirft in dieser Runde kein Los mehr ein. */
 export const waitingFor = (group: Group) => group.members.filter((name) => !group.lots.includes(name) && !group.done.some((feast) => feast.by === name));
 
@@ -352,8 +373,7 @@ export const dropMyLot = (lot: Lot) => {
   updateGroup({ myLot: lot, lots: lots.includes(ME) ? lots : [...lots, ME], ticketsLeft: phase === 'collecting' ? ticketsLeft : ticketsLeft - 1 });
 };
 export const removeLot = (name: string) => updateGroup({ lots: getGroup().lots.filter((other) => other !== name), ...(name === ME && { myLot: null }) });
-/** Spontane Runden brauchen keinen Termin, da wird gleich gelost. */
-export const closePot = () => updateGroup({ phase: getGroup().rules.planned ? 'closed' : 'ready' });
+export const closePot = () => updateGroup(goOn(getGroup()));
 export const setFeastDate = (date: Date, answerBy: Date) => {
   // Drei haben schnell geantwortet, der Rest überlegt noch.
   const others = getGroup().members.filter((name) => name !== ME);
@@ -395,9 +415,12 @@ export const putBack = () => {
 
 export const vetoNeeds = (group: Group) => Math.floor(group.members.length / 2) + 1;
 
+/** Die anderen stimmen gleich ab, bis genau eine Stimme fehlt. */
 export const openVeto = (by: string) => {
-  const others = getGroup().members.filter((name) => name !== by && name !== ME && name !== getGroup().drawn?.by);
-  updateGroup({ veto: { by, state: 'open', support: [by, ...others.slice(0, 2)], against: others.slice(2, 3) } });
+  const group = getGroup();
+  const others = group.members.filter((name) => name !== by && name !== ME && name !== group.drawn?.by);
+  const inFavour = vetoNeeds(group) - 2;
+  updateGroup({ veto: { by, state: 'open', support: [by, ...others.slice(0, inFavour)], against: others.slice(inFavour, inFavour + 1) } });
 };
 export const closeVeto = (state: 'accepted' | 'rejected') => {
   const { veto } = getGroup();
@@ -412,7 +435,7 @@ export const voteVeto = (support: boolean) => {
 /** Neues Restaurant statt des abgelehnten, dieselbe Person bleibt dran. */
 export const replaceDrawn = (lot: Lot) => {
   const { drawn } = getGroup();
-  if (drawn) updateGroup({ phase: 'drawn', drawn: { ...drawn, ...lot }, veto: null });
+  if (drawn) updateGroup({ phase: 'drawn', drawn: { ...drawn, ...lot }, veto: null, ...(drawn.by === ME && { myLot: lot }) });
 };
 
 export const startFeast = (attending: string[], guests: string[]) => updateGroup({ phase: 'running', attending, guests, rated: [], myRating: null, photos: [] });
@@ -480,8 +503,7 @@ function finishedRound(no: number, feasts: Feast[]): Round {
   const pictures = feasts.flatMap((feast) => feast.photos ?? []).map((picture) => picture.by.name);
   const [most] = [...new Set(pictures)].map((name) => ({ name, count: pictures.filter((other) => other === name).length })).sort((a, b) => b.count - a.count);
   const [first, last] = [feasts[0], feasts[feasts.length - 1]];
-  // „Do., 12. Nov. 2026“ ohne den Wochentag
-  const until = last.fullDate.replace(/^\S+ /, '');
+  const until = withoutWeekday(last.fullDate);
   return {
     no,
     dates: feasts.length === 1 ? until : `${first.date} bis ${until}`,
@@ -496,21 +518,24 @@ export function finishFeast() {
   const group = getGroup();
   const feast = currentFeast(group);
   if (!feast) return;
-  const { round, lots, rounds, rules, date, answerBy } = group;
-  const done = [...group.done, feast];
-  updateGroup({
-    drawn: null, yes: [], no: [], date: addDays(date, 14), answerBy: addDays(answerBy, 14),
-    ...(lots.length > 0 ? { phase: rules.planned ? 'closed' : 'ready', done } : { phase: 'finished', done: [], rounds: [finishedRound(round, done), ...rounds] }),
-  });
+  const next: Group = { ...group, drawn: null, yes: [], no: [], done: [...group.done, feast], date: addDays(group.date, 14), answerBy: addDays(group.answerBy, 14) };
+  updateGroup({ ...next, ...goOn(next) });
   return feast;
 }
 
 /** Nummer der Runde, die als Nächstes startet. */
 export const nextRound = ({ round, phase }: Group) => (phase === 'finished' ? round + 1 : round);
+/** Die nächste Runde beginnt am 27. Dezember wie im Design, später dann zwei Tage nach dem letzten Festmahl. */
+const nextStart = ({ date, rules }: Group) => {
+  const [hour, minute] = rules.time.split(':');
+  return withTime(new Date(Math.max(new Date(2026, 11, 27).getTime(), addDays(date, -12).getTime())), hour, minute);
+};
+/** Wann der Topf dann zugeht, wenn niemand etwas anderes einstellt. */
+export const nextDeadline = (group: Group) => addDays(nextStart(group), group.rules.days);
 export const startRound = (deadline: Date) => {
   const group = getGroup();
   updateGroup({
-    round: nextRound(group), phase: 'collecting', deadline, now: before(deadline, 7 * 24), lots: [], myLot: null, ticketsLeft: group.rules.tickets, sittingOut: false, done: [], drawn: null, cancelled: null,
+    round: nextRound(group), phase: 'collecting', deadline, now: nextStart(group), lots: [], myLot: null, ticketsLeft: group.rules.tickets, sittingOut: false, done: [], drawn: null, cancelled: null,
     date: withTime(addDays(deadline, 5), '19', '30'), answerBy: withTime(addDays(deadline, 4), '20', '00'),
   });
 };

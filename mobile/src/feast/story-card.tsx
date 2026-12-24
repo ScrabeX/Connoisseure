@@ -13,8 +13,8 @@ import { formatScore } from '@/lib/format';
 import { moodFor } from '@/rating/fields';
 
 // Bild zum Teilen: als Story (9:16) und im Feed der Freunde (3:4). Kein Datum, keine Gruppennote, keine Namen anderer.
-export const STORY_WIDTH = 270;
-export const storyHeight = { story: 480, feed: 360 };
+const STORY_WIDTH = 270;
+const storyHeight = { story: 480, feed: 360 };
 
 /** Note und Kommentar, Note und Kategorien oder nur das eigene Plädoyer. */
 export type StoryContent = 'rating' | 'detail' | 'plea';
@@ -64,7 +64,7 @@ export type Story = {
   photo?: number;
 };
 
-export function StoryCard({ content, look, restaurant, scores, weights, text, photo, format = 'story' }: Story & { format?: 'story' | 'feed' }) {
+function StoryCard({ content, look, restaurant, scores, weights, text, photo, format = 'story' }: Story & { format?: 'story' | 'feed' }) {
   // „Nur Foto“ geht nicht ohne Foto.
   const { card, text: color, accent, track, field, pattern, arch, rings } = looks[look === 'photo' && photo === undefined ? 'green' : look];
   const story = format === 'story';

@@ -24,7 +24,6 @@ const looks = {
   text: { bg: 'transparent', text: 'link' },
   danger: { bg: 'danger', pressed: 'dangerPressed', text: 'onDark' },
   dangerSoft: { bg: 'dangerSoft', text: 'danger' },
-  dangerText: { bg: 'transparent', text: 'danger' },
   ink: { bg: 'dark', text: 'onDark' },
   outlineDark: { bg: 'transparent', text: 'onDark', border: 'lineOnDark' },
   glassDark: { bg: 'darkButton', text: 'onDark' },
@@ -39,12 +38,10 @@ const sizes = {
   36: { pad: 14, text: 'labelS', icon: 16, gap: 6 },
 } satisfies Record<number, { pad: number; text: TextVariant; icon: number; gap: number }>;
 
-export type ButtonVariant = keyof typeof looks;
-
 export type ButtonProps = Omit<PressableProps, 'style' | 'children'> & {
   label: string;
   icon?: IconName;
-  variant?: ButtonVariant;
+  variant?: keyof typeof looks;
   size?: keyof typeof sizes;
   busy?: boolean;
   /** Nur so breit wie der Inhalt, sonst volle Breite. */

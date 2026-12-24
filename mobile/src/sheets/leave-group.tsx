@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 
 import { Dialog, showToast } from '@/components/overlay';
 import { heirOf, ME } from '@/demo/data';
-import { leaveGroup, useDemo, useGroup } from '@/demo/store';
+import { leaveGroup, useGroup } from '@/demo/store';
 
 export function LeaveDialog() {
   const router = useRouter();
@@ -12,7 +12,7 @@ export function LeaveDialog() {
 
   const leave = () => {
     leaveGroup();
-    if (useDemo.getState().groupId) router.dismissTo('/');
+    router.dismissTo('/');
     showToast(`Du hast „${name}“ verlassen.`, { icon: 'logout' });
   };
 

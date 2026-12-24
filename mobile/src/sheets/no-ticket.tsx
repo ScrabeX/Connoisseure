@@ -8,12 +8,10 @@ import { closeOverlay, Sheet } from '@/components/overlay';
 import { Text } from '@/components/text';
 import { colors } from '@/components/theme';
 import { useGroup } from '@/demo/store';
-
-const counts = ['kein', 'ein', 'zwei', 'drei', 'vier'];
+import { inWords } from '@/lib/format';
 
 export function NoTicketSheet() {
   const { round, rules } = useGroup();
-  const again = counts[rules.tickets] ?? rules.tickets;
   return (
     <Sheet title="Goldenes Ticket" footer={<Button size={48} variant="soft" label="Verstanden" onPress={closeOverlay} />}>
       <Row justify="center" align="stretch">
@@ -29,7 +27,7 @@ export function NoTicketSheet() {
         </View>
       </Row>
       <Text color="muted">
-        In Runde {round} hast du {rules.tickets === 1 ? 'dein Ticket' : rules.tickets === 2 ? 'beide Tickets' : 'alle Tickets'} schon eingelöst. In der nächsten Runde gibt es wieder {again}.
+        In Runde {round} hast du {rules.tickets === 1 ? 'dein Ticket' : rules.tickets === 2 ? 'beide Tickets' : 'alle Tickets'} schon eingelöst. In der nächsten Runde gibt es wieder {inWords(rules.tickets)}.
       </Text>
     </Sheet>
   );

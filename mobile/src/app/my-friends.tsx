@@ -13,6 +13,7 @@ import { Text } from '@/components/text';
 import { person } from '@/demo/data';
 import { cityOf, sharedCount } from '@/demo/friends';
 import { acceptFriend, declineFriend, setDemo, useDemo } from '@/demo/store';
+import { plural } from '@/lib/format';
 
 const BOTTOM = 16;
 
@@ -60,12 +61,12 @@ export default function MyFriendsScreen() {
     >
       {requests.length > 0 && (
         <Col gap={8}>
-          <Text v="over" color="muted" accessibilityRole="header" style={{ paddingHorizontal: 16 }}>{requests.length === 1 ? '1 Anfrage' : `${requests.length} Anfragen`}</Text>
+          <Text v="over" color="muted" accessibilityRole="header" style={{ paddingHorizontal: 16 }}>{plural(requests.length, 'Anfrage', 'Anfragen')}</Text>
           {requests.map((name) => <Request key={name} name={name} />)}
         </Col>
       )}
       {friends.length > 0 ? (
-        <List title={friends.length === 1 ? '1 Freund' : `${friends.length} Freunde`} inset={68}>
+        <List title={plural(friends.length, 'Freund', 'Freunde')} inset={68}>
           {friends.map((name) => (
             <ListRow key={name} strong leading={<Avatar person={person(name)} />} title={name} subtitle={`${cityOf(name)} · ${sharedCount(name)}`} onPress={() => router.push(`/friend/${name}`)} />
           ))}

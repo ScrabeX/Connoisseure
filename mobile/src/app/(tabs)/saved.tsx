@@ -7,6 +7,7 @@ import { InboxButton } from '@/components/inbox-button';
 import { Screen, TabHeader } from '@/components/screen';
 import { useAboveTabBar } from '@/components/tab-bar';
 import { findRestaurant, useDemo } from '@/demo/store';
+import { plural } from '@/lib/format';
 import { SavedCard } from '@/places/saved-card';
 
 export default function SavedScreen() {
@@ -14,14 +15,13 @@ export default function SavedScreen() {
   const above = useAboveTabBar();
   const saved = useDemo((state) => state.saved);
   const add = () => router.push('/save-restaurant');
-  const count = saved.length === 1 ? '1 Restaurant' : `${saved.length} Restaurants`;
 
   return (
     <Screen
       tabs
       gap={12}
       top={0}
-      header={<TabHeader title="Merkliste" subtitle={saved.length > 0 ? `${count}, nur für dich` : undefined} right={<InboxButton />} />}
+      header={<TabHeader title="Merkliste" subtitle={saved.length > 0 ? `${plural(saved.length, 'Restaurant', 'Restaurants')}, nur für dich` : undefined} right={<InboxButton />} />}
       contentStyle={saved.length > 0 ? { paddingBottom: above + 72 } : undefined}
       floating={saved.length > 0 && <FloatingButton icon="plus" label="Merken" bottom={above} onPress={add} />}
     >

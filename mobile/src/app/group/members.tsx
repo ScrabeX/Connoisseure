@@ -13,7 +13,7 @@ import { colors } from '@/components/theme';
 import { ME, person } from '@/demo/data';
 import { useGroup } from '@/demo/store';
 import { MemberSheet, sinceWhen } from '@/groups/member-sheet';
-import { adminCount } from '@/groups/rules';
+import { plural } from '@/lib/format';
 
 /** Wer dabei ist und welche Rolle alle haben. Admins stehen oben. */
 export default function MembersScreen() {
@@ -23,7 +23,7 @@ export default function MembersScreen() {
   const sorted = [...members].sort((a, b) => Number(admins.includes(b)) - Number(admins.includes(a)));
   return (
     <Screen title="Mitglieder" top={0} gap={16}>
-      <Text v="bodyS" color="muted" style={{ paddingHorizontal: 4 }}>{members.length === 1 ? '1 Mitglied' : `${members.length} Mitglieder`} · {adminCount(admins)}</Text>
+      <Text v="bodyS" color="muted" style={{ paddingHorizontal: 4 }}>{plural(members.length, 'Mitglied', 'Mitglieder')} · {plural(admins.length, 'Admin', 'Admins')}</Text>
       <List inset={68}>
         {sorted.map((name) => (
           <ListRow

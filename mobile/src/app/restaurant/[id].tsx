@@ -16,9 +16,11 @@ import { Score } from '@/components/stars';
 import { Name, Text } from '@/components/text';
 import { colors } from '@/components/theme';
 import { byWhom } from '@/demo/data';
+import { withoutWeekday } from '@/demo/dates';
 import { averageScores, visitsTo } from '@/demo/history';
 import { leavesApp } from '@/demo/only';
 import { average, findRestaurant, save, useDemo, useGroup } from '@/demo/store';
+import { plural } from '@/lib/format';
 import { NoteSheet } from '@/places/note';
 import { forget } from '@/places/saved-card';
 
@@ -106,7 +108,7 @@ export default function RestaurantScreen() {
             <>
               <Card big pad={20}>
                 <BigScore label="Note der Gruppe" value={average(visits.map((visit) => visit.score))} color="accent" muted="muted">
-                  <Text v="bodyS" color="muted" style={{ textAlign: 'right' }}>{visits.length === 1 ? '1 Besuch' : `${visits.length} Besuche`}{'\n'}{reviews.length} Bewertungen</Text>
+                  <Text v="bodyS" color="muted" style={{ textAlign: 'right' }}>{plural(visits.length, 'Besuch', 'Besuche')}{'\n'}{plural(reviews.length, 'Bewertung', 'Bewertungen')}</Text>
                 </BigScore>
                 <CategoryBars scores={averageScores(reviews)} />
               </Card>
@@ -117,7 +119,7 @@ export default function RestaurantScreen() {
                     <Row gap={12}>
                       <Col gap={2} flex={1}>
                         <Text v="labelL">Festmahl {visit.no} · Runde {visit.round}</Text>
-                        <Text v="bodyS" color="muted">{visit.date} 2026 · {byWhom(visit.by)}</Text>
+                        <Text v="bodyS" color="muted">{withoutWeekday(visit.fullDate)} · {byWhom(visit.by)}</Text>
                       </Col>
                       <Score value={visit.score} />
                     </Row>

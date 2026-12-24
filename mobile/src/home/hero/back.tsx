@@ -9,7 +9,7 @@ import { Score } from '@/components/stars';
 import { Name, Text } from '@/components/text';
 import { colors } from '@/components/theme';
 import { ME, possessive } from '@/demo/data';
-import { lastFeast } from '@/demo/history';
+import { allFeasts, lastFeast } from '@/demo/history';
 import { leavesApp } from '@/demo/only';
 import { findRestaurant, useDemo, type Group } from '@/demo/store';
 
@@ -36,7 +36,7 @@ export function IdeasBack() {
     <>
       <Col gap={2}>
         <Text v="titleL">Noch keine Idee?</Text>
-        <Text color="muted">Das steht auf deiner Merkliste.</Text>
+        <Text color="muted">{saved.length > 0 ? 'Das steht auf deiner Merkliste.' : 'Was du dir merkst, steht dann hier.'}</Text>
       </Col>
       <Col gap={4}>
         {saved.slice(0, 4).map(({ restaurantId, note }) => {
@@ -69,12 +69,17 @@ function LastFeast({ group }: { group: Group }) {
 
 /** Solange es noch kein Restaurant gibt: das eigene Los und die Nachlese. */
 export function LotBack({ group }: { group: Group }) {
+  const { myLot, round } = group;
+  const eaten = allFeasts(group).find((feast) => feast.by === ME && feast.round === round);
+  const lot = eaten ?? myLot;
   return (
     <>
       <Col gap={6}>
         <Text v="over" color="muted">Dein Los</Text>
-        <Name v="titleL" room={(screen) => screen - 80}>{group.myLot ? findRestaurant(group.myLot.restaurantId).name : 'Keins im Topf'}</Name>
-        <Text v={group.myLot ? 'voice' : 'body'} color={group.myLot ? 'text' : 'muted'}>{group.myLot ? `„${group.myLot.plea}“` : 'Diese Runde isst du ohne eigenen Vorschlag mit.'}</Text>
+        <Name v="titleL" room={(screen) => screen - 80}>{lot ? findRestaurant(lot.restaurantId).name : 'Keins im Topf'}</Name>
+        {myLot && !eaten
+          ? <Text v="voice">„{myLot.plea}“</Text>
+          : <Text color="muted">{eaten ? 'Dein Vorschlag war in dieser Runde schon dran.' : 'Diese Runde isst du ohne eigenen Vorschlag mit.'}</Text>}
       </Col>
       <LastFeast group={group} />
     </>

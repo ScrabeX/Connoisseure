@@ -93,7 +93,7 @@ export function AvatarStack({ people, missing = [], size = 32, max = 7, onDark =
   const ringed = (first: boolean): ViewStyle => ({ borderWidth: 2, borderColor: rim, backgroundColor: rim, borderRadius: size, marginLeft: first ? -2 : -size / 4 - 4 });
   return (
     <Row accessible accessibilityLabel={[...people, ...missing].map((p) => p.name).join(', ')}>
-      {shown.map((p, i) => <View key={p.name} style={ringed(i === 0)}><Avatar person={p} size={size} /></View>)}
+      {shown.map((p, i) => <View key={i} style={ringed(i === 0)}><Avatar person={p} size={size} /></View>)}
       {rest > 0 && (
         <View style={ringed(false)}>
           <View style={{ width: size, height: size, borderRadius: size, backgroundColor: colors.fill, alignItems: 'center', justifyContent: 'center' }}>
@@ -102,7 +102,7 @@ export function AvatarStack({ people, missing = [], size = 32, max = 7, onDark =
         </View>
       )}
       {missing.map((p, i) => (
-        <View key={p.name} style={[ringed(false), i === 0 && people.length > 0 && { marginLeft: -2 }]}><Avatar person={p} size={size} missing onDark={onDark} /></View>
+        <View key={i} style={[ringed(false), i === 0 && people.length > 0 && { marginLeft: -2 }]}><Avatar person={p} size={size} missing onDark={onDark} /></View>
       ))}
     </Row>
   );

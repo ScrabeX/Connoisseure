@@ -3,6 +3,8 @@ export const wheelDay = (date: Date) => date.toLocaleDateString('de-DE', { weekd
 export const shortDay = (date: Date) => date.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' });
 /** „Mi., 16. Dez. 2026“ */
 export const fullDay = (date: Date) => date.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+/** „Mi., 16. Dez. 2026“ ohne den Wochentag */
+export const withoutWeekday = (day: string) => day.replace(/^\S+ /, '');
 /** „6. Jan.“ */
 export const dayMonth = (date: Date) => date.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
 /** „Sonntag“ */

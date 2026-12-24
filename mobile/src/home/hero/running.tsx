@@ -9,7 +9,7 @@ import { openOverlay } from '@/components/overlay';
 import { BigScore, CategoryBars, OwnScore } from '@/components/score-board';
 import { Bold, Name, Text } from '@/components/text';
 import { colors } from '@/components/theme';
-import { byWhom, listNames, ME, people, person, totalScore } from '@/demo/data';
+import { byWhom, ME, people, person, totalScore, whoIsMissing } from '@/demo/data';
 import { averageScores } from '@/demo/history';
 import { addPhoto, average, currentReviews, findRestaurant, finishFeast, isAdmin, type Group } from '@/demo/store';
 import { formatScore } from '@/lib/format';
@@ -50,8 +50,9 @@ export function Running({ group }: { group: Group }) {
       </Text>
     </Row>
   );
-  const closable = organizes && (!there || !!myRating);
-  const pill = !there ? 'Läuft' : !myRating || everyone ? 'Läuft · Bewertung offen' : `Läuft · ${rated.length} von ${attending.length} bewertet`;
+  const closable = organizes && rated.length > 0 && (!there || !!myRating);
+  const closing = everyone && closable;
+  const pill = !there ? 'Läuft' : !myRating || closing ? 'Läuft · Bewertung offen' : `Läuft · ${rated.length} von ${attending.length} bewertet`;
 
   return (
     <HeroCard look="dark" live pill={pill} back={<ContactBack group={group} />}>
@@ -61,7 +62,7 @@ export function Running({ group }: { group: Group }) {
       </Col>
 
       {there && myRating ? (
-        everyone && closable ? (
+        closing ? (
           <View style={box}>
             <Text color="onDark">Schließ das Festmahl ab, dann deckt Pott für alle auf.</Text>
             <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.10)' }} />
@@ -86,7 +87,7 @@ export function Running({ group }: { group: Group }) {
               ))}
               {missing.length > 0 && (
                 <Row style={{ minHeight: 36, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.lineOnDark }}>
-                  <Text v="bodyS" color="onDark">{listNames(missing)} {missing.length === 1 ? 'fehlt' : 'fehlen'}</Text>
+                  <Text v="bodyS" color="onDark">{whoIsMissing(missing)}</Text>
                 </Row>
               )}
             </Row>
@@ -124,7 +125,7 @@ export function Running({ group }: { group: Group }) {
 
       <Col gap={8}>
         {there && !myRating && <Button variant="accent" icon="star" label="Jetzt bewerten" onPress={() => router.push('/feast/rate')} />}
-        {there && myRating && !everyone && (reviews.length > 1
+        {there && myRating && !closing && (reviews.length > 1
           ? <Button variant="accent" icon="eye" label="Alle Bewertungen ansehen" onPress={() => router.push('/feast/current')} />
           : <Button variant="accent" icon="share" label="Deine Bewertung teilen" onPress={() => router.push('/feast/share')} />)}
         {closable && <Button variant={everyone ? 'accent' : 'outlineDark'} icon="check" label="Festmahl abschließen" onPress={finish} />}

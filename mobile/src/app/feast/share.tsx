@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Platform, Pressable, ScrollView, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
@@ -12,6 +12,7 @@ import { hideToast, openOverlay, showToast } from '@/components/overlay';
 import { Screen, useBack } from '@/components/screen';
 import { Text } from '@/components/text';
 import { colors, MAX_WIDTH } from '@/components/theme';
+import { web } from '@/components/wheel';
 import { ME, totalScore } from '@/demo/data';
 import { feastDetails } from '@/demo/history';
 import { findRestaurant, saveSpecial, sharePost, unsharePost, useDemo, useGroup } from '@/demo/store';
@@ -21,7 +22,6 @@ import { ShareSheet } from '@/sheets/share';
 
 const CARD = 243;
 const GAP = 12;
-const web = (style: object): ViewStyle | undefined => (Platform.OS === 'web' ? style : undefined);
 
 const contentNames: Record<StoryContent, string> = { rating: 'Bewertung', detail: 'Im Detail', plea: 'Plädoyer' };
 const looks: [StoryLook, string, string][] = [
@@ -99,6 +99,8 @@ export default function ShareScreen() {
   const contents: StoryContent[] = ['rating', 'detail', ...(plea ? ['plea' as const] : [])];
   const content = contents[index];
   const storyOf = (which: StoryContent) => ({ content: which, look: chosen[which], restaurant, scores: mine.scores, weights: feast?.weights, text: which === 'plea' ? (plea ?? '') : mine.comment, photo });
+  // Beim laufenden Festmahl haben noch nicht alle bewertet, am Tisch sitzen sie trotzdem.
+  const atTable = id && id !== 'current' ? feast?.reviews.filter((review) => !review.guest).length : group.attending.length;
   const go = (next: number) => pager.current?.scrollTo({ x: next * (CARD + GAP), animated: true });
 
   const takeBack = () => (special ? saveSpecial({ ...special, forFriends: false }) : unsharePost(postId));
@@ -111,7 +113,7 @@ export default function ShareScreen() {
     haptic('success');
     const story = storyOf(content);
     if (special) saveSpecial({ ...special, forFriends: true }, story);
-    else sharePost({ id: postId, by: ME, occasion: `Festmahl mit ${feast?.reviews.filter((review) => !review.guest).length} Leuten · gerade eben`, story });
+    else sharePost({ id: postId, by: ME, occasion: `Festmahl mit ${atTable} Leuten · gerade eben`, story });
     showToast('Für deine Freunde sichtbar.', { bottom: 184, action: { label: 'Zurücknehmen', onPress: takeBack } });
   };
 

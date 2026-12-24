@@ -11,19 +11,16 @@ import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { useWhen } from '@/components/when';
 import { called, person } from '@/demo/data';
-import { addDays, withTime } from '@/demo/dates';
-import { nextRound, startRound, useGroup } from '@/demo/store';
-
-const TODAY = new Date(2026, 11, 27);
+import { nextDeadline, nextRound, startRound, useGroup } from '@/demo/store';
+import { plural } from '@/lib/format';
 
 export default function NewRoundScreen() {
   const router = useRouter();
   const group = useGroup();
   const { rules, members, admins } = group;
-  const [hour, minute] = rules.time.split(':');
-  const [deadline, setDeadline] = useState(withTime(addDays(TODAY, rules.days), hour, minute));
+  const [deadline, setDeadline] = useState(() => nextDeadline(group));
   const when = useWhen([
-    { label: 'Topf schließt am', kind: 'day', value: deadline, onChange: setDeadline, hint: `Standard: ${rules.days} Tage nach Start` },
+    { label: 'Topf schließt am', kind: 'day', value: deadline, onChange: setDeadline, hint: `Standard: ${plural(rules.days, 'Tag', 'Tage')} nach Start` },
     { label: 'Uhrzeit', kind: 'time', value: deadline, onChange: setDeadline },
   ]);
   const round = nextRound(group);
@@ -40,7 +37,7 @@ export default function NewRoundScreen() {
         <Text v="titleL" accessibilityRole="header">Runde {round} starten</Text>
         <Text v="bodyL" color="muted">
           Alle bekommen eine Nachricht und können sofort vorschlagen.
-          {rules.tickets > 0 && ` Jede:r hat ${again}${rules.tickets === 1 ? 'ein Goldenes Ticket' : `${rules.tickets} Goldene Tickets`}.`}
+          {rules.tickets > 0 && ` Jede:r hat ${again}${plural(rules.tickets, 'Goldenes Ticket', 'Goldene Tickets')}.`}
         </Text>
       </Col>
       {when.fields}

@@ -4,7 +4,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { Avatar, AvatarStack } from '@/components/avatar';
 import { Button } from '@/components/button';
 import { CalendarLeaf } from '@/components/calendar-leaf';
-import { Banner, Card, EmptyState, Progress, Skeleton, Tile } from '@/components/card';
+import { Banner, Card, EmptyState, LinkCard, Progress, Skeleton } from '@/components/card';
 import { FeastCard } from '@/components/feast-card';
 import { Icon } from '@/components/icon';
 import { Col, Row } from '@/components/layout';
@@ -17,28 +17,12 @@ import { colors, shadows } from '@/components/theme';
 import { ME, people, person, possessive } from '@/demo/data';
 import { clock, longDay, shortDay, weekday } from '@/demo/dates';
 import { lastFeast } from '@/demo/history';
-import { answerDate, findRestaurant, isAdmin, setDemo, updateGroup, useDemo, useGroup, vetoNeeds, voteVeto, waitingFor, type Group } from '@/demo/store';
+import { answerDate, findRestaurant, isAdmin, isSealed, setDemo, updateGroup, useDemo, useGroup, vetoNeeds, voteVeto, waitingFor, type Group } from '@/demo/store';
 import { formatScore } from '@/lib/format';
 import { ClosePotDialog } from '@/sheets/close-pot';
 import { NoTicketSheet } from '@/sheets/no-ticket';
 import { Hero } from './hero';
 import { PotSection } from './pot-section';
-
-/** Ganze Karte als Knopf mit Icon, zwei Zeilen und Pfeil. */
-function ActionCard({ icon, tone = 'primary', title, text, onPress }: { icon: 'crown' | 'ticket'; tone?: 'primary' | 'ticket'; title: string; text: string; onPress: () => void }) {
-  return (
-    <Card onPress={onPress}>
-      <Row gap={12}>
-        <Tile icon={icon} tone={tone} size={40} />
-        <Col gap={2} flex={1}>
-          <Text v="label">{title}</Text>
-          <Text v="bodyS" color="muted">{text}</Text>
-        </Col>
-        <Icon name="chevron" color="muted" />
-      </Row>
-    </Card>
-  );
-}
 
 export function DateVote({ group, onStatus, onChange }: { group: Group; onStatus?: () => void; onChange?: () => void }) {
   const { yes, no, members, date } = group;
@@ -196,7 +180,7 @@ export function Current({ onStats }: { onStats: () => void }) {
   const showLast = !['new', 'running', 'finished'].includes(phase) && !(phase === 'collecting' && group.lots.includes(ME)) && !(phase === 'drawn' && group.drawn?.by === ME);
   const leader = [...done].sort((a, b) => b.score - a.score)[0];
   const last = lastFeast(group);
-  const canSwap = ['closed', 'voting', 'ready'].includes(phase) && group.myLot !== null;
+  const canSwap = isSealed(phase) && group.lots.includes(ME) && group.rules.tickets > 0;
 
   return (
     <>
@@ -207,7 +191,7 @@ export function Current({ onStats }: { onStats: () => void }) {
         <Banner tone="info" icon="info" title="Veto abgelehnt" text={`Nur ${veto.support.length} von ${group.members.length} haben das Veto unterstützt. ${group.drawn ? findRestaurant(group.drawn.restaurantId).name : 'Der Vorschlag'} bleibt.`} />
       )}
       {canSwap && (
-        <ActionCard
+        <LinkCard
           icon="ticket"
           tone="ticket"
           title="Goldenes Ticket einlösen"
@@ -216,7 +200,7 @@ export function Current({ onStats }: { onStats: () => void }) {
         />
       )}
       {phase === 'collecting' && admin && missing.length > 0 && group.lots.includes(ME) && (
-        <ActionCard icon="crown" title={`Runde ${group.round} verwalten`} text="Frist ändern, Topf schließen, Vorschläge prüfen" onPress={() => router.push('/round/manage')} />
+        <LinkCard icon="crown" tone="primary" title={`Runde ${group.round} verwalten`} text="Frist ändern, Topf schließen, Vorschläge prüfen" onPress={() => router.push('/round/manage')} />
       )}
       {phase === 'collecting' && admin && missing.length === 0 && (
         <Card>

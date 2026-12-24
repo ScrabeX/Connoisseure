@@ -14,6 +14,7 @@ import { Bold, Text } from '@/components/text';
 import { colors, shadows } from '@/components/theme';
 import { byWhom, listNames, ME, person } from '@/demo/data';
 import { findRestaurant, waitingFor, type Group } from '@/demo/store';
+import { inWords } from '@/lib/format';
 
 /** Ein Zettel im Topf: versiegelt, der eigene mit Rand, wer fehlt gestrichelt. */
 function LotTile({ name, inPot, onPress }: { name: string; inPot: boolean; onPress?: () => void }) {
@@ -45,12 +46,10 @@ function LotTile({ name, inPot, onPress }: { name: string; inPot: boolean; onPre
   );
 }
 
-const numbers = ['null', 'ein', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben'];
-
 function potHead(group: Group): { mood: PottMood; line: string } | null {
   if (group.phase === 'collecting' && !group.lots.includes(ME)) {
     const count = group.lots.length;
-    return { mood: 'hungry', line: count ? `Mmh, ${numbers[count] ?? count} ${count === 1 ? 'Los' : 'Lose'} drin. Mehr!` : 'Leer. Ich habe Hunger!' };
+    return { mood: 'hungry', line: count ? `Mmh, ${inWords(count)} ${count === 1 ? 'Los' : 'Lose'} drin. Mehr!` : 'Leer. Ich habe Hunger!' };
   }
   if (group.phase === 'drawn' && group.drawn?.by === ME && !group.veto) return { mood: 'phoning', line: 'Ruf schnell an!' };
   return null;

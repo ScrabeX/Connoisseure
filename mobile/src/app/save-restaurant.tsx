@@ -7,8 +7,8 @@ import { Col, Row } from '@/components/layout';
 import { List, ListRow } from '@/components/list';
 import { Screen, useBack } from '@/components/screen';
 import { Text } from '@/components/text';
-import { restaurants, whereIs } from '@/demo/data';
-import { save, setNote, useDemo } from '@/demo/store';
+import { whereIs } from '@/demo/data';
+import { save, setNote, useDemo, useSearch } from '@/demo/store';
 import { NoteCounter, NoteInput } from '@/places/note';
 import { SavedCard } from '@/places/saved-card';
 
@@ -23,10 +23,9 @@ function Search({ start }: { start: string }) {
   const router = useRouter();
   const back = useBack();
   const [query, setQuery] = useState(start);
-  const { saved, ownRestaurants } = useDemo();
-
-  const text = query.trim().toLowerCase();
-  const hits = text ? [...ownRestaurants, ...restaurants].filter((restaurant) => restaurant.name.toLowerCase().includes(text)).slice(0, 5) : [];
+  const saved = useDemo((state) => state.saved);
+  const hits = useSearch(query);
+  const text = query.trim();
   const noteOf = (id: string) => saved.find((entry) => entry.restaurantId === id)?.note;
   const kept = hits.filter(({ id }) => noteOf(id) !== undefined);
   const others = hits.filter(({ id }) => noteOf(id) === undefined);
@@ -77,7 +76,7 @@ function Search({ start }: { start: string }) {
               />
             </Row>
           ))}
-          <ListRow icon="plus" tone="primary" title={`„${query.trim()}“ als eigenes Restaurant anlegen`} onPress={() => router.push({ pathname: '/propose/create', params: { name: query.trim(), then: 'save' } })} />
+          <ListRow icon="plus" tone="primary" title={`„${text}“ als eigenes Restaurant anlegen`} onPress={() => router.push({ pathname: '/propose/create', params: { name: text, then: 'save' } })} />
         </List>
       )}
     </Screen>

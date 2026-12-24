@@ -10,8 +10,8 @@ const ROW = 40;
 const PAD = 8;
 /** Wie eine Walze: nach oben und unten flacher und blasser. */
 const depth = [{ opacity: 1, transform: [{ scaleY: 1 }] }, { opacity: 0.6, transform: [{ scaleY: 0.9 }] }, { opacity: 0.28, transform: [{ scaleY: 0.72 }] }];
-// Im Browser rastet die Liste nur über CSS ein.
-const web = (style: object): ViewStyle | undefined => (Platform.OS === 'web' ? style : undefined);
+/** Nur für den Browser, dort rasten Listen über CSS ein. */
+export const web = (style: object): ViewStyle | undefined => (Platform.OS === 'web' ? style : undefined);
 
 type ColumnProps = { options: string[]; value: string; onChange: (value: string) => void };
 
