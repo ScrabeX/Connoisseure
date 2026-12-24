@@ -5,7 +5,7 @@ import { Col, Row } from '@/components/layout';
 import { List, ListRow } from '@/components/list';
 import { openOverlay } from '@/components/overlay';
 import { Screen } from '@/components/screen';
-import { Text } from '@/components/text';
+import { Name, Text } from '@/components/text';
 import { clock, shortDay } from '@/demo/dates';
 import { website } from '@/demo/data';
 import { leavesApp } from '@/demo/only';
@@ -35,7 +35,7 @@ export default function DrawnScreen() {
     >
       <Col gap={8}>
         <Row><Badge icon="lot" tone="accentFull" label={`Du bist dran · ${title}`} /></Row>
-        <Text v="display" accessibilityRole="header">{restaurant.name}</Text>
+        <Name v="display" room={(screen) => screen - 32} accessibilityRole="header">{restaurant.name}</Name>
         <Text color="muted">{restaurant.street} · {[restaurant.area, restaurant.city].filter(Boolean).join(', ')}</Text>
       </Col>
       {rules.planned

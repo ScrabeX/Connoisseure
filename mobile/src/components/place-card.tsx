@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Col, Row } from './layout';
 import { StreetMap } from './map';
@@ -23,17 +23,12 @@ export function Where({ restaurant }: { restaurant: Restaurant }) {
   );
 }
 
-type PlaceProps = { restaurant: Restaurant; onPress?: () => void; children?: ReactNode };
+type PlaceProps = { restaurant: Restaurant; /** Der Knopf dazu. */ children: ReactNode };
 
 /** Restaurant als Karte, links ein Ausschnitt vom Stadtplan. */
-export function PlaceCard({ restaurant, note, onPress, children }: PlaceProps & { note?: string }) {
+export function PlaceCard({ restaurant, note, children }: PlaceProps & { note?: string }) {
   return (
-    <Pressable
-      accessibilityRole={onPress && 'button'}
-      disabled={!onPress}
-      onPress={onPress}
-      style={({ pressed }) => ({ flexDirection: 'row', minHeight: 124, borderRadius: 20, backgroundColor: colors.surface, boxShadow: shadows.card, opacity: pressed ? 0.8 : 1 })}
-    >
+    <View style={{ flexDirection: 'row', minHeight: 124, borderRadius: 20, backgroundColor: colors.surface, boxShadow: shadows.card }}>
       <StreetMap turn={restaurant.turn} pin={26} style={{ width: 96, borderTopLeftRadius: 20, borderBottomLeftRadius: 20 }} />
       <Col flex={1} justify="center" gap={12} style={{ paddingVertical: 14, paddingLeft: 14, paddingRight: 16 }}>
         <Col gap={2}>
@@ -43,21 +38,21 @@ export function PlaceCard({ restaurant, note, onPress, children }: PlaceProps & 
         </Col>
         {children}
       </Col>
-    </Pressable>
+    </View>
   );
 }
 
 /** Restaurant als Zeile einer Liste. */
-export function PlaceRow({ restaurant, onPress, children }: PlaceProps) {
+export function PlaceRow({ restaurant, children }: PlaceProps) {
   return (
-    <Pressable accessibilityRole={onPress && 'button'} disabled={!onPress} onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 72, paddingVertical: 12, paddingHorizontal: 16 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 72, paddingVertical: 12, paddingHorizontal: 16 }}>
       <StreetMap turn={restaurant.turn} pin={20} style={{ width: 48, height: 48, borderRadius: 12 }} />
       <Col flex={1} gap={2}>
         <Text v="labelL">{restaurant.name}</Text>
         <Where restaurant={restaurant} />
       </Col>
       {children}
-    </Pressable>
+    </View>
   );
 }
 

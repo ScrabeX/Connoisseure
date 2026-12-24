@@ -13,7 +13,7 @@ import { Pott } from '@/components/pott';
 import { BigScore, CategoryBars } from '@/components/score-board';
 import { useBack } from '@/components/screen';
 import { Score } from '@/components/stars';
-import { Text } from '@/components/text';
+import { Name, Text } from '@/components/text';
 import { colors } from '@/components/theme';
 import { byWhom } from '@/demo/data';
 import { averageScores, visitsTo } from '@/demo/history';
@@ -65,7 +65,7 @@ export default function RestaurantScreen() {
         )}
         <Col gap={24} flex={1} style={{ marginTop: street ? SHEET_TOP - MAP_HEIGHT : insets.top + 52, paddingTop: 24, paddingHorizontal: 16, paddingBottom: Math.max(insets.bottom, 24), borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: colors.bg }}>
           <Col gap={8}>
-            <Text v="display" accessibilityRole="header">{name}</Text>
+            <Name v="display" room={(screen) => screen - 32} accessibilityRole="header">{name}</Name>
             <Text color="muted">{[street, [area, city].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</Text>
             {!byHand && (
               <Row gap={6}>

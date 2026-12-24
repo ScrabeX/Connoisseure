@@ -22,7 +22,7 @@ export default function RateSpecialScreen() {
   const specials = useDemo((state) => state.specials);
   const old = specials.find((special) => special.id === id);
   const [special, setSpecial] = useState<SpecialFeast>(
-    old ?? { id: `special-${specials.length + 1}`, restaurantId: picked, date: new Date(), forFriends: true, rating: draft ? JSON.parse(draft) : emptyRating },
+    () => old ?? { id: `special-${Date.now()}`, restaurantId: picked, date: new Date(), forFriends: true, rating: draft ? JSON.parse(draft) : emptyRating },
   );
   const { rating } = special;
   const change = (patch: Partial<SpecialFeast>) => setSpecial({ ...special, ...patch });

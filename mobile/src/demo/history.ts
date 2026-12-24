@@ -1,8 +1,11 @@
-import { FORMER, inventReview, person, type Feast, type Review, type Scores } from './data';
-import { average, currentFeast, findRestaurant, type Group } from './store';
+import { FORMER, gino, inventReview, person, type Feast, type Review, type Scores } from './data';
+import { average, averages, currentFeast, findRestaurant, type Group } from './store';
 
 /** Alle abgeschlossenen Festmahle der Gruppe, neueste zuerst. */
 export const allFeasts = (group: Group): Feast[] => [...[...group.done].reverse(), ...group.rounds.flatMap((round) => [...round.feasts].sort((a, b) => b.no - a.no))];
+
+/** Das letzte Festmahl. In der laufenden Runde der Connoisseure steht noch keins, da ist es das aus dem Design. */
+export const lastFeast = (group: Group): Feast | undefined => group.done.at(-1) ?? (group.id === 'dc' && group.round === 4 ? gino : allFeasts(group)[0]);
 
 /** Ein Eintrag pro Restaurant mit allen Besuchen, neuester zuerst. */
 export function visits(feasts: Feast[]) {
@@ -14,15 +17,7 @@ export function visits(feasts: Feast[]) {
 }
 
 /** Schnitt der Festmahle, die jemand vorgeschlagen hat. Beste zuerst. */
-export function bestPickers(feasts: Feast[]) {
-  const names = [...new Set(feasts.map((feast) => feast.by))];
-  return names
-    .map((name) => ({ name, score: average(feasts.filter((feast) => feast.by === name).map((feast) => feast.score)) }))
-    .sort((a, b) => b.score - a.score);
-}
-
-/** Welche Note jede Person im Schnitt vergibt, Strengste zuerst. */
-export const strictness: [name: string, score: number][] = [['Peer', 3.6], ['Tom', 4], ['Daniel', 4.1], ['Lucas', 4.2], ['Cerell', 4.3], ['Sophie', 4.4], ['Bea', 4.6]];
+export const bestPickers = (feasts: Feast[]) => averages(feasts.map(({ by, score }) => ({ name: by, score })));
 
 const photographers = ['Lucas', 'Tom', 'Bea', 'Cerell', 'Daniel', 'Peer'];
 /** Ältere Festmahle haben keine eigenen Bilder, sie bekommen Platzhalter. */
@@ -35,7 +30,7 @@ export function feastDetails(group: Group, id: string | undefined) {
   if (!feast) return;
   const names = [...group.members.filter((name) => name !== 'Sophie'), ...Array<string>(group.former).fill(FORMER)];
   const reviews = feast.reviews ?? names.map((by, i) => ({
-    ...inventReview(by, feast.score + ((names.length - 1) / 2 - i) * 0.24, i + feast.no),
+    ...inventReview(by, feast.score, i + feast.no),
     ...(feast.quote?.by === by && { comment: feast.quote.text }),
   }));
   return { ...feast, reviews, photos: feast.photos ?? photosOf(feast, 9) };

@@ -7,7 +7,7 @@ import { Col } from '@/components/layout';
 import { List, ListRow } from '@/components/list';
 import { openOverlay } from '@/components/overlay';
 import { Screen } from '@/components/screen';
-import { Text } from '@/components/text';
+import { Name, Text } from '@/components/text';
 import { phaseNames } from '@/demo/phases';
 import { useGroup } from '@/demo/store';
 import { adminCount, dayCount } from '@/groups/rules';
@@ -30,7 +30,7 @@ export default function ManageGroupScreen() {
     <Screen title="Gruppe verwalten" gap={20}>
       <Col gap={8} align="center">
         <GroupBadge group={group} size={72} />
-        <Text v="titleL" center accessibilityRole="header">{name}</Text>
+        <Name v="titleL" room={(screen) => screen - 32} center accessibilityRole="header">{name}</Name>
         <Text v="bodyS" color="muted">{groupSubtitle(group)}</Text>
         <Badge icon="crown" tone="primaryFull" label="Du bist Admin" />
       </Col>

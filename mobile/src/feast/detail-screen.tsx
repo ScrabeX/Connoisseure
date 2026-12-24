@@ -9,7 +9,7 @@ import { Icon } from '@/components/icon';
 import { Col, Row } from '@/components/layout';
 import { BigScore, CategoryBars } from '@/components/score-board';
 import { useBack } from '@/components/screen';
-import { Text } from '@/components/text';
+import { Name, Text } from '@/components/text';
 import { colors } from '@/components/theme';
 import type { Restaurant, Scores } from '@/demo/data';
 
@@ -47,7 +47,7 @@ export function DetailScreen({ over, restaurant, line, scoreLabel, score, scores
           <Col gap={2}>
             <Text v="over" color="accentOnDark">{over}</Text>
             <Pressable accessibilityRole="link" accessibilityHint="Öffnet das Restaurant" onPress={() => router.push(`/restaurant/${restaurant.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}>
-              <Text v="display" color="onDark" accessibilityRole="header" style={{ flexShrink: 1 }}>{restaurant.name}</Text>
+              <Name v="display" room={(screen) => screen - 74} color="onDark" accessibilityRole="header" style={{ flexShrink: 1 }}>{restaurant.name}</Name>
               <View style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' }}><Icon name="chevron" color="onDark" /></View>
             </Pressable>
             <Text color="onDark" style={{ opacity: 0.85 }}>{line}</Text>

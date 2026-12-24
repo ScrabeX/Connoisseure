@@ -75,7 +75,7 @@ export function StarInput({ value, onChange, label }: { value: number; onChange:
 const scoreSizes = { S: { height: 24, icon: 12, pad: 8, font: 13 }, M: { height: 30, icon: 13, pad: 10, font: 15 }, L: { height: 40, icon: 16, pad: 14, font: 20 } };
 
 /** Note als Pille: ab 4,5 grün, ab 3,5 zart, darunter Sand. */
-export function Score({ value, size = 'M' }: { value: number; size?: keyof typeof scoreSizes }) {
+export function Score({ value, size = 'M', plain = false }: { value: number; size?: keyof typeof scoreSizes; /** Ohne Stern. */ plain?: boolean }) {
   const s = scoreSizes[size];
   const [bg, text, star]: Color[] = value >= 4.5 ? ['primary', 'onPrimary', 'accentOnDark'] : value >= 3.5 ? ['primarySoft', 'onPrimarySoft', 'onPrimarySoft'] : ['fill', 'text', 'text'];
   return (
@@ -85,7 +85,7 @@ export function Score({ value, size = 'M' }: { value: number; size?: keyof typeo
       accessibilityLabel={`Note ${formatScore(value)}`}
       style={{ height: s.height, alignSelf: 'center', paddingHorizontal: s.pad, borderRadius: 999, backgroundColor: colors[bg] }}
     >
-      <Icon name="star" size={s.icon} color={star} filled />
+      {!plain && <Icon name="star" size={s.icon} color={star} filled />}
       <Text v="numberM" color={text} maxFontSizeMultiplier={1.3} style={{ fontSize: s.font }}>{formatScore(value)}</Text>
     </Row>
   );

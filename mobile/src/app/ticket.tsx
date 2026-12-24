@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -26,6 +27,7 @@ export default function TicketScreen() {
 
   return (
     <View style={{ flex: 1, gap: 20, paddingTop: insets.top, paddingHorizontal: 20, paddingBottom: Math.max(insets.bottom, 16), overflow: 'hidden', backgroundColor: colors.stage, backgroundImage: 'radial-gradient(70% 40% at 50% 36%, rgba(226,166,59,0.30) 0%, rgba(226,166,59,0) 70%)' }}>
+      <StatusBar style="light" />
       <RoundButton icon="close" label="Schließen" look="dark" color="onDark" onPress={back} />
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 40 }}>
         <GoldenTicket round={round} purpose={myLot ? 'Vorschlag tauschen' : 'Vorschlag nachreichen'} torn={torn} onTear={() => setTorn(true)} />

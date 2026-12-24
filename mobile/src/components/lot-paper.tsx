@@ -5,7 +5,7 @@ import { Button } from './button';
 import { Icon } from './icon';
 import { Col, Row } from './layout';
 import { Where } from './place-card';
-import { Text, textStyles } from './text';
+import { Name, Text, textStyles } from './text';
 import { colors, shadows } from './theme';
 import { ME, person, type Restaurant } from '@/demo/data';
 
@@ -39,7 +39,7 @@ export function LotPaper({ round, restaurant, plea, onChange, swap, missing = fa
         </Row>
         <Row gap={12}>
           <Col flex={1} gap={2}>
-            <Text v="titleL" accessibilityRole="header">{restaurant.name}</Text>
+            <Name v="titleL" room={(screen) => screen - (swap ? 184 : 72)} accessibilityRole="header">{restaurant.name}</Name>
             <Where restaurant={restaurant} />
           </Col>
           {swap && <Button size={36} variant="soft" {...swap} />}

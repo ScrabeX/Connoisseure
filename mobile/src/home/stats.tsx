@@ -11,8 +11,8 @@ import { Podium } from '@/components/podium';
 import { Pott } from '@/components/pott';
 import { Text } from '@/components/text';
 import { colors, shadows } from '@/components/theme';
-import { called, ME, person } from '@/demo/data';
-import { allFeasts, bestPickers, strictness } from '@/demo/history';
+import { called, ME, person, usualScore } from '@/demo/data';
+import { allFeasts, bestPickers } from '@/demo/history';
 import { average, useGroup } from '@/demo/store';
 import { formatScore } from '@/lib/format';
 
@@ -21,7 +21,7 @@ export function Stats() {
   const router = useRouter();
   const group = useGroup();
   const [onlyCurrent, setOnlyCurrent] = useState(false);
-  const feasts = onlyCurrent ? group.done : allFeasts(group);
+  const feasts = allFeasts(group).filter((feast) => !onlyCurrent || feast.round === group.round);
   const pickers = bestPickers(feasts);
   const place = pickers.findIndex((picker) => picker.name === ME) + 1;
   const top = [...feasts].sort((a, b) => b.score - a.score).slice(0, 3);
@@ -63,7 +63,7 @@ export function Stats() {
             <Text v="titleM" color="onAccent" accessibilityRole="header">Eure Top 3</Text>
             <Podium feasts={top} height={136} onOpen={(feast) => router.push(`/feast/${feast.id}`)} />
           </View>
-          {!onlyCurrent && <Strictness />}
+          {!onlyCurrent && <Strictness names={group.members} />}
         </>
       )}
     </>
@@ -74,7 +74,8 @@ export function Stats() {
 const at = (score: number) => `${((score - 2.5) / 2.5) * 100}%` as const;
 const lines = [3, 4, 5];
 
-function Strictness() {
+function Strictness({ names }: { names: string[] }) {
+  const strictest = [...names].sort((a, b) => usualScore(a) - usualScore(b));
   return (
     <Card gap={12} style={{ paddingHorizontal: 18 }}>
       <Row gap={12}>
@@ -89,8 +90,9 @@ function Strictness() {
           <Text v="voiceS" color="muted" style={{ fontSize: 13 }}>← streng</Text>
           <Text v="voiceS" color="muted" style={{ fontSize: 13 }}>gnädig →</Text>
         </Row>
-        {strictness.map(([name, score]) => {
+        {strictest.map((name) => {
           const mine = name === ME;
+          const score = usualScore(name);
           return (
             <Row key={name} gap={10} style={{ height: 40 }} accessible accessibilityLabel={`${called(name)}: ${formatScore(score)}`}>
               <Text v={mine ? 'labelS' : 'caption'} style={{ width: 58, fontSize: 14 }}>{called(name)}</Text>

@@ -6,9 +6,10 @@ import { Tile } from '@/components/card';
 import { Icon, type IconName } from '@/components/icon';
 import { Col, Row } from '@/components/layout';
 import { Score } from '@/components/stars';
-import { Text } from '@/components/text';
+import { Name, Text } from '@/components/text';
 import { colors } from '@/components/theme';
-import { gino, ME, possessive } from '@/demo/data';
+import { ME, possessive } from '@/demo/data';
+import { lastFeast } from '@/demo/history';
 import { leavesApp } from '@/demo/only';
 import { findRestaurant, useDemo, type Group } from '@/demo/store';
 
@@ -49,16 +50,20 @@ export function IdeasBack() {
 }
 
 function LastFeast({ group }: { group: Group }) {
-  const last = group.done.at(-1) ?? gino;
+  const last = lastFeast(group);
+  if (!last) return null;
   return (
-    <Col gap={8}>
-      <Text v="over" color="muted">Nachlese · letztes Festmahl</Text>
-      <Row gap={12} justify="space-between">
-        <Text v="labelL" style={{ flex: 1 }}>{findRestaurant(last.restaurantId).name}</Text>
-        <Score value={last.score} />
-      </Row>
-      {last.quote && <Text v="voice">„{last.quote.text}“ <Text v="bodyS" color="muted">– {last.quote.by}</Text></Text>}
-    </Col>
+    <>
+      {line}
+      <Col gap={8}>
+        <Text v="over" color="muted">Nachlese · letztes Festmahl</Text>
+        <Row gap={12} justify="space-between">
+          <Text v="labelL" style={{ flex: 1 }}>{findRestaurant(last.restaurantId).name}</Text>
+          <Score value={last.score} />
+        </Row>
+        {last.quote && <Text v="voice">„{last.quote.text}“ <Text v="bodyS" color="muted">– {last.quote.by}</Text></Text>}
+      </Col>
+    </>
   );
 }
 
@@ -68,10 +73,9 @@ export function LotBack({ group }: { group: Group }) {
     <>
       <Col gap={6}>
         <Text v="over" color="muted">Dein Los</Text>
-        <Text v="titleL">{group.myLot ? findRestaurant(group.myLot.restaurantId).name : 'Keins im Topf'}</Text>
+        <Name v="titleL" room={(screen) => screen - 80}>{group.myLot ? findRestaurant(group.myLot.restaurantId).name : 'Keins im Topf'}</Name>
         <Text v={group.myLot ? 'voice' : 'body'} color={group.myLot ? 'text' : 'muted'}>{group.myLot ? `„${group.myLot.plea}“` : 'Diese Runde isst du ohne eigenen Vorschlag mit.'}</Text>
       </Col>
-      {line}
       <LastFeast group={group} />
     </>
   );
@@ -85,7 +89,7 @@ export function ContactBack({ group }: { group: Group }) {
   return (
     <>
       <Col gap={2}>
-        <Text v="titleL">{restaurant.name}</Text>
+        <Name v="titleL" room={(screen) => screen - 80}>{restaurant.name}</Name>
         <Text color="muted">{restaurant.area}, {restaurant.city}</Text>
       </Col>
       <Col gap={6}>
@@ -94,12 +98,14 @@ export function ContactBack({ group }: { group: Group }) {
         <BackRow icon="phone" title="0511 …" text="Anrufen" onPress={() => leavesApp('die Telefon-App')} />
         <BackRow icon="web" title="Website" text="Speisekarte und Öffnungszeiten" onPress={() => leavesApp('die Website')} />
       </Col>
-      {line}
       {group.phase === 'drawn' ? <LastFeast group={group} /> : (
-        <Col gap={6}>
-          <Text v="over" color="muted">{by === ME ? 'Dein' : possessive(by)} Plädoyer</Text>
-          <Text v="voice">„{plea}“</Text>
-        </Col>
+        <>
+          {line}
+          <Col gap={6}>
+            <Text v="over" color="muted">{by === ME ? 'Dein' : possessive(by)} Plädoyer</Text>
+            <Text v="voice">„{plea}“</Text>
+          </Col>
+        </>
       )}
     </>
   );

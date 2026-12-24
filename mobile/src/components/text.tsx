@@ -1,6 +1,6 @@
-import { Text as RNText, type TextProps as RNTextProps, type TextStyle } from 'react-native';
+import { Text as RNText, useWindowDimensions, type TextProps as RNTextProps, type TextStyle } from 'react-native';
 
-import { colors, type Color } from './theme';
+import { colors, MAX_WIDTH, type Color } from './theme';
 
 const title = { fontFamily: 'Bricolage-Title' };
 const number: TextStyle = { fontFamily: 'Bricolage-Number', fontVariant: ['tabular-nums'] };
@@ -48,6 +48,26 @@ export function Text({ v = 'body', color = 'text', center, style, ...props }: Te
       style={[textStyles[v], { color: colors[color], includeFontPadding: false }, center && { textAlign: 'center' }, style]}
     />
   );
+}
+
+// Ungefähre Breite eines Zeichens, gemessen an der Schriftgröße.
+const letterWidth = (letter: string) => (/[fijlrtIJ1.,’]/.test(letter) ? 0.36 : /[mwMW&]/.test(letter) ? 0.84 : 0.56);
+
+type NameProps = Omit<TextProps, 'children'> & {
+  v: TextVariant;
+  children: string;
+  /** Wie viel Platz der Name bei dieser Bildschirmbreite hat. */
+  room: (screen: number) => number;
+};
+
+/** Namen brechen nie im Wort um. Ist ein Wort zu breit, wird die Schrift kleiner, höchstens bis 12. */
+export function Name({ v, room, children, style, ...props }: NameProps) {
+  const { width, fontScale } = useWindowDimensions();
+  const { fontSize, lineHeight } = textStyles[v];
+  const longest = Math.max(...children.split(/[\s-]/).map((word) => [...word].reduce((sum, letter) => sum + letterWidth(letter), 0)));
+  const fits = room(Math.min(width, MAX_WIDTH)) / longest / Math.min(fontScale, maxScale[v] ?? 2);
+  const size = Math.max(12, Math.min(fontSize, Math.floor(fits)));
+  return <Text v={v} {...props} style={[{ fontSize: size, lineHeight: Math.ceil((lineHeight * size) / fontSize) }, style]}>{children}</Text>;
 }
 
 /** Fett innerhalb eines Satzes, erbt Größe und Zeilenhöhe. */

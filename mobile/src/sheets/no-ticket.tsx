@@ -1,4 +1,5 @@
 import { View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
@@ -21,14 +22,14 @@ export function NoTicketSheet() {
           <Text v="titleM" color="disabled">Runde {round}</Text>
           <Text v="bodyS" color="disabled">Tausch oder Nachzügler</Text>
         </View>
-        <View style={{ width: 0, borderLeftWidth: 2, borderStyle: 'dashed', borderColor: colors.lineStrong }} />
+        <Svg width={2} height={150}><Path d="M1 0v150" stroke={colors.lineStrong} strokeWidth={2} strokeDasharray="6 5" /></Svg>
         <View style={{ width: 96, height: 150, gap: 4, alignItems: 'center', justifyContent: 'center', borderTopRightRadius: 20, borderBottomRightRadius: 20, backgroundColor: colors.fill }}>
           <Icon name="ticket" size={28} color="disabled" />
           <Text v="caption" color="disabled">0 von {rules.tickets}</Text>
         </View>
       </Row>
       <Text color="muted">
-        In Runde {round} hast du {rules.tickets === 1 ? 'dein Ticket' : 'alle Tickets'} schon eingelöst. In der nächsten Runde gibt es wieder {again}.
+        In Runde {round} hast du {rules.tickets === 1 ? 'dein Ticket' : rules.tickets === 2 ? 'beide Tickets' : 'alle Tickets'} schon eingelöst. In der nächsten Runde gibt es wieder {again}.
       </Text>
     </Sheet>
   );

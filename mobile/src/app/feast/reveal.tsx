@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -80,6 +81,7 @@ export default function RevealScreen() {
 
   return (
     <Pressable accessibilityLabel="Überspringen" onPress={() => setStep('leave')} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+      <StatusBar style="light" />
       <Animated.View style={[{ position: 'absolute', width: '100%', height: '100%', backgroundColor: '#121A16' }, leaving ? vanish : appear]} />
       <View style={{ width: WIDTH, height: HEIGHT, transform: [{ scale }] }}>
         <Animated.View style={[{ position: 'absolute', width: WIDTH, height: HEIGHT }, leaving ? vanish : appear]}>

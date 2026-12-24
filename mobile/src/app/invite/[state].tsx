@@ -7,7 +7,7 @@ import { Col, Row } from '@/components/layout';
 import { showToast } from '@/components/overlay';
 import { Pott } from '@/components/pott';
 import { Screen, useBack } from '@/components/screen';
-import { Text } from '@/components/text';
+import { Name, Text } from '@/components/text';
 import { listNames, ME, people } from '@/demo/data';
 import { getGroup, invitedTo, joinGroup, untilIn, useDemo, useGroup } from '@/demo/store';
 
@@ -48,7 +48,7 @@ export default function InviteScreen() {
         <GroupBadge group={group} size={96} />
         <Col gap={6} align="center">
           <Text v="over" color="muted">Einladung</Text>
-          <Text v="display" center accessibilityRole="header">{group.name}</Text>
+          <Name v="display" room={(screen) => screen - 32} center accessibilityRole="header">{group.name}</Name>
         </Col>
         <AvatarStack people={people(members)} size={40} />
         <Text color="muted" center>{listNames(members)}</Text>

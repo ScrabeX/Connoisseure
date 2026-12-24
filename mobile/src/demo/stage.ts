@@ -1,4 +1,4 @@
-import { markthalle, ME, myReview, othersLots, saigon, wholeRound } from './data';
+import { finishedRounds, fourthRound, markthalle, ME, myReview, othersLots, saigon } from './data';
 import { before, eveningPhotos, FEAST_DATE, initialDemo, setDemo, type Demo, type Group, type Phase } from './store';
 
 const connoisseure = initialDemo.groups[0];
@@ -20,7 +20,7 @@ const phases: Record<Phase, Partial<Group>> = {
   booked: drawn,
   today: { ...drawn, yes: ['Cerell', 'Bea', 'Lucas', ME, 'Peer', 'Daniel'] },
   running: { ...drawn, attending: ['Cerell', 'Bea', 'Lucas', ME, 'Peer'], rated: ['Cerell', 'Bea', 'Lucas'], photos: eveningPhotos },
-  finished: { lots: [], done: wholeRound },
+  finished: { lots: [], rounds: [fourthRound, ...finishedRounds] },
   paused: { ...midRound, pausedFrom: 'ready' },
 };
 

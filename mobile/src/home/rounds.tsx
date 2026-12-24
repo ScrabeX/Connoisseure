@@ -72,7 +72,7 @@ function RoundCards({ onCurrent }: { onCurrent: () => void }) {
     <Col gap={12}>
       {phase !== 'finished' && (
         <Card gap={14} onPress={onCurrent}>
-          <RoundHead title={`Runde ${round}`} dates={group.id === 'dc' ? 'seit 20. November 2026' : 'läuft gerade'} badge={<Badge icon="play" label={phase === 'paused' ? 'Pausiert' : 'Läuft'} tone="accent" />} />
+          <RoundHead title={`Runde ${round}`} dates={group.id === 'dc' && round === 4 ? 'seit 20. November 2026' : 'läuft gerade'} badge={<Badge icon="play" label={phase === 'paused' ? 'Pausiert' : 'Läuft'} tone="accent" />} />
           <Col gap={8}>
             <Row justify="space-between" align="flex-end">
               <Text v="label">Festmahle</Text>
@@ -198,11 +198,13 @@ function FeastPhotos({ feasts }: { feasts: Feast[] }) {
 function LoadingCard() {
   return (
     <Card gap={14}>
-      <Row justify="space-between">
-        <Skeleton width={86} height={22} radius={11} />
+      <Row justify="space-between" align="flex-start">
+        <Col gap={8}>
+          <Skeleton width={86} height={22} radius={8} />
+          <Skeleton width={130} height={14} radius={7} />
+        </Col>
         <Skeleton width={96} height={24} radius={12} />
       </Row>
-      <Skeleton width={130} height={14} radius={7} />
       <Skeleton width="100%" height={64} radius={16} />
       <Row gap={10}>
         <Skeleton width={96} height={28} radius={14} />

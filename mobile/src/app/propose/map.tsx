@@ -9,7 +9,7 @@ import { Col, Row } from '@/components/layout';
 import { CityMap } from '@/components/map';
 import { Where } from '@/components/place-card';
 import { useBack } from '@/components/screen';
-import { Text } from '@/components/text';
+import { Name, Text } from '@/components/text';
 import { colors, shadows } from '@/components/theme';
 import { restaurants } from '@/demo/data';
 import { isSaved, useDemo } from '@/demo/store';
@@ -68,7 +68,7 @@ export default function ProposeMapScreen() {
         {shown.map((restaurant) => (
           <View key={restaurant.id} style={{ width: CARD, gap: 16, padding: 18, borderRadius: 24, backgroundColor: colors.surface, boxShadow: shadows.raised }}>
             <Col gap={2}>
-              <Text v="titleM">{restaurant.name}</Text>
+              <Name v="titleM" room={() => CARD - 36}>{restaurant.name}</Name>
               <Where restaurant={restaurant} />
             </Col>
             <Button size={44} label="Vorschlagen" onPress={() => router.push({ pathname: '/propose/plea', params: { ...params, restaurant: restaurant.id } })} />

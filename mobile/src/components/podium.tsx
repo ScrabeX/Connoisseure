@@ -1,7 +1,7 @@
 import { Pressable, View } from 'react-native';
 
 import { Col, Row } from './layout';
-import { Text } from './text';
+import { Name, Text } from './text';
 import { colors } from './theme';
 import { byWhom, type Feast } from '@/demo/data';
 import { findRestaurant } from '@/demo/store';
@@ -19,7 +19,7 @@ export function Podium({ feasts, height, onOpen }: { feasts: Feast[]; /** Höhe 
         return (
           <Pressable key={feast.id} accessibilityRole="button" onPress={() => onOpen(feast)} style={{ flex: 1, gap: 10 }}>
             <Col gap={2} align="center">
-              <Text v={winner ? 'titleS' : 'labelL'} color="onAccent" center numberOfLines={2}>{findRestaurant(feast.restaurantId).name}</Text>
+              <Name v={winner ? 'titleS' : 'labelL'} room={(screen) => (screen - 88) / 3} color="onAccent" center numberOfLines={2}>{findRestaurant(feast.restaurantId).name}</Name>
               <Text v="bodyS" color="onAccent" center>{byWhom(feast.by)}</Text>
             </Col>
             <Col

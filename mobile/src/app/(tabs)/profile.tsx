@@ -11,7 +11,7 @@ import { Col, Row } from '@/components/layout';
 import { List, ListRow } from '@/components/list';
 import { openOverlay } from '@/components/overlay';
 import { Screen, TabHeader } from '@/components/screen';
-import { Text } from '@/components/text';
+import { Name, Text } from '@/components/text';
 import { colors, shadows } from '@/components/theme';
 import { ME, people, person } from '@/demo/data';
 import { MY_CODE } from '@/demo/friends';
@@ -124,7 +124,7 @@ export default function ProfileScreen() {
           <Row gap={16}>
             <Avatar person={person(ME)} size={80} />
             <Col gap={2} flex={1}>
-              <Text v="titleM" accessibilityRole="header">{profile.name}</Text>
+              <Name v="titleM" room={(screen) => screen - 128} accessibilityRole="header">{profile.name}</Name>
               {profile.city !== '' && (
                 <Row gap={4}>
                   <Icon name="pin" size={16} color="muted" />

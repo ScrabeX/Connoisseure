@@ -110,33 +110,40 @@ export type Feast = {
 };
 
 export const feast = (restaurantId: string, by: string, round: number, no: number, date: string, weekday: string, score: number, photo: number, quote?: Feast['quote']): Feast =>
-  ({ id: `${restaurantId}-${round}`, restaurantId, by, round, no, date, fullDate: `${weekday}., ${date} 2026`, score, photo, quote });
+  ({ id: `${restaurantId}-${round}`, restaurantId, by, round, no, date, fullDate: `${weekday}., ${date} ${date.endsWith('Jan.') ? 2027 : 2026}`, score, photo, quote });
 
 /** Die ersten Festmahle der laufenden Runde. */
 export const markthalle = feast('markthalle', 'Bea', 4, 1, '12. Nov.', 'Do', 4.3, 1, { text: 'Die Ravioli waren hauchdünn.', by: 'Sophie' });
 export const saigon = feast('saigon', 'Cerell', 4, 2, '29. Nov.', 'So', 3.9, 0, { text: 'Die Sommerrollen allein waren den Abend wert.', by: 'Lucas' });
 export const gino = feast('gino', 'Lucas', 3, 7, '8. Nov.', 'So', 4.1, 2, { text: 'Beste Trüffelpasta der Stadt, Service etwas langsam.', by: 'Peer' });
 
-/** Eine ganze vierte Runde, für den Stand nach dem letzten Festmahl. */
-export const wholeRound: Feast[] = [
-  feast('jante', 'Bea', 4, 1, '12. Nov.', 'Do', 4.6, 3, { text: 'Kleine Karte, großes Kino.', by: 'Lucas' }),
-  feast('saigon', 'Cerell', 4, 2, '29. Nov.', 'So', 3.9, 0, { text: 'Die Sommerrollen allein waren den Abend wert.', by: 'Lucas' }),
-  feast('baron', 'Lucas', 4, 3, '4. Dez.', 'Fr', 2.9, 2, { text: 'Die Pommes haben den Abend gerettet.', by: 'Sophie' }),
-  feast('broyhan', ME, 4, 4, '11. Dez.', 'Fr', 4.4, 1, { text: 'Die Ente! Wie bei Oma, nur knuspriger.', by: 'Lucas' }),
-  feast('hanoi', 'Peer', 4, 5, '18. Dez.', 'Fr', 4.1, 0, { text: 'Die Pho hat die Kälte vertrieben.', by: 'Bea' }),
-  feast('weinloft', 'Sophie', 4, 6, '8. Jan.', 'Fr', 4.0, 3, { text: 'Kerzen, Käse, keine Eile.', by: 'Cerell' }),
-  feast('ramen', 'Daniel', 4, 7, '15. Jan.', 'Fr', 4.2, 1, { text: 'Brühe zum Reinlegen.', by: 'Peer' }),
-];
-
 export type Round = {
   no: number;
   /** „31. Jul. bis 30. Okt. 2026“ */
   dates: string;
-  longDates: string;
+  longDates?: string;
   /** Beste zuerst. */
   feasts: Feast[];
   strictest: { name: string; score: number };
   photos: { name: string; count: number };
+};
+
+/** Eine ganze vierte Runde, für den Stand nach dem letzten Festmahl. */
+export const fourthRound: Round = {
+  no: 4,
+  dates: '12. Nov. bis 15. Jan. 2027',
+  longDates: '12. November bis 15. Januar 2027',
+  feasts: [
+    feast('jante', 'Bea', 4, 1, '12. Nov.', 'Do', 4.6, 3, { text: 'Kleine Karte, großes Kino.', by: 'Lucas' }),
+    feast('broyhan', ME, 4, 4, '11. Dez.', 'Fr', 4.4, 1, { text: 'Die Ente! Wie bei Oma, nur knuspriger.', by: 'Lucas' }),
+    feast('ramen', 'Daniel', 4, 7, '15. Jan.', 'Fr', 4.2, 1, { text: 'Brühe zum Reinlegen.', by: 'Peer' }),
+    feast('hanoi', 'Peer', 4, 5, '18. Dez.', 'Fr', 4.1, 0, { text: 'Die Pho hat die Kälte vertrieben.', by: 'Bea' }),
+    feast('weinloft', 'Sophie', 4, 6, '8. Jan.', 'Fr', 4.0, 3, { text: 'Kerzen, Käse, keine Eile.', by: 'Cerell' }),
+    feast('saigon', 'Cerell', 4, 2, '29. Nov.', 'So', 3.9, 0, { text: 'Die Sommerrollen allein waren den Abend wert.', by: 'Lucas' }),
+    feast('baron', 'Lucas', 4, 3, '4. Dez.', 'Fr', 2.9, 2, { text: 'Die Pommes haben den Abend gerettet.', by: 'Sophie' }),
+  ],
+  strictest: { name: 'Peer', score: 3.2 },
+  photos: { name: 'Lucas', count: 12 },
 };
 
 export const finishedRounds: Round[] = [
@@ -187,6 +194,21 @@ export const finishedRounds: Round[] = [
   },
 ];
 
+/** Die erste Runde im Mittagstisch Linden. */
+export const lindenRound: Round = {
+  no: 1,
+  dates: '2. Sep. bis 14. Okt. 2026',
+  longDates: '2. September bis 14. Oktober 2026',
+  feasts: [
+    feast('taverne', 'Ida', 1, 2, '16. Sep.', 'Mi', 4.5, 1),
+    feast('markthalle', ME, 1, 4, '14. Okt.', 'Mi', 4.3, 0),
+    feast('bodega', 'Jana', 1, 3, '30. Sep.', 'Mi', 4.0, 3),
+    feast('brauhaus', 'Karl', 1, 1, '2. Sep.', 'Mi', 3.8, 2),
+  ],
+  strictest: { name: 'Karl', score: 3.7 },
+  photos: { name: 'Ida', count: 7 },
+};
+
 export const categories = ['Essen', 'Service', 'Ambiente', 'Preis-Leistung'] as const;
 /** Essen, Service, Ambiente, Preis-Leistung */
 export type Scores = [number, number, number, number];
@@ -206,7 +228,11 @@ export function totalScore(scores: Scores, weights = defaultWeights) {
 
 export type Review = { by: string; guest?: boolean; scores: Scores; comment: string };
 
-/** Was die anderen beim laufenden Festmahl vergeben. */
+const usualScores: Record<string, number> = { Peer: 3.6, Rolf: 3.7, Karl: 3.9, Tom: 4, Daniel: 4.1, Lucas: 4.2, Jana: 4.2, Cerell: 4.3, Sophie: 4.4, Hanne: 4.5, Bea: 4.6 };
+/** Welche Note jemand im Schnitt vergibt. */
+export const usualScore = (name: string) => usualScores[name] ?? 4.2;
+
+/** Was die anderen beim Festmahl im Broyhan Haus vergeben. */
 export const reviews: Review[] = [
   { by: 'Lucas', scores: [5, 4.5, 4.5, 5], comment: 'Die Ente! Wie bei Oma, nur knuspriger.' },
   { by: 'Bea', scores: [5, 4, 4, 4.5], comment: 'Endlich mal wieder deftig.' },
@@ -223,11 +249,12 @@ export const reviews: Review[] = [
 
 export const myReview: Review = { by: ME, scores: [4.5, 4.5, 4, 4.5], comment: 'Die Ente war knusprig, die Soße ein Gedicht. Komme wieder.' };
 
-const oldComments = ['Gern wieder, dann mit mehr Hunger.', 'Der Service war auf Zack.', 'Ein bisschen laut, aber gemütlich.', 'Die Nachspeise hat alles gerettet.', 'Fair für das, was auf den Teller kam.', 'Das Brot allein war die Reise wert.'];
+const oldComments = ['Gern wieder, dann mit mehr Hunger.', 'Der Service war auf Zack.', 'Ein bisschen laut, aber gemütlich.', 'Die Nachspeise hat alles gerettet.', 'Fair für das, was auf den Teller kam.', 'Das Brot allein war die Reise wert.', 'Beim nächsten Mal nehme ich, was am Nebentisch stand.'];
 
-/** Erfindet eine Bewertung rund um eine Gesamtnote. */
-export function inventReview(by: string, around: number, seed: number): Review {
+/** Erfindet eine Bewertung rund um die Note der Gruppe. Strenge Leute bleiben darunter. */
+export function inventReview(by: string, score: number, seed: number): Review {
   const half = (value: number) => Math.min(5, Math.max(0.5, Math.round(value * 2) / 2));
+  const around = score + usualScore(by) - 4.2;
   return { by, scores: [half(around), half(around - 0.2), half(around + (seed % 2 ? 0.4 : -0.4)), half(around)], comment: oldComments[seed % oldComments.length] };
 }
 
@@ -239,6 +266,7 @@ export const othersLots: Record<string, { restaurantId: string; plea: string }> 
   Peer: { restaurantId: 'hanoi', plea: 'Die Pho kocht seit gestern. Mehr muss man nicht wissen.' },
   Sophie: { restaurantId: 'weinloft', plea: 'Winter, Kerzen, Käse. Bitte.' },
   Daniel: { restaurantId: 'ramen', plea: 'Brühe, die zwölf Stunden zieht. Und wir ziehen mit.' },
+  Mo: { restaurantId: 'shiso', plea: 'Sushi vom Band war gestern. Hier schneidet noch einer selbst.' },
   Jana: { restaurantId: 'trattoria', plea: 'Mittags stehen sie bis auf die Straße. Abends haben wir Platz.' },
   Ida: { restaurantId: 'taverne', plea: 'Der Wirt singt, wenn man ihn lässt.' },
   Karl: { restaurantId: 'brauhaus', plea: 'Haxe, Kruste, fertig.' },

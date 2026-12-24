@@ -9,7 +9,7 @@ import { Icon } from '@/components/icon';
 import { Col, Row } from '@/components/layout';
 import { Pott, type PottMood } from '@/components/pott';
 import { Screen } from '@/components/screen';
-import { Text } from '@/components/text';
+import { Name, Text } from '@/components/text';
 import { colors } from '@/components/theme';
 import { totalScore } from '@/demo/data';
 import { clock } from '@/demo/dates';
@@ -95,7 +95,7 @@ export default function GuestScreen() {
     return (
       <WebPage logo={false} footer={<SubmitRating rating={rating} label="Bewertung abgeben" note="Danach kannst du sie nicht mehr ändern." onPress={() => router.setParams({ step: 'thanks' })} />}>
         <Col gap={4}>
-          <Text v="titleL" accessibilityRole="header">{restaurant.name} bewerten</Text>
+          <Name v="titleL" room={(screen) => screen - 32} accessibilityRole="header">{`${restaurant.name} bewerten`}</Name>
           <Text v="bodyS" color="muted">Als Gast von {by} · Festmahl {group.done.length + 1}</Text>
         </Col>
         <ScoreBox scores={rating.scores} weights={weights} />

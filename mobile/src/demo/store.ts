@@ -2,7 +2,7 @@ import { create } from 'zustand';
 
 import type { TablePhoto } from '@/components/photo';
 import type { Story } from '@/feast/story-card';
-import { defaultWeights, finishedRounds, FORMER, initialsOf, inventReview, markthalle, ME, othersLots, person, restaurants, reviews, totalScore, type Feast, type Restaurant, type Review, type Round, type Scores } from './data';
+import { defaultWeights, feast, finishedRounds, FORMER, initialsOf, inventReview, lindenRound, ME, othersLots, person, restaurants, reviews, totalScore, type Feast, type Restaurant, type Review, type Round, type Scores } from './data';
 import { addDays, dayMonth, withTime } from './dates';
 import { formatCode, relativeTime } from '@/lib/format';
 import type { Topic } from '@/settings/topics';
@@ -150,11 +150,12 @@ const connoisseure = makeGroup({
 const otherGroups = [
   makeGroup({
     id: 'ml', name: 'Mittagstisch Linden', initials: 'ML', members: ['Jana', ME, 'Karl', 'Ida'], round: 2, phase: 'drawn', lots: ['Karl', 'Ida'],
-    done: [{ ...markthalle, id: 'krone', restaurantId: 'krone', by: ME, round: 2, date: '2. Dez.', fullDate: 'Mi., 2. Dez. 2026', score: 4.1 }],
+    done: [feast('krone', ME, 2, 1, '2. Dez.', 'Mi', 4.1, 1, { text: 'Die Ravioli waren hauchdünn.', by: 'Ida' })], rounds: [lindenRound],
     drawn: { ...othersLots.Jana, by: 'Jana' }, yes: ['Jana', ME, 'Karl', 'Ida'],
   }),
   makeGroup({
     id: 'fs', name: 'Familie Sommer', initials: 'FS', members: ['Hanne', 'Rolf', ME, 'Nele'], admins: ['Hanne'], phase: 'running',
+    lots: ['Hanne', ME, 'Nele'], myLot: { restaurantId: 'gallo', plea: 'Papa zahlt. Also Italiener.' },
     drawn: { ...othersLots.Rolf, by: 'Rolf' }, attending: ['Hanne', 'Rolf', ME, 'Nele'], rated: ['Hanne', 'Rolf'], photos: [photo(2, 'Hanne'), photo(0, 'Rolf')],
   }),
 ];
@@ -415,16 +416,25 @@ export const replaceDrawn = (lot: Lot) => {
 };
 
 export const startFeast = (attending: string[], guests: string[]) => updateGroup({ phase: 'running', attending, guests, rated: [], myRating: null, photos: [] });
+/** Andere bewerten und laden je ein Foto hoch. */
+export const othersRate = (names: string[]) => {
+  const { rated, photos } = getGroup();
+  updateGroup({ rated: [...rated, ...names], photos: [...photos, ...names.map((name, i) => photo(photos.length + i, name))] });
+};
 export const rateFeast = (myRating: Rating) => {
-  const { rated, attending, photos } = getGroup();
   // Während man selbst schreibt, sind drei andere schon fertig.
-  const others = rated.length > 0 ? rated : attending.filter((name) => name !== ME).slice(0, 3);
-  updateGroup({ myRating, rated: [...others, ME], photos: [...photos, ...myRating.photos.map((index) => photo(index, ME))] });
+  if (getGroup().rated.length === 0) othersRate(getGroup().attending.filter((name) => name !== ME).slice(0, 3));
+  const { rated, photos } = getGroup();
+  updateGroup({ myRating, rated: [...rated, ME], photos: [...photos, ...myRating.photos.map((index) => photo(index, ME))] });
 };
 
 /** Alle Bewertungen des laufenden Festmahls, die schon da sind. Die der Gäste kommen, sobald alle anderen fertig sind. */
-export function currentReviews({ rated, attending, guests, myRating }: Group): Review[] {
-  const reviewBy = (name: string) => reviews.find((review) => review.by === name) ?? inventReview(name, 4.1, name.length);
+export function currentReviews({ drawn, done, rated, attending, guests, myRating }: Group): Review[] {
+  if (!drawn) return [];
+  const { id, turn } = findRestaurant(drawn.restaurantId);
+  const people = [...attending, ...guests];
+  const reviewBy = (name: string) =>
+    (id === 'broyhan' && reviews.find((review) => review.by === name)) || inventReview(name, 4.1 + turn / 90, people.indexOf(name) + done.length + Math.abs(turn));
   const mine = myRating && { by: ME, scores: myRating.scores, comment: myRating.comment };
   return [
     ...rated.flatMap((name) => (name === ME ? (mine ?? []) : reviewBy(name))),
@@ -433,6 +443,11 @@ export function currentReviews({ rated, attending, guests, myRating }: Group): R
 }
 
 export const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / (values.length || 1);
+/** Der Schnitt je Name, höchster zuerst. */
+export const averages = (entries: { name: string; score: number }[]) =>
+  [...new Set(entries.map(({ name }) => name))]
+    .map((name) => ({ name, score: average(entries.filter((entry) => entry.name === name).map(({ score }) => score)) }))
+    .sort((a, b) => b.score - a.score);
 
 /** Das laufende Festmahl in der Form, in der es später in der Runde steht. */
 export function currentFeast(group: Group): Feast | undefined {
@@ -459,10 +474,34 @@ export function currentFeast(group: Group): Feast | undefined {
   };
 }
 
+/** Eine Runde, deren Topf leer ist: beste Festmahle zuerst, dazu die Auszeichnungen. */
+function finishedRound(no: number, feasts: Feast[]): Round {
+  const scores = feasts.flatMap(({ reviews: given = [], weights }) => given.filter((review) => !review.guest).map((review) => ({ name: review.by, score: totalScore(review.scores, weights) })));
+  const pictures = feasts.flatMap((feast) => feast.photos ?? []).map((picture) => picture.by.name);
+  const [most] = [...new Set(pictures)].map((name) => ({ name, count: pictures.filter((other) => other === name).length })).sort((a, b) => b.count - a.count);
+  const [first, last] = [feasts[0], feasts[feasts.length - 1]];
+  // „Do., 12. Nov. 2026“ ohne den Wochentag
+  const until = last.fullDate.replace(/^\S+ /, '');
+  return {
+    no,
+    dates: feasts.length === 1 ? until : `${first.date} bis ${until}`,
+    feasts: [...feasts].sort((a, b) => b.score - a.score),
+    strictest: averages(scores).at(-1) ?? { name: 'Keine Noten', score: 0 },
+    photos: most ?? { name: 'Keine Fotos', count: 0 },
+  };
+}
+
+/** Schließt das laufende Festmahl ab. War es das letzte Los, ist auch die Runde durch. */
 export function finishFeast() {
   const group = getGroup();
   const feast = currentFeast(group);
-  if (feast) updateGroup({ done: [...group.done, feast], drawn: null, phase: group.lots.length > 0 ? 'closed' : 'finished', yes: [], no: [] });
+  if (!feast) return;
+  const { round, lots, rounds, rules, date, answerBy } = group;
+  const done = [...group.done, feast];
+  updateGroup({
+    drawn: null, yes: [], no: [], date: addDays(date, 14), answerBy: addDays(answerBy, 14),
+    ...(lots.length > 0 ? { phase: rules.planned ? 'closed' : 'ready', done } : { phase: 'finished', done: [], rounds: [finishedRound(round, done), ...rounds] }),
+  });
   return feast;
 }
 
@@ -472,6 +511,7 @@ export const startRound = (deadline: Date) => {
   const group = getGroup();
   updateGroup({
     round: nextRound(group), phase: 'collecting', deadline, now: before(deadline, 7 * 24), lots: [], myLot: null, ticketsLeft: group.rules.tickets, sittingOut: false, done: [], drawn: null, cancelled: null,
+    date: withTime(addDays(deadline, 5), '19', '30'), answerBy: withTime(addDays(deadline, 4), '20', '00'),
   });
 };
 export const pauseRound = (pausedUntil: Date | null) => updateGroup({ pausedFrom: getGroup().phase, phase: 'paused', pausedUntil });

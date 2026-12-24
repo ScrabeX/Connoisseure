@@ -14,8 +14,9 @@ import { Pott } from '@/components/pott';
 import { Bold, Text } from '@/components/text';
 import { colors, shadows } from '@/components/theme';
 
-import { gino, ME, people, person, possessive } from '@/demo/data';
+import { ME, people, person, possessive } from '@/demo/data';
 import { clock, longDay, shortDay, weekday } from '@/demo/dates';
+import { lastFeast } from '@/demo/history';
 import { answerDate, findRestaurant, isAdmin, setDemo, updateGroup, useDemo, useGroup, vetoNeeds, voteVeto, waitingFor, type Group } from '@/demo/store';
 import { formatScore } from '@/lib/format';
 import { ClosePotDialog } from '@/sheets/close-pot';
@@ -57,7 +58,7 @@ export function DateVote({ group, onStatus, onChange }: { group: Group; onStatus
         </Col>
         {onChange && <Button size={36} variant="text" label="Ändern" onPress={onChange} style={{ marginRight: -8 }} />}
       </Row>
-      <Pressable disabled={!onStatus} accessibilityRole="button" onPress={onStatus} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+      <Pressable disabled={!onStatus} accessibilityRole={onStatus && 'button'} onPress={onStatus} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
         <AvatarStack people={people(yes)} missing={people(open)} />
         <Text v="bodyS" color="muted"><Text v="numberM">{yes.length}</Text> dabei · {no.length} {no.length === 1 ? 'kann' : 'können'} nicht · {open.length} offen</Text>
       </Pressable>
@@ -194,12 +195,12 @@ export function Current({ onStats }: { onStats: () => void }) {
   const showPot = !['new', 'closed', 'voting', 'running', 'finished'].includes(phase);
   const showLast = !['new', 'running', 'finished'].includes(phase) && !(phase === 'collecting' && group.lots.includes(ME)) && !(phase === 'drawn' && group.drawn?.by === ME);
   const leader = [...done].sort((a, b) => b.score - a.score)[0];
-  const last = done.at(-1) ?? (group.id === 'dc' ? gino : undefined);
+  const last = lastFeast(group);
   const canSwap = ['closed', 'voting', 'ready'].includes(phase) && group.myLot !== null;
 
   return (
     <>
-      <Hero key={`${group.id}-${phase}`} group={group} />
+      <Hero group={group} />
       {phase === 'voting' && <DateVote group={group} onStatus={() => router.push('/round/date-status')} />}
       <VetoCard group={group} />
       {veto?.state === 'rejected' && (
@@ -239,7 +240,7 @@ export function Current({ onStats }: { onStats: () => void }) {
           <PhotoGrid photos={group.photos.slice(0, 6)} onOpen={(index) => router.push(`/feast/photos?feast=current&start=${index}`)} />
         </Col>
       )}
-      {showPot && <PotSection key={`${group.id}-${phase}-pot`} group={group} />}
+      {showPot && <PotSection group={group} />}
       {phase === 'collecting' && !group.lots.includes(ME) && <SavedIdeas />}
       {showPot && leader && done.length > 1 && (
         <Pressable

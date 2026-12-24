@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RoundButton } from './button';
 import { Col, Row } from './layout';
 import { useBack } from './screen';
-import { Text } from './text';
+import { Name, Text } from './text';
 import { colors, shadows } from './theme';
 
 /** Ein ganzer Screen als hohes Sheet. Dahinter bleibt der vorige Screen abgedunkelt stehen (`presentation: 'transparentModal'` im Layout). */
@@ -22,7 +22,7 @@ export function TallSheet({ title, subtitle, children, footer }: { title: string
         <View style={{ alignSelf: 'center', width: 36, height: 5, borderRadius: 3, backgroundColor: colors.lineStrong }} />
         <Row gap={12} style={{ paddingHorizontal: 16 }}>
           <Col gap={2} flex={1}>
-            <Text v="titleM" accessibilityRole="header">{title}</Text>
+            <Name v="titleM" room={(screen) => screen - 88} accessibilityRole="header">{title}</Name>
             <Text v="bodyS" color="muted">{subtitle}</Text>
           </Col>
           <RoundButton icon="close" label="Schließen" look="fill" iconSize={18} onPress={back} />

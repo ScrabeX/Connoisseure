@@ -6,7 +6,7 @@ import { Col, Row } from '@/components/layout';
 import { Photo } from '@/components/photo';
 import { Pott } from '@/components/pott';
 import { Stars } from '@/components/stars';
-import { Text } from '@/components/text';
+import { Name, Text } from '@/components/text';
 import { colors, shadows, type Color } from '@/components/theme';
 import { categories, totalScore, type Restaurant, type Scores } from '@/demo/data';
 import { formatScore } from '@/lib/format';
@@ -104,7 +104,7 @@ export function StoryCard({ content, look, restaurant, scores, weights, text, ph
           ]}
         >
           {content === 'plea' && <Text v="over" color={color} style={{ opacity: 0.8 }}>Mein Plädoyer</Text>}
-          <Text v="titleM" color={color} maxFontSizeMultiplier={1}>{restaurant.name}</Text>
+          <Name v="titleM" room={() => STORY_WIDTH - 36} color={color} maxFontSizeMultiplier={1}>{restaurant.name}</Name>
           {!story && <Text v="caption" color={color} maxFontSizeMultiplier={1} style={{ marginTop: -4, opacity: 0.8 }}>{[restaurant.city, restaurant.area].filter(Boolean).join(' · ')}</Text>}
           {content !== 'plea' && (
             <Row gap={8} accessible accessibilityLabel={`${formatScore(score)} von 5 Sternen`}>

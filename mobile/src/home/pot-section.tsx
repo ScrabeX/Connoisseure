@@ -23,6 +23,7 @@ function LotTile({ name, inPot, onPress }: { name: string; inPot: boolean; onPre
     <Pressable
       disabled={!onPress}
       onPress={onPress}
+      accessibilityRole={onPress && 'button'}
       accessibilityLabel={`${me ? 'Du' : name}: ${inPot ? 'versiegelt' : 'noch offen'}`}
       style={[
         { flexGrow: 1, flexBasis: '21%', maxWidth: '23.6%', height: 100, gap: 6, borderRadius: 14, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },

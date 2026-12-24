@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
@@ -10,7 +11,7 @@ import { Col, Row } from '@/components/layout';
 import { curve, once } from '@/components/motion';
 import { Pott } from '@/components/pott';
 import { useBack } from '@/components/screen';
-import { Text } from '@/components/text';
+import { Name, Text } from '@/components/text';
 import { colors, shadows } from '@/components/theme';
 import { listNames, ME, person } from '@/demo/data';
 import { drawLot, findRestaurant, finishDraw, getGroup, inPlay, isAdmin } from '@/demo/store';
@@ -93,6 +94,7 @@ export default function DrawScreen() {
 
   return (
     <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 16), overflow: 'hidden', backgroundColor: colors.dark, backgroundImage: 'radial-gradient(70% 40% at 50% 42%, rgba(242,169,139,0.16) 0%, rgba(242,169,139,0) 70%)' }}>
+      <StatusBar style="light" />
       {step === 'ready' && <RoundButton icon="close" label="Schließen" look="dark" color="onDark" onPress={back} style={{ position: 'absolute', zIndex: 1, top: insets.top, left: 16 }} />}
       <Col flex={1} gap={24} align="center" justify="center" style={{ paddingHorizontal: 24 }}>
         {step === 'ready' && (
@@ -145,7 +147,7 @@ export default function DrawScreen() {
               <View style={{ width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.liveSoft }}><Pott mood="thrilled" size={76} /></View>
               <Col gap={4} flex={1}>
                 <Text v="over" color="accentOnDark">{mine ? 'Dein' : 'Der'} Vorschlag</Text>
-                <Text v="titleM" color="onDark">{findRestaurant(drawn.restaurantId).name}</Text>
+                <Name v="titleM" room={(screen) => Math.min(330, screen - 48) - 102} color="onDark">{findRestaurant(drawn.restaurantId).name}</Name>
                 <Text v="voiceS" color="onDark" style={{ opacity: 0.85 }}>„{drawn.plea}“</Text>
               </Col>
             </Animated.View>

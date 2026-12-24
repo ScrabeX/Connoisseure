@@ -18,7 +18,7 @@ export function RoundFilterSheet({ value, onApply }: { value: number | null; onA
     <Sheet title="Runde wählen" footer={<Button size={48} label="Anzeigen" onPress={apply} />}>
       <RadioRow title="Alle Runden" selected={picked === null} onPress={() => setPicked(null)} />
       {group.done.length > 0 && (
-        <RadioRow title={`Runde ${group.round}${group.phase === 'finished' ? '' : ' · läuft'}`} subtitle={count(group.done.length)} selected={picked === group.round} onPress={() => setPicked(group.round)} />
+        <RadioRow title={`Runde ${group.round} · läuft`} subtitle={count(group.done.length)} selected={picked === group.round} onPress={() => setPicked(group.round)} />
       )}
       {group.rounds.map((round) => (
         <RadioRow key={round.no} title={`Runde ${round.no}`} subtitle={count(round.feasts.length)} selected={picked === round.no} onPress={() => setPicked(round.no)} />

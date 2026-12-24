@@ -27,7 +27,8 @@ export default function GroupScreen() {
   return (
     <View style={{ flex: 1, paddingTop: insets.top }}>
       <GroupHeader />
-      <ScrollView key={`${group.id}-${view}`} showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: view === 'current' ? 20 : 16, paddingHorizontal: 16, paddingBottom: TAB_BAR_SPACE + insets.bottom / 2 }}>
+      {/* Jede neue Phase beginnt wieder oben, bei der Hauptkarte. */}
+      <ScrollView key={`${group.id}-${group.phase}-${view}`} showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: view === 'current' ? 20 : 16, paddingHorizontal: 16, paddingBottom: TAB_BAR_SPACE + insets.bottom / 2 }}>
         <View style={{ gap: 14 }}>
           <Text v="bodyS" color="muted">{groupSubtitle(group)}</Text>
           <Segments value={view} onChange={go} options={[...views]} />
