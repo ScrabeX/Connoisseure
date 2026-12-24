@@ -1,0 +1,68 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { View } from 'react-native';
+
+import { Col, Row } from '@/components/layout';
+import { List, ListRow } from '@/components/list';
+import { Podium } from '@/components/podium';
+import { Pott } from '@/components/pott';
+import { Screen } from '@/components/screen';
+import { Score } from '@/components/stars';
+import { Text } from '@/components/text';
+import { colors, shadows } from '@/components/theme';
+import { byWhom, finishedRounds, type Feast } from '@/demo/data';
+import { average, findRestaurant, useGroup } from '@/demo/store';
+import { formatScore } from '@/lib/format';
+
+export default function RoundScreen() {
+  const router = useRouter();
+  const { no } = useLocalSearchParams<{ no: string }>();
+  const { rounds } = useGroup();
+  const round = rounds.find((item) => item.no === Number(no)) ?? finishedRounds[0];
+  const open = (feast: Feast) => router.push(`/feast/${feast.id}`);
+  const facts = [
+    { value: formatScore(average(round.feasts.map((feast) => feast.score))), label: 'Schnitt', text: `${round.feasts.length} Festmahle` },
+    { value: formatScore(round.strictest.score), label: 'Strengste Kritik', text: round.strictest.name },
+    { value: String(round.photos.count), label: 'Meiste Fotos', text: round.photos.name },
+  ];
+  return (
+    <Screen title={`Runde ${round.no}`} top={4}>
+      <View style={{ gap: 28, paddingTop: 24, paddingHorizontal: 20, borderRadius: 28, backgroundColor: colors.accent, boxShadow: shadows.hero }}>
+        <Row gap={12} justify="space-between">
+          <Col gap={6} flex={1}>
+            <Text v="titleL" color="onAccent" accessibilityRole="header">{findRestaurant(round.feasts[0].restaurantId).name} holt Runde {round.no}</Text>
+            <Text v="bodyS" color="onAccent">{round.longDates}</Text>
+          </Col>
+          <View style={{ width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface }}>
+            <Pott mood="partying" size={80} />
+          </View>
+        </Row>
+        <Podium feasts={round.feasts.slice(0, 3)} height={156} onOpen={open} />
+      </View>
+      <List inset={0}>
+        {round.feasts.slice(3).map((feast, i) => (
+          <ListRow
+            key={feast.id}
+            strong
+            leading={<Text v="numberM" color="muted" style={{ width: 16 }}>{i + 4}</Text>}
+            title={findRestaurant(feast.restaurantId).name}
+            subtitle={`${byWhom(feast.by)} · ${feast.date}`}
+            trailing={<Score value={feast.score} />}
+            onPress={() => open(feast)}
+          />
+        ))}
+      </List>
+      <Col gap={12}>
+        <Text v="titleS" accessibilityRole="header">Sonst noch</Text>
+        <Row gap={8} align="stretch">
+          {facts.map(({ value, label, text }) => (
+            <View key={label} style={{ flex: 1, gap: 4, paddingVertical: 14, paddingHorizontal: 12, borderRadius: 20, backgroundColor: colors.surface, boxShadow: shadows.card }}>
+              <Text v="numberL">{value}</Text>
+              <Text v="labelS" style={{ flex: 1 }}>{label}</Text>
+              <Text v="bodyS" color="muted">{text}</Text>
+            </View>
+          ))}
+        </Row>
+      </Col>
+    </Screen>
+  );
+}

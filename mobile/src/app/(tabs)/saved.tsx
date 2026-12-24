@@ -1,10 +1,5 @@
-import { Placeholder } from '@/components/placeholder';
+import { View } from 'react-native';
 
 export default function SavedScreen() {
-  return (
-    <Placeholder
-      title="Merkliste"
-      description="Private Restaurant-Ideen dieser Person: Restaurant merken, für die Rotation vorschlagen, löschen." inTabs
-    />
-  );
+  return <View />;
 }

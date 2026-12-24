@@ -1,27 +1,19 @@
-import { NativeTabs } from 'expo-router/native-tabs';
+import { Redirect } from 'expo-router';
+import { Tabs } from 'expo-router/js-tabs';
 
+import { TabBar } from '@/components/tab-bar';
 import { colors } from '@/components/theme';
+import { useDemo } from '@/demo/store';
 
-// „sf“ sind SF Symbols (iOS), „md“ Material Icons (Android).
 export default function TabsLayout() {
+  const signedIn = useDemo((state) => state.signedIn);
+  if (!signedIn) return <Redirect href="/welcome" />;
   return (
-    <NativeTabs tintColor={colors.sageDark}>
-      <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Label>Fressung</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="fork.knife" md="restaurant" />
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="history">
-        <NativeTabs.Trigger.Label>Historie</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="clock.arrow.circlepath" md="history" />
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="saved">
-        <NativeTabs.Trigger.Label>Merkliste</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="bookmark" md="bookmark" />
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="stats">
-        <NativeTabs.Trigger.Label>Statistik</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="chart.bar" md="bar_chart" />
-      </NativeTabs.Trigger>
-    </NativeTabs>
+    <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}>
+      <Tabs.Screen name="index" />
+      <Tabs.Screen name="saved" />
+      <Tabs.Screen name="friends" />
+      <Tabs.Screen name="profile" />
+    </Tabs>
   );
 }

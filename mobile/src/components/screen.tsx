@@ -1,0 +1,96 @@
+import { useRouter } from 'expo-router';
+import type { ReactNode } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, View, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Button, RoundButton } from './button';
+import { Row } from './layout';
+import { Text } from './text';
+import { colors, TAB_BAR_SPACE } from './theme';
+
+/** Zurück, und falls es kein Zurück gibt (Direktlink), nach Hause. */
+export function useBack() {
+  const router = useRouter();
+  return () => (router.canGoBack() ? router.back() : router.replace('/'));
+}
+
+type HeaderProps = {
+  title?: string;
+  left?: 'back' | 'close' | 'none';
+  onLeft?: () => void;
+  right?: ReactNode;
+};
+
+export function Header({ title, left = 'back', onLeft, right }: HeaderProps) {
+  const back = useBack();
+  return (
+    <Row style={{ minHeight: 56, paddingHorizontal: 16, paddingBottom: 4 }} gap={8}>
+      <View style={{ flex: 1, minWidth: 44, alignItems: 'flex-start' }}>
+        {left !== 'none' && <RoundButton icon={left === 'close' ? 'close' : 'back'} label={left === 'close' ? 'Schließen' : 'Zurück'} onPress={onLeft ?? back} />}
+      </View>
+      <Text v="labelL" center numberOfLines={1} accessibilityRole="header" style={{ flexShrink: 1 }}>{title}</Text>
+      <View style={{ flex: 1, minWidth: 44, alignItems: 'flex-end' }}>{right}</View>
+    </Row>
+  );
+}
+
+/** Sichern, Senden oder Fertig oben rechts. */
+export function HeaderAction(props: { label: string; onPress: () => void; disabled?: boolean }) {
+  return <Button size={44} {...props} />;
+}
+
+type ScreenProps = HeaderProps & {
+  children: ReactNode;
+  /** Ersetzt die übliche Kopfzeile, `null` lässt sie weg. */
+  header?: ReactNode;
+  /** Hauptaktionen unten im Daumenbereich. */
+  footer?: ReactNode;
+  /** Schwebt über dem Inhalt, zum Beispiel ein FloatingButton. */
+  floating?: ReactNode;
+  gap?: number;
+  top?: number;
+  /** Inhalt mittig statt oben. */
+  centered?: boolean;
+  /** Lässt unten Platz für die Tab-Leiste. */
+  tabs?: boolean;
+  contentStyle?: ViewStyle;
+};
+
+export function Screen({ children, header, footer, floating, gap = 24, top = 8, centered = false, tabs = false, contentStyle, ...headerProps }: ScreenProps) {
+  const insets = useSafeAreaInsets();
+  return (
+    <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={{ flex: 1, backgroundColor: colors.bg }}>
+      <View style={{ flex: 1, paddingTop: insets.top }}>
+        {header === undefined ? <Header {...headerProps} /> : header}
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[
+            { flexGrow: 1, gap, paddingHorizontal: 16, paddingTop: top, paddingBottom: tabs ? TAB_BAR_SPACE + insets.bottom / 2 : footer ? 24 : Math.max(insets.bottom, 24) },
+            centered && { justifyContent: 'center' },
+            contentStyle,
+          ]}
+        >
+          {children}
+        </ScrollView>
+        {floating}
+        {footer && <Footer>{footer}</Footer>}
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+export function Footer({ children }: { children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  return <View style={{ gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: Math.max(insets.bottom, 16), backgroundColor: colors.bg }}>{children}</View>;
+}
+
+/** Kopf der Haupt-Tabs: großer Titel links, Knöpfe rechts. */
+export function TabHeader({ title, right }: { title: string; right?: ReactNode }) {
+  return (
+    <Row gap={4} style={{ minHeight: 44, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 16 }}>
+      <Text v="titleL" numberOfLines={1} accessibilityRole="header" style={{ flex: 1 }}>{title}</Text>
+      {right}
+    </Row>
+  );
+}

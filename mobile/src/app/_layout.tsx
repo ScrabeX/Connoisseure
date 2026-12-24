@@ -1,57 +1,44 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { colors } from '@/components/theme';
-import { useSignedIn } from '@/hooks/use-signed-in';
-import { useCurrentMemberLoaded, useCurrentMemberStore } from '@/store/current-member';
+import { OverlayHost } from '@/components/overlay';
+import { colors, MAX_WIDTH } from '@/components/theme';
+import { TestButton } from '@/demo/test-button';
 
 void SplashScreen.preventAutoHideAsync();
 
-const queryClient = new QueryClient();
-
 export default function RootLayout() {
-  return (
-    <QueryClientProvider client={queryClient}>
-      <RootNavigator />
-    </QueryClientProvider>
-  );
-}
-
-// Wie in der Web-App: erst Gruppen-PIN, dann Vorname wählen, dann die App.
-function RootNavigator() {
-  const signedIn = useSignedIn();
-  const memberId = useCurrentMemberStore((state) => state.memberId);
-  const memberLoaded = useCurrentMemberLoaded();
-  const ready = signedIn !== undefined && memberLoaded;
+  const [loaded] = useFonts({
+    'Bricolage-Title': require('@/assets/fonts/Bricolage-Title.ttf'),
+    'Bricolage-Number': require('@/assets/fonts/Bricolage-Number.ttf'),
+    'Bricolage-Initial': require('@/assets/fonts/Bricolage-Initial.ttf'),
+    'Inter-Regular': require('@/assets/fonts/Inter-Regular.ttf'),
+    'Inter-Medium': require('@/assets/fonts/Inter-Medium.ttf'),
+    'Inter-SemiBold': require('@/assets/fonts/Inter-SemiBold.ttf'),
+    'Fraunces-Italic': require('@/assets/fonts/Fraunces-Italic.ttf'),
+    'Fraunces-MediumItalic': require('@/assets/fonts/Fraunces-MediumItalic.ttf'),
+  });
 
   useEffect(() => {
-    if (ready) SplashScreen.hide();
-  }, [ready]);
+    if (loaded) SplashScreen.hide();
+  }, [loaded]);
 
-  if (!ready) return null;
+  if (!loaded) return null;
 
+  // Im Browser bleibt die App so schmal wie ein Handy, und Expo Router kennt dort die Ränder des Bildschirms nicht.
   return (
-    <Stack
-      screenOptions={{
-        headerTintColor: colors.sageDark,
-        headerBackButtonDisplayMode: 'minimal',
-        contentStyle: { backgroundColor: colors.paper },
-      }}>
-      <Stack.Protected guard={!signedIn}>
-        <Stack.Screen name="login" options={{ headerShown: false }} />
-      </Stack.Protected>
-      <Stack.Protected guard={signedIn && memberId === null}>
-        <Stack.Screen name="member" options={{ headerShown: false }} />
-      </Stack.Protected>
-      <Stack.Protected guard={signedIn && memberId !== null}>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="meal/[id]" />
-        <Stack.Screen name="map" />
-        <Stack.Screen name="photos" />
-        <Stack.Screen name="(modals)" options={{ headerShown: false, presentation: 'modal' }} />
-      </Stack.Protected>
-    </Stack>
+    <GestureHandlerRootView style={{ flex: 1, alignItems: 'center', backgroundColor: colors.fill }}>
+      <SafeAreaProvider style={{ width: '100%', maxWidth: MAX_WIDTH, overflow: 'hidden', backgroundColor: colors.bg }}>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+          <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+        </Stack>
+        <TestButton />
+        <OverlayHost />
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }

@@ -1,0 +1,194 @@
+import { useRef, useState, type ComponentRef } from 'react';
+import { Pressable, TextInput, View, type TextInputProps } from 'react-native';
+
+import { haptic, RoundButton } from './button';
+import { Icon, type IconName } from './icon';
+import { Col, Row } from './layout';
+import { Text, textStyles } from './text';
+import { colors, shadows } from './theme';
+
+type TextFieldProps = Omit<TextInputProps, 'style'> & { label: string; icon?: IconName; hint?: string; error?: string; max?: number };
+
+export function TextField({ label, icon, hint, error, max, multiline, value = '', ...props }: TextFieldProps) {
+  const [focused, setFocused] = useState(false);
+  const border = error ? colors.danger : focused ? colors.primary : colors.control;
+  const thick = !!error || focused;
+  return (
+    <Col gap={6}>
+      <Text v="labelS">{label}</Text>
+      <Row
+        gap={10}
+        align={multiline ? 'flex-start' : 'center'}
+        style={{
+          minHeight: multiline ? 112 : 52, paddingHorizontal: thick ? 15 : 16, paddingVertical: multiline ? (thick ? 11 : 12) : 0,
+          borderRadius: 16, borderWidth: thick ? 2 : 1, borderColor: border, backgroundColor: colors.surface,
+        }}
+      >
+        {icon && <Icon name={icon} color="muted" />}
+        <TextInput
+          accessibilityLabel={label}
+          placeholderTextColor={colors.muted}
+          selectionColor={colors.primary}
+          maxFontSizeMultiplier={2}
+          {...props}
+          value={value}
+          multiline={multiline}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          style={[textStyles.bodyL, { flex: 1, minWidth: 0, minHeight: multiline ? 88 : 48, padding: 0, color: colors.text }, !multiline && { lineHeight: undefined }]}
+        />
+      </Row>
+      {(error || hint || max) && (
+        <Row gap={12} align="flex-start" justify="space-between">
+          <Row gap={6} align="flex-start" flex={1}>
+            {error && <Icon name="error" size={16} color="danger" />}
+            <Text v="bodyS" color={error ? 'danger' : 'muted'} style={{ flex: 1 }}>{error ?? hint}</Text>
+          </Row>
+          {max && <Text v="bodyS" color={error ? 'danger' : 'muted'} style={{ fontVariant: ['tabular-nums'] }}>{value.length} / {max}</Text>}
+        </Row>
+      )}
+    </Col>
+  );
+}
+
+export function SearchField({ value, onChangeText, placeholder, onFocus, autoFocus, white = false }: {
+  value: string;
+  onChangeText: (value: string) => void;
+  placeholder: string;
+  onFocus?: () => void;
+  autoFocus?: boolean;
+  /** Direkt auf dem Hintergrund statt in einer Karte. */
+  white?: boolean;
+}) {
+  return (
+    <Row
+      gap={10}
+      style={[
+        { flex: 1, minHeight: 44, paddingHorizontal: 14, borderRadius: 999, backgroundColor: colors.fill },
+        white && { backgroundColor: colors.surface, boxShadow: shadows.card },
+      ]}
+    >
+      <Icon name="search" color="muted" />
+      <TextInput
+        accessibilityLabel={placeholder}
+        placeholder={placeholder}
+        placeholderTextColor={colors.muted}
+        selectionColor={colors.primary}
+        value={value}
+        onChangeText={onChangeText}
+        onFocus={onFocus}
+        autoFocus={autoFocus}
+        style={[textStyles.bodyL, { flex: 1, minWidth: 0, height: 44, padding: 0, color: colors.text, lineHeight: undefined }]}
+      />
+      {value !== '' && <RoundButton icon="close" label="Suche leeren" look="plain" size={28} iconSize={18} color="muted" onPress={() => onChangeText('')} />}
+    </Row>
+  );
+}
+
+const DIGITS = 6;
+
+/** Sechs Kästchen über einem unsichtbaren Feld, damit das Handy den Code aus der Mail anbietet. */
+export function CodeInput({ value, onChange, state = 'open' }: { value: string; onChange: (value: string) => void; state?: 'open' | 'error' | 'expired' }) {
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  return (
+    <Pressable accessibilityLabel="Sechsstelliger Code" onPress={() => input.current?.focus()} style={{ flexDirection: 'row', gap: 8, justifyContent: 'center' }}>
+      {Array.from({ length: DIGITS }, (_, i) => {
+        const active = state === 'open' && i === value.length;
+        return (
+          <View
+            key={i}
+            style={{
+              width: 48, height: 56, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
+              borderWidth: active || state === 'error' ? 2 : 1,
+              borderColor: colors[state === 'error' ? 'danger' : state === 'expired' ? 'line' : active ? 'primary' : 'control'],
+              backgroundColor: state === 'expired' ? colors.fill : colors.surface,
+            }}
+          >
+            <Text v="numberL" color={state === 'expired' ? 'disabled' : 'text'} maxFontSizeMultiplier={1.2}>{value[i]}</Text>
+          </View>
+        );
+      })}
+      <TextInput
+        ref={input}
+        accessibilityLabel="Code"
+        autoFocus
+        editable={state !== 'expired'}
+        value={value}
+        onChangeText={(text) => onChange(text.replace(/\D/g, '').slice(0, DIGITS))}
+        keyboardType="number-pad"
+        textContentType="oneTimeCode"
+        autoComplete="one-time-code"
+        caretHidden
+        style={{ position: 'absolute', width: '100%', height: '100%', opacity: 0.01 }}
+      />
+    </Pressable>
+  );
+}
+
+/** Umschalter mit zwei oder drei gleich breiten Feldern. */
+export function Segments<T extends string>({ options, value, onChange, small = false }: {
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+  small?: boolean;
+}) {
+  return (
+    <Row gap={4} accessibilityRole="tablist" style={{ padding: 4, borderRadius: 999, backgroundColor: colors.fill }}>
+      {options.map((option) => {
+        const active = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
+            onPress={() => {
+              haptic('select');
+              onChange(option.value);
+            }}
+            style={[
+              { flex: 1, minHeight: 36, paddingHorizontal: 12, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+              active && { backgroundColor: colors.surface, boxShadow: shadows.card },
+            ]}
+          >
+            <Text v={small ? 'labelS' : 'label'} color={active ? 'text' : 'muted'} center>{option.label}</Text>
+          </Pressable>
+        );
+      })}
+    </Row>
+  );
+}
+
+export function Stepper({ label, hint, value, min = 1, max = 9, onChange }: { label: string; hint?: string; value: number; min?: number; max?: number; onChange: (value: number) => void }) {
+  return (
+    <Row gap={16} justify="space-between">
+      <Col gap={2} flex={1}>
+        <Text>{label}</Text>
+        {hint && <Text v="bodyS" color="muted">{hint}</Text>}
+      </Col>
+      <Row gap={12}>
+        <RoundButton icon="minus" label={`${label}: weniger`} look="fill" iconSize={20} disabled={value <= min} onPress={() => onChange(value - 1)} />
+        <Text v="numberL" center style={{ minWidth: 32 }}>{value}</Text>
+        <RoundButton icon="plus" label={`${label}: mehr`} look="fill" iconSize={20} disabled={value >= max} onPress={() => onChange(value + 1)} />
+      </Row>
+    </Row>
+  );
+}
+
+export function Chip({ label, icon, selected = false, onPress }: { label: string; icon?: IconName; selected?: boolean; onPress: () => void }) {
+  const shown = selected ? 'check' : icon;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      hitSlop={4}
+      onPress={onPress}
+      style={{
+        flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1.5,
+        borderColor: selected ? colors.primary : colors.lineStrong, backgroundColor: selected ? colors.primarySoft : colors.surface,
+      }}
+    >
+      {shown && <Icon name={shown} size={16} color={selected ? 'onPrimarySoft' : 'text'} />}
+      <Text v="labelS" color={selected ? 'onPrimarySoft' : 'text'}>{label}</Text>
+    </Pressable>
+  );
+}

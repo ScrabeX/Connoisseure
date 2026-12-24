@@ -1,0 +1,61 @@
+import type { ReactNode } from 'react';
+import { View } from 'react-native';
+
+import { Row, Col } from './layout';
+import { Text } from './text';
+import { colors, type Color } from './theme';
+import { categories, FOOD_WEIGHT, type Scores } from '@/demo/data';
+import { formatScore } from '@/lib/format';
+
+/** „×3“ oder „zählt ×3“ neben Essen. */
+export function WeightBadge({ label = `×${FOOD_WEIGHT}` }: { label?: string }) {
+  return (
+    <View style={{ height: 24, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 999, backgroundColor: colors.accentSoft }}>
+      <Text v="labelS" color="onAccentSoft">{label}</Text>
+    </View>
+  );
+}
+
+export function BigScore({ label, value, color = 'accentOnDark', muted = 'onDarkMuted', children }: { label: string; value: number; color?: Color; muted?: Color; children?: ReactNode }) {
+  return (
+    <Row align="flex-end" justify="space-between" gap={12}>
+      <Col gap={4}>
+        <Text v="over" color={muted}>{label}</Text>
+        <Row align="baseline" gap={6} accessible accessibilityLabel={`${formatScore(value)} von 5`}>
+          <Text v="number80" color={color} style={{ lineHeight: 72 }}>{formatScore(value)}</Text>
+          <Text color={muted}>von 5</Text>
+        </Row>
+      </Col>
+      {children}
+    </Row>
+  );
+}
+
+/** „Deine Note 4,4“ neben der großen Zahl. */
+export function OwnScore({ value }: { value: number }) {
+  return (
+    <Row gap={6} style={{ height: 34, paddingHorizontal: 12, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.10)' }}>
+      <Text v="bodyS" color="onDarkMuted">Deine Note</Text>
+      <Text v="numberM" color="onDark">{formatScore(value)}</Text>
+    </Row>
+  );
+}
+
+export function CategoryBars({ scores, onDark = false }: { scores: Scores; onDark?: boolean }) {
+  return (
+    <Col gap={10}>
+      {categories.map((name, i) => (
+        <Row key={name} gap={12} style={{ minHeight: 28 }} accessible accessibilityLabel={`${name}: ${formatScore(scores[i])} von 5`}>
+          <Row gap={6} style={{ width: 112 }}>
+            <Text color={onDark ? 'onDark' : 'text'}>{name}</Text>
+            {i === 0 && <WeightBadge />}
+          </Row>
+          <View style={{ flex: 1, height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: onDark ? 'rgba(255,255,255,0.12)' : colors.fill }}>
+            <View style={{ width: `${(scores[i] / 5) * 100}%`, height: 8, borderRadius: 4, backgroundColor: onDark ? colors.accentOnDark : colors.accent }} />
+          </View>
+          <Text v="numberM" color={onDark ? 'onDark' : 'text'} style={{ width: 30, textAlign: 'right' }}>{formatScore(scores[i])}</Text>
+        </Row>
+      ))}
+    </Col>
+  );
+}

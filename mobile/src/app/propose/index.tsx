@@ -1,0 +1,54 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Pressable, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Button, FloatingButton } from '@/components/button';
+import { Icon } from '@/components/icon';
+import { BottomFade, PlaceCard } from '@/components/place-card';
+import { Header, Screen } from '@/components/screen';
+import { Text } from '@/components/text';
+import { colors, shadows } from '@/components/theme';
+import { findRestaurant, useDemo } from '@/demo/store';
+
+export default function ProposeScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const saved = useDemo((state) => state.saved);
+  // `replace` heißt: Ersatz nach einem Veto. Das wandert bis zum Plädoyer mit.
+  const params = useLocalSearchParams<{ replace?: string }>();
+
+  return (
+    <Screen
+      header={<Header left="close" />}
+      gap={20}
+      top={16}
+      contentStyle={{ paddingBottom: insets.bottom + 80 }}
+      floating={
+        <>
+          <BottomFade />
+          <FloatingButton size={48} variant="white" icon="map" label="Karte" bottom={insets.bottom + 12} onPress={() => router.push({ pathname: '/propose/map', params })} />
+        </>
+      }
+    >
+      <Text v="titleL" accessibilityRole="header">{params.replace ? 'Was dann?' : 'Was schlägst du vor?'}</Text>
+      <Pressable
+        accessibilityRole="search"
+        onPress={() => router.push({ pathname: '/propose/search', params })}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 56, paddingHorizontal: 18, borderRadius: 28, borderWidth: 1, borderColor: colors.glassLine, backgroundColor: colors.surface, boxShadow: shadows.card }}
+      >
+        <Icon name="search" size={22} color="muted" />
+        <Text v="bodyL" color="muted">Restaurant suchen</Text>
+      </Pressable>
+      {saved.length > 0 && (
+        <View style={{ gap: 10 }}>
+          <Text v="over" color="muted" accessibilityRole="header" style={{ paddingHorizontal: 16 }}>Aus deiner Merkliste</Text>
+          {saved.map(({ restaurantId, note }) => (
+            <PlaceCard key={restaurantId} restaurant={findRestaurant(restaurantId)} note={note}>
+              <Button size={36} hug variant="soft" label="Vorschlagen" onPress={() => router.push({ pathname: '/propose/plea', params: { ...params, restaurant: restaurantId } })} />
+            </PlaceCard>
+          ))}
+        </View>
+      )}
+    </Screen>
+  );
+}

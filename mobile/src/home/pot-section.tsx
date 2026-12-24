@@ -1,0 +1,140 @@
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
+
+import { Avatar } from '@/components/avatar';
+import { Button } from '@/components/button';
+import { Segments } from '@/components/field';
+import { Col, Row } from '@/components/layout';
+import { OverPill } from '@/components/over-pill';
+import { showToast } from '@/components/overlay';
+import { Pott, type PottMood } from '@/components/pott';
+import { Score } from '@/components/stars';
+import { Bold, Text } from '@/components/text';
+import { colors, shadows } from '@/components/theme';
+import { byWhom, listNames, ME, person } from '@/demo/data';
+import { findRestaurant, waitingFor, type Group } from '@/demo/store';
+
+/** Ein Zettel im Topf: versiegelt, der eigene mit Rand, wer fehlt gestrichelt. */
+function LotTile({ name, inPot, onPress }: { name: string; inPot: boolean; onPress?: () => void }) {
+  const me = name === ME;
+  const open = !inPot;
+  return (
+    <Pressable
+      disabled={!onPress}
+      onPress={onPress}
+      accessibilityLabel={`${me ? 'Du' : name}: ${inPot ? 'versiegelt' : 'noch offen'}`}
+      style={[
+        { flexGrow: 1, flexBasis: '21%', maxWidth: '23.6%', height: 100, gap: 6, borderRadius: 14, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+        inPot ? { backgroundColor: colors.surface, boxShadow: shadows.card } : { borderWidth: 1.5, borderStyle: 'dashed', borderColor: me ? colors.primary : colors.lineStrong, backgroundColor: me ? colors.primarySoft : 'transparent' },
+        inPot && me && { borderWidth: 2, borderColor: colors.accent },
+      ]}
+    >
+      {inPot && (
+        <View style={{ position: 'absolute', top: me ? -2 : 0, right: me ? -2 : 0, width: 18, height: 18, backgroundImage: `linear-gradient(225deg, ${colors.bg} 50%, ${me ? colors.accentSoft : colors.line} 50%)` }} />
+      )}
+      {open && !me ? (
+        <View style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill }}><Text v="labelS" color="muted">{name.charAt(0)}</Text></View>
+      ) : (
+        <Avatar person={person(name)} size={32} />
+      )}
+      <Text v="labelS" color={open ? (me ? 'onPrimarySoft' : 'muted') : 'text'} numberOfLines={1} maxFontSizeMultiplier={1.3}>{me ? 'Du' : name}</Text>
+      <Text v="caption" color={open && me ? 'onPrimarySoft' : 'muted'} numberOfLines={1} maxFontSizeMultiplier={1.2}>{inPot ? 'versiegelt' : me ? 'fehlst noch' : 'noch offen'}</Text>
+    </Pressable>
+  );
+}
+
+const numbers = ['null', 'ein', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben'];
+
+function potHead(group: Group): { mood: PottMood; line: string } | null {
+  if (group.phase === 'collecting' && !group.lots.includes(ME)) {
+    const count = group.lots.length;
+    return { mood: 'hungry', line: count ? `Mmh, ${numbers[count] ?? count} ${count === 1 ? 'Los' : 'Lose'} drin. Mehr!` : 'Leer. Ich habe Hunger!' };
+  }
+  if (group.phase === 'drawn' && group.drawn?.by === ME) return { mood: 'phoning', line: 'Ruf schnell an!' };
+  return null;
+}
+
+export function PotSection({ group }: { group: Group }) {
+  const router = useRouter();
+  const collecting = group.phase === 'collecting';
+  const [tab, setTab] = useState<'pot' | 'drawn'>(collecting ? 'pot' : 'drawn');
+  const missing = waitingFor(group).filter((name) => name !== group.drawn?.by);
+  const others = missing.filter((name) => name !== ME);
+  const head = potHead(group);
+  const current = group.drawn && group.phase !== 'paused' ? group.drawn : null;
+  const tiles = [...group.lots, ...(collecting ? missing.sort((a, b) => Number(b === ME) - Number(a === ME)) : [])];
+
+  return (
+    <Col gap={12} style={{ marginTop: 8 }}>
+      <Row gap={10}>
+        {head && <Pott mood={head.mood} size={64} />}
+        <Col gap={4} flex={1}>
+          <Text v="titleM" accessibilityRole="header">Der Topf</Text>
+          {head && <Text v="voiceS" color="muted">„{head.line}“</Text>}
+        </Col>
+      </Row>
+      <Segments
+        small
+        value={tab}
+        onChange={setTab}
+        options={[{ value: 'pot', label: `Im Topf · ${group.lots.length}` }, { value: 'drawn', label: `Ausgelost · ${group.done.length + (current ? 1 : 0)}` }]}
+      />
+      {tab === 'pot' ? (
+        <Col gap={12}>
+          <Text v="bodyS" color="muted">{group.lots.length || collecting ? 'Alles verdeckt, bis ausgelost wird.' : 'Der Topf ist leer.'}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+            {tiles.map((name) => {
+              const inPot = group.lots.includes(name);
+              const mine = name === ME && collecting ? () => router.push(inPot ? '/propose/plea?change=1' : '/propose') : undefined;
+              return <LotTile key={name} name={name} inPot={inPot} onPress={mine} />;
+            })}
+          </View>
+          {collecting && others.length > 0 && (
+            <Row gap={12} style={{ minHeight: 44 }}>
+              <Text v="bodyS" color="muted" style={{ flex: 1 }}><Bold style={{ color: colors.text }}>{listNames(others)}</Bold> {others.length === 1 ? 'fehlt' : 'fehlen'} noch.</Text>
+              <Button size={36} style={{ minHeight: 44 }} variant="outline" icon="bell" label="Anstupsen" onPress={() => showToast(`${listNames(others)} ${others.length === 1 ? 'wurde' : 'wurden'} angestupst.`, { icon: 'nudge' })} />
+            </Row>
+          )}
+        </Col>
+      ) : (
+        <Col gap={8}>
+          {group.done.length === 0 && !current && <Text v="bodyS" color="muted">In dieser Runde wurde noch nichts ausgelost.</Text>}
+          {group.done.map((feast, i) => (
+            <Pressable
+              key={feast.id}
+              accessibilityRole="button"
+              onPress={() => router.push(`/feast/${feast.id}`)}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 18, backgroundColor: colors.surface, boxShadow: shadows.card }}
+            >
+              <Position value={i + 1} />
+              <Col flex={1} gap={2}>
+                <Text v="labelL" numberOfLines={1}>{findRestaurant(feast.restaurantId).name}</Text>
+                <Text v="bodyS" color="muted">{byWhom(feast.by)} · {feast.date}</Text>
+              </Col>
+              <Score value={feast.score} />
+            </Pressable>
+          ))}
+          {current && (
+            <Row gap={12} style={{ minHeight: 68, paddingVertical: 11, paddingHorizontal: 13, borderRadius: 18, borderWidth: 2, borderColor: colors.accent, backgroundColor: colors.surface }}>
+              <Position value={group.done.length + 1} active />
+              <Col flex={1} gap={2}>
+                <Text v="labelL" numberOfLines={1}>{findRestaurant(current.restaurantId).name}</Text>
+                <Text v="bodyS" color="muted">{byWhom(current.by)} · {group.phase === 'drawn' ? 'Termin offen' : group.date.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}</Text>
+              </Col>
+              <OverPill label="Dran" bg="accent" color="onAccent" />
+            </Row>
+          )}
+        </Col>
+      )}
+    </Col>
+  );
+}
+
+function Position({ value, active = false }: { value: number; active?: boolean }) {
+  return (
+    <View style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: active ? colors.accentSoft : colors.sunken }}>
+      <Text v="numberM" color={active ? 'onAccentSoft' : 'text'} style={{ fontSize: 15 }}>{value}</Text>
+    </View>
+  );
+}
