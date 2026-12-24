@@ -12,7 +12,7 @@ import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { colors } from '@/components/theme';
 import { person } from '@/demo/data';
-import { messages, type Message } from '@/demo/inbox';
+import { currentMessages, type Message } from '@/demo/inbox';
 import { acceptFriend, declineFriend, setDemo, useDemo } from '@/demo/store';
 
 const row: ViewStyle = { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12, paddingHorizontal: 16 };
@@ -82,9 +82,9 @@ function Loading() {
 
 /** Alles, was in den Gruppen und bei Freunden passiert ist. Ein Tipp führt dorthin. */
 export default function InboxScreen() {
-  const { condition, unread, groups, requests, friends } = useDemo();
-  // Nachrichten aus verlassenen Gruppen und beantwortete Anfragen verschwinden.
-  const shown = messages.filter(({ id, groupId, by }) => (id === 'request' ? by && (requests.includes(by) || friends.includes(by)) : groups.some((group) => group.id === groupId)));
+  const state = useDemo();
+  const { condition, unread } = state;
+  const shown = currentMessages(state);
   const sections: [string, Message[]][] = [['Heute', shown.filter(({ today }) => today)], ['Diese Woche', shown.filter(({ today }) => !today)]];
 
   if (condition !== 'loading' && shown.length === 0) {

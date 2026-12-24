@@ -3,6 +3,7 @@ import { categories, type Scores } from '@/demo/data';
 import type { Rules } from '@/demo/store';
 
 export const dayCount = (days: number) => (days === 1 ? '1 Tag' : `${days} Tage`);
+export const adminCount = (admins: string[]) => (admins.length === 1 ? '1 Admin' : `${admins.length} Admins`);
 
 function weighting(weights: Scores) {
   const special = weights.flatMap((weight, i) => (weight === 1 ? [] : `${categories[i]} ×${weight}`));

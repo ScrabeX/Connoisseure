@@ -10,7 +10,7 @@ import { WeightBadge } from '@/components/score-board';
 import { StarInput } from '@/components/stars';
 import { Text } from '@/components/text';
 import { colors } from '@/components/theme';
-import { categories, FOOD_WEIGHT, totalScore, type Scores } from '@/demo/data';
+import { categories, defaultWeights, totalScore, type Scores } from '@/demo/data';
 import type { Rating } from '@/demo/store';
 import { formatScore } from '@/lib/format';
 
@@ -22,8 +22,8 @@ const missingParts = ({ scores, comment }: Rating) => [...categories.filter((_, 
 /** Potts Laune folgt der eigenen Note. */
 export const moodFor = (score: number): PottMood => (score >= 4.4 ? 'thrilled' : score >= 3.8 ? 'content' : score >= 2.8 ? 'skeptical' : 'shocked');
 
-export function ScoreBox({ scores }: { scores: Scores }) {
-  const score = totalScore(scores);
+export function ScoreBox({ scores, weights }: { scores: Scores; weights?: Scores }) {
+  const score = totalScore(scores, weights);
   return (
     <Row gap={16} style={{ padding: 16, borderRadius: 20, backgroundColor: colors.sunken }}>
       <Pott mood={score === 0 ? 'expecting' : scores.includes(0) ? 'simmering' : moodFor(score)} size={72} />
@@ -35,12 +35,12 @@ export function ScoreBox({ scores }: { scores: Scores }) {
   );
 }
 
-export function CategoryStars({ scores, onChange }: { scores: Scores; onChange: (scores: Scores) => void }) {
+export function CategoryStars({ scores, weights = defaultWeights, onChange }: { scores: Scores; weights?: Scores; onChange: (scores: Scores) => void }) {
   return categories.map((name, i) => (
     <Col key={name} gap={6}>
       <Row gap={8}>
         <Text v="labelL">{name}</Text>
-        {i === 0 && <View style={{ marginVertical: -2 }}><WeightBadge label={`zählt ×${FOOD_WEIGHT}`} /></View>}
+        <View style={{ marginVertical: -2 }}><WeightBadge long weight={weights[i]} /></View>
       </Row>
       <Row justify="space-between">
         <StarInput label={name} value={scores[i]} onChange={(stars) => onChange(scores.map((score, k) => (k === i ? stars : score)) as Scores)} />

@@ -45,8 +45,8 @@ export default function RateScreen() {
       subtitle={`Festmahl ${group.done.length + 1} · heute`}
       footer={<SubmitRating rating={rating} label="Bewertung abgeben" note="Danach kannst du sie nicht mehr ändern." onPress={submit} />}
     >
-      <ScoreBox scores={rating.scores} />
-      <CategoryStars scores={rating.scores} onChange={(scores) => setRating({ ...rating, scores })} />
+      <ScoreBox scores={rating.scores} weights={group.rules.weights} />
+      <CategoryStars scores={rating.scores} weights={group.rules.weights} onChange={(scores) => setRating({ ...rating, scores })} />
       <CommentField value={rating.comment} onChange={(comment) => setRating({ ...rating, comment })} />
       <PhotoPicker photos={rating.photos} onChange={(photos) => setRating({ ...rating, photos })} note="freiwillig, bis 6" />
     </TallSheet>

@@ -4,14 +4,15 @@ import { View } from 'react-native';
 import { Row, Col } from './layout';
 import { Text } from './text';
 import { colors, type Color } from './theme';
-import { categories, FOOD_WEIGHT, type Scores } from '@/demo/data';
+import { categories, defaultWeights, type Scores } from '@/demo/data';
 import { formatScore } from '@/lib/format';
 
-/** „×3“ oder „zählt ×3“ neben Essen. */
-export function WeightBadge({ label = `×${FOOD_WEIGHT}` }: { label?: string }) {
+/** „×3“ oder „zählt ×3“ neben einer Kategorie, die mehr oder weniger zählt als die anderen. */
+export function WeightBadge({ weight, long = false }: { weight: number; long?: boolean }) {
+  if (weight === 1) return null;
   return (
     <View style={{ height: 24, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 999, backgroundColor: colors.accentSoft }}>
-      <Text v="labelS" color="onAccentSoft">{label}</Text>
+      <Text v="labelS" color="onAccentSoft">{long ? 'zählt ' : ''}{weight === 0 ? 'nicht' : `×${weight}`}</Text>
     </View>
   );
 }
@@ -41,14 +42,14 @@ export function OwnScore({ value }: { value: number }) {
   );
 }
 
-export function CategoryBars({ scores, onDark = false }: { scores: Scores; onDark?: boolean }) {
+export function CategoryBars({ scores, weights = defaultWeights, onDark = false }: { scores: Scores; weights?: Scores; onDark?: boolean }) {
   return (
     <Col gap={10}>
       {categories.map((name, i) => (
         <Row key={name} gap={12} style={{ minHeight: 28 }} accessible accessibilityLabel={`${name}: ${formatScore(scores[i])} von 5`}>
           <Row gap={6} style={{ width: 112 }}>
             <Text color={onDark ? 'onDark' : 'text'}>{name}</Text>
-            {i === 0 && <WeightBadge />}
+            <WeightBadge weight={weights[i]} />
           </Row>
           <View style={{ flex: 1, height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: onDark ? 'rgba(255,255,255,0.12)' : colors.fill }}>
             <View style={{ width: `${(scores[i] / 5) * 100}%`, height: 8, borderRadius: 4, backgroundColor: onDark ? colors.accentOnDark : colors.accent }} />

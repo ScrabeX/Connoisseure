@@ -98,7 +98,7 @@ export default function ShareScreen() {
   const plea = feast?.by === ME ? feast.plea : undefined;
   const contents: StoryContent[] = ['rating', 'detail', ...(plea ? ['plea' as const] : [])];
   const content = contents[index];
-  const storyOf = (which: StoryContent) => ({ content: which, look: chosen[which], restaurant, scores: mine.scores, text: which === 'plea' ? (plea ?? '') : mine.comment, photo });
+  const storyOf = (which: StoryContent) => ({ content: which, look: chosen[which], restaurant, scores: mine.scores, weights: feast?.weights, text: which === 'plea' ? (plea ?? '') : mine.comment, photo });
   const go = (next: number) => pager.current?.scrollTo({ x: next * (CARD + GAP), animated: true });
 
   const takeBack = () => (special ? saveSpecial({ ...special, forFriends: false }) : unsharePost(postId));
@@ -123,7 +123,7 @@ export default function ShareScreen() {
       contentStyle={{ paddingHorizontal: 0 }}
       footer={
         <>
-          <Button icon="share" label="Als Story teilen" onPress={() => openOverlay(<ShareSheet title={`${restaurant.name} · ${formatScore(totalScore(mine.scores))}`} subtitle="Bild für deine Story" picture={<View style={{ borderRadius: 8, overflow: 'hidden' }}><ScaledStory width={36} {...storyOf(content)} /></View>} />)} />
+          <Button icon="share" label="Als Story teilen" onPress={() => openOverlay(<ShareSheet title={`${restaurant.name} · ${formatScore(totalScore(mine.scores, feast?.weights))}`} subtitle="Bild für deine Story" picture={<View style={{ borderRadius: 8, overflow: 'hidden' }}><ScaledStory width={36} {...storyOf(content)} /></View>} />)} />
           <FeedButton shared={shared} onPress={toFeed} />
           <Button size={48} variant="text" label={shared ? 'Fertig' : 'Jetzt nicht'} onPress={back} />
         </>

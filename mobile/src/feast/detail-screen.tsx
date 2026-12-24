@@ -21,6 +21,7 @@ type DetailScreenProps = {
   scoreLabel: string;
   score: number;
   scores: Scores;
+  weights?: Scores;
   /** Rechts neben der großen Note. */
   beside?: ReactNode;
   onShare?: () => void;
@@ -28,7 +29,7 @@ type DetailScreenProps = {
 };
 
 /** Ein Festmahl zum Nachlesen: dunkler Kopf mit Note und Kategorien, darunter Fotos und Kommentare. */
-export function DetailScreen({ over, restaurant, line, scoreLabel, score, scores, beside, onShare, children }: DetailScreenProps) {
+export function DetailScreen({ over, restaurant, line, scoreLabel, score, scores, weights, beside, onShare, children }: DetailScreenProps) {
   const router = useRouter();
   const back = useBack();
   const insets = useSafeAreaInsets();
@@ -52,7 +53,7 @@ export function DetailScreen({ over, restaurant, line, scoreLabel, score, scores
             <Text color="onDark" style={{ opacity: 0.85 }}>{line}</Text>
           </Col>
           <BigScore label={scoreLabel} value={score}>{beside}</BigScore>
-          <CategoryBars scores={scores} onDark />
+          <CategoryBars scores={scores} weights={weights} onDark />
         </View>
         <Col gap={24} style={{ paddingTop: 20, paddingHorizontal: 16 }}>{children}</Col>
       </ScrollView>

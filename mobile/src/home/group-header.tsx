@@ -24,7 +24,8 @@ export function GroupHeader() {
         onPress={() => openOverlay(<GroupsSheet />)}
         style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 }}
       >
-        <Text v="titleL" numberOfLines={1} style={{ flexShrink: 1 }}>{group.name}</Text>
+        {/* Lange Namen werden kleiner, nicht gleich abgeschnitten. */}
+        <Text v={group.name.length > 16 ? 'titleM' : 'titleL'} numberOfLines={1} style={{ flexShrink: 1 }}>{group.name}</Text>
         <View style={{ marginTop: 4 }}><Icon name="down" size={24} color="muted" /></View>
       </Pressable>
       <View style={{ flexDirection: 'row', borderRadius: 22, borderWidth: 1, borderColor: colors.glassLine, backgroundColor: colors.glass, boxShadow: shadows.card }}>

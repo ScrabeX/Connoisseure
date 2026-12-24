@@ -57,18 +57,19 @@ export type Story = {
   look: StoryLook;
   restaurant: Restaurant;
   scores: Scores;
+  weights?: Scores;
   /** Kommentar oder Plädoyer. */
   text: string;
   /** Eigenes Foto. Ohne Foto steht Pott im Bogen. */
   photo?: number;
 };
 
-export function StoryCard({ content, look, restaurant, scores, text, photo, format = 'story' }: Story & { format?: 'story' | 'feed' }) {
+export function StoryCard({ content, look, restaurant, scores, weights, text, photo, format = 'story' }: Story & { format?: 'story' | 'feed' }) {
   // „Nur Foto“ geht nicht ohne Foto.
   const { card, text: color, accent, track, field, pattern, arch, rings } = looks[look === 'photo' && photo === undefined ? 'green' : look];
   const story = format === 'story';
   const full = look === 'photo' && photo !== undefined;
-  const score = totalScore(scores);
+  const score = totalScore(scores, weights);
   const ring = (first: number, second: number, line = 0): ViewStyle => ({
     boxShadow: `${line ? `0 0 0 ${line}px ${arch}, ` : ''}0 0 0 ${first}px ${rings[0]}, 0 0 0 ${second}px ${rings[1]}`,
   });

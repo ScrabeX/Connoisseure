@@ -181,11 +181,13 @@ export function Segments<T extends string>({ options, value, onChange, small = f
   );
 }
 
-export function Stepper({ label, hint, value, min = 1, max = 9, onChange }: { label: string; hint?: string; value: number; min?: number; max?: number; onChange: (value: number) => void }) {
+type StepperProps = { label: string; hint?: string; strong?: boolean; value: number; min?: number; max?: number; onChange: (value: number) => void };
+
+export function Stepper({ label, hint, strong = false, value, min = 1, max = 9, onChange }: StepperProps) {
   return (
     <Row gap={16} justify="space-between">
       <Col gap={2} flex={1}>
-        <Text>{label}</Text>
+        <Text v={strong ? 'labelL' : 'body'}>{label}</Text>
         {hint && <Text v="bodyS" color="muted">{hint}</Text>}
       </Col>
       <Row gap={12}>
@@ -197,7 +199,7 @@ export function Stepper({ label, hint, value, min = 1, max = 9, onChange }: { la
   );
 }
 
-export function Chip({ label, icon, selected = false, onPress }: { label: string; icon?: IconName; selected?: boolean; onPress: () => void }) {
+export function Chip({ label, icon, big = false, selected = false, onPress }: { label: string; icon?: IconName; big?: boolean; selected?: boolean; onPress: () => void }) {
   const shown = selected ? 'check' : icon;
   return (
     <Pressable
@@ -206,7 +208,7 @@ export function Chip({ label, icon, selected = false, onPress }: { label: string
       hitSlop={4}
       onPress={onPress}
       style={{
-        flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1.5,
+        flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: big ? 44 : 36, paddingHorizontal: big ? 14 : 12, borderRadius: 999, borderWidth: 1.5,
         borderColor: selected ? colors.primary : colors.lineStrong, backgroundColor: selected ? colors.primarySoft : colors.surface,
       }}
     >

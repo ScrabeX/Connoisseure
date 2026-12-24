@@ -23,7 +23,9 @@ export function initialsOf(name: string) {
 
 /** „Du“ statt des eigenen Namens. */
 export const called = (name: string) => (name === ME ? 'Du' : name);
-export const byWhom = (name: string) => (name === ME ? 'von dir' : `von ${name}`);
+/** So heißen alle, die nicht mehr in der Gruppe sind, in deren Geschichte. */
+export const FORMER = 'Ehemaliges Mitglied';
+export const byWhom = (name: string) => (name === ME ? 'von dir' : name === FORMER ? 'von einem ehemaligen Mitglied' : `von ${name}`);
 /** „Lucas’“, „Beas“ */
 export const possessive = (name: string) => (/[sßxz]$/.test(name) ? `${name}’` : `${name}s`);
 /** „Bea, Lucas und Peer“ */
@@ -101,6 +103,8 @@ export type Feast = {
   quote?: { text: string; by: string };
   /** Nur bei Festmahlen, die im Prototyp selbst zu Ende gingen. Für ältere entstehen sie in history.ts. */
   reviews?: Review[];
+  /** Wie die Gruppe damals gewichtet hat. */
+  weights?: Scores;
   photos?: TablePhoto[];
   plea?: string;
 };
@@ -186,17 +190,18 @@ export const finishedRounds: Round[] = [
 export const categories = ['Essen', 'Service', 'Ambiente', 'Preis-Leistung'] as const;
 /** Essen, Service, Ambiente, Preis-Leistung */
 export type Scores = [number, number, number, number];
-export const FOOD_WEIGHT = 3;
+/** Essen zählt dreifach, solange eine Gruppe nichts anderes einstellt. */
+export const defaultWeights: Scores = [3, 1, 1, 1];
 /** Gewichtete Note. Was noch keine Sterne hat, zählt nicht mit. */
-export function totalScore(scores: Scores) {
+export function totalScore(scores: Scores, weights = defaultWeights) {
   let sum = 0;
-  let weights = 0;
+  let total = 0;
   scores.forEach((score, i) => {
-    const weight = score === 0 ? 0 : i === 0 ? FOOD_WEIGHT : 1;
+    const weight = score === 0 ? 0 : weights[i];
     sum += score * weight;
-    weights += weight;
+    total += weight;
   });
-  return sum / (weights || 1);
+  return sum / (total || 1);
 }
 
 export type Review = { by: string; guest?: boolean; scores: Scores; comment: string };

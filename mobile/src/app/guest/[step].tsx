@@ -67,6 +67,7 @@ export default function GuestScreen() {
   const { by, restaurantId } = group.drawn ?? { ...broyhan, by: 'Lucas' };
   const restaurant = findRestaurant(restaurantId);
   const guest = group.guests[0] ?? 'Jana';
+  const { weights } = group.rules;
 
   if (step === 'hello') {
     return (
@@ -97,8 +98,8 @@ export default function GuestScreen() {
           <Text v="titleL" accessibilityRole="header">{restaurant.name} bewerten</Text>
           <Text v="bodyS" color="muted">Als Gast von {by} · Festmahl {group.done.length + 1}</Text>
         </Col>
-        <ScoreBox scores={rating.scores} />
-        <CategoryStars scores={rating.scores} onChange={(scores) => setRating({ ...rating, scores })} />
+        <ScoreBox scores={rating.scores} weights={weights} />
+        <CategoryStars scores={rating.scores} weights={weights} onChange={(scores) => setRating({ ...rating, scores })} />
         <CommentField value={rating.comment} onChange={(comment) => setRating({ ...rating, comment })} />
       </WebPage>
     );
@@ -114,7 +115,7 @@ export default function GuestScreen() {
           </>
         }
       >
-        <News big mood="thrilled" title={`Danke, ${guest}!`} text={`Deine ${formatScore(totalScore(rating.scores))} ist drin. Die Gruppe sieht sie, sobald sie selbst bewertet hat.`} />
+        <News big mood="thrilled" title={`Danke, ${guest}!`} text={`Deine ${formatScore(totalScore(rating.scores, weights))} ist drin. Die Gruppe sieht sie, sobald sie selbst bewertet hat.`} />
         <Card gap={6}>
           <Text v="titleS">Selbst eine Runde starten?</Text>
           <Text v="bodyS" color="muted">Mit der App sammelt ihr Vorschläge in einem Topf, Pott lost aus, ihr esst und bewertet zusammen.</Text>

@@ -87,7 +87,7 @@ export default function RevealScreen() {
           {(step === 'score' || leaving) && (
             <Animated.View accessibilityRole="alert" style={[{ position: 'absolute', left: 16, right: 16, top: first ? 180 : 100, gap: 4, alignItems: 'center' }, rise]}>
               <Text v="over" color="onDarkMuted" center>{findRestaurant(group.drawn.restaurantId).name} · Zwischenstand</Text>
-              <Text v="number80" color="accentOnDark" maxFontSizeMultiplier={1} style={{ fontSize: 104, lineHeight: 94 }}>{formatScore(average(reviews.map((review) => totalScore(review.scores))))}</Text>
+              <Text v="number80" color="accentOnDark" maxFontSizeMultiplier={1} style={{ fontSize: 104, lineHeight: 94 }}>{formatScore(average(reviews.map((review) => totalScore(review.scores, group.rules.weights))))}</Text>
               <Text color="onDarkMuted">{group.rated.length} von {group.attending.length} {group.rated.length === 1 ? 'hat' : 'haben'} bewertet</Text>
             </Animated.View>
           )}
@@ -95,7 +95,7 @@ export default function RevealScreen() {
             <Animated.View key={review.by} style={[{ position: 'absolute', left: spots[i][0] - 52, top: spots[i][1] - 22, width: 104, gap: 6, alignItems: 'center' }, flyOut(spots[i], i)]}>
               <Row gap={8} style={{ height: 44, paddingLeft: 6, paddingRight: 14, borderRadius: 22, backgroundColor: colors.surface, boxShadow: '0 10px 24px -8px rgba(0,0,0,0.5)' }}>
                 <Avatar person={person(review.by)} size={32} />
-                <Text v="numberL" maxFontSizeMultiplier={1}>{formatScore(totalScore(review.scores))}</Text>
+                <Text v="numberL" maxFontSizeMultiplier={1}>{formatScore(totalScore(review.scores, group.rules.weights))}</Text>
               </Row>
               <Text v="labelS" color="onDarkMuted">{review.by}</Text>
             </Animated.View>

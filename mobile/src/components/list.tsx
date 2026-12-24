@@ -61,6 +61,8 @@ type ListRowProps = {
   value?: string;
   /** Genau ein Element rechts. Ohne Angabe ein Pfeil, wenn man tippen kann. */
   trailing?: ReactNode;
+  /** Eigener Knopf rechts, der etwas anderes tut als die Zeile. */
+  action?: ReactNode;
   /** Der Titel ist das Wichtigste der Zeile, zum Beispiel ein Name. */
   strong?: boolean;
   danger?: boolean;
@@ -70,20 +72,14 @@ type ListRowProps = {
   onPress?: () => void;
 };
 
-export function ListRow({ title, subtitle, subtitleColor = 'muted', dot, icon, tone = 'neutral', leading, value, trailing, strong = false, danger = false, on, disabled = false, onPress }: ListRowProps) {
-  return (
-    <Pressable
-      accessibilityRole={on !== undefined ? 'switch' : onPress && 'button'}
-      accessibilityState={on !== undefined ? { checked: on, disabled } : undefined}
-      disabled={disabled || !onPress}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: subtitle || strong ? 64 : 52, paddingVertical: 10, paddingHorizontal: 16, opacity: pressed ? 0.6 : 1,
-      })}
-    >
-      {leading ?? (icon && <Tile icon={icon} tone={danger ? 'danger' : tone} />)}
+export function ListRow({ title, subtitle, subtitleColor = 'muted', dot, icon, tone = 'neutral', leading, value, trailing, action, strong = false, danger = false, on, disabled = false, onPress }: ListRowProps) {
+  const isSwitch = on !== undefined;
+  const row: ViewStyle = { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: subtitle || strong ? 64 : 52, paddingVertical: 10, paddingHorizontal: 16 };
+  const content = (
+    <>
+      {leading ?? (icon && <Tile icon={icon} tone={disabled ? 'disabled' : danger ? 'danger' : tone} />)}
       <Col flex={1} gap={2}>
-        <Text v={strong ? 'labelL' : 'bodyL'} color={danger ? 'danger' : 'text'}>{title}</Text>
+        <Text v={strong ? 'labelL' : 'bodyL'} color={disabled && !isSwitch ? 'disabled' : danger ? 'danger' : 'text'}>{title}</Text>
         {subtitle && (
           <Row gap={6}>
             {dot && <View style={{ width: 8, height: 8, borderRadius: 4, borderWidth: dot === 'surface' ? 1 : 0, borderColor: colors.lineStrong, backgroundColor: colors[dot] }} />}
@@ -92,9 +88,22 @@ export function ListRow({ title, subtitle, subtitleColor = 'muted', dot, icon, t
         )}
       </Col>
       {value && <Text color="muted" numberOfLines={1}>{value}</Text>}
-      {on !== undefined ? <Switch on={on} disabled={disabled} /> : trailing !== undefined ? trailing : onPress && !danger && <Icon name="chevron" color="muted" />}
+      {isSwitch ? <Switch on={on} disabled={disabled} /> : trailing !== undefined ? trailing : onPress && !danger && !disabled && <Icon name="chevron" color="muted" />}
+    </>
+  );
+  if (!onPress) return <View style={row}>{content}{action}</View>;
+  const button = (
+    <Pressable
+      accessibilityRole={isSwitch ? 'switch' : 'button'}
+      accessibilityState={{ disabled, ...(isSwitch && { checked: on }) }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [row, action !== undefined && { flex: 1, paddingRight: 0 }, pressed && { opacity: 0.6 }]}
+    >
+      {content}
     </Pressable>
   );
+  return action === undefined ? button : <Row gap={4} style={{ paddingRight: 8 }}>{button}{action}</Row>;
 }
 
 type SwitchRowProps = { title: string; subtitle?: string; strong?: boolean; icon?: IconName; value: boolean; disabled?: boolean; onChange: (value: boolean) => void };

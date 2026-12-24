@@ -52,7 +52,7 @@ function DayWheel({ value, onChange, ...field }: Pick<Field, 'value' | 'onChange
   return <Wheel inline={!!field.days} columns={[{ options: days.map(wheelDay), value: wheelDay(value), onChange: (picked) => onChange(withTime(days.find((day) => wheelDay(day) === picked) ?? value, hour, minute)) }]} />;
 }
 
-function TimeWheel({ value, onChange }: Pick<Field, 'value' | 'onChange' | 'days'>) {
+export function TimeWheel({ value, onChange }: Pick<Field, 'value' | 'onChange' | 'days'>) {
   const [hour, minute] = clock(value).split(':');
   return (
     <Wheel

@@ -87,7 +87,7 @@ export function OverlayHost() {
   );
 }
 
-type SheetProps = { title: string; subtitle?: string; /** Links neben dem Titel, zum Beispiel ein Avatar. */ leading?: ReactNode; children: ReactNode; gap?: number; footer?: ReactNode };
+type SheetProps = { title: string; subtitle?: ReactNode; /** Links neben dem Titel, zum Beispiel ein Avatar. */ leading?: ReactNode; children: ReactNode; gap?: number; footer?: ReactNode };
 
 /** Kommt von unten. Schließen über das Kreuz, den Hintergrund oder Zurück. */
 export function Sheet({ title, subtitle, leading, children, gap = 16, footer }: SheetProps) {
@@ -112,7 +112,7 @@ export function Sheet({ title, subtitle, leading, children, gap = 16, footer }: 
           {leading}
           <Col gap={2} flex={1}>
             <Text v="titleS" accessibilityRole="header">{title}</Text>
-            {subtitle && <Text v="bodyS" color="muted">{subtitle}</Text>}
+            {typeof subtitle === 'string' ? <Text v="bodyS" color="muted">{subtitle}</Text> : subtitle}
           </Col>
           <RoundButton icon="close" label="Schließen" look="fill" iconSize={18} onPress={closeOverlay} />
         </Row>

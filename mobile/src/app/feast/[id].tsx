@@ -9,19 +9,19 @@ import { OwnScore } from '@/components/score-board';
 import { Score, Stars } from '@/components/stars';
 import { Text } from '@/components/text';
 import { colors, shadows } from '@/components/theme';
-import { categories, ME, people, person, totalScore, type Review } from '@/demo/data';
+import { categories, ME, people, person, totalScore, type Review, type Scores } from '@/demo/data';
 import { averageScores, feastDetails } from '@/demo/history';
 import { findRestaurant, useGroup } from '@/demo/store';
 import { DetailScreen } from '@/feast/detail-screen';
 import { formatScore } from '@/lib/format';
 
-function ReviewRow({ review: { by, guest, scores, comment } }: { review: Review }) {
+function ReviewRow({ review: { by, guest, scores, comment }, weights }: { review: Review; weights?: Scores }) {
   return (
     <Col gap={14} style={{ paddingVertical: 16 }}>
       <Row gap={12}>
         {guest ? <Tile icon="person" tone="quiet" size={40} round /> : <Avatar person={person(by)} />}
         <Text v="labelL" style={{ flex: 1 }}>{by}{guest ? ' · Gast' : by === ME && ' (du)'}</Text>
-        <Score value={totalScore(scores)} />
+        <Score value={totalScore(scores, weights)} />
       </Row>
       <Row gap={12} style={{ flexWrap: 'wrap' }}>
         {categories.map((name, i) => (
@@ -45,7 +45,7 @@ export default function FeastScreen() {
   const group = useGroup();
   const feast = feastDetails(group, id);
   if (!feast) return null;
-  const { reviews, photos, no, round, fullDate, score } = feast;
+  const { reviews, weights, photos, no, round, fullDate, score } = feast;
   const restaurant = findRestaurant(feast.restaurantId);
   const mine = reviews.find((review) => review.by === ME);
   const guests = reviews.filter((review) => review.guest).length;
@@ -59,7 +59,8 @@ export default function FeastScreen() {
       scoreLabel={id === 'current' ? 'Zwischenstand' : 'Gruppennote'}
       score={score}
       scores={averageScores(reviews)}
-      beside={mine && <OwnScore value={totalScore(mine.scores)} />}
+      weights={weights}
+      beside={mine && <OwnScore value={totalScore(mine.scores, weights)} />}
       onShare={mine && (() => router.push(`/feast/share?feast=${id}`))}
     >
       <Col gap={6}>
@@ -91,7 +92,7 @@ export default function FeastScreen() {
         <Text v="titleS" accessibilityRole="header">Bewertungen</Text>
         <View style={{ paddingHorizontal: 16, borderRadius: 20, backgroundColor: colors.surface, boxShadow: shadows.card }}>
           {reviews.map((review, i) => (
-            <View key={review.by} style={i > 0 && { borderTopWidth: 1, borderColor: colors.line }}><ReviewRow review={review} /></View>
+            <View key={i} style={i > 0 && { borderTopWidth: 1, borderColor: colors.line }}><ReviewRow review={review} weights={weights} /></View>
           ))}
         </View>
       </Col>

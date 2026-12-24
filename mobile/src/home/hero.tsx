@@ -342,7 +342,7 @@ function Drawn({ group }: { group: Group }) {
 
 function Running({ group }: { group: Group }) {
   const router = useRouter();
-  const { drawn, attending, rated, myRating } = group;
+  const { drawn, attending, rated, myRating, rules: { weights } } = group;
   if (!drawn) return null;
   const mine = drawn.by === ME;
   const restaurant = findRestaurant(drawn.restaurantId);
@@ -351,7 +351,7 @@ function Running({ group }: { group: Group }) {
   const everyone = missing.length === 0;
   const organizes = mine || isAdmin(group);
   const reviews = currentReviews(group);
-  const stand = average(reviews.map((review) => totalScore(review.scores)));
+  const stand = average(reviews.map((review) => totalScore(review.scores, weights)));
   const quote = reviews.find((review) => review.by !== ME);
 
   const finish = () => {
@@ -391,19 +391,19 @@ function Running({ group }: { group: Group }) {
           </View>
         ) : (
           <>
-            <BigScore label="Zwischenstand" value={stand}><OwnScore value={totalScore(myRating.scores)} /></BigScore>
-            <CategoryBars scores={averageScores(reviews)} onDark />
+            <BigScore label="Zwischenstand" value={stand}><OwnScore value={totalScore(myRating.scores, weights)} /></BigScore>
+            <CategoryBars scores={averageScores(reviews)} weights={weights} onDark />
             <Row gap={8} style={{ flexWrap: 'wrap' }}>
               {reviews.map((review) => (
                 <Row
                   key={review.by}
                   gap={6}
                   accessible
-                  accessibilityLabel={`${review.by}: ${formatScore(totalScore(review.scores))} von 5`}
+                  accessibilityLabel={`${review.by}: ${formatScore(totalScore(review.scores, weights))} von 5`}
                   style={{ height: 36, paddingLeft: 3, paddingRight: 12, borderRadius: 18, borderWidth: 1.5, borderColor: review.by === ME ? colors.accentOnDark : 'transparent', backgroundColor: colors.darkCard }}
                 >
                   <Avatar person={person(review.by)} size={28} />
-                  <Text v="numberM" color="onDark">{formatScore(totalScore(review.scores))}</Text>
+                  <Text v="numberM" color="onDark">{formatScore(totalScore(review.scores, weights))}</Text>
                 </Row>
               ))}
               {missing.length > 0 && (

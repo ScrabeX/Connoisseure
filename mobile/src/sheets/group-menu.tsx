@@ -17,7 +17,7 @@ export function GroupMenuSheet() {
   return (
     <Sheet title={group.name} subtitle={`${group.members.length} Mitglieder · du bist ${admin ? 'Admin' : 'Mitglied'}`}>
       <List look="sunken">
-        <ListRow icon="link" tone="primary" title="Leute einladen" onPress={go('/group/invitation')} />
+        <ListRow icon="link" tone="primary" title="Leute einladen" onPress={go('/group/invite')} />
         {admin && <ListRow icon="crown" tone="primary" title="Gruppe verwalten" onPress={go('/group/manage')} />}
         <ListRow icon="bell" tone="primary" title="Benachrichtigungen der Gruppe" onPress={go(`/settings/notifications/${group.id}`)} />
         <ListRow icon="logout" danger title="Gruppe verlassen" onPress={() => openOverlay(<LeaveDialog />)} />

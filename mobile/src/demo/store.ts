@@ -2,9 +2,9 @@ import { create } from 'zustand';
 
 import type { TablePhoto } from '@/components/photo';
 import type { Story } from '@/feast/story-card';
-import { finishedRounds, initialsOf, inventReview, markthalle, ME, othersLots, person, restaurants, reviews, totalScore, type Feast, type Restaurant, type Review, type Round, type Scores } from './data';
-import { addDays, dayMonth } from './dates';
-import { relativeTime } from '@/lib/format';
+import { defaultWeights, finishedRounds, FORMER, initialsOf, inventReview, markthalle, ME, othersLots, person, restaurants, reviews, totalScore, type Feast, type Restaurant, type Review, type Round, type Scores } from './data';
+import { addDays, dayMonth, withTime } from './dates';
+import { formatCode, relativeTime } from '@/lib/format';
 import type { Topic } from '@/settings/topics';
 
 // Der ganze Zustand des Prototyps liegt im Speicher. Beim Neuladen fängt alles von vorne an.
@@ -35,6 +35,9 @@ export type Group = {
   picture?: number;
   members: string[];
   admins: string[];
+  founder: string;
+  /** Wie viele nicht mehr dabei sind, aber mit ihren Bewertungen in der Historie stehen. */
+  former: number;
   round: number;
   phase: Phase;
   /** Wohin es nach der Pause zurückgeht. */
@@ -72,7 +75,8 @@ export type Group = {
   rounds: Round[];
   rules: Rules;
   invites: Invite[];
-  oldInvites: Invite[];
+  /** Hier ist `until` der Tag, an dem sie zu Ende ging. */
+  oldInvites: (Invite & { revoked?: boolean })[];
 };
 
 /** Eine geteilte Karte im Feed der Freunde. */
@@ -116,7 +120,7 @@ export type Demo = {
 };
 
 export const defaultRules: Rules = {
-  planned: true, minimum: 4, tickets: 1, days: 7, time: '20:00', weights: [3, 1, 1, 1], reminders: ['2 Tage', '1 Tag', '2 Std.', '1 Std.', '30 Min.'],
+  planned: true, minimum: 4, tickets: 1, days: 7, time: '20:00', weights: defaultWeights, reminders: ['2 Tage', '1 Tag', '2 Std.', '1 Std.', '30 Min.'],
 };
 
 export const FEAST_DATE = new Date(2026, 11, 18, 19, 30);
@@ -132,7 +136,7 @@ export const isLastDay = ({ deadline, now }: Group) => deadline.getTime() - now.
 
 export function makeGroup(group: Pick<Group, 'id' | 'name' | 'initials' | 'members'> & Partial<Group>): Group {
   return {
-    admins: [ME], round: 1, phase: 'new', pausedUntil: new Date(2027, 0, 6), deadline: DEADLINE, now: before(DEADLINE, 62.5497), lots: [], myLot: null, ticketsLeft: 1, sittingOut: false,
+    admins: [ME], founder: group.members[0], former: 0, round: 1, phase: 'new', pausedUntil: new Date(2027, 0, 6), deadline: DEADLINE, now: before(DEADLINE, 62.5497), lots: [], myLot: null, ticketsLeft: 1, sittingOut: false,
     done: [], drawn: null, date: FEAST_DATE, answerBy: new Date(2026, 11, 17, 20, 0), yes: [], no: [], veto: null, cancelled: null, attending: [], guests: [], rated: [], myRating: null, photos: [], rounds: [], rules: defaultRules, invites: [], oldInvites: [], ...group,
   };
 }
@@ -237,6 +241,56 @@ export const joinGroup = () =>
     return { groups: [...state.groups.filter(({ id }) => id !== group.id), { ...group, members: [...others, ME], admins: group.admins.filter((name) => name !== ME) }], groupId: group.id };
   });
 
+/* ---------- Gruppe verwalten ---------- */
+
+const without = (names: string[], name: string) => names.filter((other) => other !== name);
+
+// Ohne Zeichen, die man verwechselt.
+const letters = 'ABCDEFGHJKLMNPQRSTUVWXY23456789';
+/** Gibt den Code der neuen Einladung zurück. */
+export const addInvite = (days: number, limit: number) => {
+  const code = formatCode(Array.from({ length: 8 }, () => letters[Math.floor(Math.random() * letters.length)]).join(''));
+  updateGroup({ invites: [{ code, until: untilIn(days), used: 0, limit }, ...getGroup().invites] });
+  return code;
+};
+export const revokeInvite = (code: string) => {
+  const { invites, oldInvites } = getGroup();
+  const revoked = invites.filter((invite) => invite.code === code).map((invite) => ({ ...invite, until: untilIn(0), revoked: true }));
+  updateGroup({ invites: invites.filter((invite) => invite.code !== code), oldInvites: [...revoked, ...oldInvites] });
+};
+
+export const makeAdmin = (name: string) => updateGroup({ admins: [...getGroup().admins, name] });
+export const removeAdmin = (name: string) => updateGroup({ admins: without(getGroup().admins, name) });
+
+/** In allem, was bleibt, steht statt des Namens „Ehemaliges Mitglied“. */
+const forget = <Data>(data: Data, name: string): Data => JSON.parse(JSON.stringify(data).replaceAll(`"${name}"`, `"${FORMER}"`));
+/** Das Los geht mit, die Bewertungen bleiben. Wer gerade ausgelost ist, macht den Topf wieder frei. */
+export const removeMember = (name: string) => {
+  const { members, admins, former, phase, lots, yes, no, attending, rated, drawn, done, rounds } = getGroup();
+  const drawAgain = drawn?.by === name && (phase === 'drawn' || phase === 'booked' || phase === 'today');
+  updateGroup({
+    members: without(members, name), admins: without(admins, name), former: former + 1, lots: without(lots, name), yes: without(yes, name), no: without(no, name),
+    attending: rated.includes(name) ? attending : without(attending, name), done: forget(done, name), rounds: forget(rounds, name),
+    ...(drawAgain && { phase: 'ready', drawn: null, veto: null }),
+  });
+};
+
+/** Neue Regeln gelten sofort, auch für die laufende Runde. */
+export const changeRules = (patch: Partial<Rules>) => {
+  const { rules, phase, deadline, ticketsLeft } = getGroup();
+  const next = { ...rules, ...patch };
+  const [hour, minute] = next.time.split(':');
+  const moved = phase === 'collecting' && (next.days !== rules.days || next.time !== rules.time);
+  updateGroup({
+    rules: next,
+    ticketsLeft: Math.max(0, ticketsLeft + next.tickets - rules.tickets),
+    ...(moved && { deadline: withTime(addDays(deadline, next.days - rules.days), hour, minute) }),
+    // Spontane Runden brauchen keinen Termin, geplante schon.
+    ...(!next.planned && phase === 'closed' && { phase: 'ready' }),
+    ...(next.planned && !rules.planned && phase === 'ready' && { phase: 'closed' }),
+  });
+};
+
 /* ---------- Merkliste ---------- */
 
 export const isSaved = (state: Demo, restaurantId: string) => state.saved.some((entry) => entry.restaurantId === restaurantId);
@@ -255,8 +309,6 @@ export function addRestaurant({ name, street, city }: Pick<Restaurant, 'name' | 
 }
 
 /* ---------- Freunde ---------- */
-
-const without = (names: string[], name: string) => names.filter((other) => other !== name);
 
 export const acceptFriend = (name: string) => setDemo((state) => ({ friends: [name, ...state.friends], requests: without(state.requests, name), unread: without(state.unread, 'request') }));
 export const declineFriend = (name: string) => setDemo((state) => ({ requests: without(state.requests, name), unread: without(state.unread, 'request') }));
@@ -397,10 +449,11 @@ export function currentFeast(group: Group): Feast | undefined {
     no: done.length + 1,
     date: day({ day: 'numeric', month: 'short' }),
     fullDate: day({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }),
-    score: average(given.map((review) => totalScore(review.scores))),
+    score: average(given.map((review) => totalScore(review.scores, group.rules.weights))),
     photo: photos[0]?.photo ?? 1,
     quote: best && { text: best.comment, by: best.by },
     reviews: given,
+    weights: group.rules.weights,
     photos,
     plea: drawn.plea,
   };
