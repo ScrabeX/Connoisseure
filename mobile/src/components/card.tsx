@@ -73,7 +73,7 @@ export function Banner({ title, text, icon, tone, action }: BannerProps) {
         {title && <Text v="label">{title}</Text>}
         <Text v="bodyS">{text}</Text>
         {action && (
-          <Pressable accessibilityRole="button" hitSlop={12} onPress={action.onPress} style={{ paddingTop: 8 }}>
+          <Pressable accessibilityRole="button" hitSlop={8} onPress={action.onPress} style={{ minHeight: 32, marginTop: 4, justifyContent: 'center', alignSelf: 'flex-start' }}>
             <Text v="labelS" color={tones[tone].text}>{action.label}</Text>
           </Pressable>
         )}
@@ -83,23 +83,22 @@ export function Banner({ title, text, icon, tone, action }: BannerProps) {
 }
 
 /** Nichts da oder etwas ging schief: Pott, ein Satz, was man tun kann. */
-export function EmptyState({ mood, title, text, actions = [] }: { mood: PottMood; title: string; text: string; actions?: ButtonProps[] }) {
-  return (
-    <Card big pad={0}>
-      <Col gap={16} align="center" style={{ paddingVertical: 32, paddingHorizontal: 24 }}>
-        <Pott mood={mood} />
-        <Col gap={8} style={{ maxWidth: 300 }}>
-          <Text v="titleM" center accessibilityRole="header">{title}</Text>
-          <Text color="muted" center>{text}</Text>
-        </Col>
-        {actions.length > 0 && (
-          <Col gap={8} align="center" style={{ alignSelf: 'stretch', marginTop: 8 }}>
-            {actions.map((action) => <Button key={action.label} size={48} {...action} />)}
-          </Col>
-        )}
+export function EmptyState({ mood, title, text, actions = [], bare = false }: { mood: PottMood; title: string; text: string; actions?: ButtonProps[]; bare?: boolean }) {
+  const content = (
+    <Col gap={16} align="center" style={{ paddingVertical: 32, paddingHorizontal: 24 }}>
+      <Pott mood={mood} />
+      <Col gap={8} style={{ maxWidth: 300 }}>
+        <Text v="titleM" center accessibilityRole="header">{title}</Text>
+        <Text color="muted" center>{text}</Text>
       </Col>
-    </Card>
+      {actions.length > 0 && (
+        <Col gap={8} align="center" style={{ alignSelf: 'stretch', marginTop: 8 }}>
+          {actions.map((action) => <Button key={action.label} size={48} {...action} />)}
+        </Col>
+      )}
+    </Col>
   );
+  return bare ? content : <Card big pad={0}>{content}</Card>;
 }
 
 /** Ganzer Screen mit einer einzigen Nachricht. */

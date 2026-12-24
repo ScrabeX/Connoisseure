@@ -9,10 +9,10 @@ import { QrCode } from './qr';
 import { Text } from './text';
 import { colors } from './theme';
 
-type CodeCardProps = { picture: ReactNode; title: string; subtitle: string; code: string; note: string; children: ReactNode };
+type CodeCardProps = { picture: ReactNode; title: string; subtitle: string; code: string; note: string; qrSize?: number; children: ReactNode };
 
 /** QR-Code zum Scannen, darunter derselbe Code zum Abtippen. */
-export function CodeCard({ picture, title, subtitle, code, note, children }: CodeCardProps) {
+export function CodeCard({ picture, title, subtitle, code, note, qrSize = 184, children }: CodeCardProps) {
   return (
     <Card big style={{ alignItems: 'center' }}>
       {picture}
@@ -20,7 +20,7 @@ export function CodeCard({ picture, title, subtitle, code, note, children }: Cod
         <Text v="titleS" center>{title}</Text>
         <Text v="bodyS" color="muted" center>{subtitle}</Text>
       </Col>
-      <View style={{ padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: '#FFFFFF' }}><QrCode size={184} /></View>
+      <View style={{ padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: '#FFFFFF' }}><QrCode size={qrSize} /></View>
       <Row gap={4}>
         <Text v="numberL" selectable maxFontSizeMultiplier={1.2} style={{ letterSpacing: 2.24 }}>{code}</Text>
         <RoundButton icon="copy" look="plain" label="Code kopieren" onPress={() => showToast('Code kopiert.')} />

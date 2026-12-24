@@ -1,13 +1,7 @@
 import { Image, Pressable, View, type ImageStyle, type StyleProp } from 'react-native';
 
+import { photoSource } from '@/demo/photos';
 import { Avatar, type Person } from './avatar';
-
-// Unscharfe Platzhalter, bis es echte Fotos vom Tisch gibt.
-const photos = [
-  require('@/assets/demo/photo-1.jpg'), require('@/assets/demo/photo-2.jpg'), require('@/assets/demo/photo-3.jpg'), require('@/assets/demo/photo-4.jpg'),
-];
-
-export const photoSource = (index: number) => photos[index % photos.length];
 
 export function Photo({ index, style }: { index: number; style?: StyleProp<ImageStyle> }) {
   return <Image source={photoSource(index)} accessibilityLabel="Foto vom Festmahl" resizeMode="cover" style={[{ width: '100%', height: '100%' }, style]} />;

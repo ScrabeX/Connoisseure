@@ -1,9 +1,12 @@
 import { Image, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { ME } from '@/demo/data';
+import { photoSource } from '@/demo/photos';
+import { useDemo, type Group } from '@/demo/store';
 import { Icon } from './icon';
 import { Row } from './layout';
 import { Text } from './text';
-import { avatarColors, colors } from './theme';
+import { avatarColors, colors, type Color } from './theme';
 
 // Jede Farbe hat ihr eigenes Muster, damit man Leute ohne Foto auseinanderhält.
 const patterns = [
@@ -12,6 +15,20 @@ const patterns = [
 ];
 
 export type Person = { name: string; color: number };
+
+/** Rundes Bild: ein Foto oder der erste Buchstabe auf dem Muster der Farbe. */
+export function Portrait({ name, color, picture, size }: Person & { picture?: number; size: number }) {
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: avatarColors[color - 1] }}>
+      <Image source={picture === undefined ? patterns[color - 1] : photoSource(picture)} style={{ position: 'absolute', width: size, height: size }} />
+      {picture === undefined && <Letter name={name} size={size} scale={0.44} color="onDark" />}
+    </View>
+  );
+}
+
+function Letter({ name, size, scale, color }: { name: string; size: number; scale: number; color: Color }) {
+  return <Text maxFontSizeMultiplier={1} color={color} style={{ fontFamily: 'Bricolage-Initial', fontSize: Math.round(size * scale), lineHeight: size }}>{name.charAt(0)}</Text>;
+}
 
 type AvatarProps = {
   person: Person;
@@ -26,22 +43,23 @@ type AvatarProps = {
 };
 
 export function Avatar({ person, size = 40, missing = false, onDark = false, ring = false, badge, style }: AvatarProps) {
-  const round: ViewStyle = { width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center' };
-  const letter = (
-    <Text maxFontSizeMultiplier={1} color={missing ? (onDark ? 'onDarkMuted' : 'muted') : 'onDark'} style={{ fontFamily: 'Bricolage-Initial', fontSize: Math.round(size * (missing ? 0.4 : 0.44)), lineHeight: size }}>
-      {person.name.charAt(0)}
-    </Text>
-  );
+  // Eigener Name und eigenes Bild gelten sofort überall.
+  const me = useDemo(({ profile }) => (person.name === ME ? profile : undefined));
+  const name = me?.name ?? person.name;
   const circle = missing ? (
-    <View style={[round, { borderWidth: 1.5, borderStyle: 'dashed', borderColor: onDark ? colors.lineOnDark : colors.lineStrong }]}>{letter}</View>
-  ) : (
-    <View style={[round, { backgroundColor: avatarColors[person.color - 1], overflow: 'hidden' }]}>
-      <Image source={patterns[person.color - 1]} style={{ position: 'absolute', width: size, height: size }} />
-      {letter}
+    <View
+      style={{
+        width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center',
+        borderWidth: 1.5, borderStyle: 'dashed', borderColor: onDark ? colors.lineOnDark : colors.lineStrong,
+      }}
+    >
+      <Letter name={name} size={size} scale={0.4} color={onDark ? 'onDarkMuted' : 'muted'} />
     </View>
+  ) : (
+    <Portrait name={name} color={person.color} picture={me?.picture} size={size} />
   );
   return (
-    <View accessible accessibilityLabel={person.name} style={[ring && { padding: 2, borderWidth: 2, borderColor: colors.accent, borderRadius: size }, style]}>
+    <View accessible accessibilityLabel={name} style={[ring && { padding: 2, borderWidth: 2, borderColor: colors.accent, borderRadius: size }, style]}>
       {circle}
       {badge && (
         <View
@@ -90,18 +108,26 @@ export function AvatarStack({ people, missing = [], size = 32, max = 7, onDark =
   );
 }
 
+const badgeLooks = {
+  full: { bg: 'primary', text: 'onPrimary' },
+  soft: { bg: 'primarySoft', text: 'onPrimarySoft' },
+  danger: { bg: 'dangerSoft', text: 'danger' },
+} satisfies Record<string, { bg: Color; text: Color }>;
+
 /** Gruppen haben ohne Bild ihre Anfangsbuchstaben auf einer eckigen Fläche. */
-export function GroupBadge({ initials, size = 44, soft = false }: { initials: string; size?: number; soft?: boolean }) {
+export function GroupBadge({ group: { initials, picture }, size = 44, look = 'full' }: { group: Pick<Group, 'initials' | 'picture'>; size?: number; look?: keyof typeof badgeLooks }) {
   return (
     <View
       style={{
-        width: size, height: size, borderRadius: size * 0.29, alignItems: 'center', justifyContent: 'center',
-        backgroundColor: soft ? colors.primarySoft : colors.primary,
+        width: size, height: size, borderRadius: size * 0.29, alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
+        backgroundColor: colors[badgeLooks[look].bg],
       }}
     >
-      <Text v="titleS" maxFontSizeMultiplier={1} color={soft ? 'onPrimarySoft' : 'onPrimary'} style={{ fontSize: size * 0.385, lineHeight: size * 0.5 }}>
-        {initials}
-      </Text>
+      {picture === undefined ? (
+        <Text v="titleS" maxFontSizeMultiplier={1} color={badgeLooks[look].text} style={{ fontSize: size * 0.385, lineHeight: size * 0.5 }}>{initials}</Text>
+      ) : (
+        <Image source={photoSource(picture)} style={{ width: size, height: size }} />
+      )}
     </View>
   );
 }

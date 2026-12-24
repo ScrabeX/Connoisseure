@@ -42,7 +42,7 @@ export function NoGroup() {
           ]}
         />
         <LinkCard icon="restaurant" tone="accent" title="Auch ohne Gruppe essen gewesen?" text="Halte es fest und zeig es deinen Freunden." onPress={() => router.push('/special/new')} />
-        <LinkCard icon="friends" tone="info" title="Freunde finden" text="Mit deinem Freundescode TOM4 82KD." onPress={() => router.push('/add-friend')} />
+        <LinkCard icon="addFriend" tone="info" title="Freunde finden" text="Mit deinem Freundescode TOM4 82KD." onPress={() => router.push('/add-friend')} />
       </Col>
     </View>
   );

@@ -28,7 +28,7 @@ export function GroupsSheet() {
             <ListRow
               key={group.id}
               title={group.name}
-              leading={<GroupBadge initials={group.initials} soft={!current} />}
+              leading={<GroupBadge group={group} look={current ? 'full' : 'soft'} />}
               subtitle={text}
               dot={dot}
               trailing={current ? <Icon name="check" size={22} color="primary" /> : isAdmin(group) ? <Badge icon="crown" label="Admin" tone="primaryFull" /> : null}

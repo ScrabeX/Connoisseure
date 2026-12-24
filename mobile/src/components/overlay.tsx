@@ -1,3 +1,4 @@
+import { useSegments } from 'expo-router';
 import { useEffect, type ReactNode } from 'react';
 import { BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, SlideInDown, SlideOutDown, ZoomIn } from 'react-native-reanimated';
@@ -23,10 +24,13 @@ export const hideToast = () => useOverlay.setState({ toast: null });
 export const useToastShown = () => useOverlay(({ toast }) => toast !== null);
 
 const TOAST_MS = 4000;
+const TAB_BAR = 70;
 
 export function OverlayHost() {
   const { overlay, toast } = useOverlay();
   const insets = useSafeAreaInsets();
+  // Über der Tab-Leiste bleibt ein Hinweis immer, auch wenn er von einem Screen ohne sie kommt.
+  const lowest = useSegments()[0] === '(tabs)' ? TAB_BAR : 0;
 
   useEffect(() => {
     if (!overlay) return;
@@ -57,7 +61,7 @@ export function OverlayHost() {
           exiting={FadeOut.duration(200)}
           accessibilityLiveRegion="polite"
           style={{
-            position: 'absolute', alignSelf: 'center', maxWidth: '92%', bottom: insets.bottom + (toast.bottom ?? 70), borderRadius: 20,
+            position: 'absolute', alignSelf: 'center', maxWidth: '92%', bottom: insets.bottom + Math.max(lowest, toast.bottom ?? TAB_BAR), borderRadius: 20,
             backgroundColor: colors.dark, boxShadow: shadows.raised,
           }}
         >

@@ -12,6 +12,14 @@ export const person = (name: string): Person => ({ name, color: avatarColor[name
 export const memberSince: Record<string, string> = { Tom: 'Feb. 2026', Lucas: 'Feb. 2026', Bea: 'Feb. 2026', Daniel: 'März 2026', Sophie: 'Apr. 2026', Peer: 'Mai 2026' };
 
 export const people = (names: string[]) => names.map(person);
+/** Wer am längsten dabei ist, übernimmt, wenn der letzte Admin geht. Allein in der Gruppe ist es niemand. */
+export const heirOf = (members: string[]) => members.find((name) => name !== ME);
+
+/** „Die Connoisseure“ wird zu „DC“, „Stammtisch“ zu „ST“. */
+export function initialsOf(name: string) {
+  const [first = '?', second] = name.trim().split(/\s+/);
+  return (second ? first[0] + second[0] : first.slice(0, 2)).toUpperCase();
+}
 
 /** „Du“ statt des eigenen Namens. */
 export const called = (name: string) => (name === ME ? 'Du' : name);

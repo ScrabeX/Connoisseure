@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, TextInput, View, type TextInputProps } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { haptic, RoundButton } from './button';
 import { Icon, type IconName } from './icon';
@@ -93,6 +94,16 @@ export function SearchField({ value, onChangeText, placeholder, onFocus, autoFoc
   );
 }
 
+/** Blinkender Strich im Kästchen, das als Nächstes dran ist. */
+const Caret = () => (
+  <Animated.View
+    style={{
+      width: 2, height: 26, backgroundColor: colors.primary,
+      animationName: { '0%': { opacity: 1 }, '50%': { opacity: 1 }, '60%': { opacity: 0 }, '90%': { opacity: 0 }, '100%': { opacity: 1 } }, animationDuration: '1.1s', animationIterationCount: 'infinite',
+    }}
+  />
+);
+
 const DIGITS = 6;
 
 /** Sechs Kästchen über einem unsichtbaren Feld, damit das Handy den Code aus der Mail anbietet. */
@@ -112,7 +123,7 @@ export function CodeInput({ value, onChange, state = 'open' }: { value: string; 
               backgroundColor: state === 'expired' ? colors.fill : colors.surface,
             }}
           >
-            <Text v="numberL" color={state === 'expired' ? 'disabled' : 'text'} maxFontSizeMultiplier={1.2}>{value[i]}</Text>
+            {active ? <Caret /> : <Text v="numberL" color={state === 'expired' ? 'disabled' : 'text'} maxFontSizeMultiplier={1.2}>{value[i]}</Text>}
           </View>
         );
       })}
@@ -122,7 +133,11 @@ export function CodeInput({ value, onChange, state = 'open' }: { value: string; 
         autoFocus
         editable={state !== 'expired'}
         value={value}
-        onChangeText={(text) => onChange(text.replace(/\D/g, '').slice(0, DIGITS))}
+        onChangeText={(text) => {
+          const digits = text.replace(/\D/g, '');
+          // Sind die Kästchen schon voll, fängt die nächste Ziffer einen neuen Code an.
+          onChange((value.length === DIGITS && digits.length > DIGITS ? digits.slice(DIGITS) : digits).slice(0, DIGITS));
+        }}
         keyboardType="number-pad"
         textContentType="oneTimeCode"
         autoComplete="one-time-code"

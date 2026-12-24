@@ -1,14 +1,14 @@
 import { useRouter } from 'expo-router';
 
 import { Dialog, showToast } from '@/components/overlay';
-import { ME } from '@/demo/data';
+import { heirOf, ME } from '@/demo/data';
 import { leaveGroup, useDemo, useGroup } from '@/demo/store';
 
 export function LeaveDialog() {
   const router = useRouter();
   const { name, admins, members } = useGroup();
   const onlyAdmin = admins.length === 1 && admins[0] === ME;
-  const heir = members.find((member) => member !== ME);
+  const heir = heirOf(members);
 
   const leave = () => {
     leaveGroup();

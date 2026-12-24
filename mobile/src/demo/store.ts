@@ -2,8 +2,10 @@ import { create } from 'zustand';
 
 import type { TablePhoto } from '@/components/photo';
 import type { Story } from '@/feast/story-card';
-import { finishedRounds, inventReview, markthalle, ME, othersLots, person, restaurants, reviews, totalScore, type Feast, type Restaurant, type Review, type Round, type Scores } from './data';
+import { finishedRounds, initialsOf, inventReview, markthalle, ME, othersLots, person, restaurants, reviews, totalScore, type Feast, type Restaurant, type Review, type Round, type Scores } from './data';
+import { addDays, dayMonth } from './dates';
 import { relativeTime } from '@/lib/format';
+import type { Topic } from '@/settings/topics';
 
 // Der ganze Zustand des Prototyps liegt im Speicher. Beim Neuladen fängt alles von vorne an.
 
@@ -29,6 +31,8 @@ export type Group = {
   id: string;
   name: string;
   initials: string;
+  /** Eigenes Bild statt der Anfangsbuchstaben. */
+  picture?: number;
   members: string[];
   admins: string[];
   round: number;
@@ -79,9 +83,15 @@ export type SpecialFeast = { id: string; restaurantId: string; date: Date; ratin
 
 export type Condition = 'ok' | 'loading' | 'error' | 'offline';
 
+/** Was aufs Handy kommt. Themen, die hier fehlen, sind so, wie sie von Anfang an sind. */
+export type Push = { on: boolean; /** Erlaubt das Handy überhaupt Nachrichten? */ allowed: boolean; topics: Partial<Record<Topic, boolean>>; groups: Record<string, { muted?: boolean; topics?: Partial<Record<Topic, boolean>> }> };
+
 export type Demo = {
   signedIn: boolean;
-  profile: { name: string; city: string; color: number; hasPhoto: boolean; email: string };
+  profile: { name: string; city: string; email: string; picture?: number };
+  /** Name und Regeln, solange eine neue Gruppe entsteht. */
+  newGroup: { name: string; picture?: number; rules: Rules };
+  push: Push;
   groups: Group[];
   /** `null`: noch in keiner Gruppe. */
   groupId: string | null;
@@ -98,7 +108,8 @@ export type Demo = {
   /** Eigene Karten im Feed, neueste zuerst. */
   shared: Post[];
   specials: SpecialFeast[];
-  unread: number;
+  /** Ungelesene Nachrichten im Postfach. */
+  unread: string[];
   /** Wen Pott als Nächstes zieht. */
   nextDrawn: string;
   testButton: boolean;
@@ -146,7 +157,9 @@ const otherGroups = [
 
 export const initialDemo: Demo = {
   signedIn: false,
-  profile: { name: ME, city: 'Hannover', color: 6, hasPhoto: false, email: 'tom@beispiel.de' },
+  profile: { name: ME, city: 'Hannover', email: 'tom@beispiel.de' },
+  newGroup: { name: '', rules: defaultRules },
+  push: { on: true, allowed: true, topics: { potClosed: false }, groups: { ml: { muted: true } } },
   groups: [connoisseure, ...otherGroups],
   groupId: null,
   condition: 'ok',
@@ -163,7 +176,7 @@ export const initialDemo: Demo = {
   asked: [],
   shared: [],
   specials: [],
-  unread: 2,
+  unread: ['drawn', 'deadline', 'request'],
   nextDrawn: ME,
   testButton: true,
 };
@@ -171,8 +184,10 @@ export const initialDemo: Demo = {
 export const useDemo = create<Demo>(() => initialDemo);
 export const setDemo = useDemo.setState;
 
-/** Die Gruppe, in der man gerade ist. Screens dahinter gibt es nur, wenn eine gewählt ist. */
-const currentGroup = (state: Demo) => state.groups.find((group) => group.id === state.groupId) ?? state.groups[0];
+/** Hält Screens am Leben, die auch ohne Gruppe gehen, zum Beispiel ein Restaurant aus der Merkliste. */
+const noGroup = makeGroup({ id: '', name: '', initials: '', members: [ME] });
+/** Die Gruppe, in der man gerade ist. */
+const currentGroup = (state: Demo) => state.groups.find((group) => group.id === state.groupId) ?? state.groups[0] ?? noGroup;
 export const useGroup = () => useDemo(currentGroup);
 export const getGroup = () => currentGroup(useDemo.getState());
 export const isAdmin = (group: Group) => group.admins.includes(ME);
@@ -185,6 +200,43 @@ export function findRestaurant(id: string, own = useDemo.getState().ownRestauran
   return own.find((restaurant) => restaurant.id === id) ?? restaurants.find((restaurant) => restaurant.id === id) ?? restaurants[0];
 }
 
+/* ---------- Konto ---------- */
+
+/** Ein ganz neues Konto: noch ohne Gruppe, Freunde und Merkliste. */
+export const startFresh = (profile: Demo['profile']) =>
+  setDemo({ signedIn: true, profile, groups: [], groupId: null, friends: [], requests: [], asked: [], saved: [], shared: [], specials: [], unread: [], push: { ...initialDemo.push, groups: {} } });
+/** Alles auf Anfang, nur der Test-Knopf bleibt, wie er ist. */
+export const signOut = () => setDemo(({ testButton }) => ({ ...initialDemo, testButton }));
+
+/** Wo es ohne einen keinen Admin mehr gäbe. */
+export const onlyAdminIn = ({ groups }: Demo) => groups.filter(({ admins }) => admins.length === 1 && admins[0] === ME);
+
+/* ---------- Gruppen ---------- */
+
+/** Heute, für alles rund um Einladungen. */
+const TODAY = new Date(2026, 11, 15);
+export const untilIn = (days: number) => dayMonth(addDays(TODAY, days));
+
+export const changeNewGroup = (patch: Partial<Demo['newGroup']>) => setDemo(({ newGroup }) => ({ newGroup: { ...newGroup, ...patch } }));
+/** Gründet die Gruppe aus den Angaben in `newGroup` und wechselt hinein. */
+export const createGroup = () =>
+  setDemo(({ newGroup, groups }) => {
+    const { name, picture, rules } = newGroup;
+    const id = `own-${Date.now()}`;
+    const group = makeGroup({ id, name: name.trim(), picture, initials: initialsOf(name), members: [ME], rules, invites: [{ code: 'K7M2 Q9XA', until: untilIn(7), used: 0, limit: 0 }] });
+    return { groups: [...groups, group], groupId: id, newGroup: initialDemo.newGroup };
+  });
+
+const club = makeGroup({ id: 'kn', name: 'Kochclub Nordstadt', initials: 'KN', members: ['Mo', 'Jana', 'Nele', 'Rolf'], admins: ['Mo'], phase: 'collecting', lots: ['Mo', 'Nele'] });
+/** Wohin eine Einladung führt: zu den Connoisseuren, und wer dort schon ist, kommt in den Kochclub. */
+export const invitedTo = ({ groups }: Demo) => (groups.some(({ id }) => id === connoisseure.id) ? club : connoisseure);
+export const joinGroup = () =>
+  setDemo((state) => {
+    const group = invitedTo(state);
+    const others = group.members.filter((name) => name !== ME);
+    return { groups: [...state.groups.filter(({ id }) => id !== group.id), { ...group, members: [...others, ME], admins: group.admins.filter((name) => name !== ME) }], groupId: group.id };
+  });
+
 /* ---------- Merkliste ---------- */
 
 export const isSaved = (state: Demo, restaurantId: string) => state.saved.some((entry) => entry.restaurantId === restaurantId);
@@ -196,7 +248,7 @@ export const setNote = (restaurantId: string, note: string) =>
 
 /** Legt ein Restaurant von Hand an und gibt seine Kennung zurück. */
 export function addRestaurant({ name, street, city }: Pick<Restaurant, 'name' | 'street' | 'city'>) {
-  const id = `own-${useDemo.getState().ownRestaurants.length + 1}`;
+  const id = `own-${Date.now()}`;
   const restaurant: Restaurant = { id, name, street, area: '', city, byHand: true, turn: 20, x: 160, y: 480 };
   setDemo((state) => ({ ownRestaurants: [...state.ownRestaurants, restaurant] }));
   return id;
@@ -206,8 +258,8 @@ export function addRestaurant({ name, street, city }: Pick<Restaurant, 'name' | 
 
 const without = (names: string[], name: string) => names.filter((other) => other !== name);
 
-export const acceptFriend = (name: string) => setDemo((state) => ({ friends: [name, ...state.friends], requests: without(state.requests, name) }));
-export const declineFriend = (name: string) => setDemo((state) => ({ requests: without(state.requests, name) }));
+export const acceptFriend = (name: string) => setDemo((state) => ({ friends: [name, ...state.friends], requests: without(state.requests, name), unread: without(state.unread, 'request') }));
+export const declineFriend = (name: string) => setDemo((state) => ({ requests: without(state.requests, name), unread: without(state.unread, 'request') }));
 export const endFriendship = (name: string) => setDemo((state) => ({ friends: without(state.friends, name) }));
 export const askFriend = (name: string) => setDemo((state) => ({ asked: [...without(state.asked, name), name] }));
 
