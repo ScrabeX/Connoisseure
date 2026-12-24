@@ -1,17 +1,19 @@
 import { View } from 'react-native';
 
 import { Row } from './layout';
-import { Text } from './text';
+import { Text, useFit } from './text';
 import { colors, shadows } from './theme';
 
-/** Zwei oder drei große Zahlen nebeneinander. */
+/** Drei große Zahlen nebeneinander. */
 export function Facts({ items }: { items: [value: string, label: string][] }) {
+  // Die längsten Wörter („Gruppenschnitt“) füllen ihre Kachel.
+  const fontSize = useFit('caption', 270, 120);
   return (
     <Row gap={8} align="stretch">
       {items.map(([value, label]) => (
         <View key={label} style={{ flex: 1, gap: 2, paddingVertical: 14, paddingHorizontal: 12, borderRadius: 16, backgroundColor: colors.surface, boxShadow: shadows.card }}>
           <Text v="numberL">{value}</Text>
-          <Text v="caption" color="muted">{label}</Text>
+          <Text v="caption" color="muted" style={{ fontSize }}>{label}</Text>
         </View>
       ))}
     </Row>

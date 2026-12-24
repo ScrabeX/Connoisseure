@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 
 import { Avatar, AvatarStack } from '@/components/avatar';
 import { Button } from '@/components/button';
@@ -29,6 +29,7 @@ export function Rounds({ onCurrent }: { onCurrent: () => void }) {
   const router = useRouter();
   const group = useGroup();
   const condition = useDemo((state) => state.condition);
+  const narrow = useWindowDimensions().width < 390;
   const { show = 'list', round } = useLocalSearchParams<{ show?: RoundsView; round?: string }>();
 
   if (condition === 'loading') return [0, 1, 2].map((i) => <LoadingCard key={i} />);
@@ -50,7 +51,8 @@ export function Rounds({ onCurrent }: { onCurrent: () => void }) {
   return (
     <>
       <Row gap={5}>
-        {views.map((option) => <Chip key={option.value} label={option.label} icon={option.icon} selected={show === option.value} onPress={() => router.setParams({ show: option.value })} />)}
+        {/* Ohne Symbole bleibt auf schmalen Handys Platz für „Alle Runden“. */}
+        {views.map((option) => <Chip key={option.value} label={option.label} icon={narrow ? undefined : option.icon} selected={show === option.value} onPress={() => router.setParams({ show: option.value })} />)}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Runde wählen"
@@ -106,7 +108,7 @@ function FinishedRound({ round, onPress }: { round: Round; onPress: () => void }
         </Col>
         <Score value={winner.score} />
       </Row>
-      <RoundFoot names={round.feasts.map((feast) => feast.by)} text={`${plural(round.feasts.length, 'Festmahl', 'Festmahle')} · Ø ${formatScore(average(round.feasts.map((feast) => feast.score)))}`} />
+      <RoundFoot names={round.feasts.map((feast) => feast.by)} text={`${plural(round.feasts.length, 'Festmahl', 'Festmahle')} · Ø\u00A0${formatScore(average(round.feasts.map((feast) => feast.score)))}`} />
     </Card>
   );
 }

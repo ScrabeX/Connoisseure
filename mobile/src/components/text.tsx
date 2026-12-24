@@ -70,6 +70,15 @@ export function Name({ v, room, children, style, ...props }: NameProps) {
   return <Text v={v} {...props} style={[{ fontSize: size, lineHeight: Math.ceil((lineHeight * size) / fontSize) }, style]}>{children}</Text>;
 }
 
+/**
+ * Schriftgröße für einen Einzeiler, der im Design (390 breit) gerade so passt. Auf schmaleren Handys und bei großer
+ * Systemschrift wird er kleiner statt abgeschnitten. `needs` ist seine Breite in voller Größe, `fixed` der Rest der Zeile.
+ */
+export function useFit(v: TextVariant, needs: number, fixed: number) {
+  const { width, fontScale } = useWindowDimensions();
+  return textStyles[v].fontSize * Math.min(1, (width - fixed) / needs / Math.min(fontScale, maxScale[v] ?? 2));
+}
+
 /** Fett innerhalb eines Satzes, erbt Größe und Zeilenhöhe. */
 export function Bold({ style, ...props }: RNTextProps) {
   return <RNText {...props} style={[semibold, style]} />;

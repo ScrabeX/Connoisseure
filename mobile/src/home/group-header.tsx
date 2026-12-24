@@ -6,7 +6,7 @@ import { Icon } from '@/components/icon';
 import { InboxButton } from '@/components/inbox-button';
 import { Row } from '@/components/layout';
 import { openOverlay } from '@/components/overlay';
-import { Text } from '@/components/text';
+import { Text, useFit } from '@/components/text';
 import { colors, shadows } from '@/components/theme';
 import { isAdmin, useGroup } from '@/demo/store';
 import { plural } from '@/lib/format';
@@ -17,6 +17,9 @@ import { GroupsSheet } from '@/sheets/groups';
 export function GroupHeader() {
   const router = useRouter();
   const group = useGroup();
+  // Lange Namen werden kleiner, nicht gleich abgeschnitten.
+  const title = group.name.length > 16 ? 'titleM' : 'titleL';
+  const fontSize = useFit(title, 226, 164);
   return (
     <Row gap={12} style={{ minHeight: 44, paddingHorizontal: 16, paddingTop: 4 }}>
       <Pressable
@@ -25,8 +28,7 @@ export function GroupHeader() {
         onPress={() => openOverlay(<GroupsSheet />)}
         style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 }}
       >
-        {/* Lange Namen werden kleiner, nicht gleich abgeschnitten. */}
-        <Text v={group.name.length > 16 ? 'titleM' : 'titleL'} numberOfLines={1} style={{ flexShrink: 1 }}>{group.name}</Text>
+        <Text v={title} numberOfLines={1} style={{ flexShrink: 1, fontSize }}>{group.name}</Text>
         <View style={{ marginTop: 4 }}><Icon name="down" size={24} color="muted" /></View>
       </Pressable>
       <View style={{ flexDirection: 'row', borderRadius: 22, borderWidth: 1, borderColor: colors.glassLine, backgroundColor: colors.glass, boxShadow: shadows.card }}>

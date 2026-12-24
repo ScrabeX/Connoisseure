@@ -76,7 +76,7 @@ Screens und Bausteine holen ihre Daten nur aus `@/demo`, vor allem mit `useGroup
 ## Noch offen
 
 - Echte Fotos vom Essen, bis dahin gibt es unscharfe Platzhalter
-- Echte Texte für Impressum und Datenschutz, die Übersetzung ins Englische
+- Echte Rechtstexte und die Übersetzung ins Englische
 - Push-Nachrichten, Kamera, Karten und Teilen in echt
 - App-Icon und Splash im Connoisseure-Design
 - Store-Builds mit EAS (Bundle-ID, Signierung)
