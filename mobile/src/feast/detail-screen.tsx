@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
@@ -33,9 +33,11 @@ export function DetailScreen({ over, restaurant, line, scoreLabel, score, scores
   const router = useRouter();
   const back = useBack();
   const insets = useSafeAreaInsets();
+  // Der Screen bleibt unter dem nächsten geladen. Dort wäre die weiße Uhr auf hellem Grund nicht zu lesen.
+  const inFront = useIsFocused();
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <StatusBar style="light" />
+      {inFront && <StatusBar style="light" />}
       <Row justify="space-between" style={{ paddingTop: insets.top, height: insets.top + 52, paddingHorizontal: 16, backgroundColor: colors.dark }}>
         <RoundButton icon="back" label="Zurück" look="dark" color="onDark" onPress={back} />
         {onShare && <RoundButton icon="share" label="Teilen" look="dark" color="onDark" onPress={onShare} />}

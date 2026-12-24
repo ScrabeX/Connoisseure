@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RoundButton } from './button';
 import { Col, Row } from './layout';
+import { OverlayHost } from './overlay';
 import { useBack } from './screen';
 import { Name, Text } from './text';
 import { colors, shadows } from './theme';
@@ -32,6 +33,8 @@ export function TallSheet({ title, subtitle, children, footer }: { title: string
         </ScrollView>
         <Col gap={8} style={{ marginTop: -12, paddingHorizontal: 16, paddingTop: 12, paddingBottom: Math.max(insets.bottom, 16), borderTopWidth: 1, borderColor: colors.line }}>{footer}</Col>
       </Animated.View>
+      {/* Auf dem iPhone liegt ein Modal über dem OverlayHost im Layout, ein Hinweis bliebe dahinter unsichtbar. */}
+      {Platform.OS === 'ios' && <OverlayHost />}
     </KeyboardAvoidingView>
   );
 }

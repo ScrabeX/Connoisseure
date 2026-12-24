@@ -61,7 +61,7 @@ export function Rounds({ onCurrent }: { onCurrent: () => void }) {
           <Text v="labelS" color="link" numberOfLines={1}>{filter === null ? 'Alle Runden' : `Runde ${filter}`}</Text>
         </Pressable>
       </Row>
-      {show === 'map' ? <FeastMap feasts={feasts} /> : show === 'photos' ? <FeastPhotos feasts={feasts} /> : filter === null ? <RoundCards onCurrent={onCurrent} /> : <FeastList feasts={feasts} running={filter === group.round} />}
+      {show === 'map' ? <FeastMap feasts={feasts} /> : show === 'photos' ? <FeastPhotos feasts={feasts} /> : filter === null ? <RoundCards onCurrent={onCurrent} /> : <FeastList feasts={feasts} running={filter === group.round && group.done.length > 0} />}
     </>
   );
 }
