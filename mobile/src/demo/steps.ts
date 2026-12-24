@@ -58,13 +58,15 @@ export function nextSteps(group: Group): Step[] {
       return [{ label: `${drawn?.by === ME ? 'Cerell' : drawn?.by} beginnt das Festmahl`, run: () => startFeast(group.yes.length ? group.yes : group.members, []) }];
     case 'running': {
       const others = attending.filter((name) => name !== ME && !rated.includes(name));
+      const guest = group.guests.slice(0, 1).map((name) => ({ label: `${name} öffnet den Gast-Link`, run: () => router.push('/guest/hello') }));
       if (others.length) {
         return [
           { label: `${others[0]} bewertet`, run: () => updateGroup({ rated: [...rated, others[0]] }) },
           ...(others.length > 1 ? [{ label: 'Alle anderen bewerten', run: () => updateGroup({ rated: [...rated, ...others] }) }] : []),
+          ...guest,
         ];
       }
-      if (attending.includes(ME) && !rated.includes(ME)) return [];
+      if (attending.includes(ME) && !rated.includes(ME)) return guest;
       return [{ label: `${isAdmin(group) ? 'Das Festmahl wird' : `${boss(group)} hat das Festmahl`} abgeschlossen`, run: () => finishFeast() }];
     }
     case 'finished':

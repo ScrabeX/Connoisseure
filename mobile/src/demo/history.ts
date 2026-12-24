@@ -1,5 +1,5 @@
-import { person, type Feast } from './data';
-import { average, findRestaurant, type Group } from './store';
+import { inventReview, person, type Feast } from './data';
+import { average, currentFeast, findRestaurant, type Group } from './store';
 
 /** Alle abgeschlossenen Festmahle der Gruppe, neueste zuerst. */
 export const allFeasts = (group: Group): Feast[] => [...[...group.done].reverse(), ...group.rounds.flatMap((round) => [...round.feasts].sort((a, b) => b.no - a.no))];
@@ -28,3 +28,15 @@ const photographers = ['Lucas', 'Tom', 'Bea', 'Cerell', 'Daniel', 'Peer'];
 /** Ältere Festmahle haben keine eigenen Bilder, sie bekommen Platzhalter. */
 export const photosOf = (feast: Feast, count = 6) =>
   Array.from({ length: count }, (_, i) => ({ photo: feast.photo + i, by: person(photographers[(feast.no + i) % photographers.length]) }));
+
+/** Ein Festmahl mit allen Bewertungen und Fotos. `current` ist das laufende. */
+export function feastDetails(group: Group, id: string | undefined) {
+  const feast = id === undefined || id === 'current' ? currentFeast(group) : allFeasts(group).find((other) => other.id === id);
+  if (!feast) return;
+  const names = group.members.filter((name) => name !== 'Sophie');
+  const reviews = feast.reviews ?? names.map((by, i) => ({
+    ...inventReview(by, feast.score + ((names.length - 1) / 2 - i) * 0.24, i + feast.no),
+    ...(feast.quote?.by === by && { comment: feast.quote.text }),
+  }));
+  return { ...feast, reviews, photos: feast.photos ?? photosOf(feast, 9) };
+}

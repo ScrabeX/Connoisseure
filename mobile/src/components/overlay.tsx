@@ -11,7 +11,7 @@ import { Col, Row } from './layout';
 import { Text } from './text';
 import { colors, shadows, type Color } from './theme';
 
-type Toast = { text: string; icon?: IconName; iconColor?: Color; action?: { label: string; onPress: () => void } };
+type Toast = { text: string; icon?: IconName; iconColor?: Color; action?: { label: string; onPress: () => void }; /** Abstand nach unten, wenn dort hohe Knöpfe stehen. */ bottom?: number };
 
 // Sheets, Dialoge und Hinweise liegen in einer Ebene über der ganzen App (OverlayHost im Root-Layout).
 const useOverlay = create<{ overlay: ReactNode; toast: Toast | null }>(() => ({ overlay: null, toast: null }));
@@ -55,7 +55,7 @@ export function OverlayHost() {
           entering={FadeIn.duration(200)}
           exiting={FadeOut.duration(200)}
           accessibilityLiveRegion="polite"
-          style={{ position: 'absolute', left: 16, right: 16, bottom: insets.bottom + 80, borderRadius: 20, backgroundColor: colors.dark, boxShadow: shadows.raised }}
+          style={{ position: 'absolute', left: 16, right: 16, bottom: insets.bottom + (toast.bottom ?? 80), borderRadius: 20, backgroundColor: colors.dark, boxShadow: shadows.raised }}
         >
           <Row gap={12} style={{ minHeight: 52, paddingVertical: 8, paddingLeft: 16, paddingRight: toast.action ? 6 : 16 }}>
             {toast.icon && <Icon name={toast.icon} size={20} color={toast.iconColor ?? 'accentOnDark'} />}

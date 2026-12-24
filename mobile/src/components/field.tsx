@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, TextInput, View, type TextInputProps } from 'react-native';
 
 import { haptic, RoundButton } from './button';
@@ -9,8 +9,15 @@ import { colors, shadows } from './theme';
 
 type TextFieldProps = Omit<TextInputProps, 'style'> & { label: string; icon?: IconName; hint?: string; error?: string; max?: number };
 
-export function TextField({ label, icon, hint, error, max, multiline, value = '', ...props }: TextFieldProps) {
+export function TextField({ label, icon, hint, error, max, multiline, value = '', autoFocus, ...props }: TextFieldProps) {
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
   const [focused, setFocused] = useState(false);
+  useEffect(() => {
+    if (!autoFocus) return;
+    // Erst nach dem Hereingleiten: Vorher ist ein Sheet im Browser noch unsichtbar und nimmt keinen Fokus an.
+    const timer = setTimeout(() => input.current?.focus(), 350);
+    return () => clearTimeout(timer);
+  }, [autoFocus]);
   const border = error ? colors.danger : focused ? colors.primary : colors.control;
   const thick = !!error || focused;
   return (
@@ -20,12 +27,13 @@ export function TextField({ label, icon, hint, error, max, multiline, value = ''
         gap={10}
         align={multiline ? 'flex-start' : 'center'}
         style={{
-          minHeight: multiline ? 112 : 52, paddingHorizontal: thick ? 15 : 16, paddingVertical: multiline ? (thick ? 11 : 12) : 0,
+          minHeight: multiline ? 112 : 52, paddingHorizontal: thick ? 15 : 16, paddingVertical: multiline ? (thick ? 13 : 14) : 0,
           borderRadius: 16, borderWidth: thick ? 2 : 1, borderColor: border, backgroundColor: colors.surface,
         }}
       >
         {icon && <Icon name={icon} color="muted" />}
         <TextInput
+          ref={input}
           accessibilityLabel={label}
           placeholderTextColor={colors.muted}
           selectionColor={colors.primary}
@@ -35,7 +43,7 @@ export function TextField({ label, icon, hint, error, max, multiline, value = ''
           multiline={multiline}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          style={[textStyles.bodyL, { flex: 1, minWidth: 0, minHeight: multiline ? 88 : 48, padding: 0, color: colors.text }, !multiline && { lineHeight: undefined }]}
+          style={[textStyles.bodyL, { flex: 1, minWidth: 0, minHeight: multiline ? 82 : 48, padding: 0, color: colors.text }, !multiline && { lineHeight: undefined }]}
         />
       </Row>
       {(error || hint || max) && (

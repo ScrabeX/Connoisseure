@@ -11,6 +11,9 @@ import { TestButton } from '@/demo/test-button';
 
 void SplashScreen.preventAutoHideAsync();
 
+/** Der vorige Screen bleibt dahinter sichtbar. */
+const overPrevious = { presentation: 'transparentModal', contentStyle: { backgroundColor: 'transparent' } } as const;
+
 export default function RootLayout() {
   const [loaded] = useFonts({
     'Bricolage-Title': require('@/assets/fonts/Bricolage-Title.ttf'),
@@ -35,6 +38,8 @@ export default function RootLayout() {
       <SafeAreaProvider style={{ width: '100%', maxWidth: MAX_WIDTH, overflow: 'hidden', backgroundColor: colors.bg }}>
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
           <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+          <Stack.Screen name="feast/rate" options={{ ...overPrevious, animation: 'fade' }} />
+          <Stack.Screen name="feast/reveal" options={{ ...overPrevious, animation: 'none' }} />
         </Stack>
         <TestButton />
         <OverlayHost />

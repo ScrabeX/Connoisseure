@@ -1,4 +1,5 @@
 import { View, type AccessibilityActionEvent, type GestureResponderEvent } from 'react-native';
+import Svg, { G, Path } from 'react-native-svg';
 
 import { haptic } from './button';
 import { Icon } from './icon';
@@ -7,42 +8,50 @@ import { Text } from './text';
 import { colors, type Color } from './theme';
 import { formatScore } from '@/lib/format';
 
-function Star({ fill, size, color, empty }: { fill: number; size: number; color: Color; empty: Color }) {
+const STAR = 'M12 2.8l2.8 5.7 6.3.9-4.55 4.45 1.07 6.25L12 17.1l-5.62 2.95 1.07-6.25L2.9 9.4l6.3-.9z';
+/** Linke Hälfte, zur Mitte hin ohne Strich. */
+const HALF = 'M12 17.1l-5.62 2.95 1.07-6.25L2.9 9.4l6.3-.9L12 2.8';
+
+type StarsProps = { value: number; size?: number; gap?: number; color?: Color; line?: Color; empty?: Color };
+
+/** Fünf Sterne in halben Schritten, abgerundet. */
+export function Stars({ value, size = 16, gap = 0.7, color = 'star', line = 'starLine', empty = 'starEmpty' }: StarsProps) {
+  const step = 24 + (gap / size) * 24;
+  const outline = { strokeWidth: 1.4, strokeLinejoin: 'round' } as const;
   return (
-    <View style={{ width: size, height: size }}>
-      <Icon name="star" size={size} color={empty} />
-      <View style={{ position: 'absolute', width: size * fill, height: size, overflow: 'hidden' }}>
-        <Icon name="star" size={size} color={color} filled />
-      </View>
-    </View>
+    <Svg width={size * 5 + gap * 4} height={size} viewBox={`0 0 ${step * 4 + 24} 24`}>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <G key={i} x={i * step}>
+          {value >= i + 1 ? (
+            <Path d={STAR} fill={colors[color]} stroke={colors[line]} {...outline} />
+          ) : (
+            <>
+              <Path d={STAR} fill="none" stroke={colors[empty]} {...outline} />
+              {value >= i + 0.5 && <Path d={HALF} fill={colors[color]} stroke={colors[line]} {...outline} />}
+            </>
+          )}
+        </G>
+      ))}
+    </Svg>
   );
 }
 
-const fillOf = (value: number, index: number) => Math.min(1, Math.max(0, value - index));
-
-export function Stars({ value, size = 16, gap = 2, color = 'star', empty = 'starEmpty' }: { value: number; size?: number; gap?: number; color?: Color; empty?: Color }) {
-  return (
-    <Row gap={gap} accessible accessibilityLabel={`${formatScore(value)} von 5 Sternen`}>
-      {[0, 1, 2, 3, 4].map((i) => <Star key={i} fill={fillOf(value, i)} size={size} color={color} empty={empty} />)}
-    </Row>
-  );
-}
-
-const STAR = 44;
+const BIG = 44;
+const GAP = 6;
 
 /** Fünf große Sterne in halben Schritten, zum Tippen und Wischen. */
 export function StarInput({ value, onChange, label }: { value: number; onChange: (value: number) => void; label: string }) {
-  const pick = (event: GestureResponderEvent) => {
-    const next = Math.min(5, Math.max(0.5, Math.ceil((event.nativeEvent.locationX / STAR) * 2) / 2));
-    if (next !== value) {
-      haptic('select');
-      onChange(next);
-    }
+  const set = (next: number) => {
+    const stars = Math.min(5, Math.max(0.5, next));
+    if (stars === value) return;
+    haptic('select');
+    onChange(stars);
   };
-  const step = (event: AccessibilityActionEvent) => {
-    const change = event.nativeEvent.actionName === 'increment' ? 0.5 : -0.5;
-    onChange(Math.min(5, Math.max(0.5, value + change)));
+  const pick = ({ nativeEvent }: GestureResponderEvent) => {
+    const star = Math.floor(nativeEvent.locationX / (BIG + GAP));
+    set(star + (nativeEvent.locationX - star * (BIG + GAP) < BIG / 2 ? 0.5 : 1));
   };
+  const step = ({ nativeEvent }: AccessibilityActionEvent) => set(value + (nativeEvent.actionName === 'increment' ? 0.5 : -0.5));
   return (
     <View
       onStartShouldSetResponder={() => true}
@@ -56,11 +65,9 @@ export function StarInput({ value, onChange, label }: { value: number; onChange:
       accessibilityValue={{ text: value ? `${formatScore(value)} Sterne` : 'noch nicht bewertet' }}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
       onAccessibilityAction={step}
-      style={{ flexDirection: 'row', width: STAR * 5, height: STAR }}
+      style={{ alignSelf: 'flex-start', marginLeft: -4 }}
     >
-      <Row pointerEvents="none">
-        {[0, 1, 2, 3, 4].map((i) => <Star key={i} fill={fillOf(value, i)} size={STAR} color="star" empty="starEmpty" />)}
-      </Row>
+      <View pointerEvents="none"><Stars value={value} size={BIG} gap={GAP} /></View>
     </View>
   );
 }

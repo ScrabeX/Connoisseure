@@ -1,4 +1,5 @@
 import type { Person } from '@/components/avatar';
+import type { TablePhoto } from '@/components/photo';
 
 // Erfundene Beispieldaten für den Prototyp, wie sie im Design stehen. Nichts davon kommt aus der Datenbank.
 
@@ -89,10 +90,14 @@ export type Feast = {
   score: number;
   photo: number;
   quote?: { text: string; by: string };
+  /** Nur bei Festmahlen, die im Prototyp selbst zu Ende gingen. Für ältere entstehen sie in history.ts. */
+  reviews?: Review[];
+  photos?: TablePhoto[];
+  plea?: string;
 };
 
-const feast = (id: string, by: string, round: number, no: number, date: string, weekday: string, score: number, photo: number, quote?: Feast['quote']): Feast =>
-  ({ id, restaurantId: id, by, round, no, date, fullDate: `${weekday}., ${date} 2026`, score, photo, quote });
+const feast = (restaurantId: string, by: string, round: number, no: number, date: string, weekday: string, score: number, photo: number, quote?: Feast['quote']): Feast =>
+  ({ id: `${restaurantId}-${round}`, restaurantId, by, round, no, date, fullDate: `${weekday}., ${date} 2026`, score, photo, quote });
 
 /** Die ersten Festmahle der laufenden Runde. */
 export const markthalle = feast('markthalle', 'Bea', 4, 1, '12. Nov.', 'Do', 4.3, 1, { text: 'Die Ravioli waren hauchdünn.', by: 'Sophie' });
@@ -173,7 +178,17 @@ export const categories = ['Essen', 'Service', 'Ambiente', 'Preis-Leistung'] as 
 /** Essen, Service, Ambiente, Preis-Leistung */
 export type Scores = [number, number, number, number];
 export const FOOD_WEIGHT = 3;
-export const totalScore = ([food, service, ambience, value]: Scores) => (food * FOOD_WEIGHT + service + ambience + value) / (FOOD_WEIGHT + 3);
+/** Gewichtete Note. Was noch keine Sterne hat, zählt nicht mit. */
+export function totalScore(scores: Scores) {
+  let sum = 0;
+  let weights = 0;
+  scores.forEach((score, i) => {
+    const weight = score === 0 ? 0 : i === 0 ? FOOD_WEIGHT : 1;
+    sum += score * weight;
+    weights += weight;
+  });
+  return sum / (weights || 1);
+}
 
 export type Review = { by: string; guest?: boolean; scores: Scores; comment: string };
 
@@ -196,17 +211,10 @@ export const myReview: Review = { by: ME, scores: [4.5, 4.5, 4, 4.5], comment: '
 
 const oldComments = ['Gern wieder, dann mit mehr Hunger.', 'Der Service war auf Zack.', 'Ein bisschen laut, aber gemütlich.', 'Die Nachspeise hat alles gerettet.', 'Fair für das, was auf den Teller kam.', 'Das Brot allein war die Reise wert.'];
 
-/** Ältere Festmahle haben nur eine Gesamtnote. Die einzelnen Bewertungen dazu entstehen hier passend zur Note. */
-export function reviewsOf(feast: Feast): Review[] {
+/** Erfindet eine Bewertung rund um eine Gesamtnote. */
+export function inventReview(by: string, around: number, seed: number): Review {
   const half = (value: number) => Math.min(5, Math.max(0.5, Math.round(value * 2) / 2));
-  return ['Lucas', 'Bea', 'Cerell', ME, 'Peer', 'Daniel'].map((by, i) => {
-    const mood = feast.score + (0.6 - i * 0.24);
-    return {
-      by,
-      scores: [half(mood), half(mood - 0.2), half(mood + (i % 2 ? 0.4 : -0.4)), half(mood)],
-      comment: feast.quote?.by === by ? feast.quote.text : oldComments[(i + feast.no) % oldComments.length],
-    };
-  });
+  return { by, scores: [half(around), half(around - 0.2), half(around + (seed % 2 ? 0.4 : -0.4)), half(around)], comment: oldComments[seed % oldComments.length] };
 }
 
 /** Was die anderen in den Topf geworfen haben. */

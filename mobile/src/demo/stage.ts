@@ -1,4 +1,4 @@
-import { markthalle, ME, othersLots, saigon, wholeRound } from './data';
+import { markthalle, ME, myReview, othersLots, saigon, wholeRound } from './data';
 import { before, eveningPhotos, FEAST_DATE, initialDemo, setDemo, type Demo, type Group, type Phase } from './store';
 
 const connoisseure = initialDemo.groups[0];
@@ -36,3 +36,8 @@ export const lastHours = (group: Group): Partial<Group> => ({ now: before(group.
 export const asMember: Partial<Group> = { admins: ['Cerell'] };
 /** Dein eigener Vorschlag wurde gezogen. */
 export const drawnMe: Partial<Group> = { lots: ['Lucas', 'Peer', 'Sophie', 'Daniel'], drawn: { ...broyhan, by: ME } };
+
+/** Du hast bewertet, Peer noch nicht. */
+export const iRated: Partial<Group> = { rated: ['Cerell', 'Bea', 'Lucas', ME], myRating: { ...myReview, photos: [] } };
+/** Alle haben bewertet, es fehlt nur der Abschluss. */
+export const allRated: Partial<Group> = { ...drawnMe, rated: ['Cerell', 'Bea', 'Lucas', ME, 'Peer'], myRating: { ...myReview, photos: [] } };

@@ -57,7 +57,7 @@ export function ListRow({ title, subtitle, dot, icon, tone = 'neutral', leading,
       disabled={!onPress}
       onPress={onPress}
       style={({ pressed }) => ({
-        flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: subtitle ? 64 : 52, paddingVertical: 10, paddingHorizontal: 16, opacity: pressed ? 0.6 : 1,
+        flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: subtitle || strong ? 64 : 52, paddingVertical: 10, paddingHorizontal: 16, opacity: pressed ? 0.6 : 1,
       })}
     >
       {leading ?? (icon && <Tile icon={icon} tone={danger ? 'danger' : tone} />)}

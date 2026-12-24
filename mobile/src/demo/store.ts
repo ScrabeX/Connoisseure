@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 
 import type { TablePhoto } from '@/components/photo';
-import { finishedRounds, markthalle, ME, myReview, othersLots, person, restaurants, reviews, totalScore, type Feast, type Restaurant, type Round, type Scores } from './data';
+import type { Story } from '@/feast/story-card';
+import { finishedRounds, inventReview, markthalle, ME, othersLots, person, restaurants, reviews, totalScore, type Feast, type Restaurant, type Review, type Round, type Scores } from './data';
 
 // Der ganze Zustand des Prototyps liegt im Speicher. Beim Neuladen fängt alles von vorne an.
 
@@ -69,6 +70,9 @@ export type Group = {
   oldInvites: Invite[];
 };
 
+/** Eine geteilte Karte im Feed der Freunde. */
+export type Post = { id: string; by: string; /** „Festmahl mit 6 Leuten · vor 2 Tagen“ */ occasion: string; story: Story };
+
 export type Condition = 'ok' | 'loading' | 'error' | 'offline';
 
 export type Demo = {
@@ -84,6 +88,8 @@ export type Demo = {
   ownRestaurants: Restaurant[];
   friends: string[];
   requests: string[];
+  /** Was man selbst im Feed geteilt hat. */
+  shared: Post[];
   unread: number;
   /** Wen Pott als Nächstes zieht. */
   nextDrawn: string;
@@ -146,6 +152,7 @@ export const initialDemo: Demo = {
   ownRestaurants: [],
   friends: ['Bea', 'Lucas', 'Mo'],
   requests: ['Nele'],
+  shared: [],
   unread: 2,
   nextDrawn: ME,
   testButton: true,
@@ -184,6 +191,11 @@ export function addRestaurant({ name, street, city }: Pick<Restaurant, 'name' | 
   setDemo((state) => ({ ownRestaurants: [...state.ownRestaurants, restaurant] }));
   return id;
 }
+
+/* ---------- Freunde ---------- */
+
+export const sharePost = (post: Post) => setDemo((state) => ({ shared: [post, ...state.shared] }));
+export const unsharePost = (id: string) => setDemo((state) => ({ shared: state.shared.filter((post) => post.id !== id) }));
 
 /* ---------- Ablauf einer Runde ---------- */
 
@@ -261,38 +273,52 @@ export const replaceDrawn = (lot: Lot) => {
 
 export const startFeast = (attending: string[], guests: string[]) => updateGroup({ phase: 'running', attending, guests, rated: [], myRating: null, photos: [] });
 export const rateFeast = (myRating: Rating) => {
-  const { rated, photos } = getGroup();
-  updateGroup({ myRating, rated: rated.includes(ME) ? rated : [...rated, ME], photos: [...photos.filter((item) => item.by.name !== ME), ...myRating.photos.map((index) => photo(index, ME))] });
+  const { rated, attending, photos } = getGroup();
+  // Während man selbst schreibt, sind drei andere schon fertig.
+  const others = rated.length > 0 ? rated : attending.filter((name) => name !== ME).slice(0, 3);
+  updateGroup({ myRating, rated: [...others, ME], photos: [...photos, ...myRating.photos.map((index) => photo(index, ME))] });
 };
 
-/** Alle Bewertungen des laufenden Festmahls, die schon da sind. */
-export function currentReviews(group: Group) {
-  const mine = group.myRating ? [{ ...myReview, ...group.myRating }] : [];
-  return group.rated.flatMap((name) => (name === ME ? mine : reviews.filter((review) => review.by === name)));
+/** Alle Bewertungen des laufenden Festmahls, die schon da sind. Die der Gäste kommen, sobald alle anderen fertig sind. */
+export function currentReviews({ rated, attending, guests, myRating }: Group): Review[] {
+  const reviewBy = (name: string) => reviews.find((review) => review.by === name) ?? inventReview(name, 4.1, name.length);
+  const mine = myRating && { by: ME, scores: myRating.scores, comment: myRating.comment };
+  return [
+    ...rated.flatMap((name) => (name === ME ? (mine ?? []) : reviewBy(name))),
+    ...(attending.every((name) => rated.includes(name)) ? guests.map((name) => ({ ...reviewBy(name), guest: true })) : []),
+  ];
 }
 
 export const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / (values.length || 1);
 
-export function finishFeast() {
-  const group = getGroup();
-  if (!group.drawn) return;
-  const current = currentReviews(group);
-  const day = (options: Intl.DateTimeFormatOptions) => group.date.toLocaleDateString('de-DE', options);
-  const best = current.find((review) => review.by !== ME);
-  const feast: Feast = {
-    id: `${group.id}-${group.round}-${group.done.length + 1}`,
-    restaurantId: group.drawn.restaurantId,
-    by: group.drawn.by,
-    round: group.round,
-    no: group.done.length + 1,
+/** Das laufende Festmahl in der Form, in der es später in der Runde steht. */
+export function currentFeast(group: Group): Feast | undefined {
+  const { drawn, date, photos, done, round, id } = group;
+  if (!drawn) return;
+  const given = currentReviews(group);
+  const day = (options: Intl.DateTimeFormatOptions) => date.toLocaleDateString('de-DE', options);
+  const best = given.find((review) => review.by !== ME);
+  return {
+    id: `${id}-${round}-${done.length + 1}`,
+    restaurantId: drawn.restaurantId,
+    by: drawn.by,
+    round,
+    no: done.length + 1,
     date: day({ day: 'numeric', month: 'short' }),
     fullDate: day({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }),
-    score: average(current.map((review) => totalScore(review.scores))),
-    photo: group.photos[0]?.photo ?? 1,
+    score: average(given.map((review) => totalScore(review.scores))),
+    photo: photos[0]?.photo ?? 1,
     quote: best && { text: best.comment, by: best.by },
+    reviews: given,
+    photos,
+    plea: drawn.plea,
   };
-  const done = [...group.done, feast];
-  updateGroup({ done, drawn: null, phase: group.lots.length > 0 ? 'closed' : 'finished', yes: [], no: [] });
+}
+
+export function finishFeast() {
+  const group = getGroup();
+  const feast = currentFeast(group);
+  if (feast) updateGroup({ done: [...group.done, feast], drawn: null, phase: group.lots.length > 0 ? 'closed' : 'finished', yes: [], no: [] });
   return feast;
 }
 

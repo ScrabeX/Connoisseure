@@ -1,54 +1,17 @@
-import { router, type Href } from 'expo-router';
-import type { ReactNode } from 'react';
-
-import { closeOverlay, openOverlay } from '@/components/overlay';
-import { ClosePotDialog } from '@/sheets/close-pot';
-import { GroupMenuSheet } from '@/sheets/group-menu';
-import { GroupsSheet } from '@/sheets/groups';
-import { LeaveDialog } from '@/sheets/leave-group';
 import { DeadlineSheet } from '@/sheets/deadline';
+import { GroupsSheet } from '@/sheets/groups';
 import { NoTicketSheet } from '@/sheets/no-ticket';
-import { PauseSheet } from '@/sheets/pause';
 import { NotPossibleSheet, VetoSheet } from '@/sheets/not-possible';
+import { PauseSheet } from '@/sheets/pause';
 import { TableSheet } from '@/sheets/table';
-import { ME, myReview } from './data';
-import { asMember, broyhan, drawnMe, jante, lastHours, stage } from './stage';
-import { defaultRules, initialDemo, setDemo, type Group, type Phase } from './store';
+import { ME } from '../data';
+import { allRated, asMember, broyhan, drawnMe, iRated, jante, lastHours, stage } from '../stage';
+import { defaultRules, initialDemo } from '../store';
+import { at, home, type Area } from './board';
 
-/** Ein Screen aus dem Design mit seiner Nummer. `open` stellt die Beispieldaten passend ein. */
-export type Board = { id: string; title: string; open: () => void };
-
-const show = (href: Href, overlay?: ReactNode) => {
-  closeOverlay();
-  router.dismissTo('/');
-  if (href !== '/') router.push(href);
-  if (overlay) setTimeout(() => openOverlay(overlay), 400);
-};
-
-/** Hauptscreen in einer Phase. */
-const home = (id: string, title: string, phase: Phase, patch: Partial<Group> = {}, overlay?: ReactNode): Board => ({
-  id,
-  title,
-  open: () => {
-    stage(phase, patch);
-    show('/', overlay);
-  },
-});
-
-const at = (id: string, title: string, href: Href, prepare: () => void = () => stage('collecting'), overlay?: ReactNode): Board => ({
-  id,
-  title,
-  open: () => {
-    prepare();
-    show(href, overlay);
-  },
-});
-
-const rated: Partial<Group> = { rated: ['Cerell', 'Bea', 'Lucas', ME], myRating: { ...myReview, photos: [] } };
-const allRated: Partial<Group> = { ...drawnMe, rated: ['Cerell', 'Bea', 'Lucas', ME, 'Peer'], myRating: { ...myReview, photos: [] } };
 const veto = { by: 'Peer', state: 'open' as const, support: ['Peer', 'Bea', 'Sophie'], against: ['Daniel'] };
 
-export const areas: { title: string; boards: Board[] }[] = [
+export const roundAreas: Area[] = [
   {
     title: 'Gruppe und Runde',
     boards: [
@@ -67,7 +30,7 @@ export const areas: { title: string; boards: Board[] }[] = [
       home('B3.04c', 'Der Tisch steht', 'booked', asMember),
       home('B3.04d', 'Tag des Festmahls', 'today', drawnMe),
       home('B3.05a', 'Läuft, noch nicht bewertet', 'running', asMember),
-      home('B3.05b', 'Läuft, du hast bewertet', 'running', { ...asMember, ...rated }),
+      home('B3.05b', 'Läuft, du hast bewertet', 'running', { ...asMember, ...iRated }),
       home('B3.05c', 'Läuft, bereit zum Abschließen', 'running', allRated),
       home('B3.05d', 'Läuft, du warst nicht dabei', 'running', { ...asMember, attending: ['Cerell', 'Bea', 'Lucas', 'Daniel', 'Peer'] }),
       home('B3.06a', 'Runde durch', 'finished', asMember),
@@ -125,21 +88,4 @@ export const areas: { title: string; boards: Board[] }[] = [
       home('B3.28c', 'Veto abgelehnt', 'booked', { ...asMember, veto: { ...veto, support: ['Peer', 'Bea'], state: 'rejected' } }),
     ],
   },
-  {
-    title: 'Runden und Statistik',
-    boards: [
-      at('B5.01', 'Runden', '/?view=rounds', () => stage('ready')),
-      at('B5.01a', 'Runde im Detail', '/round/3'),
-      at('B5.01b', 'Karte aller Festmahle', '/?view=rounds&show=map', () => stage('ready')),
-      at('B5.01c', 'Fotos aller Festmahle', '/?view=rounds&show=photos', () => stage('ready')),
-      at('B5.01e', 'Noch keine Runden', '/?view=rounds', () => stage('new')),
-      at('B5.01f', 'Runden laden', '/?view=rounds', () => stage('ready', {}, { condition: 'loading' })),
-      at('B5.01g', 'Nur eine Runde', '/?view=rounds&round=4', () => stage('ready')),
-      at('B5.03', 'Statistik', '/?view=stats', () => stage('ready')),
-      at('B5.03b', 'Statistik, noch leer', '/?view=stats', () => stage('new')),
-    ],
-  },
 ];
-
-export const boards = areas.flatMap((area) => area.boards);
-export { ClosePotDialog, GroupMenuSheet, LeaveDialog, NoTicketSheet, NotPossibleSheet, VetoSheet, TableSheet, initialDemo, setDemo, veto };

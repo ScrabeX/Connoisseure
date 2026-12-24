@@ -23,6 +23,7 @@ export function Card({ children, big = false, gap = 16, pad = big ? 24 : 16, onP
 
 const tones = {
   neutral: { bg: 'fill', text: 'text' },
+  quiet: { bg: 'fill', text: 'muted' },
   primary: { bg: 'primarySoft', text: 'onPrimarySoft' },
   primaryFull: { bg: 'primary', text: 'onPrimary' },
   accent: { bg: 'accentSoft', text: 'onAccentSoft' },

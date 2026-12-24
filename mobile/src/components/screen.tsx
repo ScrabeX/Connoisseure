@@ -8,6 +8,10 @@ import { Row } from './layout';
 import { Text } from './text';
 import { colors, TAB_BAR_SPACE } from './theme';
 
+/** Unter Kopf und Fuß läuft der Inhalt weich aus, statt hart abzuschneiden. */
+const fade = (from: string, to: string) => `linear-gradient(${from}, ${to})`;
+const CLEAR = 'rgba(245,242,238,0)';
+
 /** Zurück, und falls es kein Zurück gibt (Direktlink), nach Hause. */
 export function useBack() {
   const router = useRouter();
@@ -24,7 +28,8 @@ type HeaderProps = {
 export function Header({ title, left = 'back', onLeft, right }: HeaderProps) {
   const back = useBack();
   return (
-    <Row style={{ minHeight: 56, paddingHorizontal: 16, paddingBottom: 4 }} gap={8}>
+    <Row style={{ zIndex: 1, minHeight: 56, paddingHorizontal: 16, paddingBottom: 4 }} gap={8}>
+      <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: -8, height: 8, backgroundImage: fade(colors.bg, CLEAR) }} />
       <View style={{ flex: 1, minWidth: 44, alignItems: 'flex-start' }}>
         {left !== 'none' && <RoundButton icon={left === 'close' ? 'close' : 'back'} label={left === 'close' ? 'Schließen' : 'Zurück'} onPress={onLeft ?? back} />}
       </View>
@@ -82,7 +87,12 @@ export function Screen({ children, header, footer, floating, gap = 24, top = 8, 
 
 export function Footer({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
-  return <View style={{ gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: Math.max(insets.bottom, 16), backgroundColor: colors.bg }}>{children}</View>;
+  return (
+    <View style={{ gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: Math.max(insets.bottom, 16), backgroundColor: colors.bg }}>
+      <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: -16, height: 16, backgroundImage: fade(CLEAR, colors.bg) }} />
+      {children}
+    </View>
+  );
 }
 
 /** Kopf der Haupt-Tabs: großer Titel links, Knöpfe rechts. */
