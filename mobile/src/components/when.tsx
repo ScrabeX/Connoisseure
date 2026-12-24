@@ -18,6 +18,8 @@ type Field = {
   text?: string;
   hint?: string;
   locked?: boolean;
+  /** Eigene Auswahl statt der Wochen rund um den Tag. Das Rad steht dann im Formular, nicht im Fuß. */
+  days?: Date[];
 };
 
 /** Sieht aus wie ein Textfeld, öffnet aber das Datumsrad. */
@@ -44,13 +46,13 @@ function DateField({ label, kind, value, icon = kind === 'day' ? 'calendar' : 'c
   );
 }
 
-function DayWheel({ value, onChange }: Pick<Field, 'value' | 'onChange'>) {
-  const [days] = useState(() => daysAround(value));
+function DayWheel({ value, onChange, ...field }: Pick<Field, 'value' | 'onChange' | 'days'>) {
+  const [days] = useState(() => field.days ?? daysAround(value));
   const [hour, minute] = clock(value).split(':');
-  return <Wheel columns={[{ options: days.map(wheelDay), value: wheelDay(value), onChange: (picked) => onChange(withTime(days.find((day) => wheelDay(day) === picked) ?? value, hour, minute)) }]} />;
+  return <Wheel inline={!!field.days} columns={[{ options: days.map(wheelDay), value: wheelDay(value), onChange: (picked) => onChange(withTime(days.find((day) => wheelDay(day) === picked) ?? value, hour, minute)) }]} />;
 }
 
-function TimeWheel({ value, onChange }: Pick<Field, 'value' | 'onChange'>) {
+function TimeWheel({ value, onChange }: Pick<Field, 'value' | 'onChange' | 'days'>) {
   const [hour, minute] = clock(value).split(':');
   return (
     <Wheel
@@ -62,13 +64,13 @@ function TimeWheel({ value, onChange }: Pick<Field, 'value' | 'onChange'>) {
   );
 }
 
-/** Felder für Datum und Uhrzeit. Das Rad zum aktiven Feld gehört wie eine Tastatur ganz nach unten, also als Letztes in den Fuß. */
+/** Felder für Datum und Uhrzeit. Das Rad zum aktiven Feld gehört wie eine Tastatur ganz nach unten, also als Letztes in den Fuß, außer bei Feldern mit `days`. */
 export function useWhen(fields: Field[], start?: string) {
   const [active, setActive] = useState(start);
   const field = fields.find(({ label }) => label === active);
   const Rad = field?.kind === 'time' ? TimeWheel : DayWheel;
   return {
     fields: fields.map((item) => <DateField key={item.label} {...item} active={item === field} onPress={() => setActive(item === field ? undefined : item.label)} />),
-    wheel: field && <Rad key={field.label} value={field.value} onChange={field.onChange} />,
+    wheel: field && <Rad key={field.label} value={field.value} onChange={field.onChange} days={field.days} />,
   };
 }

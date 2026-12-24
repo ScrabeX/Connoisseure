@@ -1,4 +1,4 @@
-import { inventReview, person, type Feast } from './data';
+import { inventReview, person, type Feast, type Review, type Scores } from './data';
 import { average, currentFeast, findRestaurant, type Group } from './store';
 
 /** Alle abgeschlossenen Festmahle der Gruppe, neueste zuerst. */
@@ -40,3 +40,10 @@ export function feastDetails(group: Group, id: string | undefined) {
   }));
   return { ...feast, reviews, photos: feast.photos ?? photosOf(feast, 9) };
 }
+
+/** Alle Besuche der Gruppe in einem Restaurant mit Bewertungen und Fotos, neueste zuerst. */
+export const visitsTo = (group: Group, restaurantId: string) =>
+  allFeasts(group).filter((feast) => feast.restaurantId === restaurantId).flatMap((feast) => feastDetails(group, feast.id) ?? []);
+
+/** Schnitt je Kategorie. */
+export const averageScores = (reviews: Review[]) => [0, 1, 2, 3].map((i) => average(reviews.map((review) => review.scores[i]))) as Scores;

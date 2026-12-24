@@ -36,6 +36,7 @@ function Column({ options, value, onChange }: ColumnProps) {
   return (
     <ScrollView
       ref={list}
+      nestedScrollEnabled
       showsVerticalScrollIndicator={false}
       snapToInterval={ROW}
       decelerationRate="fast"
@@ -63,18 +64,19 @@ function Column({ options, value, onChange }: ColumnProps) {
   );
 }
 
-/** Datumsrad: liegt ganz unten im Fuß eines Screens oder Sheets und reicht bis an die Ränder. Die Mitte zählt. */
-export function Wheel({ columns }: { columns: ColumnProps[] }) {
+/** Datumsrad: liegt ganz unten im Fuß eines Screens oder Sheets und reicht bis an die Ränder, mit `inline` mitten im Formular. Die Mitte zählt. */
+export function Wheel({ columns, inline = false }: { columns: ColumnProps[]; inline?: boolean }) {
   const insets = useSafeAreaInsets();
   const bottom = Math.max(insets.bottom, 16) + 8;
-  return (
-    <View
-      style={{
-        flexDirection: 'row', justifyContent: 'center', gap: 4, marginTop: 4, marginHorizontal: -16, marginBottom: -bottom, paddingTop: PAD, paddingBottom: bottom,
+  const place: ViewStyle = inline
+    ? { marginTop: -16 }
+    : {
+        marginTop: 4, marginHorizontal: -16, marginBottom: -bottom, paddingTop: PAD, paddingBottom: bottom,
         borderTopWidth: 1, borderColor: colors.line, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: colors.surface,
-      }}
-    >
-      <View style={{ position: 'absolute', left: 16, right: 16, top: PAD + ROW * 2, height: ROW, borderRadius: 12, backgroundColor: colors.fill }} />
+      };
+  return (
+    <View style={[{ flexDirection: 'row', justifyContent: 'center', gap: 4 }, place]}>
+      <View style={{ position: 'absolute', left: inline ? 0 : 16, right: inline ? 0 : 16, top: (inline ? 0 : PAD) + ROW * 2, height: ROW, borderRadius: 12, backgroundColor: colors.fill }} />
       {columns.map((column, i) => <Column key={i} {...column} />)}
     </View>
   );

@@ -14,8 +14,9 @@ import { Pott, type PottMood } from '@/components/pott';
 import { BigScore, CategoryBars, OwnScore } from '@/components/score-board';
 import { Bold, Text } from '@/components/text';
 import { colors } from '@/components/theme';
-import { byWhom, listNames, ME, people, person, possessive, totalScore, type Scores } from '@/demo/data';
+import { byWhom, listNames, ME, people, person, possessive, totalScore } from '@/demo/data';
 import { clock, dayMonth, longDay, shortDay } from '@/demo/dates';
+import { averageScores } from '@/demo/history';
 import { leavesApp } from '@/demo/only';
 import { addPhoto, answerDate, average, currentReviews, findRestaurant, finishFeast, inPlay, isAdmin, isLastDay, resumeRound, sitOut, waitingFor, type Group } from '@/demo/store';
 import { formatScore } from '@/lib/format';
@@ -351,7 +352,6 @@ function Running({ group }: { group: Group }) {
   const organizes = mine || isAdmin(group);
   const reviews = currentReviews(group);
   const stand = average(reviews.map((review) => totalScore(review.scores)));
-  const perCategory = [0, 1, 2, 3].map((i) => average(reviews.map((review) => review.scores[i]))) as Scores;
   const quote = reviews.find((review) => review.by !== ME);
 
   const finish = () => {
@@ -392,7 +392,7 @@ function Running({ group }: { group: Group }) {
         ) : (
           <>
             <BigScore label="Zwischenstand" value={stand}><OwnScore value={totalScore(myRating.scores)} /></BigScore>
-            <CategoryBars scores={perCategory} onDark />
+            <CategoryBars scores={averageScores(reviews)} onDark />
             <Row gap={8} style={{ flexWrap: 'wrap' }}>
               {reviews.map((review) => (
                 <Row

@@ -9,9 +9,9 @@ import { OwnScore } from '@/components/score-board';
 import { Score, Stars } from '@/components/stars';
 import { Text } from '@/components/text';
 import { colors, shadows } from '@/components/theme';
-import { categories, ME, people, person, totalScore, type Review, type Scores } from '@/demo/data';
-import { feastDetails } from '@/demo/history';
-import { average, findRestaurant, useGroup } from '@/demo/store';
+import { categories, ME, people, person, totalScore, type Review } from '@/demo/data';
+import { averageScores, feastDetails } from '@/demo/history';
+import { findRestaurant, useGroup } from '@/demo/store';
 import { DetailScreen } from '@/feast/detail-screen';
 import { formatScore } from '@/lib/format';
 
@@ -58,7 +58,7 @@ export default function FeastScreen() {
       line={`${fullDate} · ${[restaurant.area, restaurant.city].filter(Boolean).join(', ')}`}
       scoreLabel={id === 'current' ? 'Zwischenstand' : 'Gruppennote'}
       score={score}
-      scores={[0, 1, 2, 3].map((i) => average(reviews.map((review) => review.scores[i]))) as Scores}
+      scores={averageScores(reviews)}
       beside={mine && <OwnScore value={totalScore(mine.scores)} />}
       onShare={mine && (() => router.push(`/feast/share?feast=${id}`))}
     >

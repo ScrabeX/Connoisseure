@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, FloatingButton, RoundButton } from '@/components/button';
+import { Button, RoundButton } from '@/components/button';
 import { SearchField } from '@/components/field';
+import { FloatingButton } from '@/components/floating-button';
 import { Icon } from '@/components/icon';
 import { Col, Row } from '@/components/layout';
 import { List } from '@/components/list';

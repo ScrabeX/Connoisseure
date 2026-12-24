@@ -1,0 +1,11 @@
+import { useRouter } from 'expo-router';
+
+import { RoundButton } from './button';
+import { useDemo } from '@/demo/store';
+
+/** Glocke mit der Zahl neuer Nachrichten, öffnet das Postfach. */
+export function InboxButton({ plain = false }: { plain?: boolean }) {
+  const router = useRouter();
+  const unread = useDemo((state) => state.unread);
+  return <RoundButton icon="bell" look={plain ? 'plain' : 'glass'} label="Benachrichtigungen" badge={unread} onPress={() => router.push('/inbox')} />;
+}

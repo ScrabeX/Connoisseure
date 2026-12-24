@@ -1,6 +1,6 @@
 import { Pressable, View } from 'react-native';
 
-import { Button, RoundButton } from '@/components/button';
+import { Button, RoundButton, type ButtonProps } from '@/components/button';
 import { TextField } from '@/components/field';
 import { Icon } from '@/components/icon';
 import { Col, Row } from '@/components/layout';
@@ -108,13 +108,13 @@ export function PhotoPicker({ photos, onChange, note }: { photos: number[]; onCh
 }
 
 /** Was noch fehlt, der Knopf und die letzte Warnung. */
-export function SubmitRating({ rating, onPress }: { rating: Rating; onPress: () => void }) {
+export function SubmitRating({ rating, note, ...button }: ButtonProps & { rating: Rating; note?: string }) {
   const missing = missingParts(rating);
   return (
     <>
       {missing.length > 0 && <Text v="bodyS" color="muted" center>Es fehlen noch: {missing.join(', ')}</Text>}
-      <Button variant="accent" icon="star" label="Bewertung abgeben" disabled={missing.length > 0} onPress={onPress} />
-      {missing.length === 0 && <Text v="caption" color="muted" center>Danach kannst du sie nicht mehr ändern.</Text>}
+      <Button variant="accent" icon="star" disabled={missing.length > 0} {...button} />
+      {note && missing.length === 0 && <Text v="caption" color="muted" center>{note}</Text>}
     </>
   );
 }

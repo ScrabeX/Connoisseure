@@ -41,6 +41,7 @@ export const colors = {
   dark: '#231A1D',
   onDark: '#FFFFFF',
   darkCard: 'rgba(255,255,255,0.08)',
+  darkButton: 'rgba(255,255,255,0.14)',
   onDarkMuted: 'rgba(255,255,255,0.78)',
   liveSoft: 'rgba(242,169,139,0.16)',
   lineOnDark: 'rgba(255,255,255,0.45)',

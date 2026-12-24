@@ -20,6 +20,7 @@ export const openOverlay = (overlay: ReactNode) => useOverlay.setState({ overlay
 export const closeOverlay = () => useOverlay.setState({ overlay: null });
 export const showToast = (text: string, options?: Omit<Toast, 'text'>) => useOverlay.setState({ toast: { text, icon: 'success', ...options } });
 export const hideToast = () => useOverlay.setState({ toast: null });
+export const useToastShown = () => useOverlay(({ toast }) => toast !== null);
 
 const TOAST_MS = 4000;
 
@@ -55,11 +56,14 @@ export function OverlayHost() {
           entering={FadeIn.duration(200)}
           exiting={FadeOut.duration(200)}
           accessibilityLiveRegion="polite"
-          style={{ position: 'absolute', left: 16, right: 16, bottom: insets.bottom + (toast.bottom ?? 80), borderRadius: 20, backgroundColor: colors.dark, boxShadow: shadows.raised }}
+          style={{
+            position: 'absolute', alignSelf: 'center', maxWidth: '92%', bottom: insets.bottom + (toast.bottom ?? 70), borderRadius: 20,
+            backgroundColor: colors.dark, boxShadow: shadows.raised,
+          }}
         >
           <Row gap={12} style={{ minHeight: 52, paddingVertical: 8, paddingLeft: 16, paddingRight: toast.action ? 6 : 16 }}>
             {toast.icon && <Icon name={toast.icon} size={20} color={toast.iconColor ?? 'accentOnDark'} />}
-            <Text v="body" color="onDark" style={{ flex: 1 }}>{toast.text}</Text>
+            <Text v="body" color="onDark" style={{ flexShrink: 1 }}>{toast.text}</Text>
             {toast.action && (
               <Pressable
                 accessibilityRole="button"

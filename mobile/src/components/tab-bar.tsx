@@ -15,12 +15,17 @@ const tabs: Record<string, { label: string; icon: IconName }> = {
   profile: { label: 'Profil', icon: 'person' },
 };
 
+const HEIGHT = 62;
+const useBottom = () => Math.max(useSafeAreaInsets().bottom - 13, 12);
+/** Abstand vom unteren Rand für Knöpfe, die über der Leiste schweben. */
+export const useAboveTabBar = () => useBottom() + HEIGHT + 17;
+
 /** Schwebende Kapsel, liegt über dem Inhalt. */
 export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
-  const insets = useSafeAreaInsets();
+  const bottom = useBottom();
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: Math.max(insets.bottom - 13, 12) }}>
-      <Row accessibilityRole="tablist" style={{ height: 62, padding: 3, borderRadius: 31, borderWidth: 1, borderColor: colors.glassLine, backgroundColor: colors.tabBar, boxShadow: shadows.glass }}>
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom }}>
+      <Row accessibilityRole="tablist" style={{ height: HEIGHT, padding: 3, borderRadius: 31, borderWidth: 1, borderColor: colors.glassLine, backgroundColor: colors.tabBar, boxShadow: shadows.glass }}>
         {state.routes.map((route, index) => {
           const { label, icon } = tabs[route.name];
           const active = index === state.index;

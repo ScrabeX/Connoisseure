@@ -96,11 +96,14 @@ export function Footer({ children }: { children: ReactNode }) {
 }
 
 /** Kopf der Haupt-Tabs: großer Titel links, Knöpfe rechts. */
-export function TabHeader({ title, right }: { title: string; right?: ReactNode }) {
+export function TabHeader({ title, subtitle, right }: { title: string; subtitle?: string; right?: ReactNode }) {
   return (
-    <Row gap={4} style={{ minHeight: 44, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 16 }}>
-      <Text v="titleL" numberOfLines={1} accessibilityRole="header" style={{ flex: 1 }}>{title}</Text>
-      {right}
-    </Row>
+    <View style={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: 16 }}>
+      <Row gap={4} style={{ minHeight: 44 }}>
+        <Text v="titleL" numberOfLines={1} accessibilityRole="header" style={{ flex: 1 }}>{title}</Text>
+        {right}
+      </Row>
+      {subtitle && <Text v="bodyS" color="muted">{subtitle}</Text>}
+    </View>
   );
 }

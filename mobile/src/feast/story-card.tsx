@@ -64,7 +64,8 @@ export type Story = {
 };
 
 export function StoryCard({ content, look, restaurant, scores, text, photo, format = 'story' }: Story & { format?: 'story' | 'feed' }) {
-  const { card, text: color, accent, track, field, pattern, arch, rings } = looks[look];
+  // „Nur Foto“ geht nicht ohne Foto.
+  const { card, text: color, accent, track, field, pattern, arch, rings } = looks[look === 'photo' && photo === undefined ? 'green' : look];
   const story = format === 'story';
   const full = look === 'photo' && photo !== undefined;
   const score = totalScore(scores);

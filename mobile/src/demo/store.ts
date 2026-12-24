@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import type { TablePhoto } from '@/components/photo';
 import type { Story } from '@/feast/story-card';
 import { finishedRounds, inventReview, markthalle, ME, othersLots, person, restaurants, reviews, totalScore, type Feast, type Restaurant, type Review, type Round, type Scores } from './data';
+import { relativeTime } from '@/lib/format';
 
 // Der ganze Zustand des Prototyps liegt im Speicher. Beim Neuladen fängt alles von vorne an.
 
@@ -71,7 +72,10 @@ export type Group = {
 };
 
 /** Eine geteilte Karte im Feed der Freunde. */
-export type Post = { id: string; by: string; /** „Festmahl mit 6 Leuten · vor 2 Tagen“ */ occasion: string; story: Story };
+export type Post = { id: string; by: string; /** „Festmahl mit 6 Leuten · vor 2 Tagen“ */ occasion: string; story: Story; /** Sieht nur man selbst. */ hidden?: boolean };
+
+/** Ein Essen außerhalb der Gruppen. */
+export type SpecialFeast = { id: string; restaurantId: string; date: Date; rating: Rating; forFriends: boolean };
 
 export type Condition = 'ok' | 'loading' | 'error' | 'offline';
 
@@ -87,9 +91,13 @@ export type Demo = {
   /** Von Hand angelegt. */
   ownRestaurants: Restaurant[];
   friends: string[];
+  /** Wer mit einem befreundet sein will. */
   requests: string[];
-  /** Was man selbst im Feed geteilt hat. */
+  /** Wen man selbst gefragt hat. */
+  asked: string[];
+  /** Eigene Karten im Feed, neueste zuerst. */
   shared: Post[];
+  specials: SpecialFeast[];
   unread: number;
   /** Wen Pott als Nächstes zieht. */
   nextDrawn: string;
@@ -151,8 +159,10 @@ export const initialDemo: Demo = {
   ],
   ownRestaurants: [],
   friends: ['Bea', 'Lucas', 'Mo'],
-  requests: ['Nele'],
+  requests: ['Daniel'],
+  asked: [],
   shared: [],
+  specials: [],
   unread: 2,
   nextDrawn: ME,
   testButton: true,
@@ -194,8 +204,37 @@ export function addRestaurant({ name, street, city }: Pick<Restaurant, 'name' | 
 
 /* ---------- Freunde ---------- */
 
-export const sharePost = (post: Post) => setDemo((state) => ({ shared: [post, ...state.shared] }));
+const without = (names: string[], name: string) => names.filter((other) => other !== name);
+
+export const acceptFriend = (name: string) => setDemo((state) => ({ friends: [name, ...state.friends], requests: without(state.requests, name) }));
+export const declineFriend = (name: string) => setDemo((state) => ({ requests: without(state.requests, name) }));
+export const endFriendship = (name: string) => setDemo((state) => ({ friends: without(state.friends, name) }));
+export const askFriend = (name: string) => setDemo((state) => ({ asked: [...without(state.asked, name), name] }));
+
+/** Neue Karten kommen nach oben, geänderte bleiben, wo sie sind. */
+export const sharePost = (post: Post) =>
+  setDemo(({ shared }) => ({ shared: shared.some(({ id }) => id === post.id) ? shared.map((other) => (other.id === post.id ? post : other)) : [post, ...shared] }));
 export const unsharePost = (id: string) => setDemo((state) => ({ shared: state.shared.filter((post) => post.id !== id) }));
+
+/** Sichert ein Sonderfestmahl. Es steht gleich im Feed, ohne `design` im zuletzt benutzten. */
+export function saveSpecial(special: SpecialFeast, design?: Pick<Story, 'content' | 'look'>) {
+  const { shared } = useDemo.getState();
+  const last = shared.find((post) => post.story.content === 'rating')?.story.look ?? 'green';
+  const { content, look } = design ?? shared.find((post) => post.id === special.id)?.story ?? { content: 'rating', look: last };
+  const { scores, comment, photos } = special.rating;
+  setDemo((state) => ({ specials: [special, ...state.specials.filter(({ id }) => id !== special.id)] }));
+  sharePost({
+    id: special.id,
+    by: ME,
+    occasion: `Sonderfestmahl · ${relativeTime(special.date.toISOString())}`,
+    hidden: !special.forFriends,
+    story: { content, look, restaurant: findRestaurant(special.restaurantId), scores, text: comment, photo: photos[0] },
+  });
+}
+export const removeSpecial = (id: string) => {
+  setDemo((state) => ({ specials: state.specials.filter((special) => special.id !== id) }));
+  unsharePost(id);
+};
 
 /* ---------- Ablauf einer Runde ---------- */
 

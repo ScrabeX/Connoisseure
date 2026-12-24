@@ -3,11 +3,12 @@ import { Pressable, View } from 'react-native';
 
 import { RoundButton } from '@/components/button';
 import { Icon } from '@/components/icon';
+import { InboxButton } from '@/components/inbox-button';
 import { Row } from '@/components/layout';
 import { openOverlay } from '@/components/overlay';
 import { Text } from '@/components/text';
 import { colors, shadows } from '@/components/theme';
-import { isAdmin, useDemo, useGroup } from '@/demo/store';
+import { isAdmin, useGroup } from '@/demo/store';
 import { GroupMenuSheet } from '@/sheets/group-menu';
 import { GroupsSheet } from '@/sheets/groups';
 
@@ -15,7 +16,6 @@ import { GroupsSheet } from '@/sheets/groups';
 export function GroupHeader() {
   const router = useRouter();
   const group = useGroup();
-  const unread = useDemo((state) => state.unread);
   return (
     <Row gap={12} style={{ minHeight: 44, paddingHorizontal: 16, paddingTop: 4 }}>
       <Pressable
@@ -28,7 +28,7 @@ export function GroupHeader() {
         <View style={{ marginTop: 4 }}><Icon name="down" size={24} color="muted" /></View>
       </Pressable>
       <View style={{ flexDirection: 'row', borderRadius: 22, borderWidth: 1, borderColor: colors.glassLine, backgroundColor: colors.glass, boxShadow: shadows.card }}>
-        <RoundButton look="plain" icon="bell" label="Benachrichtigungen" badge={unread} onPress={() => router.push('/inbox')} />
+        <InboxButton plain />
         <RoundButton look="plain" icon="settings" label="Gruppe verwalten" onPress={() => (isAdmin(group) ? router.push('/group/manage') : openOverlay(<GroupMenuSheet />))} />
       </View>
     </Row>

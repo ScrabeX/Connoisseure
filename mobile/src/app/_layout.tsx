@@ -39,6 +39,7 @@ export default function RootLayout() {
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
           <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
           <Stack.Screen name="feast/rate" options={{ ...overPrevious, animation: 'fade' }} />
+          <Stack.Screen name="special/rate" options={{ ...overPrevious, animation: 'fade' }} />
           <Stack.Screen name="feast/reveal" options={{ ...overPrevious, animation: 'none' }} />
         </Stack>
         <TestButton />

@@ -9,15 +9,17 @@ import { showToast } from '@/components/overlay';
 import { HeaderAction, Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { dayAndClock } from '@/demo/dates';
-import { dropMyLot, findRestaurant, replaceDrawn, useGroup } from '@/demo/store';
+import { dropMyLot, findRestaurant, replaceDrawn, useDemo, useGroup } from '@/demo/store';
 import { Drop } from '@/propose/drop';
 
 /** Plädoyer schreiben, dann in den Topf. Mit `change` wird das eigene Los geändert, mit `replace` das abgelehnte ersetzt. */
 export default function PleaScreen() {
   const router = useRouter();
-  const { change, replace, restaurant: picked, draft = '' } = useLocalSearchParams<{ change?: string; replace?: string; restaurant?: string; draft?: string }>();
+  const { change, replace, restaurant: picked, draft } = useLocalSearchParams<{ change?: string; replace?: string; restaurant?: string; draft?: string }>();
   const { round, myLot, deadline } = useGroup();
-  const [plea, setPlea] = useState(change ? (myLot?.plea ?? '') : draft);
+  // Die Notiz aus der Merkliste ist ein guter Anfang.
+  const note = useDemo((state) => state.saved.find((entry) => entry.restaurantId === picked)?.note);
+  const [plea, setPlea] = useState(change ? (myLot?.plea ?? '') : (draft ?? note ?? ''));
   const [missing, setMissing] = useState(false);
   const [dropped, setDropped] = useState(false);
 

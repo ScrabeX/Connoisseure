@@ -5,7 +5,7 @@ import type { TablePhoto } from '@/components/photo';
 
 export const ME = 'Tom';
 
-const avatarColor: Record<string, number> = { Daniel: 1, Bea: 2, Peer: 3, Lucas: 4, Sophie: 5, Tom: 6, Cerell: 7, Jana: 8, Mo: 1, Nele: 5, Ida: 2, Karl: 3, Hanne: 4, Rolf: 1 };
+const avatarColor: Record<string, number> = { Daniel: 1, Bea: 2, Peer: 3, Lucas: 4, Sophie: 5, Tom: 6, Cerell: 7, Jana: 8, Mo: 5, Nele: 5, Ida: 2, Karl: 3, Hanne: 4, Rolf: 1 };
 export const person = (name: string): Person => ({ name, color: avatarColor[name] ?? 8 });
 
 /** Seit wann die Mitglieder dabei sind, für die Mitgliederliste. */
@@ -43,9 +43,9 @@ const place = (id: string, name: string, street: string, area: string, x: number
 export const restaurants = [
   place('broyhan', 'Broyhan Haus', 'Kramerstraße 24', 'Altstadt', 196, 452, { hours: 'Täglich 11:30–23:00', turn: 6 }),
   place('jante', 'Jante', 'Marienstraße 116', 'Südstadt', 286, 512, { hours: 'Mi.–Sa. ab 18:30', turn: -9 }),
-  place('clichy', 'Clichy', 'Weißekreuzstraße 31', 'Weißekreuzplatz', 92, 330, { hours: 'Di.–Sa. ab 18:00', turn: -24 }),
+  place('clichy', 'Clichy', 'Weißekreuzplatz 2', 'Oststadt', 92, 330, { hours: 'Di.–Sa. ab 18:00', turn: -24 }),
   place('muehle', 'Zur Alten Mühle', 'Limmerstraße 12', 'Linden', 58, 470, { byHand: true, turn: 14 }),
-  place('gallo', 'Gallo Nero', 'Groß-Buchholzer Kirchweg 72', 'Groß-Buchholz', 330, 276, { turn: 38 }),
+  place('gallo', 'Gallo Nero', 'Pasteurallee 12', 'Groß-Buchholz', 330, 276, { turn: 38 }),
   place('titus', 'Titus', 'Wiesenstraße 98', 'Südstadt', 228, 610, { turn: -9 }),
   place('titus-bistro', 'Titus Bistro', 'Lister Meile 40', 'List', 262, 236),
   place('markthalle', 'Markthalle · Pastabar', 'Karmarschstraße 49', 'Mitte', 230, 399),
@@ -69,6 +69,7 @@ export const restaurants = [
   place('pho', 'Pho Sớm', 'Limmerstraße 58', 'Linden', 59, 398),
   place('trattoria', 'Trattoria Linden', 'Limmerstraße 71', 'Linden', 66, 434),
   place('taverne', 'Taverne Elia', 'Deisterstraße 20', 'Linden', 112, 506),
+  place('lotte', 'Lotte & Ludwig', 'Weserstraße 14', 'Neukölln', 0, 0, { city: 'Berlin', turn: 22 }),
 ];
 
 /** Straße ohne Hausnummer und Stadt */
@@ -96,7 +97,7 @@ export type Feast = {
   plea?: string;
 };
 
-const feast = (restaurantId: string, by: string, round: number, no: number, date: string, weekday: string, score: number, photo: number, quote?: Feast['quote']): Feast =>
+export const feast = (restaurantId: string, by: string, round: number, no: number, date: string, weekday: string, score: number, photo: number, quote?: Feast['quote']): Feast =>
   ({ id: `${restaurantId}-${round}`, restaurantId, by, round, no, date, fullDate: `${weekday}., ${date} 2026`, score, photo, quote });
 
 /** Die ersten Festmahle der laufenden Runde. */

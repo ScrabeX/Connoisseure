@@ -2,9 +2,9 @@ import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { RoundButton } from '@/components/button';
 import { Card, EmptyState, Tile } from '@/components/card';
 import { Icon, type IconName } from '@/components/icon';
+import { InboxButton } from '@/components/inbox-button';
 import { Col, Row } from '@/components/layout';
 import { TabHeader } from '@/components/screen';
 import { Text } from '@/components/text';
@@ -30,7 +30,7 @@ export function NoGroup() {
   const insets = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, paddingTop: insets.top }}>
-      <TabHeader title="Gruppe" right={<RoundButton icon="bell" label="Benachrichtigungen" onPress={() => router.push('/inbox')} />} />
+      <TabHeader title="Gruppe" right={<InboxButton />} />
       <Col gap={16} style={{ paddingHorizontal: 16 }}>
         <EmptyState
           mood="hungry"

@@ -2,7 +2,8 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, FloatingButton } from '@/components/button';
+import { Button } from '@/components/button';
+import { FloatingButton } from '@/components/floating-button';
 import { Icon } from '@/components/icon';
 import { BottomFade, PlaceCard } from '@/components/place-card';
 import { Header, Screen } from '@/components/screen';

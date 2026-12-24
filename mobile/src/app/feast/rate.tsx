@@ -43,7 +43,7 @@ export default function RateScreen() {
     <TallSheet
       title={`${findRestaurant(group.drawn.restaurantId).name} bewerten`}
       subtitle={`Festmahl ${group.done.length + 1} · heute`}
-      footer={<SubmitRating rating={rating} onPress={submit} />}
+      footer={<SubmitRating rating={rating} label="Bewertung abgeben" note="Danach kannst du sie nicht mehr ändern." onPress={submit} />}
     >
       <ScoreBox scores={rating.scores} />
       <CategoryStars scores={rating.scores} onChange={(scores) => setRating({ ...rating, scores })} />

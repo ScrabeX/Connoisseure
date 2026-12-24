@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { Card, EmptyState } from '@/components/card';
+import { Facts } from '@/components/fact';
 import { Chip } from '@/components/field';
 import { Col, Row } from '@/components/layout';
 import { Podium } from '@/components/podium';
@@ -35,11 +36,13 @@ export function Stats() {
         <EmptyState mood="critical" title="Noch keine Zahlen" text="Die Statistik startet mit dem ersten abgeschlossenen Festmahl." />
       ) : (
         <>
-          <Row gap={8} align="stretch">
-            <Fact value={formatScore(average(feasts.map((feast) => feast.score)))} label="Gruppenschnitt" />
-            <Fact value={String(feasts.length)} label={feasts.length === 1 ? 'Besuch' : 'Besuche'} />
-            <Fact value={place ? `${place}.` : '–'} label="Dein Platz" />
-          </Row>
+          <Facts
+            items={[
+              [formatScore(average(feasts.map((feast) => feast.score))), 'Gruppenschnitt'],
+              [String(feasts.length), feasts.length === 1 ? 'Besuch' : 'Besuche'],
+              [place ? `${place}.` : '–', 'Dein Platz'],
+            ]}
+          />
           <Card gap={10}>
             <Text v="titleS" accessibilityRole="header">Wer sucht am besten aus?</Text>
             <Text v="bodyS" color="muted">Schnitt der Restaurants, die jemand vorgeschlagen hat und die ausgelost wurden.</Text>
@@ -64,15 +67,6 @@ export function Stats() {
         </>
       )}
     </>
-  );
-}
-
-function Fact({ value, label }: { value: string; label: string }) {
-  return (
-    <View style={{ flex: 1, gap: 2, paddingVertical: 14, paddingHorizontal: 12, borderRadius: 16, backgroundColor: colors.surface, boxShadow: shadows.card }}>
-      <Text v="numberL">{value}</Text>
-      <Text v="caption" color="muted" numberOfLines={1} adjustsFontSizeToFit>{label}</Text>
-    </View>
   );
 }
 

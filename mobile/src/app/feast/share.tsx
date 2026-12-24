@@ -14,7 +14,7 @@ import { Text } from '@/components/text';
 import { colors, MAX_WIDTH } from '@/components/theme';
 import { ME, totalScore } from '@/demo/data';
 import { feastDetails } from '@/demo/history';
-import { findRestaurant, sharePost, unsharePost, useDemo, useGroup } from '@/demo/store';
+import { findRestaurant, saveSpecial, sharePost, unsharePost, useDemo, useGroup } from '@/demo/store';
 import { ScaledStory, type StoryContent, type StoryLook } from '@/feast/story-card';
 import { formatScore } from '@/lib/format';
 import { ShareSheet } from '@/sheets/share';
@@ -81,34 +81,38 @@ export default function ShareScreen() {
   const back = useBack();
   const { feast: id } = useLocalSearchParams<{ feast?: string }>();
   const group = useGroup();
-  const feast = feastDetails(group, id);
+  const special = useDemo((state) => state.specials.find((other) => other.id === id));
+  const feast = special ? undefined : feastDetails(group, id);
   const width = Math.min(useWindowDimensions().width, MAX_WIDTH);
   const pager = useRef<ComponentRef<typeof ScrollView>>(null);
   const [index, setIndex] = useState(0);
   const [chosen, setChosen] = useState(firstLooks);
-  const mine = feast?.reviews.find((review) => review.by === ME);
-  const postId = `own-${feast?.id}`;
-  const shared = useDemo((state) => state.shared.some((post) => post.id === postId));
-  if (!feast || !mine) return null;
+  const mine = special?.rating ?? feast?.reviews.find((review) => review.by === ME);
+  const postId = special?.id ?? `own-${feast?.id}`;
+  const shared = useDemo((state) => state.shared.some((post) => post.id === postId && !post.hidden));
+  if (!mine) return null;
 
-  const restaurant = findRestaurant(feast.restaurantId);
-  const photo = feast.photos.find((item) => item.by.name === ME)?.photo;
+  const restaurant = findRestaurant((special ?? feast)?.restaurantId ?? '');
+  const photo = special ? special.rating.photos[0] : feast?.photos.find((item) => item.by.name === ME)?.photo;
   // Das Plädoyer teilt man nur, wenn es das eigene ist.
-  const contents: StoryContent[] = ['rating', 'detail', ...(feast.by === ME && feast.plea ? ['plea' as const] : [])];
+  const plea = feast?.by === ME ? feast.plea : undefined;
+  const contents: StoryContent[] = ['rating', 'detail', ...(plea ? ['plea' as const] : [])];
   const content = contents[index];
-  const storyOf = (which: StoryContent) => ({ content: which, look: chosen[which], restaurant, scores: mine.scores, text: which === 'plea' ? (feast.plea ?? '') : mine.comment, photo });
+  const storyOf = (which: StoryContent) => ({ content: which, look: chosen[which], restaurant, scores: mine.scores, text: which === 'plea' ? (plea ?? '') : mine.comment, photo });
   const go = (next: number) => pager.current?.scrollTo({ x: next * (CARD + GAP), animated: true });
 
+  const takeBack = () => (special ? saveSpecial({ ...special, forFriends: false }) : unsharePost(postId));
   const toFeed = () => {
     if (shared) {
       hideToast();
-      unsharePost(postId);
+      takeBack();
       return;
     }
     haptic('success');
-    const people = feast.reviews.filter((review) => !review.guest).length;
-    sharePost({ id: postId, by: ME, occasion: `Festmahl mit ${people} Leuten · gerade eben`, story: storyOf(content) });
-    showToast('Für deine Freunde sichtbar.', { bottom: 184, action: { label: 'Zurücknehmen', onPress: () => unsharePost(postId) } });
+    const story = storyOf(content);
+    if (special) saveSpecial({ ...special, forFriends: true }, story);
+    else sharePost({ id: postId, by: ME, occasion: `Festmahl mit ${feast?.reviews.filter((review) => !review.guest).length} Leuten · gerade eben`, story });
+    showToast('Für deine Freunde sichtbar.', { bottom: 184, action: { label: 'Zurücknehmen', onPress: takeBack } });
   };
 
   return (

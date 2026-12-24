@@ -27,6 +27,7 @@ const looks = {
   dangerText: { bg: 'transparent', text: 'danger' },
   ink: { bg: 'dark', text: 'onDark' },
   outlineDark: { bg: 'transparent', text: 'onDark', border: 'lineOnDark' },
+  glassDark: { bg: 'darkButton', text: 'onDark' },
   textLight: { bg: 'transparent', text: 'onDark' },
   white: { bg: 'surface', text: 'text' },
 } satisfies Record<string, Look>;
@@ -133,9 +134,4 @@ export function RoundButton({ icon, label, look = 'glass', color = 'text', size 
       )}
     </Pressable>
   );
-}
-
-/** Schwebt unten rechts über einer Liste, höchstens einer pro Screen. */
-export function FloatingButton({ bottom, ...props }: ButtonProps & { bottom: number }) {
-  return <Button hug {...props} style={{ position: 'absolute', right: 16, bottom, boxShadow: shadows.raised }} />;
 }

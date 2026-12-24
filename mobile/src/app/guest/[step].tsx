@@ -92,7 +92,7 @@ export default function GuestScreen() {
 
   if (step === 'rate') {
     return (
-      <WebPage logo={false} footer={<SubmitRating rating={rating} onPress={() => router.setParams({ step: 'thanks' })} />}>
+      <WebPage logo={false} footer={<SubmitRating rating={rating} label="Bewertung abgeben" note="Danach kannst du sie nicht mehr ändern." onPress={() => router.setParams({ step: 'thanks' })} />}>
         <Col gap={4}>
           <Text v="titleL" accessibilityRole="header">{restaurant.name} bewerten</Text>
           <Text v="bodyS" color="muted">Als Gast von {by} · Festmahl {group.done.length + 1}</Text>

@@ -2,6 +2,11 @@ export function formatScore(score: number) {
   return score.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
+/** „nel321qx“ wird zu „NEL3 21QX“. */
+export function formatCode(text: string) {
+  return text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8).replace(/^(.{4})(?=.)/, '$1 ');
+}
+
 export function formatDate(value: string | null, options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' }) {
   const date = new Date(value ?? '');
   return Number.isNaN(date.getTime()) ? 'Datum unbekannt' : date.toLocaleDateString('de-DE', options);

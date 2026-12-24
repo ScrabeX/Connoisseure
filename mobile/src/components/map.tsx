@@ -1,5 +1,5 @@
 import { Image, Pressable, useWindowDimensions, View, type ViewStyle } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle, Ellipse, Path } from 'react-native-svg';
 
 import { Icon } from './icon';
 import { Row } from './layout';
@@ -14,14 +14,20 @@ const PIN = 'M24 55C16 44 5 35 5 22a19 19 0 0 1 38 0c0 13-11 22-19 33z';
 const middle: ViewStyle = { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center' };
 
 /** Gezeichneter Kartenausschnitt mit einer Nadel in der Mitte. `turn` dreht die Straßen, damit nicht jeder Ort gleich aussieht. */
-export function StreetMap({ turn = 0, pin = 48, style }: { turn?: number; pin?: number; style?: ViewStyle }) {
+export function StreetMap({ turn = 0, pin = 48, street: name, style }: { turn?: number; pin?: number; /** Steht rechts auf der Straße. */ street?: string; style?: ViewStyle }) {
+  const small = pin < 32;
+  const size = small ? 310 : 560;
   return (
     <View accessibilityLabel="Karte" style={[{ overflow: 'hidden', backgroundColor: colors.fill }, style]}>
       <View style={middle}>
-        <Image source={street} style={{ width: 546, height: 403, transform: [{ rotate: `${turn}deg` }] }} />
+        <View style={{ width: size, height: size, transform: [{ rotate: `${turn}deg` }] }}>
+          <Image source={street} style={{ width: size, height: size }} />
+          {name && <Text v="tab" color="muted" maxFontSizeMultiplier={1} numberOfLines={1} style={{ position: 'absolute', left: 407, top: 269, fontFamily: 'Inter-Medium', fontSize: 10 }}>{name}</Text>}
+        </View>
       </View>
-      <View style={[middle, { paddingBottom: pin * 0.9 }]}>
-        <Svg width={pin} height={(pin * 58) / 48} viewBox="0 0 48 58">
+      <View style={[middle, { paddingBottom: pin }]}>
+        <Svg width={pin} height={(pin * 60) / 48} viewBox="0 0 48 60">
+          {!small && <Ellipse cx={24} cy={56} rx={10} ry={3} fill="rgba(35,26,29,0.22)" />}
           <Path d={PIN} fill={colors.accent} stroke={colors.surface} strokeWidth={3.5} />
           <Circle cx={24} cy={22} r={7} fill={colors.surface} />
         </Svg>
