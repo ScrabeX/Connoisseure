@@ -39,7 +39,7 @@ Telefon, Karten, Website, Kamera und Teilen sind nur angedeutet, die App sagt da
 ```bash
 npm run typecheck   # TypeScript
 npm run lint        # ESLint, inklusive Architekturregel (siehe unten)
-npm test            # Logik-Tests (Ablauf einer Runde, Score, Aktivität, Datumsformat) mit dem Test-Runner von Node
+npm test            # Logik-Tests (Ablauf einer Runde, Score, Aktivität, Datumsformat, Karte der Restaurant-Seite) mit dem Test-Runner von Node
 ```
 
 ## Aufbau
@@ -62,6 +62,18 @@ src/
 ```
 
 Ordner in Klammern wie `(tabs)` gruppieren Screens, tauchen aber nicht in der URL auf: `src/app/(tabs)/saved.tsx` ist die Route `/saved`.
+
+### Bewegung
+
+Neue Screens benutzen diese Bausteine aus `components/` statt eigener Animationen:
+
+- `Press` (press.tsx): Knopf oder Karte, die unter dem Finger nachgibt.
+- `Swap` (swap.tsx): tauscht Inhalt aus, zum Beispiel beim Reiter. Neues kommt von der Seite, auf der es liegt.
+- `Slot` (swap.tsx): Teil einer Liste. Kommt etwas dazu oder verschwindet, rückt der Rest nach.
+- `Pop` (swap.tsx): lässt ein Symbol aufploppen, etwa Haken und Lesezeichen.
+- `useGlide` (motion.ts): lässt einen Wert gleiten statt springen, etwa die Kapsel in der Tab-Leiste.
+
+Mit „Bewegung reduzieren“ in den Einstellungen des Handys steht alles still.
 
 ### Architekturregel
 

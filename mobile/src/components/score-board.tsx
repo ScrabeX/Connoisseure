@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 
 import { Row, Col } from './layout';
+import { softCurve } from './motion';
 import { Text } from './text';
 import { colors, type Color } from './theme';
 import { categories, defaultWeights, type Scores } from '@/demo/data';
@@ -42,6 +44,20 @@ export function OwnScore({ value }: { value: number }) {
   );
 }
 
+/** Füllung eines Balkens. Sie wächst, wenn der Balken erscheint, einer nach dem anderen. */
+export function Fill({ share, color, order = 0 }: { share: number; color: Color; /** Der wievielte Balken der Reihe. */ order?: number }) {
+  const still = useReducedMotion();
+  const width = `${share * 100}%` as const;
+  return (
+    <Animated.View
+      style={[
+        { width, height: '100%', borderRadius: 5, backgroundColor: colors[color] },
+        !still && { animationName: { from: { width: '0%' }, to: { width } }, animationDuration: '0.7s', animationDelay: order * 60, animationFillMode: 'backwards', animationTimingFunction: softCurve },
+      ]}
+    />
+  );
+}
+
 export function CategoryBars({ scores, weights = defaultWeights, onDark = false }: { scores: Scores; weights?: Scores; onDark?: boolean }) {
   return (
     <Col gap={10}>
@@ -52,7 +68,7 @@ export function CategoryBars({ scores, weights = defaultWeights, onDark = false 
             <WeightBadge weight={weights[i]} />
           </Row>
           <View style={{ flex: 1, height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: onDark ? 'rgba(255,255,255,0.12)' : colors.fill }}>
-            <View style={{ width: `${(scores[i] / 5) * 100}%`, height: 8, borderRadius: 4, backgroundColor: onDark ? colors.accentOnDark : colors.accent }} />
+            <Fill share={scores[i] / 5} order={i} color={onDark ? 'accentOnDark' : 'accent'} />
           </View>
           <Text v="numberM" color={onDark ? 'onDark' : 'text'} style={{ width: 30, textAlign: 'right' }}>{formatScore(scores[i])}</Text>
         </Row>

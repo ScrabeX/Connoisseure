@@ -3,6 +3,7 @@ import Svg, { Circle, Ellipse, Path } from 'react-native-svg';
 
 import { Icon } from './icon';
 import { Row } from './layout';
+import { Pop } from './swap';
 import { Text } from './text';
 import { colors, MAX_WIDTH, shadows, type Color } from './theme';
 import { formatScore } from '@/lib/format';
@@ -13,16 +14,16 @@ const city = require('@/assets/demo/map-city.png');
 const PIN = 'M24 55C16 44 5 35 5 22a19 19 0 0 1 38 0c0 13-11 22-19 33z';
 const middle: ViewStyle = { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center' };
 
-/** Gezeichneter Kartenausschnitt mit einer Nadel in der Mitte. `turn` dreht die Straßen, damit nicht jeder Ort gleich aussieht. */
+/** Gezeichneter Kartenausschnitt mit einer Nadel in der Mitte. `turn` dreht die Straßen, damit nicht jeder Ort gleich aussieht. Reicht in jeder Drehung über einen ganzen Screen. */
 export function StreetMap({ turn = 0, pin = 48, street: name, style }: { turn?: number; pin?: number; /** Steht rechts auf der Straße. */ street?: string; style?: ViewStyle }) {
   const small = pin < 32;
-  const size = small ? 310 : 560;
+  const size = small ? 709 : 1280;
   return (
     <View accessibilityLabel="Karte" style={[{ overflow: 'hidden', backgroundColor: colors.fill }, style]}>
       <View style={middle}>
         <View style={{ width: size, height: size, transform: [{ rotate: `${turn}deg` }] }}>
           <Image source={street} style={{ width: size, height: size }} />
-          {name && <Text v="tab" color="muted" maxFontSizeMultiplier={1} numberOfLines={1} style={{ position: 'absolute', left: 407, top: 269, fontFamily: 'Inter-Medium', fontSize: 10 }}>{name}</Text>}
+          {name && <Text v="tab" color="muted" maxFontSizeMultiplier={1} numberOfLines={1} style={{ position: 'absolute', left: 767, top: 629, fontFamily: 'Inter-Medium', fontSize: 10 }}>{name}</Text>}
         </View>
       </View>
       <View style={[middle, { paddingBottom: pin }]}>
@@ -60,7 +61,7 @@ function Pin({ pin, zoom, active, onPress }: { pin: MapPin; zoom: number; active
       onPress={onPress}
       style={{ position: 'absolute', left: pin.x * zoom - 60, bottom: (844 - pin.y) * zoom - 20, width: 120, alignItems: 'center', zIndex: active ? 2 : 1 }}
     >
-      <View style={{ alignItems: 'center' }}>
+      <Pop on={active}>
         {pin.score ? (
           <Row gap={4} style={{ height: active ? 38 : 30, paddingHorizontal: active ? 13 : 10, borderRadius: 999, backgroundColor: colors[bg], boxShadow: shadows.pin }}>
             <Icon name="star" size={active ? 15 : 12} color={text} filled />
@@ -71,10 +72,10 @@ function Pin({ pin, zoom, active, onPress }: { pin: MapPin; zoom: number; active
             <Icon name={pin.saved && !active ? 'bookmark' : 'restaurant'} size={active ? 24 : 18} color={text} filled={pin.saved && !active} />
           </View>
         )}
-        <Svg width={14} height={8} viewBox="0 0 12 7" style={{ marginTop: -2 }}>
+        <Svg width={14} height={8} viewBox="0 0 12 7" style={{ alignSelf: 'center', marginTop: -2 }}>
           <Path d="M0 0h12L6 7z" fill={colors[bg]} />
         </Svg>
-      </View>
+      </Pop>
       <Text v="labelS" numberOfLines={1} style={{ height: 20, textShadowColor: colors.surface, textShadowRadius: 4 }}>{pin.score || (!pin.saved && !active) ? '' : pin.name}</Text>
     </Pressable>
   );

@@ -1,10 +1,11 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useEffect, useRef, type ComponentRef } from 'react';
+import { View, type ScrollView } from 'react-native';
 
 import { Segments } from '@/components/field';
+import { Screen } from '@/components/screen';
+import { Swap } from '@/components/swap';
 import { Text } from '@/components/text';
-import { TAB_BAR_SPACE } from '@/components/theme';
 import { useDemo, useGroup } from '@/demo/store';
 import { Current } from '@/home/current';
 import { GroupHeader, groupSubtitle } from '@/home/group-header';
@@ -17,24 +18,31 @@ type GroupView = (typeof views)[number]['value'];
 
 export default function GroupScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { view = 'current' } = useLocalSearchParams<{ view?: GroupView }>();
   const hasGroup = useDemo((state) => state.groupId !== null);
   const group = useGroup();
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const toTop = () => scroll.current?.scrollTo({ y: 0, animated: false });
   const go = (next: GroupView) => router.setParams({ view: next });
+  /** Von weiter unten auf der Seite: Der andere Reiter beginnt oben. */
+  const jump = (next: GroupView) => {
+    go(next);
+    toTop();
+  };
+
+  // Jede neue Phase beginnt wieder oben, bei der Hauptkarte.
+  useEffect(() => toTop(), [group.id, group.phase]);
 
   if (!hasGroup) return <NoGroup />;
   return (
-    <View style={{ flex: 1, paddingTop: insets.top }}>
-      <GroupHeader />
-      {/* Jede neue Phase beginnt wieder oben, bei der Hauptkarte. */}
-      <ScrollView key={`${group.id}-${group.phase}-${view}`} showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: view === 'current' ? 20 : 16, paddingHorizontal: 16, paddingBottom: TAB_BAR_SPACE + insets.bottom / 2 }}>
-        <View style={{ gap: 14 }}>
-          <Text v="bodyS" color="muted">{groupSubtitle(group)}</Text>
-          <Segments value={view} onChange={go} options={[...views]} />
-        </View>
-        {view === 'current' ? <Current onStats={() => go('stats')} /> : view === 'rounds' ? <Rounds onCurrent={() => go('current')} /> : <Stats />}
-      </ScrollView>
-    </View>
+    <Screen ref={scroll} tabs top={0} gap={view === 'current' ? 20 : 16} header={<GroupHeader />}>
+      <View style={{ gap: 14 }}>
+        <Text v="bodyS" color="muted">{groupSubtitle(group)}</Text>
+        <Segments value={view} onChange={go} options={[...views]} />
+      </View>
+      <Swap id={`${group.id}-${group.phase}-${view}`} at={views.findIndex(({ value }) => value === view)} style={{ gap: view === 'current' ? 20 : 16 }}>
+        {view === 'current' ? <Current onStats={() => jump('stats')} /> : view === 'rounds' ? <Rounds onCurrent={() => jump('current')} /> : <Stats />}
+      </Swap>
+    </Screen>
   );
 }

@@ -1,11 +1,12 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { FloatingButton } from '@/components/floating-button';
 import { Icon } from '@/components/icon';
 import { BottomFade, PlaceCard } from '@/components/place-card';
+import { Press } from '@/components/press';
 import { Header, Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { colors, shadows } from '@/components/theme';
@@ -32,14 +33,14 @@ export default function ProposeScreen() {
       }
     >
       <Text v="titleL" accessibilityRole="header">{params.replace ? 'Was dann?' : 'Was schlägst du vor?'}</Text>
-      <Pressable
+      <Press
         accessibilityRole="search"
         onPress={() => router.push({ pathname: '/propose/search', params })}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 56, paddingHorizontal: 18, borderRadius: 28, borderWidth: 1, borderColor: colors.glassLine, backgroundColor: colors.surface, boxShadow: shadows.card }}
       >
         <Icon name="search" size={22} color="muted" />
         <Text v="bodyL" color="muted">Restaurant suchen</Text>
-      </Pressable>
+      </Press>
       {saved.length > 0 && (
         <View style={{ gap: 10 }}>
           <Text v="over" color="muted" accessibilityRole="header" style={{ paddingHorizontal: 16 }}>Aus deiner Merkliste</Text>

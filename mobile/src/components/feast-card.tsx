@@ -1,8 +1,9 @@
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Icon } from './icon';
 import { Col, Row } from './layout';
 import { Photo } from './photo';
+import { Press } from './press';
 import { Text } from './text';
 import { colors, shadows } from './theme';
 import { byWhom, type Feast } from '@/demo/data';
@@ -12,10 +13,10 @@ import { formatScore } from '@/lib/format';
 /** Letztes Festmahl mit Foto, Note und einem Zitat. */
 export function FeastCard({ feast, round, onPress }: { feast: Feast; round: boolean; onPress: () => void }) {
   return (
-    <Pressable
+    <Press
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12, borderRadius: 20, backgroundColor: colors.surface, boxShadow: shadows.card, opacity: pressed ? 0.8 : 1 })}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12, borderRadius: 20, backgroundColor: colors.surface, boxShadow: shadows.card }}
     >
       <View style={{ width: 88, height: 88, borderRadius: 14, overflow: 'hidden' }}><Photo index={feast.photo} /></View>
       <Col flex={1} gap={4}>
@@ -31,6 +32,6 @@ export function FeastCard({ feast, round, onPress }: { feast: Feast; round: bool
           <Text v="voiceS" numberOfLines={2}>„{feast.quote.text}“ <Text v="caption" color="muted">{feast.quote.by}</Text></Text>
         )}
       </Col>
-    </Pressable>
+    </Press>
   );
 }

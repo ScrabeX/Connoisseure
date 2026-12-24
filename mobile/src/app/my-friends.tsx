@@ -9,6 +9,7 @@ import { Col, Row } from '@/components/layout';
 import { List, ListRow } from '@/components/list';
 import { showToast } from '@/components/overlay';
 import { Screen } from '@/components/screen';
+import { Slot } from '@/components/swap';
 import { Text } from '@/components/text';
 import { person } from '@/demo/data';
 import { cityOf, sharedCount } from '@/demo/friends';
@@ -62,15 +63,17 @@ export default function MyFriendsScreen() {
       {requests.length > 0 && (
         <Col gap={8}>
           <Text v="over" color="muted" accessibilityRole="header" style={{ paddingHorizontal: 16 }}>{plural(requests.length, 'Anfrage', 'Anfragen')}</Text>
-          {requests.map((name) => <Request key={name} name={name} />)}
+          {requests.map((name) => <Slot key={name}><Request name={name} /></Slot>)}
         </Col>
       )}
       {friends.length > 0 ? (
-        <List title={plural(friends.length, 'Freund', 'Freunde')} inset={68}>
-          {friends.map((name) => (
-            <ListRow key={name} strong leading={<Avatar person={person(name)} />} title={name} subtitle={`${cityOf(name)} · ${sharedCount(name)}`} onPress={() => router.push(`/friend/${name}`)} />
-          ))}
-        </List>
+        <Slot>
+          <List title={plural(friends.length, 'Freund', 'Freunde')} inset={68}>
+            {friends.map((name) => (
+              <ListRow key={name} strong leading={<Avatar person={person(name)} />} title={name} subtitle={`${cityOf(name)} · ${sharedCount(name)}`} onPress={() => router.push(`/friend/${name}`)} />
+            ))}
+          </List>
+        </Slot>
       ) : (
         <Text color="muted" center style={{ padding: 24 }}>Noch keine Freunde. Frag jemanden nach dem Freundescode.</Text>
       )}

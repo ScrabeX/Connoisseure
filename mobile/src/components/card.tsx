@@ -5,7 +5,9 @@ import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { Button, type ButtonProps } from './button';
 import { Icon, type IconName } from './icon';
 import { Col, Row } from './layout';
+import { useGlide } from './motion';
 import { Pott, type PottMood } from './pott';
+import { Press } from './press';
 import { Text } from './text';
 import { colors, shadows, type Color } from './theme';
 
@@ -13,12 +15,7 @@ type CardProps = { children: ReactNode; big?: boolean; gap?: number; pad?: numbe
 
 export function Card({ children, big = false, gap = 16, pad = big ? 24 : 16, onPress, label, style }: CardProps) {
   const look = [{ gap, padding: pad, borderRadius: big ? 28 : 20, backgroundColor: colors.surface, boxShadow: shadows.card }, style];
-  if (!onPress) return <View style={look}>{children}</View>;
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [look, pressed && { opacity: 0.8 }]}>
-      {children}
-    </Pressable>
-  );
+  return onPress ? <Press accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={look}>{children}</Press> : <View style={look}>{children}</View>;
 }
 
 const tones = {
@@ -146,9 +143,10 @@ export function Skeleton({ width, height, radius = 8 }: { width: ViewStyle['widt
 }
 
 export function Progress({ value, color = 'primary' }: { value: number; color?: Color }) {
+  const glide = useGlide('width');
   return (
     <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(value * 100) }} style={{ height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: colors.fill }}>
-      <View style={{ width: `${value * 100}%`, height: 8, borderRadius: 4, backgroundColor: colors[color] }} />
+      <Animated.View style={{ width: `${value * 100}%`, height: 8, borderRadius: 4, backgroundColor: colors[color], ...glide }} />
     </View>
   );
 }

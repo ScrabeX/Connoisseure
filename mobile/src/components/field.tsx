@@ -5,6 +5,9 @@ import Animated from 'react-native-reanimated';
 import { haptic, RoundButton } from './button';
 import { Icon, type IconName } from './icon';
 import { Col, Row } from './layout';
+import { useGlide } from './motion';
+import { Press } from './press';
+import { Pop } from './swap';
 import { Text, textStyles } from './text';
 import { colors, shadows } from './theme';
 
@@ -155,8 +158,16 @@ export function Segments<T extends string>({ options, value, onChange, small = f
   onChange: (value: T) => void;
   small?: boolean;
 }) {
+  const glide = useGlide('transform');
+  const at = options.findIndex((option) => option.value === value);
   return (
     <Row gap={4} accessibilityRole="tablist" style={{ padding: 4, borderRadius: 999, backgroundColor: colors.fill }}>
+      {/* Die weiße Kapsel gleitet hinter den Feldern her. Ein Schritt ist ein Feld samt Abstand. */}
+      <View pointerEvents="none" style={{ position: 'absolute', top: 4, bottom: 4, left: 4, right: 0 }}>
+        <Animated.View style={{ width: `${100 / options.length}%`, height: '100%', paddingRight: 4, transform: [{ translateX: `${at * 100}%` }], ...glide }}>
+          <View style={{ flex: 1, borderRadius: 999, backgroundColor: colors.surface, boxShadow: shadows.card }} />
+        </Animated.View>
+      </View>
       {options.map((option) => {
         const active = option.value === value;
         return (
@@ -168,10 +179,7 @@ export function Segments<T extends string>({ options, value, onChange, small = f
               haptic('select');
               onChange(option.value);
             }}
-            style={[
-              { flex: 1, minHeight: 36, paddingHorizontal: 12, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-              active && { backgroundColor: colors.surface, boxShadow: shadows.card },
-            ]}
+            style={{ flex: 1, minHeight: 36, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' }}
           >
             <Text v={small ? 'labelS' : 'label'} color={active ? 'text' : 'muted'} center>{option.label}</Text>
           </Pressable>
@@ -201,19 +209,23 @@ export function Stepper({ label, hint, strong = false, value, min = 1, max = 9, 
 
 export function Chip({ label, icon, big = false, selected = false, onPress }: { label: string; icon?: IconName; big?: boolean; selected?: boolean; onPress: () => void }) {
   const shown = selected ? 'check' : icon;
+  const glide = useGlide('width', 200);
   return (
-    <Pressable
+    <Press
       accessibilityRole="button"
       accessibilityState={{ selected }}
       hitSlop={4}
       onPress={onPress}
       style={{
-        flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: big ? 44 : 36, paddingHorizontal: big ? 14 : 12, borderRadius: 999, borderWidth: 1.5,
+        flexDirection: 'row', alignItems: 'center', minHeight: big ? 44 : 36, paddingHorizontal: big ? 14 : 12, borderRadius: 999, borderWidth: 1.5,
         borderColor: selected ? colors.primary : colors.lineStrong, backgroundColor: selected ? colors.primarySoft : colors.surface,
       }}
     >
-      {shown && <Icon name={shown} size={16} color={selected ? 'onPrimarySoft' : 'text'} />}
+      {/* Der Platz für das Symbol geht weich auf und zu, damit die Nachbarn nicht springen. */}
+      <Animated.View style={{ width: shown ? 22 : 0, ...glide }}>
+        <Pop on={selected}>{shown && <Icon name={shown} size={16} color={selected ? 'onPrimarySoft' : 'text'} />}</Pop>
+      </Animated.View>
       <Text v="labelS" color={selected ? 'onPrimarySoft' : 'text'}>{label}</Text>
-    </Pressable>
+    </Press>
   );
 }

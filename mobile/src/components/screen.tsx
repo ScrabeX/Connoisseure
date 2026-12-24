@@ -1,6 +1,7 @@
-import { useRouter } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useRouter, useScrollToTop } from 'expo-router';
+import { useRef, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, View, type ViewStyle } from 'react-native';
+import { LayoutAnimationConfig } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, RoundButton } from './button';
@@ -25,11 +26,14 @@ type HeaderProps = {
   right?: ReactNode;
 };
 
+/** Weicher Rand unter einer Kopfzeile oder der Statusleiste. */
+export const HeaderEdge = () => <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: -8, height: 8, backgroundImage: fade(colors.bg, CLEAR) }} />;
+
 export function Header({ title, left = 'back', onLeft, right }: HeaderProps) {
   const back = useBack();
   return (
     <Row style={{ zIndex: 1, minHeight: 56, paddingHorizontal: 16, paddingBottom: 4 }} gap={8}>
-      <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: -8, height: 8, backgroundImage: fade(colors.bg, CLEAR) }} />
+      <HeaderEdge />
       <View style={{ flex: 1, minWidth: 44, alignItems: 'flex-start' }}>
         {left !== 'none' && <RoundButton icon={left === 'close' ? 'close' : 'back'} label={left === 'close' ? 'Schließen' : 'Zurück'} onPress={onLeft ?? back} />}
       </View>
@@ -56,27 +60,34 @@ type ScreenProps = HeaderProps & {
   top?: number;
   /** Inhalt mittig statt oben. */
   centered?: boolean;
-  /** Lässt unten Platz für die Tab-Leiste. */
+  /** Seite eines Haupt-Tabs: Der Kopf scrollt mit weg, unten bleibt Platz für die Tab-Leiste. */
   tabs?: boolean;
   contentStyle?: ViewStyle;
+  ref?: RefObject<ComponentRef<typeof ScrollView> | null>;
 };
 
-export function Screen({ children, header, footer, floating, gap = 24, top = 8, centered = false, tabs = false, contentStyle, ...headerProps }: ScreenProps) {
+export function Screen({ children, header, footer, floating, gap = 24, top = 8, centered = false, tabs = false, contentStyle, ref, ...headerProps }: ScreenProps) {
   const insets = useSafeAreaInsets();
+  const own = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scroll = ref ?? own;
+  useScrollToTop(scroll);
+  const bar = header === undefined ? <Header {...headerProps} /> : header;
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={{ flex: 1, backgroundColor: colors.bg }}>
       <View style={{ flex: 1, paddingTop: insets.top }}>
-        {header === undefined ? <Header {...headerProps} /> : header}
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={[
-            { flexGrow: 1, gap, paddingHorizontal: 16, paddingTop: top, paddingBottom: tabs ? TAB_BAR_SPACE + insets.bottom / 2 : footer ? 24 : Math.max(insets.bottom, 24) },
-            centered && { justifyContent: 'center' },
-            contentStyle,
-          ]}
-        >
-          {children}
+        {tabs ? <View style={{ zIndex: 1 }}><HeaderEdge /></View> : bar}
+        <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }}>
+          {tabs && bar}
+          <View
+            style={[
+              { flexGrow: 1, gap, paddingHorizontal: 16, paddingTop: top, paddingBottom: tabs ? TAB_BAR_SPACE + insets.bottom / 2 : footer ? 24 : Math.max(insets.bottom, 24) },
+              centered && { justifyContent: 'center' },
+              contentStyle,
+            ]}
+          >
+            {/* Was beim Öffnen schon da ist, steht einfach da. Erst was danach dazukommt, blendet ein. */}
+            <LayoutAnimationConfig skipEntering>{children}</LayoutAnimationConfig>
+          </View>
         </ScrollView>
         {floating}
         {footer && <Footer>{footer}</Footer>}

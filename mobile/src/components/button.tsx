@@ -1,7 +1,9 @@
 import * as Haptics from 'expo-haptics';
-import { ActivityIndicator, Platform, Pressable, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Platform, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon, type IconName } from './icon';
+import { Press, type PressProps } from './press';
+import { Pop } from './swap';
 import { Text, type TextVariant } from './text';
 import { colors, shadows, type Color } from './theme';
 
@@ -38,7 +40,7 @@ const sizes = {
   36: { pad: 14, text: 'labelS', icon: 16, gap: 6 },
 } satisfies Record<number, { pad: number; text: TextVariant; icon: number; gap: number }>;
 
-export type ButtonProps = Omit<PressableProps, 'style' | 'children'> & {
+export type ButtonProps = Omit<PressProps, 'style' | 'pressedStyle' | 'children'> & {
   label: string;
   icon?: IconName;
   variant?: keyof typeof looks;
@@ -53,19 +55,15 @@ export function Button({ label, icon, variant = 'primary', size = 56, busy = fal
   const look: Look = disabled ? { bg: variant === 'text' ? 'transparent' : 'fill', text: 'disabled' } : looks[variant];
   const s = sizes[size];
   return (
-    <Pressable
+    <Press
       accessibilityRole="button"
       accessibilityState={{ disabled: !!disabled, busy }}
       disabled={disabled || busy}
       hitSlop={size === 36 ? 4 : undefined}
       {...props}
-      style={({ pressed }) => [
-        {
-          flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: s.gap,
-          minHeight: size, paddingHorizontal: s.pad, borderRadius: 999,
-          backgroundColor: colors[(pressed && look.pressed) || look.bg],
-          transform: [{ scale: pressed ? 0.97 : 1 }],
-        },
+      pressedStyle={look.pressed && { backgroundColor: colors[look.pressed] }}
+      style={[
+        { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: s.gap, minHeight: size, paddingHorizontal: s.pad, borderRadius: 999, backgroundColor: colors[look.bg] },
         look.border && { borderWidth: 1.5, borderColor: colors[look.border] },
         hug && { alignSelf: 'flex-start' },
         style,
@@ -79,7 +77,7 @@ export function Button({ label, icon, variant = 'primary', size = 56, busy = fal
           <Text v={s.text} color={look.text} center style={{ flexShrink: 1 }}>{label}</Text>
         </>
       )}
-    </Pressable>
+    </Press>
   );
 }
 
@@ -93,32 +91,34 @@ const roundLooks = {
   dark: { backgroundColor: 'rgba(255,255,255,0.12)' },
 } satisfies Record<string, ViewStyle>;
 
-type RoundButtonProps = Omit<PressableProps, 'style' | 'children'> & {
+type RoundButtonProps = Omit<PressProps, 'style' | 'pressedStyle' | 'children'> & {
   icon: IconName;
   label: string;
   look?: keyof typeof roundLooks;
   color?: Color;
   size?: number;
   iconSize?: number;
+  /** Schaltet das Symbol zwischen Umriss und gefüllt, etwa beim Lesezeichen. */
   filled?: boolean;
   badge?: number;
   style?: StyleProp<ViewStyle>;
 };
 
-export function RoundButton({ icon, label, look = 'glass', color = 'text', size = 44, iconSize = 22, filled, badge, style, ...props }: RoundButtonProps) {
+export function RoundButton({ icon, label, look = 'glass', color = 'text', size = 44, iconSize = 22, filled = false, badge, style, ...props }: RoundButtonProps) {
   return (
-    <Pressable
+    <Press
       accessibilityRole="button"
       accessibilityLabel={badge ? `${label}, ${badge} neu` : label}
       hitSlop={Math.max(0, (44 - size) / 2)}
       {...props}
-      style={({ pressed }) => [
-        { width: size, height: size, borderRadius: 999, alignItems: 'center', justifyContent: 'center', opacity: props.disabled ? 0.4 : pressed ? 0.6 : 1 },
+      pressedStyle={{ opacity: 0.6 }}
+      style={[
+        { width: size, height: size, borderRadius: 999, alignItems: 'center', justifyContent: 'center', opacity: props.disabled ? 0.4 : 1 },
         roundLooks[look],
         style,
       ]}
     >
-      <Icon name={icon} size={iconSize} color={color} filled={filled} />
+      <Pop on={filled}><Icon name={icon} size={iconSize} color={color} filled={filled} /></Pop>
       {!!badge && (
         <View
           style={{
@@ -129,6 +129,6 @@ export function RoundButton({ icon, label, look = 'glass', color = 'text', size 
           <Text v="tab" color="onAccent" maxFontSizeMultiplier={1} style={{ lineHeight: 14 }}>{badge}</Text>
         </View>
       )}
-    </Pressable>
+    </Press>
   );
 }

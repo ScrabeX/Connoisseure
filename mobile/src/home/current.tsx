@@ -11,6 +11,7 @@ import { Col, Row } from '@/components/layout';
 import { openOverlay, showToast } from '@/components/overlay';
 import { PhotoGrid } from '@/components/photo';
 import { Pott } from '@/components/pott';
+import { Press } from '@/components/press';
 import { Bold, Text } from '@/components/text';
 import { colors, shadows } from '@/components/theme';
 
@@ -227,7 +228,7 @@ export function Current({ onStats }: { onStats: () => void }) {
       {showPot && <PotSection group={group} />}
       {phase === 'collecting' && !group.lots.includes(ME) && <SavedIdeas />}
       {showPot && leader && done.length > 1 && (
-        <Pressable
+        <Press
           accessibilityRole="button"
           onPress={onStats}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 10, paddingHorizontal: 16, borderRadius: 20, backgroundColor: colors.primarySoft }}
@@ -235,7 +236,7 @@ export function Current({ onStats }: { onStats: () => void }) {
           <Icon name="star" size={16} color="star" filled />
           <Text color="onPrimarySoft" style={{ flex: 1 }}><Bold>{leader.by === ME ? 'Dein' : possessive(leader.by)} Vorschlag</Bold> führt diese Runde mit {formatScore(leader.score)}</Text>
           <Icon name="chevron" color="onPrimarySoft" />
-        </Pressable>
+        </Press>
       )}
       {showLast && last && (
         <Col gap={4}>

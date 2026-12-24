@@ -9,6 +9,7 @@ import { Icon } from '@/components/icon';
 import { Col, Row } from '@/components/layout';
 import { curve, once } from '@/components/motion';
 import { hideToast, openOverlay, showToast } from '@/components/overlay';
+import { Press } from '@/components/press';
 import { Screen, useBack } from '@/components/screen';
 import { Text } from '@/components/text';
 import { colors, MAX_WIDTH } from '@/components/theme';
@@ -48,7 +49,7 @@ function FeedButton({ shared, onPress }: { shared: boolean; onPress: () => void 
     return () => clearTimeout(timer);
   }, [shown, shared]);
   return (
-    <Pressable
+    <Press
       accessibilityRole="button"
       onPress={() => {
         setTouched(true);
@@ -60,7 +61,7 @@ function FeedButton({ shared, onPress }: { shared: boolean; onPress: () => void 
         <Icon name={shown ? 'success' : 'feed'} color="onPrimarySoft" />
         <Text v="labelL" color="onPrimarySoft">{shown ? 'Im Feed geteilt' : 'Im Feed teilen'}</Text>
       </Animated.View>
-    </Pressable>
+    </Press>
   );
 }
 

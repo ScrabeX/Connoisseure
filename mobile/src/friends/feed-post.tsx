@@ -1,10 +1,11 @@
 import { useRouter } from 'expo-router';
-import { Pressable, useWindowDimensions } from 'react-native';
+import { useWindowDimensions } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { haptic, RoundButton } from '@/components/button';
 import { Icon } from '@/components/icon';
 import { Col, Row } from '@/components/layout';
+import { Press } from '@/components/press';
 import { Text } from '@/components/text';
 import { MAX_WIDTH } from '@/components/theme';
 import { called, ME, person } from '@/demo/data';
@@ -44,14 +45,13 @@ export function FeedPost({ post: { id, by, occasion, story, hidden }, plain = fa
           {by !== ME && <RoundButton icon="bookmark" color="primary" filled={saved} label={saved ? `${restaurant.name} · Gemerkt` : `${restaurant.name} merken`} onPress={toggle} />}
         </Row>
       )}
-      <Pressable
+      <Press
         accessibilityRole="button"
         accessibilityLabel={`${restaurant.name}, öffnen`}
         onPress={() => router.push(special ? `/special/${id}` : `/restaurant/${restaurant.id}`)}
-        style={({ pressed }) => ({ opacity: pressed ? 0.9 : 1 })}
       >
         <ScaledStory width={width} format="feed" {...story} />
-      </Pressable>
+      </Press>
     </Col>
   );
 }

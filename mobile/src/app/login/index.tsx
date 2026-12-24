@@ -1,12 +1,13 @@
 import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Pressable, type ViewStyle } from 'react-native';
+import type { ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { Button } from '@/components/button';
 import { Banner } from '@/components/card';
 import { Col } from '@/components/layout';
 import { Pott } from '@/components/pott';
+import { Press } from '@/components/press';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { setDemo, useDemo } from '@/demo/store';
@@ -15,14 +16,14 @@ import { enterApp } from '@/start/enter';
 /** Knöpfe von Apple und Google sehen so aus, wie die beiden es vorschreiben. */
 function BrandButton({ label, look, light = false, logo, onPress }: { label: string; look: ViewStyle; light?: boolean; logo: ReactNode; onPress: () => void }) {
   return (
-    <Pressable
+    <Press
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 56, borderRadius: 999, opacity: pressed ? 0.8 : 1 }, look]}
+      style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 56, borderRadius: 999 }, look]}
     >
       {logo}
       <Text v="labelL" style={light ? { color: '#FFFFFF', fontSize: 17 } : { color: '#1F1F1F', fontFamily: 'Inter-Medium' }}>{label}</Text>
-    </Pressable>
+    </Press>
   );
 }
 

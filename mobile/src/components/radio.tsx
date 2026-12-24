@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 import { haptic } from './button';
 import { Icon } from './icon';
 import { Col } from './layout';
+import { Pop } from './swap';
 import { Text } from './text';
 import { colors } from './theme';
 
@@ -19,7 +20,7 @@ export function RadioRow({ title, subtitle, selected, onPress }: { title: string
       style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}
     >
       <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: selected ? colors.primary : colors.control, alignItems: 'center', justifyContent: 'center' }}>
-        {selected && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary }} />}
+        <Pop on={selected}>{selected && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary }} />}</Pop>
       </View>
       <Col flex={1} gap={2}>
         <Text>{title}</Text>
@@ -37,7 +38,7 @@ export function Checkbox({ checked }: { checked: boolean }) {
         backgroundColor: checked ? colors.primary : 'transparent',
       }}
     >
-      {checked && <Icon name="check" size={16} color="onPrimary" />}
+      <Pop on={checked}>{checked && <Icon name="check" size={16} color="onPrimary" />}</Pop>
     </View>
   );
 }

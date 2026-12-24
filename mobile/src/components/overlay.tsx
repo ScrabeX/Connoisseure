@@ -1,7 +1,7 @@
 import { useSegments } from 'expo-router';
 import { useEffect, type ReactNode } from 'react';
 import { BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, SlideInDown, SlideOutDown, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, FadeOut, FadeOutDown, SlideInDown, SlideOutDown, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
 
@@ -57,8 +57,8 @@ export function OverlayHost() {
       {overlay}
       {toast && (
         <Animated.View
-          entering={FadeIn.duration(200)}
-          exiting={FadeOut.duration(200)}
+          entering={FadeInDown.duration(240)}
+          exiting={FadeOutDown.duration(200)}
           accessibilityLiveRegion="polite"
           style={{
             position: 'absolute', alignSelf: 'center', maxWidth: '92%', bottom: insets.bottom + Math.max(lowest, toast.bottom ?? TAB_BAR), borderRadius: 20,

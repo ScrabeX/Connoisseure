@@ -1,10 +1,10 @@
 import { useRouter } from 'expo-router';
-import Animated, { FadeOut, LinearTransition } from 'react-native-reanimated';
 
 import { EmptyList } from '@/components/empty-list';
 import { FloatingButton } from '@/components/floating-button';
 import { InboxButton } from '@/components/inbox-button';
 import { Screen, TabHeader } from '@/components/screen';
+import { Slot } from '@/components/swap';
 import { useAboveTabBar } from '@/components/tab-bar';
 import { findRestaurant, useDemo } from '@/demo/store';
 import { plural } from '@/lib/format';
@@ -35,9 +35,9 @@ export default function SavedScreen() {
         />
       )}
       {saved.map(({ restaurantId, note }) => (
-        <Animated.View key={restaurantId} layout={LinearTransition.duration(280)} exiting={FadeOut.duration(180)}>
+        <Slot key={restaurantId}>
           <SavedCard restaurant={findRestaurant(restaurantId)} note={note} onPress={() => router.push(`/restaurant/${restaurantId}`)} />
-        </Animated.View>
+        </Slot>
       ))}
     </Screen>
   );

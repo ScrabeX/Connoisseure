@@ -13,6 +13,7 @@ import { CityMap } from '@/components/map';
 import { openOverlay } from '@/components/overlay';
 import { PhotoGrid } from '@/components/photo';
 import { Score } from '@/components/stars';
+import { Swap } from '@/components/swap';
 import { Text } from '@/components/text';
 import { colors } from '@/components/theme';
 import { byWhom, people, person, type Feast, type Round } from '@/demo/data';
@@ -63,7 +64,9 @@ export function Rounds({ onCurrent }: { onCurrent: () => void }) {
           <Text v="labelS" color="link" numberOfLines={1}>{filter === null ? 'Alle Runden' : `Runde ${filter}`}</Text>
         </Pressable>
       </Row>
-      {show === 'map' ? <FeastMap feasts={feasts} /> : show === 'photos' ? <FeastPhotos feasts={feasts} /> : filter === null ? <RoundCards onCurrent={onCurrent} /> : <FeastList feasts={feasts} running={filter === group.round && group.done.length > 0} />}
+      <Swap id={`${show}-${filter}`} at={views.findIndex(({ value }) => value === show)} style={{ gap: 16 }}>
+        {show === 'map' ? <FeastMap feasts={feasts} /> : show === 'photos' ? <FeastPhotos feasts={feasts} /> : filter === null ? <RoundCards onCurrent={onCurrent} /> : <FeastList feasts={feasts} running={filter === group.round && group.done.length > 0} />}
+      </Swap>
     </>
   );
 }
@@ -170,16 +173,18 @@ function FeastMap({ feasts }: { feasts: Feast[] }) {
         style={{ height: 470, borderRadius: 20, borderWidth: 1, borderColor: colors.line }}
       />
       {shown && (
-        <Card onPress={() => router.push(`/restaurant/${shown.restaurant.id}`)}>
-          <Row gap={12}>
-            <Tile icon="restaurant" tone="primary" size={40} />
-            <Col gap={2} flex={1}>
-              <Text v="labelL">{shown.restaurant.name}</Text>
-              <Text v="bodyS" color="muted">{shown.restaurant.area} · {plural(shown.feasts.length, 'Besuch', 'Besuche')}</Text>
-            </Col>
-            <Score value={shown.score} />
-          </Row>
-        </Card>
+        <Swap id={shown.restaurant.id}>
+          <Card onPress={() => router.push(`/restaurant/${shown.restaurant.id}`)}>
+            <Row gap={12}>
+              <Tile icon="restaurant" tone="primary" size={40} />
+              <Col gap={2} flex={1}>
+                <Text v="labelL">{shown.restaurant.name}</Text>
+                <Text v="bodyS" color="muted">{shown.restaurant.area} · {plural(shown.feasts.length, 'Besuch', 'Besuche')}</Text>
+              </Col>
+              <Score value={shown.score} />
+            </Row>
+          </Card>
+        </Swap>
       )}
     </>
   );

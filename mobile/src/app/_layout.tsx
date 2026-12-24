@@ -1,10 +1,13 @@
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
+import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { softCurve } from '@/components/motion';
 import { OverlayHost } from '@/components/overlay';
 import { colors, MAX_WIDTH } from '@/components/theme';
 import { TestButton } from '@/demo/test-button';
@@ -13,6 +16,14 @@ void SplashScreen.preventAutoHideAsync();
 
 /** Der vorige Screen bleibt dahinter sichtbar. */
 const overPrevious = { presentation: 'transparentModal', contentStyle: { backgroundColor: 'transparent' } } as const;
+
+const arriving = { animationName: { from: { opacity: 0, transform: [{ translateY: 12 }] }, to: { opacity: 1, transform: [{ translateY: 0 }] } }, animationDuration: '0.28s', animationTimingFunction: softCurve } as const;
+
+/** Auf dem Handy bewegt der Stapel neue Screens selbst, im Browser stünden sie ohne Übergang da. */
+function WebScreen({ options, children }: { options: { presentation?: string }; children: ReactNode }) {
+  const still = useReducedMotion();
+  return <Animated.View style={[{ flex: 1 }, !still && options.presentation !== overPrevious.presentation && arriving]}>{children}</Animated.View>;
+}
 
 export default function RootLayout() {
   const [loaded] = useFonts({
@@ -36,7 +47,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1, alignItems: 'center', backgroundColor: colors.fill }}>
       <SafeAreaProvider style={{ width: '100%', maxWidth: MAX_WIDTH, overflow: 'hidden', backgroundColor: colors.bg }}>
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} screenLayout={Platform.OS === 'web' ? WebScreen : undefined}>
           <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
           <Stack.Screen name="feast/rate" options={{ ...overPrevious, animation: 'fade' }} />
           <Stack.Screen name="special/rate" options={{ ...overPrevious, animation: 'fade' }} />

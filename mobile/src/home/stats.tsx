@@ -9,6 +9,8 @@ import { Chip } from '@/components/field';
 import { Col, Row } from '@/components/layout';
 import { Podium } from '@/components/podium';
 import { Pott } from '@/components/pott';
+import { Fill } from '@/components/score-board';
+import { Swap } from '@/components/swap';
 import { Text } from '@/components/text';
 import { colors, shadows } from '@/components/theme';
 import { called, ME, person, usualScore } from '@/demo/data';
@@ -32,40 +34,42 @@ export function Stats() {
         <Chip label="Alle Runden" selected={!onlyCurrent} onPress={() => setOnlyCurrent(false)} />
         <Chip label={`Nur Runde ${group.round}`} selected={onlyCurrent} onPress={() => setOnlyCurrent(true)} />
       </Row>
-      {feasts.length === 0 ? (
-        <EmptyState mood="critical" title="Noch keine Zahlen" text="Die Statistik startet mit dem ersten abgeschlossenen Festmahl." />
-      ) : (
-        <>
-          <Facts
-            items={[
-              [formatScore(average(feasts.map((feast) => feast.score))), 'Gruppenschnitt'],
-              [String(feasts.length), feasts.length === 1 ? 'Besuch' : 'Besuche'],
-              [place ? `${place}.` : '–', 'Dein Platz'],
-            ]}
-          />
-          <Card gap={10}>
-            <Text v="titleS" accessibilityRole="header">Wer sucht am besten aus?</Text>
-            <Text v="bodyS" color="muted">Schnitt der Restaurants, die jemand vorgeschlagen hat und die ausgelost wurden.</Text>
-            <Col gap={4}>
-              {pickers.map(({ name, score }) => (
-                <Row key={name} gap={10} style={{ minHeight: 32 }}>
-                  <Avatar person={person(name)} size={28} />
-                  <Text v={name === ME ? 'labelS' : 'bodyS'} style={{ width: 72 }}>{name}</Text>
-                  <View style={{ flex: 1, height: 10, borderRadius: 5, overflow: 'hidden', backgroundColor: colors.fill }}>
-                    <View style={{ width: `${(score / 5) * 100}%`, height: 10, backgroundColor: name === ME ? colors.accent : colors.primary }} />
-                  </View>
-                  <Text v="numberM" style={{ width: 30, textAlign: 'right', fontSize: 15 }}>{formatScore(score)}</Text>
-                </Row>
-              ))}
-            </Col>
-          </Card>
-          <View style={{ gap: 20, paddingTop: 20, paddingHorizontal: 20, borderRadius: 28, backgroundColor: colors.accent, boxShadow: shadows.hero }}>
-            <Text v="titleM" color="onAccent" accessibilityRole="header">Eure Top 3</Text>
-            <Podium feasts={top} height={136} onOpen={(feast) => router.push(`/feast/${feast.id}`)} />
-          </View>
-          {!onlyCurrent && <Strictness names={group.members} />}
-        </>
-      )}
+      <Swap id={String(onlyCurrent)} at={Number(onlyCurrent)} style={{ gap: 16 }}>
+        {feasts.length === 0 ? (
+          <EmptyState mood="critical" title="Noch keine Zahlen" text="Die Statistik startet mit dem ersten abgeschlossenen Festmahl." />
+        ) : (
+          <>
+            <Facts
+              items={[
+                [formatScore(average(feasts.map((feast) => feast.score))), 'Gruppenschnitt'],
+                [String(feasts.length), feasts.length === 1 ? 'Besuch' : 'Besuche'],
+                [place ? `${place}.` : '–', 'Dein Platz'],
+              ]}
+            />
+            <Card gap={10}>
+              <Text v="titleS" accessibilityRole="header">Wer sucht am besten aus?</Text>
+              <Text v="bodyS" color="muted">Schnitt der Restaurants, die jemand vorgeschlagen hat und die ausgelost wurden.</Text>
+              <Col gap={4}>
+                {pickers.map(({ name, score }, i) => (
+                  <Row key={name} gap={10} style={{ minHeight: 32 }}>
+                    <Avatar person={person(name)} size={28} />
+                    <Text v={name === ME ? 'labelS' : 'bodyS'} style={{ width: 72 }}>{name}</Text>
+                    <View style={{ flex: 1, height: 10, borderRadius: 5, overflow: 'hidden', backgroundColor: colors.fill }}>
+                      <Fill share={score / 5} order={i} color={name === ME ? 'accent' : 'primary'} />
+                    </View>
+                    <Text v="numberM" style={{ width: 30, textAlign: 'right', fontSize: 15 }}>{formatScore(score)}</Text>
+                  </Row>
+                ))}
+              </Col>
+            </Card>
+            <View style={{ gap: 20, paddingTop: 20, paddingHorizontal: 20, borderRadius: 28, backgroundColor: colors.accent, boxShadow: shadows.hero }}>
+              <Text v="titleM" color="onAccent" accessibilityRole="header">Eure Top 3</Text>
+              <Podium feasts={top} height={136} onOpen={(feast) => router.push(`/feast/${feast.id}`)} />
+            </View>
+            {!onlyCurrent && <Strictness names={group.members} />}
+          </>
+        )}
+      </Swap>
     </>
   );
 }

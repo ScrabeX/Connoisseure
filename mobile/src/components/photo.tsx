@@ -1,7 +1,8 @@
-import { Image, Pressable, View, type ImageStyle, type StyleProp } from 'react-native';
+import { Image, View, type ImageStyle, type StyleProp } from 'react-native';
 
 import { photoSource } from '@/demo/photos';
 import { Avatar, type Person } from './avatar';
+import { Press } from './press';
 
 export function Photo({ index, style }: { index: number; style?: StyleProp<ImageStyle> }) {
   return <Image source={photoSource(index)} accessibilityLabel="Foto vom Festmahl" resizeMode="cover" style={[{ width: '100%', height: '100%' }, style]} />;
@@ -14,7 +15,7 @@ export function PhotoGrid({ photos: items, onOpen }: { photos: TablePhoto[]; onO
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', margin: -2 }}>
       {items.map((item, i) => (
-        <Pressable
+        <Press
           key={i}
           accessibilityRole="button"
           accessibilityLabel={`Foto ${i + 1} von ${items.length}, von ${item.by.name}`}
@@ -25,7 +26,7 @@ export function PhotoGrid({ photos: items, onOpen }: { photos: TablePhoto[]; onO
           <View style={{ position: 'absolute', left: 8, top: 8, borderRadius: 14, borderWidth: 2, borderColor: '#FFFFFF' }}>
             <Avatar person={item.by} size={24} />
           </View>
-        </Pressable>
+        </Press>
       ))}
     </View>
   );

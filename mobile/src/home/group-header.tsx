@@ -6,6 +6,7 @@ import { Icon } from '@/components/icon';
 import { InboxButton } from '@/components/inbox-button';
 import { Row } from '@/components/layout';
 import { openOverlay } from '@/components/overlay';
+import { Swap } from '@/components/swap';
 import { Text, useFit } from '@/components/text';
 import { colors, shadows } from '@/components/theme';
 import { isAdmin, useGroup } from '@/demo/store';
@@ -28,7 +29,7 @@ export function GroupHeader() {
         onPress={() => openOverlay(<GroupsSheet />)}
         style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 }}
       >
-        <Text v={title} numberOfLines={1} style={{ flexShrink: 1, fontSize }}>{group.name}</Text>
+        <Swap id={group.id} style={{ flexShrink: 1 }}><Text v={title} numberOfLines={1} style={{ fontSize }}>{group.name}</Text></Swap>
         <View style={{ marginTop: 4 }}><Icon name="down" size={24} color="muted" /></View>
       </Pressable>
       <View style={{ flexDirection: 'row', borderRadius: 22, borderWidth: 1, borderColor: colors.glassLine, backgroundColor: colors.glass, boxShadow: shadows.card }}>
