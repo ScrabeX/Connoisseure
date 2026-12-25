@@ -30,7 +30,7 @@ export const feastArea: Area = {
     at('B4.02', 'Gast hinzufügen', '/feast/start', () => stage('today'), <GuestSheet taken={[]} onAdd={nothing} />),
     at('B4.03', 'Gast-Link', '/feast/guest-link', running({ guests: ['Jana'] })),
     at('B4.03b', 'Gast-Link teilen', '/feast/guest-link', running({ guests: ['Jana'] }), <ShareSheet title="Gast-Link für Jana" />),
-    home('B4.04d', 'Abschließen, obwohl jemand fehlt', 'running', { ...drawnMe, rated: ['Cerell', 'Lucas', ME], myRating: full }, <FinishDialog missing={['Bea', 'Peer']} />),
+    home('B4.04d', 'Abschließen, obwohl jemand fehlt', 'running', { ...drawnMe, rated: ['Lucas', 'Cerell', ME], myRating: full }, <FinishDialog missing={['Bea', 'Peer']} />),
     at('B4.05', 'Bewerten', '/feast/rate', running(asMember)),
     at('B4.05b', 'Bewerten, halb fertig', '/feast/rate', running(asMember, { drafts: { 'dc broyhan': half } })),
     at('B4.05c', 'Bewerten, fertig', '/feast/rate', running(asMember, { drafts: { 'dc broyhan': full } })),

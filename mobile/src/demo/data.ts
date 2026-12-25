@@ -243,12 +243,12 @@ export const reviews: Review[] = [
   { by: 'Lucas', scores: [5, 4.5, 4.5, 5], comment: 'Die Ente! Wie bei Oma, nur knuspriger.' },
   { by: 'Bea', scores: [5, 4, 4, 4.5], comment: 'Endlich mal wieder deftig.' },
   { by: 'Cerell', scores: [4.5, 4, 2.5, 4], comment: 'Stube zu laut, Essen top.' },
-  { by: 'Peer', scores: [4, 3.5, 3.5, 4], comment: 'Solide. Der Rotkohl war besser als die Ente.' },
+  { by: 'Peer', scores: [4.5, 4, 4, 4.5], comment: 'Solide. Der Rotkohl war besser als die Ente.' },
   { by: 'Sophie', scores: [4.5, 4.5, 4, 4], comment: 'Wir bleiben beim nächsten Mal bis zum Nachtisch.' },
   {
     by: 'Daniel',
     scores: [4.5, 3.5, 4, 4],
-    comment: 'Bier frisch, Knödel groß. Die Ente kam etwas später als der Rest, dafür gab es eine Extraportion Rotkohl aufs Haus. Beim nächsten Mal nehme ich den Tisch am Kachelofen.',
+    comment: 'Bier frisch, Knödel groß. Die Ente kam etwas später als der Rest, dafür gab es eine Extraportion Rotkohl aufs Haus. Beim nächsten Mal nehme ich den Tisch am Kachelofen: Da ist es ruhiger, und man sieht alles, was aus der Küche kommt.',
   },
   { by: 'Jana', guest: true, scores: [4, 4, 4.5, 4.5], comment: 'Danke fürs Mitnehmen!' },
 ];

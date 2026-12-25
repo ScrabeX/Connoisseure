@@ -2,7 +2,7 @@
 
 Die native App zu Connoisseure, gebaut mit [Expo](https://docs.expo.dev) (React Native, SDK 58) und TypeScript. Die Web-App im Repository-Root bleibt davon unberührt.
 
-**Stand:** Klickbarer Prototyp des Triple-A-Designs mit rund 190 Screens. Alles sind Beispieldaten. Es gibt keine Verbindung zur Datenbank, und nach dem Neuladen fängt alles von vorne an.
+**Stand:** Klickbarer Prototyp des Triple-A-Designs mit rund 200 Screens. Alles sind Beispieldaten. Es gibt keine Verbindung zur Datenbank, und nach dem Neuladen fängt alles von vorne an.
 
 ## Starten
 

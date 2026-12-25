@@ -38,7 +38,7 @@ export const asMember: Partial<Group> = { admins: ['Cerell'] };
 export const drawnMe: Partial<Group> = { lots: ['Lucas', 'Peer', 'Sophie', 'Daniel'], drawn: { ...broyhan, by: ME } };
 
 /** Du hast bewertet, Peer noch nicht. */
-export const iRated: Partial<Group> = { rated: ['Cerell', 'Bea', 'Lucas', ME], myRating: { ...myReview, photos: [] } };
+export const iRated: Partial<Group> = { rated: ['Lucas', 'Bea', 'Cerell', ME], myRating: { ...myReview, photos: [] } };
 
 const more = [
   'Kollegen Nordstadt', 'Pizza am Montag', 'Volleyball', 'Lesekreis Linden', 'Doppelkopf', 'Laufgruppe Maschsee', 'WG Limmerstraße', 'Chor Südstadt', 'Abi 2012', 'Elternabend', 'Kletterhalle', 'Bürorunde', 'Nachbarn aus Haus 7',
