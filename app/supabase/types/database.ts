@@ -1508,6 +1508,7 @@ export type Database = {
           user_id: string
         }[]
       }
+      group_home: { Args: { p_group: string }; Returns: Json }
       group_member_stats: {
         Args: { p_group: string; p_rotation?: string }
         Returns: {
@@ -1518,6 +1519,24 @@ export type Database = {
           picks: number
           ratings: number
           strictness: number
+        }[]
+      }
+      group_photos: {
+        Args: {
+          p_before?: string
+          p_group: string
+          p_limit?: number
+          p_rotation?: string
+        }
+        Returns: {
+          count: number
+          day: string
+          meal_id: string
+          number: number
+          photos: Json
+          place_name: string
+          round: number
+          started_at: string
         }[]
       }
       group_place_scores: {
@@ -1536,6 +1555,10 @@ export type Database = {
           visits: number
         }[]
       }
+      group_stats: {
+        Args: { p_group: string; p_rotation?: string }
+        Returns: Json
+      }
       guest_meal: { Args: { p_code: string }; Returns: Json }
       health: { Args: Record<PropertyKey, never>; Returns: string }
       join_group: { Args: { p_code: string }; Returns: Json }
@@ -1553,6 +1576,7 @@ export type Database = {
           state: string
         }[]
       }
+      meal_page: { Args: { p_meal: string }; Returns: Json }
       meal_raters: {
         Args: { p_meal: string }
         Returns: {
@@ -1568,6 +1592,21 @@ export type Database = {
           name: string
           shared: number
           user_id: string
+        }[]
+      }
+      my_groups: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          avatar_path: string
+          due_at: string
+          group_id: string
+          host_name: string
+          members: number
+          my_part: string
+          name: string
+          phase: string
+          role: string
+          round: number
         }[]
       }
       my_stats: {
@@ -1642,6 +1681,23 @@ export type Database = {
         Returns: undefined
       }
       revoke_invite: { Args: { p_invite: string }; Returns: undefined }
+      round_page: { Args: { p_rotation: string }; Returns: Json }
+      rounds: {
+        Args: { p_group: string }
+        Returns: {
+          average: number
+          best: Json
+          first_day: string
+          hosts: Json
+          last_day: string
+          lots: number
+          meals: number
+          number: number
+          paused: boolean
+          rotation_id: string
+          status: string
+        }[]
+      }
       save_map_place: {
         Args: { p_place: Json; p_ref: string }
         Returns: string

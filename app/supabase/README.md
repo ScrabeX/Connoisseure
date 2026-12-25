@@ -40,6 +40,7 @@ Eigenes Supabase-Projekt **Connoisseure-app** (`mdkgrmtobdjxtvatuirw`, eu-west-1
 | `20261225180000_invites_members` | Schritt 22, Einladungen und Mitglieder: höchstens 50 Mitglieder je Gruppe (ohne Gäste) und 20 Gruppen je Konto (`group_full`, `too_many_groups`); die Vorschau zeigt Namen und Bilder der Mitglieder; `current_invite` gibt allen Mitgliedern den Code zum Teilen, `update_invite` ändert Dauer und Grenze einer gültigen Einladung; wer einen Platz übernimmt, heißt wie im eigenen Profil; eine neue Rolle erfährt die ganze Gruppe | nein |
 | `20261225190000_friends_feed` | Schritt 23, Freunde und Feed: Geteilt wird eine Karte (`posts`: Inhalt, Look, Foto) mit `share_rating` und `unshare_rating`, ein Sonderfestmahl legt sie gleich mit an; `feed`, `friend_profile`, `my_friends`, `friend_requests`; Freunde lesen keine Bewertungen mehr, sondern nur die Karte und genau das Foto darauf; Bescheid `friend_post`, der Push wartet eine Minute; `ratings.visibility` und `set_rating_shared` sind weg | nein |
 | `20261225200000_places` | Schritt 24, Restaurants: Stadtteil und Land; Orte von der Karte schreibt nur der Server (`save_map_place`), Orte von Hand legt `create_place` an, `upsert_place` und `set_place_contact` sind weg; `place_request` ist die Bremse der Suche (60 je Minute) und findet eigene Orte; `place_page` liefert die Seite eines Restaurants, `group_place_scores` auch Stadtteil, Stadt und Punkt; Punkt der Heimatstadt in `profile_private` | nein |
+| `20261225210000_screens` | Schritt 25, ein Aufruf pro Bildschirm: `my_groups`, `group_home` (mit `phase` und `my_part`), `rounds`, `round_page` mit Auszeichnungen, `meal_page`, `group_stats`, `group_photos`; `my_stats` behält die Besuche in Gruppen, die man verlassen hat | nein |
 
 Entscheidungen (15.12.): nur die 4 festen Kategorien; wer geht oder sein Konto löscht, bleibt in Bewertungen als "Gelöschter User"; Zieh-Raum kommt später.
 
@@ -109,6 +110,16 @@ der Test rot. Die Grundsätze:
   `add_meal_photo` oder `add_solo_photo` auf. Kam die Antwort nicht an, einfach nochmal aufrufen. Löschen: erst `delete_photo`,
   dann die beiden Dateien.
 
+## Bildschirme
+
+- **Lage der Gruppe:** `private.group_state` rechnet einmal für Startseite und Gruppenliste aus, wo die Gruppe steht (`phase`), bis
+  wann (`due_at`) und was die Person zu tun hat (`my_part`). Alle Werte stehen in `types/values.ts`. Ein ausgelostes Festmahl geht vor,
+  auch in einer Pause. `date_needed` heißt: kein Termin, oder niemand mit Los kann an dem Tag (dann ist `date` gefüllt).
+- **`group_home` und `meal_page`** laufen mit den Rechten der Person. Fremde Lose und Noten vor der eigenen Bewertung fehlen dort von
+  selbst. Alles über viele Festmahle prüft einmal die Mitgliedschaft und nimmt nur fertige Festmahle (`private.done_meals`).
+- **`score` und `member_score`:** Gäste zählen in der Note eines Festmahls mit, in Ranglisten und Auszeichnungen nicht. Sortiert wird nach `member_score`.
+- **Auszeichnungen** gehen bei Gleichstand an alle. Ein Schlusslicht gibt es nur, wenn ein anderes Festmahl besser war.
+
 ## Feed
 
 - **Wer welchen Beitrag sieht,** steht nur an einer Stelle, in `private.seen_posts`: man selbst und bestätigte Freunde, aus einem
@@ -134,6 +145,9 @@ jeder Testdatei eine eigene Kopie davon. GitHub macht dasselbe bei jedem Pull Re
 
 Neue Tests heißen `tests/<name>_test.sql`, beginnen mit `\ir helpers.sql` (Personen U1 bis U6, `as_user`, `expect_error`) und
 hören mit `\echo 'ALLE TESTS OK'` auf. Fehlt die Zeile, gilt der Test als kaputt.
+
+`node tests/api_test.mjs` ruft jede Funktion der App einmal über die echte Schnittstelle auf (PostgREST 14.5 wie live, Pfad in
+`POSTGREST`). `seed/last.sql` legt dafür eine Gruppe mit 500 Festmahlen an, damit misst `screens_test.sql` auch das Tempo.
 
 `permissions_test.sql` prüft Grundregeln für alles, was es gibt und noch dazukommt: RLS auf jeder Tabelle, keine lesbaren
 Systemspalten, fester `search_path` in jeder Funktion, ohne Anmeldung nur `guest_meal`, `submit_guest_rating` und `health`,
