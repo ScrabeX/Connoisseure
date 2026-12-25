@@ -1,0 +1,43 @@
+name: Backend-Tests
+
+# Prüft das Backend der nativen App (app/supabase) bei jedem Pull Request, der daran etwas ändert:
+# alle Migrationen in eine leere Datenbank, dann jede Testdatei. Lokal dasselbe mit app/supabase/tests/run.sh.
+# Rührt das echte Backend nicht an.
+on:
+  pull_request:
+    paths:
+      - 'app/supabase/**'
+      - '.github/workflows/backend-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-tests:
+    name: Backend-Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17 # wie live
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust # nur in diesem Lauf erreichbar, braucht kein Passwort
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h localhost"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Alle Backend-Tests
+        run: app/supabase/tests/run.sh

@@ -34,4 +34,4 @@ do $$ begin assert (select locale from public.profiles where id = pg_temp.u(2)) 
 select pg_temp.expect_error($$select public.set_my_locale('fr')$$, 'Unbekannte Sprache');
 set role anon;
 do $$ begin assert public.health() = 'ok', 'health ohne Anmeldung'; end $$;
-select 'LOCALE-TESTS OK';
+\echo 'ALLE TESTS OK'

@@ -179,4 +179,4 @@ select pg_temp.as_user(4); select public.leave_group(pg_temp.v('g'));
 select pg_temp.as_user(2); select public.leave_group(pg_temp.v('g'));
 reset role;
 do $$ begin assert not exists (select 1 from public.groups where id = pg_temp.v('g')), 'Gruppe gelöscht'; end $$;
-select 'design_sync ok';
+\echo 'ALLE TESTS OK'

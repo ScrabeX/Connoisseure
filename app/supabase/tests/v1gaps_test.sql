@@ -127,4 +127,4 @@ select public.set_place_contact(pg_temp.v('p1'), '', 'https://x.de', null);
 reset role;
 do $$ begin assert (select phone || '|' || website || '|' || opening_hours from public.places where id = pg_temp.v('p1')) = '0511 123|https://x.de|Mo-Fr 12-22'; end $$;
 do $$ begin assert (select count(*) from storage.buckets where id = 'avatars') = 1, 'Bilder-Bucket'; end $$;
-select 'LUECKEN-TESTS OK';
+\echo 'ALLE TESTS OK'

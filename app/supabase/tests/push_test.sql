@@ -60,13 +60,19 @@ end $$;
 select private.tick();
 do $$ begin assert (select count(*) from public.notifications where event = 'deadline_reminder') = 1, 'nicht doppelt'; end $$;
 
--- Frist vorbei: Rotation startet von selbst, Push wird angestoßen
+-- Frist vorbei: Rotation startet von selbst. Ohne hinterlegte Adresse (frische Umgebung) geht kein Push raus ...
 update public.rotations set submit_until = now() - interval '1 minute';
 select private.cron_tick();
 do $$ begin
   assert (select status from public.rotations) = 'running', 'startet nach Frist';
   assert pg_temp.n(1, 'rotation_closed') = 1 and pg_temp.n(4, 'rotation_closed') = 0, 'Topf zu (U4 stumm)';
-  assert (select count(*) from net.calls) = 1, 'Edge Function aufgerufen';
+  assert not exists (select 1 from net.calls), 'ohne Adresse kein Aufruf';
+end $$;
+-- ... mit Adresse genau an dieses Projekt
+select vault.create_secret('https://test.supabase.co', 'project_url');
+select private.cron_tick();
+do $$ begin
+  assert (select string_agg(url, ',') from net.calls) = 'https://test.supabase.co/functions/v1/push', 'Edge Function aufgerufen';
   assert (select headers->>'x-push-secret' from net.calls) = private.push_secret(), 'mit Geheimnis';
   assert public.check_push_secret(private.push_secret()) and not public.check_push_secret('falsch'), 'Prüfung';
   assert (select count(*) from cron.job where jobname = 'ritual-tick') = 1, 'Cron-Job angelegt';
@@ -115,4 +121,4 @@ set role authenticated;
 select pg_temp.as_user(1); select public.answer_friend(pg_temp.u(5), true);
 reset role;
 do $$ begin assert pg_temp.n(5, 'friend') = 1, 'Annahme gemeldet'; end $$;
-select 'PUSH-TESTS OK';
+\echo 'ALLE TESTS OK'

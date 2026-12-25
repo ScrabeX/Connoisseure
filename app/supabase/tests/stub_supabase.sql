@@ -11,6 +11,12 @@ create function auth.uid() returns uuid language sql stable as $$
 grant usage on schema auth to anon, authenticated, service_role;
 grant execute on function auth.uid() to anon, authenticated, service_role;
 grant usage on schema public to anon, authenticated, service_role;
+-- Wie live: Neue Tabellen gehören erst mal allen ein Stück (truncate & Co.), bis die Migration es wegnimmt.
+alter default privileges in schema public grant truncate, references, trigger on tables to anon, authenticated, service_role;
+-- Legt Supabase selbst an, samt Ausführrecht für alle. Der Trigger dazu fehlt hier mit Absicht: Er schaltet
+-- RLS live von allein ein, und dann fiele eine Migration, die es vergisst, hier nicht auf.
+create function public.rls_auto_enable() returns event_trigger language plpgsql security definer set search_path = pg_catalog as $$
+begin end $$;
 -- Speicher (nur was die Migrationen anfassen)
 create schema storage;
 create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
@@ -29,7 +35,7 @@ create view vault.decrypted_secrets as select id, name, secret as decrypted_secr
 create function vault.create_secret(p_secret text, p_name text) returns uuid language sql as $$
   insert into vault.secrets (name, secret) values (p_name, p_secret) returning id $$;
 create schema net;
-create table net.calls (id bigserial primary key, url text, body jsonb, headers jsonb);
+create table net.calls (id bigserial primary key, url text not null, body jsonb, headers jsonb);
 create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}',
   timeout_milliseconds integer default 5000) returns bigint language sql as $$
   insert into net.calls (url, body, headers) values (url, body, headers) returning id $$;
@@ -38,3 +44,5 @@ create table cron.job (jobid bigserial primary key, jobname text unique, schedul
 create function cron.schedule(job_name text, schedule text, command text) returns bigint language sql as $$
   insert into cron.job (jobname, schedule, command) values (job_name, schedule, command)
   on conflict (jobname) do update set schedule = excluded.schedule, command = excluded.command returning jobid $$;
+create table cron.job_run_details (jobid bigint, runid bigserial primary key, job_pid integer, database text, username text,
+  command text, status text, return_message text, start_time timestamptz, end_time timestamptz);

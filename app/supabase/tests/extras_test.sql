@@ -171,4 +171,4 @@ select pg_temp.as_user(1);
 select pg_temp.expect_error($$select public.draw_rotation(pg_temp.v('r'))$$, 'niemand mit Vorschlag hat Zeit');
 
 reset role;
-select 'EXTRAS-TESTS OK';
+\echo 'ALLE TESTS OK'
