@@ -33,7 +33,7 @@ export default function AdjustRulesScreen() {
   const [hour, minute] = rules.time.split(':');
   const when = useWhen([{ label: 'Uhrzeit', kind: 'time', value: withTime(new Date(), hour, minute), onChange: (time) => change({ time: clock(time) }) }]);
   return (
-    <Screen title="Regeln anpassen" top={16} gap={16} footer={<><Button label="Weiter" onPress={found} />{when.wheel}</>}>
+    <Screen title="Regeln anpassen" top={16} gap={16} footer={<><Button label="Fertig" onPress={found} />{when.wheel}</>}>
       <StepBar step={2} />
       <Rule title="Planung" text={rules.planned ? 'Erst zusagen, dann auslosen.' : 'Erst auslosen, dann einen Abend suchen.'} tip="„Mit Termin“ bei vollen Kalendern.">
         <Segments small options={[{ value: 'planned', label: 'Mit Termin' }, { value: 'spontaneous', label: 'Spontan' }]} value={rules.planned ? 'planned' : 'spontaneous'} onChange={(value) => change({ planned: value === 'planned' })} />

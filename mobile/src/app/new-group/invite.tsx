@@ -7,23 +7,32 @@ import { openOverlay } from '@/components/overlay';
 import { PottTitle } from '@/components/pott-title';
 import { Screen } from '@/components/screen';
 import { untilIn, updateGroup, useGroup } from '@/demo/store';
-import { InviteCard } from '@/groups/invite-card';
+import { InviteCard, ShareInvite } from '@/groups/invite-card';
 import { plural } from '@/lib/format';
-import { StepBar } from '@/groups/step-bar';
 import { ChoiceSheet } from '@/sheets/choice';
 
 const validity = [1, 7, 30].map((days): [number, string] => [days, plural(days, 'Tag', 'Tage')]);
 const uses = [0, 5, 10, 20].map((limit): [number, string] => [limit, limit === 0 ? 'Beliebig oft' : `${limit}-mal`]);
 
+/** Kommt erst, wenn die Gruppe fertig ist. */
 export default function InvitePeopleScreen() {
   const router = useRouter();
   const [invite] = useGroup().invites;
   const [days, setDays] = useState(7);
   if (!invite) return null;
   return (
-    <Screen title="Neue Gruppe" left="none" top={16} gap={20} footer={<Button variant="outline" label="Fertig" onPress={() => router.dismissTo('/')} />}>
-      <StepBar step={3} />
-      <PottTitle title="Leute einladen" text="Schick den Link in eure Chatgruppe oder lass den Code scannen." mood="phoning" />
+    <Screen
+      title="Leute einladen"
+      left="none"
+      gap={20}
+      footer={
+        <>
+          <ShareInvite />
+          <Button variant="text" label="Zur Gruppe" onPress={() => router.dismissTo('/')} />
+        </>
+      }
+    >
+      <PottTitle title="Eure Gruppe steht!" text="Schick den Link in eure Chatgruppe oder lass den Code scannen." mood="phoning" />
       <InviteCard invite={invite} qrSize={152} />
       <List>
         <ListRow

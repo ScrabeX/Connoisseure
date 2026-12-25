@@ -21,7 +21,7 @@ export default function NewGroupRulesScreen() {
       top={16}
       footer={
         <>
-          <Button label="Übernehmen" onPress={found} />
+          <Button label="Fertig" onPress={found} />
           <Button variant="text" label="Anpassen" onPress={() => router.push('/new-group/adjust')} />
         </>
       }

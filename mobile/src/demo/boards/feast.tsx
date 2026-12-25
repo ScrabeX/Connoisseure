@@ -3,15 +3,15 @@ import { GuestSheet } from '@/sheets/guest';
 import { ShareSheet } from '@/sheets/share';
 import { ME, myReview } from '../data';
 import { allRated, asMember, drawnMe, iRated, stage } from '../stage';
-import { finishFeast, type Group, type Rating } from '../store';
+import { finishFeast, type Demo, type Group, type Rating } from '../store';
 import { at, home, type Area } from './board';
 
-const half = JSON.stringify({ scores: [4.5, 0, 4, 0], comment: '', photos: [] } satisfies Rating);
+const half: Rating = { scores: [4.5, 0, 4, 0], comment: '', photos: [] };
 const full: Rating = { scores: myReview.scores, comment: myReview.comment, photos: [3, 0, 1] };
 const guest = JSON.stringify({ scores: [4, 4, 4.5, 4.5], comment: 'Danke fürs Mitnehmen!', photos: [] } satisfies Rating);
 /** Dein Vorschlag, du hast bewertet und ein Foto dabei. */
 const shared: Partial<Group> = { ...drawnMe, ...iRated, photos: [{ photo: 2, by: { name: ME, color: 6 } }] };
-const running = (patch: Partial<Group> = {}) => () => stage('running', patch);
+const running = (patch: Partial<Group> = {}, demo?: Partial<Demo>) => () => stage('running', patch, demo);
 const nothing = () => {};
 
 export const feastArea: Area = {
@@ -24,9 +24,9 @@ export const feastArea: Area = {
     at('B4.03b', 'Gast-Link teilen', '/feast/guest-link', running({ guests: ['Jana'] }), <ShareSheet title="Gast-Link für Jana" />),
     home('B4.04d', 'Abschließen, obwohl jemand fehlt', 'running', { ...drawnMe, rated: ['Cerell', 'Lucas', ME], myRating: full }, <FinishDialog missing={['Bea', 'Peer']} onConfirm={finishFeast} />),
     at('B4.05', 'Bewerten', '/feast/rate', running(asMember)),
-    at('B4.05b', 'Bewerten, halb fertig', { pathname: '/feast/rate', params: { draft: half } }, running(asMember)),
-    at('B4.05c', 'Bewerten, fertig', { pathname: '/feast/rate', params: { draft: JSON.stringify(full) } }, running(asMember)),
-    at('B4.05e', 'Bewerten ohne Netz (auf „Bewertung abgeben“ tippen)', { pathname: '/feast/rate', params: { draft: JSON.stringify(full) } }, () => stage('running', asMember, { condition: 'offline' })),
+    at('B4.05b', 'Bewerten, halb fertig', '/feast/rate', running(asMember, { drafts: { 'dc broyhan': half } })),
+    at('B4.05c', 'Bewerten, fertig', '/feast/rate', running(asMember, { drafts: { 'dc broyhan': full } })),
+    at('B4.05e', 'Bewerten ohne Netz (auf „Bewertung abgeben“ tippen)', '/feast/rate', running(asMember, { drafts: { 'dc broyhan': full }, condition: 'offline' })),
     at('B4.06', 'Noten aufdecken', '/feast/reveal', running({ ...asMember, ...iRated })),
     at('B4.06c', 'Du legst vor', '/feast/reveal', running({ ...asMember, ...iRated, rated: [ME] })),
     at('B4.07', 'Teilen', '/feast/share', running(shared)),

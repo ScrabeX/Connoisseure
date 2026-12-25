@@ -25,17 +25,18 @@ import { MapSheet } from '@/places/map-sheet';
 import { NoteSheet } from '@/places/note';
 import { forget } from '@/places/saved-card';
 
-function Action({ icon, label, active = false, onPress }: { icon: IconName; label: string; active?: boolean; onPress: () => void }) {
-  const color = active ? 'onPrimary' : 'onPrimarySoft';
+type ActionProps = { icon: IconName; label: string; /** Für Screenreader, wenn `label` allein nicht reicht. */ name?: string; /** Das Icon ploppt auf, sobald das angeht. */ pop?: boolean; onPress: () => void };
+
+function Action({ icon, label, name = label, pop = false, onPress }: ActionProps) {
   return (
     <Press
       accessibilityRole="button"
-      accessibilityState={{ selected: active }}
+      accessibilityLabel={name}
       onPress={onPress}
-      style={{ flex: 1, gap: 6, minHeight: 68, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: active ? colors.primary : colors.primarySoft }}
+      style={{ flex: 1, gap: 6, minHeight: 68, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft }}
     >
-      <Pop on={active}><Icon name={icon} size={22} color={color} /></Pop>
-      <Text v="labelS" color={color}>{label}</Text>
+      <Pop on={pop}><Icon name={icon} size={22} color="onPrimarySoft" /></Pop>
+      <Text v="labelS" color="onPrimarySoft">{label}</Text>
     </Press>
   );
 }
@@ -65,16 +66,19 @@ export default function RestaurantScreen() {
         {!byHand && <Action icon="phone" label="Anrufen" onPress={() => leavesApp('die Telefon-App')} />}
         {!byHand && <Action icon="web" label="Website" onPress={() => leavesApp('die Website')} />}
         {!!street && <Action icon="pin" label="Route" onPress={() => leavesApp('die Karten-App')} />}
-        <Action
-          active={!!entry}
-          icon={entry ? 'check' : 'bookmark'}
-          label={entry ? 'Gemerkt' : 'Merken'}
-          onPress={() => {
-            if (entry) return forget(restaurant);
-            haptic('light');
-            save(id);
-          }}
-        />
+        {/* Der Knopf sagt immer, was er tut. Dass es gemerkt ist, zeigt die Notiz darunter. */}
+        {entry ? (
+          <Action pop icon="bookmarkOff" label="Entfernen" name="Von der Merkliste entfernen" onPress={() => forget(restaurant)} />
+        ) : (
+          <Action
+            icon="bookmark"
+            label="Merken"
+            onPress={() => {
+              haptic('light');
+              save(id);
+            }}
+          />
+        )}
       </Row>
       {entry && (
         <Slot>

@@ -34,7 +34,7 @@ export function SavedCard({ restaurant, note, onPress, children }: { restaurant:
           {!!note && <Text v="voiceS">„{note}“</Text>}
         </Col>
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${restaurant.name} von der Merkliste nehmen`} onPress={() => forget(restaurant)} style={{ position: 'absolute', top: 0, right: 8, width: 44, height: 48, alignItems: 'center' }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${restaurant.name} von der Merkliste entfernen`} onPress={() => forget(restaurant)} style={{ position: 'absolute', top: 0, right: 8, width: 44, height: 48, alignItems: 'center' }}>
         <Ribbon />
       </Pressable>
       {children && <Col gap={8} style={{ paddingTop: 14, paddingHorizontal: 16, paddingBottom: 16, borderTopWidth: 1, borderColor: colors.line }}>{children}</Col>}

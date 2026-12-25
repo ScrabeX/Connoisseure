@@ -42,7 +42,7 @@ export function FeedPost({ post: { id, by, occasion, story, hidden }, plain = fa
               <Text v="caption" color="muted">{occasion}{hidden && ' · nur für dich'}</Text>
             </Row>
           </Col>
-          {by !== ME && <RoundButton icon="bookmark" color="primary" filled={saved} label={saved ? `${restaurant.name} · Gemerkt` : `${restaurant.name} merken`} onPress={toggle} />}
+          {by !== ME && <RoundButton icon="bookmark" color="primary" filled={saved} label={saved ? `${restaurant.name} von der Merkliste entfernen` : `${restaurant.name} merken`} onPress={toggle} />}
         </Row>
       )}
       <Press

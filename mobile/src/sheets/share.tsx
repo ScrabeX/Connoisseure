@@ -1,16 +1,15 @@
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
-import Animated, { SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { RoundButton } from '@/components/button';
+import { Grab, Panel, PanelHead } from '@/components/bottom-sheet';
 import { Tile } from '@/components/card';
 import { Icon, type IconName } from '@/components/icon';
 import { Col, Row } from '@/components/layout';
 import { closeOverlay, showToast } from '@/components/overlay';
 import { Text } from '@/components/text';
-import { colors, shadows } from '@/components/theme';
+import { colors } from '@/components/theme';
 import { leavesApp } from '@/demo/only';
 
 type App = { name: string; look: ViewStyle; size: number; path: string; line?: boolean };
@@ -46,46 +45,44 @@ export function ShareSheet({ title, subtitle = 'connoisseure.app', picture }: { 
   const { apps, actions } = picture ? forPicture : forLink;
   return (
     <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { justifyContent: 'flex-end' }]}>
-      <Animated.View
-        entering={SlideInDown.duration(320)}
-        exiting={SlideOutDown.duration(240)}
-        accessibilityViewIsModal
-        style={{ gap: 18, paddingTop: 14, paddingBottom: Math.max(insets.bottom, 24), borderTopLeftRadius: 36, borderTopRightRadius: 36, backgroundColor: '#F2F1F4', boxShadow: shadows.raised }}
-      >
-        <Row gap={12} style={{ paddingLeft: 20, paddingRight: 16, paddingBottom: 14, borderBottomWidth: 1, borderColor: HAIRLINE }}>
+      <Panel look={{ borderTopLeftRadius: 36, borderTopRightRadius: 36, backgroundColor: '#F2F1F4' }}>
+        <PanelHead style={{ paddingHorizontal: 20, borderBottomWidth: 1, borderColor: HAIRLINE }}>
           {picture ?? <Tile icon="pot" tone="primaryFull" size={48} />}
           <Col gap={2} flex={1}>
             <Text v="labelL" accessibilityRole="header">{title}</Text>
             <Text v="bodyS" color="muted">{subtitle}</Text>
           </Col>
-          <RoundButton icon="close" label="Schließen" look="plain" iconSize={20} style={{ backgroundColor: 'rgba(118,118,128,0.16)' }} onPress={closeOverlay} />
-        </Row>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingHorizontal: 16 }}>
-          {apps.map(({ name, look, size, path, line }) => (
-            <Pressable
-              key={name}
-              accessibilityRole="button"
-              onPress={() => {
-                closeOverlay();
-                leavesApp(name);
-              }}
-              style={{ width: 68, gap: 6, alignItems: 'center' }}
-            >
-              <View style={[{ width: 60, height: 60, borderRadius: 15, alignItems: 'center', justifyContent: 'center' }, look]}>
-                <Svg width={size} height={size} viewBox="0 0 24 24">
-                  <Path d={path} fill={line ? 'none' : '#FFFFFF'} stroke={line ? '#0A7AFF' : 'none'} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
-                </Svg>
-              </View>
-              <Text v="caption" center>{name}</Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-        <View style={{ marginHorizontal: 16, borderRadius: 20, backgroundColor: colors.surface }}>
-          {actions.map(([label, icon, done], i) => (
-            <Action key={label} label={label} icon={icon} first={i === 0} onPress={() => { closeOverlay(); showToast(done); }} />
-          ))}
-        </View>
-      </Animated.View>
+        </PanelHead>
+        <Grab>
+          <View style={{ gap: 18, paddingTop: 18, paddingBottom: Math.max(insets.bottom, 24) }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingHorizontal: 16 }}>
+              {apps.map(({ name, look, size, path, line }) => (
+                <Pressable
+                  key={name}
+                  accessibilityRole="button"
+                  onPress={() => {
+                    closeOverlay();
+                    leavesApp(name);
+                  }}
+                  style={{ width: 68, gap: 6, alignItems: 'center' }}
+                >
+                  <View style={[{ width: 60, height: 60, borderRadius: 15, alignItems: 'center', justifyContent: 'center' }, look]}>
+                    <Svg width={size} height={size} viewBox="0 0 24 24">
+                      <Path d={path} fill={line ? 'none' : '#FFFFFF'} stroke={line ? '#0A7AFF' : 'none'} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
+                    </Svg>
+                  </View>
+                  <Text v="caption" center>{name}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+            <View style={{ marginHorizontal: 16, borderRadius: 20, backgroundColor: colors.surface }}>
+              {actions.map(([label, icon, done], i) => (
+                <Action key={label} label={label} icon={icon} first={i === 0} onPress={() => { closeOverlay(); showToast(done); }} />
+              ))}
+            </View>
+          </View>
+        </Grab>
+      </Panel>
     </View>
   );
 }

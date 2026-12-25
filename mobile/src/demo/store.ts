@@ -112,6 +112,8 @@ export type Demo = {
   /** Eigene Karten im Feed, neueste zuerst. */
   shared: Post[];
   specials: SpecialFeast[];
+  /** Angefangene Bewertungen, je Restaurant und bei Festmahlen auch je Gruppe. */
+  drafts: Record<string, Rating | undefined>;
   /** Ungelesene Nachrichten im Postfach. */
   unread: string[];
   /** Wen Pott als Nächstes zieht. */
@@ -181,6 +183,7 @@ export const initialDemo: Demo = {
   asked: [],
   shared: [],
   specials: [],
+  drafts: {},
   unread: ['drawn', 'deadline', 'request'],
   nextDrawn: ME,
   testButton: true,
@@ -209,7 +212,7 @@ export function findRestaurant(id: string, own = useDemo.getState().ownRestauran
 
 /** Ein ganz neues Konto: noch ohne Gruppe, Freunde und Merkliste. */
 export const startFresh = (profile: Demo['profile']) =>
-  setDemo({ signedIn: true, profile, groups: [], groupId: null, friends: [], requests: [], asked: [], saved: [], shared: [], specials: [], unread: [], push: { ...initialDemo.push, groups: {} } });
+  setDemo({ signedIn: true, profile, groups: [], groupId: null, friends: [], requests: [], asked: [], saved: [], shared: [], specials: [], drafts: {}, unread: [], push: { ...initialDemo.push, groups: {} } });
 /** Alles auf Anfang, nur der Test-Knopf bleibt, wie er ist. */
 export const signOut = () => setDemo(({ testButton }) => ({ ...initialDemo, testButton }));
 

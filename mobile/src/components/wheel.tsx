@@ -2,6 +2,7 @@ import { useRef, type ComponentRef } from 'react';
 import { Platform, Pressable, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { KeepsStill } from './bottom-sheet';
 import { haptic } from './button';
 import { Text } from './text';
 import { colors } from './theme';
@@ -77,7 +78,7 @@ export function Wheel({ columns, inline = false }: { columns: ColumnProps[]; inl
   return (
     <View style={[{ flexDirection: 'row', justifyContent: 'center', gap: 4 }, place]}>
       <View style={{ position: 'absolute', left: inline ? 0 : 16, right: inline ? 0 : 16, top: (inline ? 0 : PAD) + ROW * 2, height: ROW, borderRadius: 12, backgroundColor: colors.fill }} />
-      {columns.map((column, i) => <Column key={i} {...column} />)}
+      {columns.map((column, i) => <KeepsStill key={i}><Column {...column} /></KeepsStill>)}
     </View>
   );
 }

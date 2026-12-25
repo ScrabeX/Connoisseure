@@ -26,7 +26,7 @@ export function CodeCard({ picture, title, subtitle, code, note, qrSize = 184, c
         <RoundButton icon="copy" look="plain" label="Code kopieren" onPress={() => showToast('Code kopiert.')} />
       </Row>
       <Text v="bodyS" color="muted" center style={{ marginTop: -8 }}>{note}</Text>
-      <Col gap={8} style={{ alignSelf: 'stretch' }}>{children}</Col>
+      {children && <Col gap={8} style={{ alignSelf: 'stretch' }}>{children}</Col>}
     </Card>
   );
 }

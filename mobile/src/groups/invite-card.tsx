@@ -1,12 +1,20 @@
+import type { ReactNode } from 'react';
+
 import { GroupBadge } from '@/components/avatar';
-import { Button } from '@/components/button';
+import { Button, type ButtonProps } from '@/components/button';
 import { CodeCard } from '@/components/code-card';
 import { openOverlay } from '@/components/overlay';
 import { useGroup, type Invite } from '@/demo/store';
 import { ShareSheet } from '@/sheets/share';
 
-/** Einladung in die aktuelle Gruppe, zum Scannen und Teilen. */
-export function InviteCard({ invite: { code, until, used, limit }, qrSize }: { invite: Invite; qrSize?: number }) {
+/** Teilt die Einladung in die aktuelle Gruppe. */
+export function ShareInvite({ size }: Pick<ButtonProps, 'size'>) {
+  const { name } = useGroup();
+  return <Button size={size} icon="share" label="Teilen" onPress={() => openOverlay(<ShareSheet title={`Einladung zu „${name}“`} />)} />;
+}
+
+/** Einladung in die aktuelle Gruppe, zum Scannen und Abtippen. */
+export function InviteCard({ invite: { code, until, used, limit }, qrSize, children }: { invite: Invite; qrSize?: number; children?: ReactNode }) {
   const group = useGroup();
   return (
     <CodeCard
@@ -17,7 +25,7 @@ export function InviteCard({ invite: { code, until, used, limit }, qrSize }: { i
       qrSize={qrSize}
       note={`Gilt bis ${until} · ${limit === 0 ? 'beliebig oft' : used === 0 ? `${limit}-mal` : `noch ${limit - used} von ${limit} Mal`}`}
     >
-      <Button size={48} icon="share" label="Teilen" onPress={() => openOverlay(<ShareSheet title={`Einladung zu „${group.name}“`} />)} />
+      {children}
     </CodeCard>
   );
 }
