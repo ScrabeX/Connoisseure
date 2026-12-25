@@ -109,8 +109,9 @@ der Test rot. Die Grundsätze:
   rechnen alle Statistiken über Personen). Wer die Bewertungen noch nicht sehen darf, bekommt keine Zeile.
 - **Ein Foto hochladen:** Die App denkt sich eine uuid aus, lädt Bild und Vorschau in den Bucket `photos` nach
   `meals/<Festmahl>/<uuid>.jpg` und `…/<uuid>_t.jpg` (oder `solo/<Sonderfestmahl>/…`, auch `.webp`) und ruft dann
-  `add_meal_photo` oder `add_solo_photo` auf. Kam die Antwort nicht an, einfach nochmal aufrufen. Löschen: erst `delete_photo`,
-  dann die beiden Dateien.
+  `add_meal_photo` oder `add_solo_photo` auf. Kam die Antwort nicht an, einfach nochmal aufrufen. Antwort
+  `photo_missing`: Die Dateien fehlen (nach 24 Stunden ohne Eintrag räumt der Server sie weg), neu hochladen. Löschen: `delete_photo`,
+  die Dateien räumt der Server weg.
 
 ## Bildschirme
 

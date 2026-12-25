@@ -23,6 +23,9 @@ begin
   if (select count(*) from public.photos where (meal_id, member_id) = (p_photo.meal_id, p_photo.member_id) or rating_id = p_photo.rating_id) >= p_max then
     perform private.fail('too_many_photos', 'Mehr als {max} Fotos gehen nicht.', jsonb_build_object('max', p_max));
   end if;
+  if (select count(*) from storage.objects where bucket_id = 'photos' and name in (p_photo.path, p_photo.thumb_path)) < 2 then
+    perform private.fail('photo_missing', 'Das Foto ist nicht angekommen. Lade es noch mal hoch.');
+  end if;
   insert into public.photos (id, meal_id, member_id, rating_id, user_id, path, thumb_path, course)
   values (p_photo.id, p_photo.meal_id, p_photo.member_id, p_photo.rating_id, p_photo.user_id, p_photo.path, p_photo.thumb_path, p_photo.course);
   return p_photo.id;
@@ -401,6 +404,7 @@ AS $function$
   delete from cron.job_run_details where start_time < now() - interval '7 days';
   delete from public.notifications where created_at < now() - interval '90 days';
   delete from private.attempts where tried_at < now() - interval '1 day';
+  delete from auth.audit_log_entries where created_at < now() - interval '30 days';
   insert into private.file_trash (bucket, path)
   select o.bucket_id, o.name from storage.objects o
    where o.bucket_id in ('photos', 'avatars') and o.created_at < now() - interval '24 hours'
@@ -666,6 +670,7 @@ begin
   -- Sonderfestmahle gehören nur dem Konto und gehen mit.
   delete from public.ratings where user_id = old.id and meal_id is null;
   update storage.objects set owner = null, owner_id = null where owner_id = old.id::text;
+  delete from auth.audit_log_entries where payload ->> 'actor_id' = old.id::text;
   return old;
 end;
 $function$;
@@ -1933,6 +1938,7 @@ declare
   v_me uuid := auth.uid();
 begin
   if coalesce(p_accept, false) then
+    perform private.require_setup();
     update public.friendships set status = 'accepted', accepted_at = now()
      where user_a = least(v_me, p_user) and user_b = greatest(v_me, p_user)
        and status = 'pending' and requested_by <> v_me;
@@ -2419,6 +2425,9 @@ begin
     perform private.fail('terms_missing', 'Stimm bitte zuerst den Bedingungen zu.');
   end if;
   update public.profiles set display_name = btrim(p_name) where id = auth.uid();
+  if not found then
+    perform private.fail('profile_not_found', 'Dein Profil wurde nicht gefunden.');
+  end if;
   update public.profile_private set terms_version = btrim(p_terms_version), terms_accepted_at = now(), setup_done_at = coalesce(setup_done_at, now()) where user_id = auth.uid();
 end $function$;
 

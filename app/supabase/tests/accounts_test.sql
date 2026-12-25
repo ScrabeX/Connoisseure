@@ -18,8 +18,13 @@ select pg_temp.refused(7, $$create_group('X')$$, 'setup_missing');
 select pg_temp.refused(7, $$join_group(pg_temp.s('inv'))$$, 'setup_missing');
 select pg_temp.refused(7, $$save_solo_rating(pg_temp.v('p1'), 5, 5, 5, 5, 'x')$$, 'setup_missing');
 select pg_temp.refused(7, $$add_friend_by_code('AAAAAAAA')$$, 'setup_missing');
+-- Wer den Code weitergegeben hat, kann schon eine Anfrage haben. Annehmen geht erst danach, ablehnen immer.
+select pg_temp.act(i, format('add_friend_by_code(%L)', (select friend_code from public.profile_private where user_id = pg_temp.u(7)))) from generate_series(1, 2) i;
+select pg_temp.refused(7, $$answer_friend(pg_temp.u(1), true)$$, 'setup_missing');
+select pg_temp.act(7, $$answer_friend(pg_temp.u(2), false)$$);
 do $$ begin assert (pg_temp.act(7, $c$preview_invite(pg_temp.s('inv'))$c$)::jsonb) ->> 'state' = 'ok', 'die Einladung ansehen geht'; end $$;
 select pg_temp.refused(7, $$finish_setup('Mara', null)$$, 'terms_missing');
+select pg_temp.refused(0, $$finish_setup('Mara', '2027-01')$$, 'profile_not_found');
 select pg_temp.refused(7, $$finish_setup('Mara', ' ')$$, 'terms_missing');
 select pg_temp.refused(7, $$finish_setup('   ', '2027-01')$$, 'profiles_display_name_check');
 -- An der Zustimmung vorbei geht es auch von Hand nicht
@@ -56,6 +61,9 @@ do $$ begin perform pg_temp.equal(pg_temp.trash(), 'avatars:U2/eins.jpg, avatars
 update public.profiles set avatar_path = pg_temp.u(2) || '/zwei.jpg' where id = pg_temp.u(3);
 update public.profiles set avatar_path = null where id = pg_temp.u(3);
 do $$ begin perform pg_temp.equal(pg_temp.trash(), '', 'fremdes Bild'); end $$;
+-- Umgekehrt bleibt ein gelöschtes Bild auch dann nicht liegen, wenn jemand anderes oder eine Gruppe es eingetragen hat (unten)
+update public.profiles set avatar_path = pg_temp.u(2) || '/zwei.jpg' where id = pg_temp.u(3);
+update public.groups set avatar_path = pg_temp.u(2) || '/zwei.jpg' where id = pg_temp.v('g');
 
 -- Ein Abend mit Fotos, dazu ein eigenes Sonderfestmahl
 select pg_temp.lots(2); select pg_temp.act(1, $$close_pot(pg_temp.v('r'))$$); select pg_temp.draw(2);
@@ -75,6 +83,9 @@ do $$ begin assert pg_temp.trash() ~ '^photos:meals/.*\.jpg, photos:meals/.*_t\.
 
 -- deleted_account_leaves_no_personal_row, ratings_stay_without_name. U2 hat von allem etwas: Freunde, Gerät, Merkliste, Schalter, Post.
 select pg_temp.as_user(1); insert into public.friendships (user_a, user_b, requested_by, status, accepted_at) values (pg_temp.u(1), pg_temp.u(2), pg_temp.u(2), 'accepted', now());
+-- Was Supabase Auth mitschreibt, enthält die Mail-Adresse
+insert into auth.audit_log_entries (id, payload, created_at) values (gen_random_uuid(), json_build_object('actor_id', pg_temp.u(2), 'actor_username', 'u2@test'), now()),
+  (gen_random_uuid(), json_build_object('actor_id', pg_temp.u(1), 'actor_username', 'u1@test'), now()), (gen_random_uuid(), json_build_object('actor_id', pg_temp.u(1), 'actor_username', 'u1@test'), now() - interval '31 days');
 select pg_temp.act(2, $$register_push_device('ExponentPushToken[u2]', 'ios')$$), pg_temp.act(2, $$set_notification_pref('nudged', false)$$), pg_temp.act(2, $$create_place('Geheimer Hof')$$);
 select pg_temp.act(2, $$share_rating((select id from public.ratings where user_id = auth.uid() and meal_id is not null), 'rating', 'green')$$);
 insert into public.saved_places (user_id, place_id) values (pg_temp.u(2), pg_temp.v('p3'));
@@ -94,15 +105,17 @@ select pg_temp.act(2, 'delete_my_account()');
 do $$
 declare v text;
 begin
-  -- Nur der Papierkorb kennt noch den Ordner der Person, bis die Bilder wirklich weg sind
-  perform pg_temp.equal(pg_temp.rows_about(pg_temp.u(2)::text), 'private.file_trash (2) storage.objects (2) ', 'Spuren des Kontos');
+  -- Nur der Papierkorb kennt noch den Ordner der Person, bis die Bilder wirklich weg sind (und U3 und die Gruppe, siehe oben)
+  perform pg_temp.equal(pg_temp.rows_about(pg_temp.u(2)::text), 'private.file_trash (2) groups (1) profiles (1) storage.objects (2) ', 'Spuren des Kontos');
   assert (select bool_and(bucket_id = 'avatars' and owner is null and owner_id is null) from storage.objects where name like pg_temp.u(2) || '%'), 'nur die Bilder im eigenen Ordner';
   assert (select count(*) from storage.objects where bucket_id = 'photos' and owner_id is not null and name like 'meals/%') = 2, 'fremde Fotos gehören weiter den anderen';
+  assert (select count(*) from public.claim_trash()) = 4, 'auch das Bild, das U3 und die Gruppe noch eingetragen haben';
   v := pg_temp.trash();
   assert v ~ '^avatars:U2/nie benutzt.jpg, avatars:U2/zwei.jpg, photos:solo/.*\.jpg, photos:solo/.*_t\.jpg$', 'im Papierkorb: ' || v;
   assert (select count(*) from public.photos where meal_id = pg_temp.v('m')) = 1, 'Foto vom gemeinsamen Festmahl bleibt';
   perform pg_temp.equal((select string_agg(private.member_name(member_id) || ' ' || comment, ', ' order by comment) from public.ratings where meal_id = pg_temp.v('m')), 'U1 von U1, Gelöschter User von U2', 'Bewertung ohne Namen');
 end $$;
+update public.groups set avatar_path = 'groups/' || id || '/a.jpg' where id = pg_temp.v('g'); delete from private.file_trash;
 -- Letzte Person weg: Das Bild der Gruppe geht mit, auch die Fotos ihrer Festmahle
 select pg_temp.act(i, 'leave_group(pg_temp.v(''g''))') from generate_series(3, 4) i;
 select pg_temp.act(1, 'leave_group(pg_temp.v(''g''))');
@@ -133,6 +146,7 @@ insert into t values ('Hof', (select id::text from private.places where name = '
 select pg_temp.as_user(3); insert into t values ('Meins', pg_temp.place('Mein Hof'));
 select private.daily_cleanup();
 do $$ begin
+  assert (select count(*) from auth.audit_log_entries) = 1, 'Protokoll der Anmeldungen: 30 Tage';
   perform pg_temp.equal(replace(pg_temp.trash(), pg_temp.u(3)::text, 'U3'), 'avatars:U3/alt.jpg, photos:meals/y/verwaist.jpg', 'verwaiste Dateien');
   assert not exists (select 1 from private.places where id = pg_temp.v('Hof')) and exists (select 1 from private.places where id = pg_temp.v('Meins')) and exists (select 1 from private.places where id = pg_temp.v('p6')), 'Orte ohne Besitz';
 end $$;

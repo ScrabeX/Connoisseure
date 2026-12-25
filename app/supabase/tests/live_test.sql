@@ -42,7 +42,7 @@ select pg_temp.act(1, $$start_meal(pg_temp.v('m'), array[pg_temp.mem(1), pg_temp
 do $$ begin perform pg_temp.equal(pg_temp.group_signals(), 'g changed', 'Start mit Gast'); end $$;
 select pg_temp.act(1, $$rate_meal(pg_temp.v('m'), 4, 4, 4, 4, 'Gut')$$);
 do $$ begin perform pg_temp.equal(pg_temp.signals(), 'g changed', 'Bewertung'); end $$;
-insert into t values ('f', pg_temp.act(2, format('add_meal_photo(%L, %L, %L)', pg_temp.v('m'), 'meals/' || pg_temp.s('m') || '/' || pg_temp.u(2) || '.jpg', 'meals/' || pg_temp.s('m') || '/' || pg_temp.u(2) || '_t.jpg')));
+insert into t values ('f', pg_temp.with_files(2, format('add_meal_photo(%L, %L, %L)', pg_temp.v('m'), 'meals/' || pg_temp.s('m') || '/' || pg_temp.u(2) || '.jpg', 'meals/' || pg_temp.s('m') || '/' || pg_temp.u(2) || '_t.jpg')));
 do $$ begin perform pg_temp.equal(pg_temp.signals(), 'g changed', 'Foto'); end $$;
 select pg_temp.act(2, $$delete_photo(pg_temp.v('f'))$$);
 do $$ begin perform pg_temp.equal(pg_temp.signals(), 'g changed', 'Foto weg'); end $$;

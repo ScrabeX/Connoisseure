@@ -67,3 +67,18 @@ end $$;
 
 select pg_temp.as_user(1);
 insert into t select 'p' || i, pg_temp.place('Ort ' || i, null, null, null, null, 'osm', 'node/' || i) from generate_series(1, 6) i;
+-- add_meal_photo und add_solo_photo so, wie die App es macht: Erst lädt U<i> die beiden Dateien hoch, die im Aufruf stehen.
+-- Danach sind sie wieder weg, damit ein Test, der Dateien zählt, nur seine eigenen findet.
+create function pg_temp.with_files(i int, p_call text) returns text language plpgsql as $$
+declare
+  v_new uuid[];
+  v text;
+begin
+  with x as (insert into storage.objects (bucket_id, name, owner_id)
+             select 'photos', m[1], pg_temp.u(i)::text from regexp_matches(p_call, '((?:meals|solo)/[^'']+)', 'g') m
+              where not exists (select 1 from storage.objects o where o.name = m[1]) returning id)
+  select array_agg(id) into v_new from x;
+  v := pg_temp.act(i, p_call);
+  delete from storage.objects where id = any (v_new);
+  return v;
+end $$;

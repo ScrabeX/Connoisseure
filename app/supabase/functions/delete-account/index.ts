@@ -16,8 +16,10 @@ Deno.serve(async (req) => {
   const db = createClient(url, publishable, { auth: { persistSession: false }, global: { headers: { Authorization } } });
   return deleteAccount(await req.json().catch(() => null), {
     async providers() {
-      const { data } = await db.auth.getUser(Authorization.replace(/^Bearer /i, ""));
-      return data.user ? data.user.app_metadata.providers ?? [] : null;
+      const { data, error } = await db.auth.getUser(Authorization.replace(/^Bearer /i, ""));
+      if (data.user) return data.user.app_metadata.providers ?? [];
+      if (error && error.status !== 401 && error.status !== 403 && error.name !== "AuthSessionMissingError") throw error; // Auth antwortet nicht
+      return null;
     },
     async remove() {
       const { error } = await db.rpc("delete_my_account");

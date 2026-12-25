@@ -3,7 +3,7 @@
 create function pg_temp.home(i int) returns jsonb language sql as $$ select pg_temp.act(i, $c$group_home(pg_temp.v('g'))$c$)::jsonb $$;
 -- Der Ordner ist das Festmahl
 create function pg_temp.photo(i int, meal text) returns void language sql as $$
-  select pg_temp.act(i, format('add_meal_photo(%L, %L, %L)', pg_temp.v(meal), 'meals/' || pg_temp.s(meal) || '/' || pg_temp.u(i) || '.jpg', 'meals/' || pg_temp.s(meal) || '/' || pg_temp.u(i) || '_t.jpg')) $$;
+  select pg_temp.with_files(i, format('add_meal_photo(%L, %L, %L)', pg_temp.v(meal), 'meals/' || pg_temp.s(meal) || '/' || pg_temp.u(i) || '.jpg', 'meals/' || pg_temp.s(meal) || '/' || pg_temp.u(i) || '_t.jpg')) $$;
 create function pg_temp.page(i int, call text) returns jsonb language sql as $$ select pg_temp.act(i, call)::jsonb $$;
 -- Startseite und Gruppenliste sagen dasselbe: in welcher Lage die Gruppe ist und was U<i> zu tun hat
 create function pg_temp.phase(i int, p_phase text, p_part text, what text) returns void language plpgsql as $$

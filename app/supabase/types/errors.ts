@@ -51,6 +51,7 @@ export const errors = {
   nothing_to_replace: "Ersetzen geht nur bei deinem eigenen Los, wenn es ein neues Restaurant braucht.",
   pause_end_in_past: "Das Ende der Pause muss in der Zukunft liegen.",
   person_not_in_group: "Mindestens eine Person ist nicht in der Gruppe.",
+  photo_missing: "Das Foto ist nicht angekommen. Lade es noch mal hoch.",
   photo_not_at_feast: "Fotos können nur die hochladen, die beim Festmahl dabei sind oder waren.",
   photo_path_invalid: "Das Foto liegt am falschen Speicherort.",
   place_not_found: "Dieses Restaurant gibt es nicht.",

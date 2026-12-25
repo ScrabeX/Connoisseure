@@ -39,6 +39,9 @@ begin
     perform private.fail('terms_missing', 'Stimm bitte zuerst den Bedingungen zu.');
   end if;
   update public.profiles set display_name = btrim(p_name) where id = auth.uid();
+  if not found then
+    perform private.fail('profile_not_found', 'Dein Profil wurde nicht gefunden.');
+  end if;
   update public.profile_private set terms_version = btrim(p_terms_version), terms_accepted_at = now(), setup_done_at = coalesce(setup_done_at, now()) where user_id = auth.uid();
 end $$;
 revoke all on function public.finish_setup(text, text) from public, anon;
@@ -72,6 +75,10 @@ select pg_temp.patch('public.create_group(text)', $o$  if v_user is null then
   end if;
 $o$, $n$  perform private.require_setup();
 $n$);
+select pg_temp.patch('public.answer_friend(uuid, boolean)', $o$  if coalesce(p_accept, false) then
+$o$, $n$  if coalesce(p_accept, false) then
+    perform private.require_setup();
+$n$);
 -- Konten werden wirklich gelöscht, die Spalte war immer leer
 alter table public.profiles drop column deleted_at;
 
@@ -88,10 +95,11 @@ create table private.file_trash (
 alter table private.file_trash enable row level security;
 create index file_trash_due_idx on private.file_trash (due_at);
 
+-- Ein Bild ist nur in Gebrauch, wenn es die Person oder Gruppe eingetragen hat, der es gehört. Sonst hielte ein fremder Eintrag es fest.
 create view private.used_files as
   select 'photos' as bucket, path from public.photos union all select 'photos', thumb_path from public.photos
-  union all select 'avatars', avatar_path from public.profiles where avatar_path is not null
-  union all select 'avatars', avatar_path from public.groups where avatar_path is not null;
+  union all select 'avatars', avatar_path from public.profiles where starts_with(avatar_path, id || '/')
+  union all select 'avatars', avatar_path from public.groups where starts_with(avatar_path, 'groups/' || id || '/');
 revoke all on private.used_files, private.file_trash from public, anon, authenticated;
 
 create function private.trash_photo() returns trigger language plpgsql security definer set search_path = '' as $$
@@ -100,6 +108,12 @@ begin
   return null;
 end $$;
 create trigger file_trash after delete on public.photos for each row execute function private.trash_photo();
+
+-- Weil ungenutzte Dateien verschwinden, trägt ein Foto nur ein, wer beide Dateien gerade hochgeladen hat
+select pg_temp.patch('private.add_photo(public.photos, integer)', $o$  insert into public.photos (id,$o$, $n$  if (select count(*) from storage.objects where bucket_id = 'photos' and name in (p_photo.path, p_photo.thumb_path)) < 2 then
+    perform private.fail('photo_missing', 'Das Foto ist nicht angekommen. Lade es noch mal hoch.');
+  end if;
+  insert into public.photos (id,$n$);
 
 -- Bilder von Personen und Gruppen. Den Pfad schreibt die App: Weg kommt nur, was im eigenen Ordner liegt.
 create function private.trash_avatar() returns trigger language plpgsql security definer set search_path = '' as $$
@@ -142,11 +156,12 @@ begin
   end if;
 end $$;
 
--- Jede Nacht dazu: Dateien ohne Eintrag (hochgeladen und nie benutzt) und Orte von Hand, die niemandem gehören und die niemand benutzt
+-- Jede Nacht dazu: das Protokoll der Anmeldungen (enthält Mail-Adressen) nach 30 Tagen, Dateien ohne Eintrag (hochgeladen und nie benutzt) und Orte von Hand, die niemandem gehören und die niemand benutzt
 create or replace function private.daily_cleanup() returns void language sql security definer set search_path = '' as $$
   delete from cron.job_run_details where start_time < now() - interval '7 days';
   delete from public.notifications where created_at < now() - interval '90 days';
   delete from private.attempts where tried_at < now() - interval '1 day';
+  delete from auth.audit_log_entries where created_at < now() - interval '30 days';
   insert into private.file_trash (bucket, path)
   select o.bucket_id, o.name from storage.objects o
    where o.bucket_id in ('photos', 'avatars') and o.created_at < now() - interval '24 hours'
@@ -163,4 +178,5 @@ select cron.schedule('file-cleanup', '*/5 * * * *', 'select private.cron_files()
 
 -- 4. Konto löschen: Fotos von gemeinsamen Festmahlen bleiben, aber niemand steht mehr daran
 select pg_temp.patch('private.handle_profile_delete()', $o$  return old;$o$, $n$  update storage.objects set owner = null, owner_id = null where owner_id = old.id::text;
+  delete from auth.audit_log_entries where payload ->> 'actor_id' = old.id::text;
   return old;$n$);
