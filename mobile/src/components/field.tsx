@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, TextInput, View, type TextInputProps } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 
 import { haptic, RoundButton } from './button';
 import { Icon, type IconName } from './icon';
@@ -152,19 +152,22 @@ export function CodeInput({ value, onChange, state = 'open' }: { value: string; 
 }
 
 /** Umschalter mit zwei oder drei gleich breiten Feldern. */
-export function Segments<T extends string>({ options, value, onChange, small = false }: {
+export function Segments<T extends string>({ options, value, onChange, small = false, position }: {
   options: { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
   small?: boolean;
+  /** Die Kapsel steht genau hier, zum Beispiel bei 0,4 zwischen den ersten beiden Feldern. Ohne diesen Wert gleitet sie zum gewählten Feld. */
+  position?: SharedValue<number>;
 }) {
   const glide = useGlide('transform');
   const at = options.findIndex((option) => option.value === value);
+  const follow = useAnimatedStyle(() => ({ transform: [{ translateX: `${(position?.value ?? 0) * 100}%` }] }));
   return (
     <Row gap={4} accessibilityRole="tablist" style={{ padding: 4, borderRadius: 999, backgroundColor: colors.fill }}>
       {/* Die weiße Kapsel gleitet hinter den Feldern her. Ein Schritt ist ein Feld samt Abstand. */}
       <View pointerEvents="none" style={{ position: 'absolute', top: 4, bottom: 4, left: 4, right: 0 }}>
-        <Animated.View style={{ width: `${100 / options.length}%`, height: '100%', paddingRight: 4, transform: [{ translateX: `${at * 100}%` }], ...glide }}>
+        <Animated.View style={[{ width: `${100 / options.length}%`, height: '100%', paddingRight: 4 }, position ? follow : { transform: [{ translateX: `${at * 100}%` }], ...glide }]}>
           <View style={{ flex: 1, borderRadius: 999, backgroundColor: colors.surface, boxShadow: shadows.card }} />
         </Animated.View>
       </View>

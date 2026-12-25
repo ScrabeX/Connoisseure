@@ -28,7 +28,7 @@ export default function CreateProfileScreen() {
   };
 
   return (
-    <Screen header={<View style={{ height: 12 }} />} footer={<Button label="Weiter" disabled={!isNameOk(name)} onPress={done} />}>
+    <Screen header={null} top={20} footer={<Button label="Weiter" disabled={!isNameOk(name)} onPress={done} />}>
       <Text v="titleL" accessibilityRole="header">Wie sollen dich die anderen sehen?</Text>
       <Col gap={8} align="center">
         <View>

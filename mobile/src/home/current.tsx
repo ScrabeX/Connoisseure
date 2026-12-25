@@ -128,7 +128,7 @@ function SavedIdeas() {
         <Text v="titleS" accessibilityRole="header">Aus deiner Merkliste</Text>
         <Button size={44} variant="text" label="Alle" onPress={() => router.navigate('/saved')} style={{ paddingHorizontal: 0 }} />
       </Row>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingTop: 2, paddingBottom: 6 }}>
+      <ScrollView horizontal nestedScrollEnabled showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingTop: 2, paddingBottom: 6 }}>
         {saved.map(({ restaurantId, note }) => {
           const restaurant = findRestaurant(restaurantId);
           return (

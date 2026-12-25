@@ -30,11 +30,13 @@ export default function RateSpecialScreen() {
     saveSpecial({ ...facts, rating });
     forget();
   };
+  /** Erst teilen. Dahinter wartet schon die Seite des Festmahls. */
   const saveNew = () => {
     save();
     router.dismissTo('/friends');
     router.push(`/special/${facts.id}`);
-    showToast(facts.forFriends ? 'Gesichert. Deine Freunde sehen es im Feed.' : 'Gesichert. Das siehst nur du.', { bottom: 16 });
+    router.push(`/feast/share?feast=${facts.id}`);
+    showToast('Sonderfestmahl gesichert.', { bottom: 200 });
   };
 
   return (

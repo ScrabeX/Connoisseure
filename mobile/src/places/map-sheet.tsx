@@ -1,14 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { BackHandler, Platform, Pressable, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
-import Animated, { interpolate, LayoutAnimationConfig, useAnimatedReaction, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue } from 'react-native-reanimated';
+import Animated, { interpolate, LayoutAnimationConfig, useAnimatedReaction, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { RoundButton } from '@/components/button';
 import { StreetMap } from '@/components/map';
-import { HeaderEdge, useBack } from '@/components/screen';
+import { useBack } from '@/components/screen';
 import { Text } from '@/components/text';
 import { colors, shadows } from '@/components/theme';
+import { goesUnder, TopEdge } from '@/components/top-edge';
 import { landing } from './landing';
 
 /** Hier liegt das Blatt in Ruhe, die Nadel steht mittig darüber. */
@@ -64,8 +65,8 @@ export function MapSheet({ title, turn, street, children }: { title: string; tur
   // Die Karte steht fest, solange sich das Blatt darüberschiebt. Erst beim Herunterziehen wandert die Nadel in die neue Mitte.
   const centered = useAnimatedStyle(() => ({ transform: [{ translateY: interpolate(offset.value, [0, rest], [0, PIN - open / 2], 'clamp') }] }));
   // Kommt das Blatt oben an, bekommt der Zurück-Knopf die Kopfzeile der anderen Unterseiten, sonst läge er auf dem Text.
+  const edge = useDerivedValue(() => open - offset.value);
   const covered = open - insets.top - HEADER;
-  const header = useAnimatedStyle(() => ({ opacity: interpolate(offset.value, [covered - 24, covered], [0, 1], 'clamp') }));
   const name = useAnimatedStyle(() => ({ opacity: interpolate(offset.value, [covered + 52, covered + 72], [0, 1], 'clamp') }));
 
   useEffect(() => {
@@ -85,6 +86,7 @@ export function MapSheet({ title, turn, street, children }: { title: string; tur
       <Animated.ScrollView
         ref={scroll}
         showsVerticalScrollIndicator={false}
+        style={[goesUnder, { marginTop: insets.top }]}
         contentOffset={{ x: 0, y: rest }}
         snapToOffsets={[rest]}
         snapToStart={false}
@@ -106,16 +108,18 @@ export function MapSheet({ title, turn, street, children }: { title: string; tur
             }
           : { onScroll })}
       >
-        <Pressable accessibilityRole="button" accessibilityLabel={`Karte: ${street}, groß zeigen`} disabled={full} onPress={() => go(0)} style={{ height: open }} />
+        <Pressable accessibilityRole="button" accessibilityLabel={`Karte: ${street}, groß zeigen`} disabled={full} onPress={() => go(0)} style={{ height: open - insets.top }} />
         <View style={{ minHeight: height - REST, gap: 24, paddingTop: 24, paddingHorizontal: 16, paddingBottom: Math.max(insets.bottom, 24), borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: colors.bg, boxShadow: shadows.raised }}>
+          {/* Unter dem Ende des Blatts läge sonst die Karte frei, sobald man weiter zieht. */}
+          {!WEB && <View style={{ position: 'absolute', top: '100%', left: 0, right: 0, height, backgroundColor: colors.bg }} />}
           <View style={{ position: 'absolute', top: 8, alignSelf: 'center', width: 36, height: 5, borderRadius: 3, backgroundColor: colors.lineStrong }} />
           <LayoutAnimationConfig skipEntering>{children}</LayoutAnimationConfig>
           {full && <Pressable accessibilityRole="button" accessibilityLabel="Karte wieder klein" onPress={() => go(rest)} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: peek }} />}
         </View>
       </Animated.ScrollView>
-      <Animated.View aria-hidden pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + HEADER, paddingTop: insets.top, paddingBottom: 4, paddingHorizontal: 68, justifyContent: 'center', backgroundColor: colors.bg }, header]}>
-        <HeaderEdge />
-        <Animated.View style={name}><Text v="labelL" center numberOfLines={1}>{title}</Text></Animated.View>
+      <TopEdge header={HEADER} cut={edge} />
+      <Animated.View aria-hidden pointerEvents="none" style={[{ position: 'absolute', top: insets.top, left: 68, right: 68, height: HEADER - 4, justifyContent: 'center' }, name]}>
+        <Text v="labelL" center numberOfLines={1}>{title}</Text>
       </Animated.View>
       <View style={{ position: 'absolute', left: 16, top: insets.top + 4 }}>
         <RoundButton icon={full ? 'close' : 'back'} look="surface" label={full ? 'Karte schließen' : 'Zurück'} onPress={full ? () => go(rest) : back} />

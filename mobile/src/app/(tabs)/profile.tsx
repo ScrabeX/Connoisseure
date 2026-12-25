@@ -126,12 +126,6 @@ export default function ProfileScreen() {
             <Avatar person={person(ME)} size={80} />
             <Col gap={2} flex={1}>
               <Name v="titleM" room={(screen) => screen - 128} accessibilityRole="header">{profile.name}</Name>
-              {profile.city !== '' && (
-                <Row gap={4}>
-                  <Icon name="pin" size={16} color="muted" />
-                  <Text v="bodyS" color="muted">{profile.city}</Text>
-                </Row>
-              )}
               <Button size={36} variant="soft" icon="edit" label="Bearbeiten" hug onPress={() => router.push('/edit-profile')} style={{ marginTop: 6 }} />
             </Col>
           </Row>

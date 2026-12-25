@@ -19,7 +19,7 @@ export function ProfileFields({ name, city, onName, onCity }: { name: string; ci
         value={name}
         onChangeText={onName}
       />
-      <TextField label="Heimatstadt" icon="pin" placeholder="Zum Beispiel Hannover" hint="Hilft bei der Restaurantsuche. Sehen deine Freunde." value={city} onChangeText={onCity} />
+      <TextField label="Heimatstadt" icon="pin" placeholder="Zum Beispiel Hannover" hint="Hilft bei der Restaurantsuche." value={city} onChangeText={onCity} />
     </>
   );
 }

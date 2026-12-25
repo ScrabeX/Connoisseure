@@ -1,23 +1,22 @@
 import { useRouter, useScrollToTop } from 'expo-router';
-import { useRef, type ComponentRef, type ReactNode, type RefObject } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View, type ViewStyle } from 'react-native';
-import { LayoutAnimationConfig } from 'react-native-reanimated';
+import type { ReactNode } from 'react';
+import { KeyboardAvoidingView, Platform, View, type ViewStyle } from 'react-native';
+import Animated, { LayoutAnimationConfig, useAnimatedRef, type AnimatedRef } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, RoundButton } from './button';
 import { Row } from './layout';
 import { Text } from './text';
 import { colors, TAB_BAR_SPACE } from './theme';
-
-/** Unter Kopf und Fuß läuft der Inhalt weich aus, statt hart abzuschneiden. */
-const fade = (from: string, to: string) => `linear-gradient(${from}, ${to})`;
-const CLEAR = 'rgba(245,242,238,0)';
+import { goesUnder, TopEdge } from './top-edge';
 
 /** Zurück, und falls es kein Zurück gibt (Direktlink), nach Hause. */
 export function useBack() {
   const router = useRouter();
   return () => (router.canGoBack() ? router.back() : router.replace('/'));
 }
+
+const HEADER = 56;
 
 type HeaderProps = {
   title?: string;
@@ -26,14 +25,10 @@ type HeaderProps = {
   right?: ReactNode;
 };
 
-/** Weicher Rand unter einer Kopfzeile oder der Statusleiste. */
-export const HeaderEdge = () => <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: -8, height: 8, backgroundImage: fade(colors.bg, CLEAR) }} />;
-
 export function Header({ title, left = 'back', onLeft, right }: HeaderProps) {
   const back = useBack();
   return (
-    <Row style={{ zIndex: 1, minHeight: 56, paddingHorizontal: 16, paddingBottom: 4 }} gap={8}>
-      <HeaderEdge />
+    <Row style={{ minHeight: HEADER, paddingHorizontal: 16, paddingBottom: 4 }} gap={8}>
       <View style={{ flex: 1, minWidth: 44, alignItems: 'flex-start' }}>
         {left !== 'none' && <RoundButton icon={left === 'close' ? 'close' : 'back'} label={left === 'close' ? 'Schließen' : 'Zurück'} onPress={onLeft ?? back} />}
       </View>
@@ -63,20 +58,21 @@ type ScreenProps = HeaderProps & {
   /** Seite eines Haupt-Tabs: Der Kopf scrollt mit weg, unten bleibt Platz für die Tab-Leiste. */
   tabs?: boolean;
   contentStyle?: ViewStyle;
-  ref?: RefObject<ComponentRef<typeof ScrollView> | null>;
+  ref?: AnimatedRef<Animated.ScrollView>;
 };
 
 export function Screen({ children, header, footer, floating, gap = 24, top = 8, centered = false, tabs = false, contentStyle, ref, ...headerProps }: ScreenProps) {
   const insets = useSafeAreaInsets();
-  const own = useRef<ComponentRef<typeof ScrollView>>(null);
+  const own = useAnimatedRef<Animated.ScrollView>();
   const scroll = ref ?? own;
   useScrollToTop(scroll);
   const bar = header === undefined ? <Header {...headerProps} /> : header;
+  const fixed = !tabs && bar;
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={{ flex: 1, backgroundColor: colors.bg }}>
       <View style={{ flex: 1, paddingTop: insets.top }}>
-        {tabs ? <View style={{ zIndex: 1 }}><HeaderEdge /></View> : bar}
-        <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }}>
+        <View style={{ zIndex: 1 }}>{fixed}</View>
+        <Animated.ScrollView ref={scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} style={goesUnder} contentContainerStyle={{ flexGrow: 1 }}>
           {tabs && bar}
           <View
             style={[
@@ -88,7 +84,8 @@ export function Screen({ children, header, footer, floating, gap = 24, top = 8, 
             {/* Was beim Öffnen schon da ist, steht einfach da. Erst was danach dazukommt, blendet ein. */}
             <LayoutAnimationConfig skipEntering>{children}</LayoutAnimationConfig>
           </View>
-        </ScrollView>
+        </Animated.ScrollView>
+        <TopEdge header={fixed ? HEADER : 0} />
         {floating}
         {footer && <Footer>{footer}</Footer>}
       </View>
@@ -100,7 +97,8 @@ export function Footer({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
     <View style={{ gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: Math.max(insets.bottom, 16), backgroundColor: colors.bg }}>
-      <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: -16, height: 16, backgroundImage: fade(CLEAR, colors.bg) }} />
+      {/* Über den Knöpfen läuft der Inhalt weich aus, statt hart abzuschneiden. */}
+      <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: -16, height: 16, backgroundImage: `linear-gradient(rgba(245,242,238,0), ${colors.bg})` }} />
       {children}
     </View>
   );

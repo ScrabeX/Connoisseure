@@ -1,16 +1,19 @@
 import { useIsFocused, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import type { ReactNode } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Pressable, View } from 'react-native';
+import Animated, { useAnimatedReaction, useAnimatedRef, useDerivedValue, useScrollOffset, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
 
-import { RoundButton } from '@/components/button';
+import { Button, RoundButton } from '@/components/button';
 import { Icon } from '@/components/icon';
-import { Col, Row } from '@/components/layout';
+import { Col } from '@/components/layout';
 import { BigScore, CategoryBars } from '@/components/score-board';
-import { useBack } from '@/components/screen';
+import { Footer, useBack } from '@/components/screen';
 import { Name, Text } from '@/components/text';
 import { colors } from '@/components/theme';
+import { goesUnder, TopEdge } from '@/components/top-edge';
 import type { Restaurant, Scores } from '@/demo/data';
 
 type DetailScreenProps = {
@@ -28,6 +31,21 @@ type DetailScreenProps = {
   children: ReactNode;
 };
 
+const BUTTON = 44;
+
+/** Ob `value` noch über `limit` liegt. */
+function useAbove(value: SharedValue<number>, limit: number) {
+  const [above, setAbove] = useState(true);
+  useAnimatedReaction(
+    () => value.value > limit,
+    (now, was) => {
+      if (was !== null && now !== was) scheduleOnRN(setAbove, now);
+    },
+    [limit],
+  );
+  return above;
+}
+
 /** Ein Festmahl zum Nachlesen: dunkler Kopf mit Note und Kategorien, darunter Fotos und Kommentare. */
 export function DetailScreen({ over, restaurant, line, scoreLabel, score, scores, weights, beside, onShare, children }: DetailScreenProps) {
   const router = useRouter();
@@ -35,17 +53,25 @@ export function DetailScreen({ over, restaurant, line, scoreLabel, score, scores
   const insets = useSafeAreaInsets();
   // Der Screen bleibt unter dem nächsten geladen. Dort wäre die weiße Uhr auf hellem Grund nicht zu lesen.
   const inFront = useIsFocused();
+
+  const scroll = useAnimatedRef<Animated.ScrollView>();
+  const offset = useScrollOffset(scroll);
+  const head = useSharedValue(Infinity);
+  /** So weit unten hört der dunkle Kopf auf, vom oberen Bildschirmrand gemessen. */
+  const end = useDerivedValue(() => insets.top + head.value - offset.value);
+  const clockOnDark = useAbove(end, insets.top / 2);
+  const buttonOnDark = useAbove(end, insets.top + BUTTON / 2);
+
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      {inFront && <StatusBar style="light" />}
-      <Row justify="space-between" style={{ paddingTop: insets.top, height: insets.top + 52, paddingHorizontal: 16, backgroundColor: colors.dark }}>
-        <RoundButton icon="back" label="Zurück" look="dark" color="onDark" onPress={back} />
-        {onShare && <RoundButton icon="share" label="Teilen" look="dark" color="onDark" onPress={onShare} />}
-      </Row>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 24) }}>
+    <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: colors.bg }}>
+      {inFront && <StatusBar animated style={clockOnDark ? 'light' : 'dark'} />}
+      <Animated.ScrollView ref={scroll} showsVerticalScrollIndicator={false} style={goesUnder} contentContainerStyle={{ paddingBottom: onShare ? 24 : Math.max(insets.bottom, 24) }}>
         {/* Beim Ziehen über den Rand hinaus bleibt es oben dunkel. */}
         <View style={{ position: 'absolute', top: -600, left: 0, right: 0, height: 601, backgroundColor: colors.dark }} />
-        <View style={{ gap: 20, paddingTop: 20, paddingHorizontal: 16, paddingBottom: 24, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, backgroundColor: colors.dark }}>
+        <View
+          onLayout={({ nativeEvent }) => head.set(nativeEvent.layout.height)}
+          style={{ gap: 20, paddingTop: BUTTON + 28, paddingHorizontal: 16, paddingBottom: 24, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, backgroundColor: colors.dark }}
+        >
           <Col gap={2}>
             <Text v="over" color="accentOnDark">{over}</Text>
             <Pressable accessibilityRole="link" accessibilityHint="Öffnet das Restaurant" onPress={() => router.push(`/restaurant/${restaurant.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}>
@@ -58,7 +84,13 @@ export function DetailScreen({ over, restaurant, line, scoreLabel, score, scores
           <CategoryBars scores={scores} weights={weights} onDark />
         </View>
         <Col gap={24} style={{ paddingTop: 20, paddingHorizontal: 16 }}>{children}</Col>
-      </ScrollView>
+      </Animated.ScrollView>
+      <TopEdge tint="dark" cut={end} />
+      <TopEdge cut={end} />
+      <View style={{ position: 'absolute', left: 16, top: insets.top }}>
+        <RoundButton icon="back" label="Zurück" look={buttonOnDark ? 'darkGlass' : 'glass'} color={buttonOnDark ? 'onDark' : 'text'} onPress={back} />
+      </View>
+      {onShare && <Footer><Button icon="share" label="Teilen" onPress={onShare} /></Footer>}
     </View>
   );
 }

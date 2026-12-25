@@ -115,7 +115,7 @@ export default function ShareScreen() {
     const story = storyOf(content);
     if (special) saveSpecial({ ...special, forFriends: true }, story);
     else sharePost({ id: postId, by: ME, occasion: `Festmahl mit ${atTable} Leuten · gerade eben`, story });
-    showToast('Für deine Freunde sichtbar.', { bottom: 184, action: { label: 'Zurücknehmen', onPress: takeBack } });
+    showToast('Für deine Freunde sichtbar.', { bottom: 200, action: { label: 'Zurücknehmen', onPress: takeBack } });
   };
 
   return (
