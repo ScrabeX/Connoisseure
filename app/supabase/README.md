@@ -44,15 +44,18 @@ Entscheidungen (15.12.): nur die 4 festen Kategorien; wer geht oder sein Konto l
 
   Ein Schlüssel steht für eine Ursache und hat überall denselben Satz. In der App kommt der Schlüssel als `error.hint` an,
   der deutsche Satz als `error.message`, die Werte als JSON-Text in `error.details`. Die Liste aller Schlüssel ist
-  `types/errors.ts`. Eigene Regeln der Tabellen (`check`, Rechte) melden sich ohne Schlüssel: Die App prüft Längen und
-  Bereiche deshalb selbst und zeigt sonst einen allgemeinen Satz.
+  `types/errors.ts`, und jeder muss in einem Test vorkommen, sonst wird `run.sh` rot. Eigene Regeln der Tabellen
+  (`check`, Rechte) melden sich ohne Schlüssel: Die App prüft Längen und Bereiche deshalb selbst und zeigt sonst einen
+  allgemeinen Satz.
 - **Mitteilungen** gehen nur über `private.notify` (Gruppe) oder `private.notify_user` (eine Person). Der Text steht in
   `private.texts`, eine Zeile je Sprache. Der Schlüssel heißt wie das Ereignis, eigene Fassungen heißen
   `<ereignis>_<fassung>` und kommen als `p_text`. In Gruppen kommt `{group}` von allein dazu, `{time}` wird passend zu
   Sprache und Zeitzone geschrieben. Fehlt eine Sprache, gilt Deutsch.
 - **Zeit**: „Heute“ ist `private.local_day(gruppe)`, „20 Uhr dort“ ist `private.local_time(gruppe, tag, '20:00')`. Nie
   Berlin fest hinschreiben. Neue Gruppen beginnen damit; die App trägt gleich nach `create_group` die Zeitzone des
-  Handys ein (`update groups set timezone`).
+  Handys ein (`update groups set timezone`). Ein Sonderfestmahl hat keine Gruppe: Da schickt die App den Tag des Handys.
+- **Die Uhr** (`private.tick`, jede Minute) nimmt jede Gruppe für sich. Geht bei einer etwas schief, steht der Grund als
+  Warnung im Protokoll der Datenbank, und alle anderen bekommen trotzdem, was fällig ist.
 
 ## Testen
 
@@ -73,6 +76,9 @@ hören mit `\echo 'ALLE TESTS OK'` auf. Fehlt die Zeile, gilt der Test als kaput
 `permissions_test.sql` prüft Grundregeln für alles, was es gibt und noch dazukommt: RLS auf jeder Tabelle, fester
 `search_path` in jeder Funktion, ohne Anmeldung nur `guest_meal`, `submit_guest_rating` und `health`, kein
 Fremdschlüssel ohne Index, Fehler nur mit Schlüssel, keine alten Wörter und keine feste Zeitzone.
+
+`errors_test.sql` geht einmal von der Gründung bis zum Ende einer Runde und versucht überall, was dort gerade nicht geht:
+Jeder Fehler muss den wahren Grund nennen.
 
 `groups_test.sql` prüft unter anderem, dass Gruppe A nichts von Gruppe B sieht, dass nur Admins einladen und Rollen vergeben, dass die Merkliste privat ist und dass ein importiertes Mitglied per persönlicher Einladung übernommen werden kann.
 

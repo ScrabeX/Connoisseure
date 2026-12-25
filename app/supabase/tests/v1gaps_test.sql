@@ -18,7 +18,7 @@ insert into t values ('r', public.start_rotation(pg_temp.v('g')));
 select pg_temp.as_user(2);
 select pg_temp.expect_error($$select public.set_rotation_deadline(pg_temp.v('r'), now() + interval '3 days')$$, 'admins_only');
 select pg_temp.as_user(1);
-select pg_temp.expect_error($$select public.set_rotation_deadline(pg_temp.v('r'), now() - interval '1 day')$$, 'deadline_in_past');
+select pg_temp.expect_error($$select public.set_rotation_deadline(pg_temp.v('r'), now() - interval '1 day')$$, 'deadline_too_soon');
 select public.set_rotation_deadline(pg_temp.v('r'), now() + interval '3 days');
 select public.set_rotation_paused(pg_temp.v('r'), true);
 

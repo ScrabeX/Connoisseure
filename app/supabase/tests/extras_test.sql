@@ -66,8 +66,8 @@ insert into t select 'code1', friend_code from public.profiles where id = pg_tem
 select pg_temp.as_user(5);
 do $$ begin assert public.add_friend_by_code(lower(pg_temp.s('code1'))) = 'pending'; end $$;
 select pg_temp.expect_error($$select public.add_friend_by_code('XXXXXXXX')$$, 'friend_code_unknown');
-insert into t values ('solo', public.save_solo_rating(pg_temp.v('p'), 5, 5, 5, 5, 'Sonderfressung mit Kollegen'));
-insert into t values ('priv', public.save_solo_rating(pg_temp.v('p'), 2, 2, 2, 2, 'nur für mich', 'private'));
+insert into t values ('solo', public.save_solo_rating(pg_temp.v('p'), 5, 5, 5, 5, 'Sonderfressung mit Kollegen', p_visited_on => current_date));
+insert into t values ('priv', public.save_solo_rating(pg_temp.v('p'), 2, 2, 2, 2, 'nur für mich', 'private', p_visited_on => current_date));
 select pg_temp.as_user(1);
 do $$ begin
   assert (select count(*) from public.profiles where id = pg_temp.u(5)) = 1, 'Anfragender sichtbar';
@@ -86,7 +86,7 @@ select pg_temp.as_user(2); select public.add_friend_from_group(pg_temp.mem(3));
 select pg_temp.as_user(3); do $$ begin assert public.add_friend_from_group(pg_temp.mem(2)) = 'accepted'; end $$;
 -- Sonderfressung ändern/löschen nur eigene
 select pg_temp.as_user(1);
-select pg_temp.expect_error($$select public.delete_solo_rating(pg_temp.v('solo'))$$, 'not_your_rating');
+select pg_temp.expect_error($$select public.delete_solo_rating(pg_temp.v('solo'))$$, 'not_your_solo_rating');
 select pg_temp.as_user(5);
 select public.save_solo_rating(pg_temp.v('p'), 4, 4, 4, 4, 'geändert', 'friends', pg_temp.v('solo'));
 select public.delete_solo_rating(pg_temp.v('priv'));

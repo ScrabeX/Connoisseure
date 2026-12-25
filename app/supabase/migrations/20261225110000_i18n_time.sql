@@ -242,7 +242,7 @@ begin
      is distinct from
      (old.min_participants, old.tickets_per_rotation, old.default_deadline_days, old.default_deadline_time,
       old.reminder_offsets, old.weight_food, old.weight_service, old.weight_ambience, old.weight_value, old.scheduling) then
-    perform private.notify(new.id, 'rules', jsonb_build_object('name', coalesce(private.member_name(v_by), 'Admin')),
+    perform private.notify(new.id, 'rules', jsonb_build_object('name', coalesce(private.member_name(v_by), 'Ein Admin')),
       p_exclude => v_by);
   end if;
   return null;
@@ -297,6 +297,7 @@ language plpgsql security definer set search_path = '' as $$
 declare
   v_r public.rotations := (select r from public.rotations r where r.id = p_rotation);
   v_me public.group_members;
+  v_lot text := (select state from public.rotation_entries where rotation_id = p_rotation and member_id = p_member);
 begin
   if v_r.id is null then
     perform private.fail('round_not_found', 'Diese Runde gibt es nicht.');
@@ -305,11 +306,12 @@ begin
   if v_r.status <> 'collecting' then
     perform private.fail('pot_closed', 'Der Topf ist schon zu.');
   end if;
-  if p_member = v_me.id or not exists (select 1 from public.group_members
+  -- Wessen Los herausgenommen wurde, kann gerade kein neues einwerfen
+  if p_member = v_me.id or v_lot is not distinct from 'dropped' or not exists (select 1 from public.group_members
       where id = p_member and group_id = v_r.group_id and status = 'active' and role <> 'guest') then
     perform private.fail('cannot_nudge', 'Diese Person kannst du nicht anstupsen.');
   end if;
-  if exists (select 1 from public.rotation_entries where rotation_id = p_rotation and member_id = p_member) then
+  if v_lot is not null then
     perform private.fail('has_lot', 'Diese Person hat schon ein Los im Topf.');
   end if;
   insert into public.pokes (rotation_id, from_member, to_member) values (p_rotation, v_me.id, p_member)
@@ -322,66 +324,87 @@ begin
 end;
 $$;
 
+-- Läuft jede Minute für alle Gruppen. Klappt bei einer etwas nicht, bekommen die anderen trotzdem alles: Der Grund steht als
+-- Warnung im Protokoll der Datenbank, und die nächste Minute versucht es wieder.
 create or replace function private.tick() returns integer
 language plpgsql security definer set search_path = '' as $$
 declare
   v_r public.rotations;
   v_off interval;
   v_due interval[];
+  v_days integer;
   v_meal public.meals;
 begin
   -- Frist vorbei: Der Topf schließt
   for v_r in select * from public.rotations where status = 'collecting' and not paused and submit_until <= now() loop
-    perform private.refresh_rotation(v_r.id);
+    begin
+      perform private.refresh_rotation(v_r.id);
+    exception when others then
+      raise warning 'Topf schließen, Runde %: %', v_r.id, sqlerrm;
+    end;
   end loop;
 
   -- Erinnerungen vor der Frist an alle, die noch nichts abgegeben haben. Nur die gerade fällige
   -- wird verschickt; ältere (z. B. bei kurzer Frist) werden still als erledigt markiert.
   for v_r in select * from public.rotations where status = 'collecting' and not paused and submit_until > now() loop
-    select array_agg(o order by o desc) into v_due
-      from unnest((select reminder_offsets from public.groups where id = v_r.group_id)) o
-     where v_r.submit_until - o <= now() and not (o = any (v_r.reminders_sent));
-    if v_due is not null then
-      update public.rotations set reminders_sent = reminders_sent || v_due where id = v_r.id;
-      v_off := v_due[array_length(v_due, 1)];
-      if v_r.submit_until - v_off > now() - interval '15 minutes' then
-        perform private.notify(v_r.group_id, 'deadline_reminder',
-          jsonb_build_object('time', v_r.submit_until, 'n', trunc(extract(epoch from v_off) / case
-            when v_off >= interval '2 days' then 86400 when v_off >= interval '2 hours' then 3600 else 60 end)),
-          jsonb_build_object('rotation_id', v_r.id),
-          p_members => array(select m.id from public.group_members m
-                 where m.group_id = v_r.group_id and m.role <> 'guest'
-                   and not exists (select 1 from public.rotation_entries e where e.rotation_id = v_r.id and e.member_id = m.id)),
-          p_text => 'deadline_reminder_' || case
-            when v_off >= interval '2 days' then 'days' when v_off >= interval '1 day' then 'day'
-            when v_off >= interval '2 hours' then 'hours' when v_off >= interval '1 hour' then 'hour' else 'minutes' end);
+    begin
+      select array_agg(o order by o desc) into v_due
+        from unnest((select reminder_offsets from public.groups where id = v_r.group_id)) o
+       where v_r.submit_until - o <= now() and not (o = any (v_r.reminders_sent));
+      if v_due is not null then
+        update public.rotations set reminders_sent = reminders_sent || v_due where id = v_r.id;
+        v_off := v_due[array_length(v_due, 1)];
+        -- „Morgen“ sagt der Kalender der Gruppe, nicht 24 Stunden: Bei der Zeitumstellung ist das nicht dasselbe
+        v_days := case when v_off >= interval '1 day'
+          then private.local_day(v_r.group_id, v_r.submit_until) - private.local_day(v_r.group_id) else 0 end;
+        if v_r.submit_until - v_off > now() - interval '15 minutes' then
+          perform private.notify(v_r.group_id, 'deadline_reminder',
+            jsonb_build_object('time', v_r.submit_until, 'n', case when v_days > 0 then v_days
+              else trunc(extract(epoch from v_off) / case when v_off >= interval '2 hours' then 3600 else 60 end) end),
+            jsonb_build_object('rotation_id', v_r.id),
+            p_members => array(select m.id from public.group_members m
+                   where m.group_id = v_r.group_id and m.role <> 'guest'
+                     and not exists (select 1 from public.rotation_entries e where e.rotation_id = v_r.id and e.member_id = m.id)),
+            p_text => 'deadline_reminder_' || case when v_days > 1 then 'days' when v_days = 1 then 'day'
+              when v_off >= interval '2 hours' then 'hours' when v_off >= interval '1 hour' then 'hour' else 'minutes' end);
+        end if;
       end if;
-    end if;
+    exception when others then
+      raise warning 'Erinnerung an die Frist, Runde %: %', v_r.id, sqlerrm;
+    end;
   end loop;
 
   -- Am Tag des Festmahls (3 Stunden vorher)
   for v_meal in select * from public.meals
                  where status in ('planned', 'confirmed') and not day_reminder_sent
                    and reserved_for is not null and reserved_for - interval '3 hours' <= now() loop
-    update public.meals set day_reminder_sent = true where id = v_meal.id;
-    if v_meal.reserved_for > now() then
-      perform private.notify(v_meal.group_id, 'feast_day',
-        jsonb_build_object('place', (select name from public.places where id = v_meal.place_id),
-          'clock', (select to_char(v_meal.reserved_for at time zone timezone, 'HH24:MI') from public.groups where id = v_meal.group_id)),
-        jsonb_build_object('meal_id', v_meal.id));
-    end if;
+    begin
+      update public.meals set day_reminder_sent = true where id = v_meal.id;
+      if v_meal.reserved_for > now() then
+        perform private.notify(v_meal.group_id, 'feast_day',
+          jsonb_build_object('place', (select name from public.places where id = v_meal.place_id),
+            'clock', (select to_char(v_meal.reserved_for at time zone timezone, 'HH24:MI') from public.groups where id = v_meal.group_id)),
+          jsonb_build_object('meal_id', v_meal.id));
+      end if;
+    exception when others then
+      raise warning 'Tag des Festmahls %: %', v_meal.id, sqlerrm;
+    end;
   end loop;
 
   -- Bewertung fehlt: 12 Stunden nach dem Start, einmal
   for v_meal in select * from public.meals
                  where status = 'running' and not rating_reminder_sent and started_at <= now() - interval '12 hours' loop
-    update public.meals set rating_reminder_sent = true where id = v_meal.id;
-    perform private.notify(v_meal.group_id, 'rating_missing',
-      jsonb_build_object('place', (select name from public.places where id = v_meal.place_id)),
-      jsonb_build_object('meal_id', v_meal.id),
-      p_members => array(select p.member_id from public.meal_participants p
-             where p.meal_id = v_meal.id
-               and not exists (select 1 from public.ratings r where r.meal_id = v_meal.id and r.member_id = p.member_id)));
+    begin
+      update public.meals set rating_reminder_sent = true where id = v_meal.id;
+      perform private.notify(v_meal.group_id, 'rating_missing',
+        jsonb_build_object('place', (select name from public.places where id = v_meal.place_id)),
+        jsonb_build_object('meal_id', v_meal.id),
+        p_members => array(select p.member_id from public.meal_participants p
+               where p.meal_id = v_meal.id
+                 and not exists (select 1 from public.ratings r where r.meal_id = v_meal.id and r.member_id = p.member_id)));
+    exception when others then
+      raise warning 'Fehlende Bewertung, Festmahl %: %', v_meal.id, sqlerrm;
+    end;
   end loop;
 
   return (select count(*) from public.notifications where sent_at is null)::integer;
@@ -457,7 +480,7 @@ end;
 $$;
 
 -- Ein Sonderfestmahl gehört zu keiner Gruppe: Das Handy schickt seinen Tag. In der Zukunft liegt er erst, wenn er nirgends
--- auf der Welt schon da ist (Kiritimati ist am weitesten voraus). Ohne Tag gilt der heutige in UTC.
+-- auf der Welt schon da ist (Kiritimati ist am weitesten voraus). Nur beim Ändern darf er fehlen, dann bleibt der alte.
 create or replace function public.save_solo_rating(p_place uuid, p_food numeric, p_service numeric, p_ambience numeric,
   p_value numeric, p_comment text, p_visibility text default 'friends', p_rating uuid default null, p_visited_on date default null)
 returns uuid
@@ -471,6 +494,9 @@ begin
   if coalesce(p_visibility, 'friends') not in ('friends', 'private') then
     perform private.fail('invalid_value', 'Dieser Wert geht nicht.', '{"field": "visibility"}');
   end if;
+  if p_visited_on is null and p_rating is null then
+    perform private.fail('invalid_value', 'Dieser Wert geht nicht.', '{"field": "visited_on"}');
+  end if;
   if p_visited_on > (now() at time zone 'Pacific/Kiritimati')::date then
     perform private.fail('date_in_future', 'Das Datum liegt in der Zukunft.');
   end if;
@@ -480,7 +506,7 @@ begin
   if p_rating is null then
     insert into public.ratings (user_id, place_id, food, service, ambience, value, comment, visibility, visited_on)
     values (auth.uid(), p_place, p_food, p_service, p_ambience, p_value, btrim(p_comment),
-            case when p_visibility = 'private' then 'private' else 'friends' end, coalesce(p_visited_on, (now() at time zone 'UTC')::date))
+            case when p_visibility = 'private' then 'private' else 'friends' end, p_visited_on)
     returning id into v_id;
   else
     update public.ratings
@@ -490,15 +516,16 @@ begin
      where id = p_rating and user_id = auth.uid() and meal_id is null
     returning id into v_id;
     if v_id is null then
-      perform private.fail('not_your_rating', 'Das geht nur bei deiner eigenen Bewertung.');
+      perform private.fail('not_your_solo_rating', 'Das geht nur bei deinem eigenen Sonderfestmahl.');
     end if;
   end if;
   return v_id;
 end;
 $$;
 
--- 6. Alle übrigen Funktionen: nur die Sätze werden ersetzt, sonst ändert sich nichts. Ein Schlüssel steht für eine Ursache,
--- deshalb teilen sich mehrere alte Sätze einen neuen. Was am Ende herauskommt, zeigt types/functions.sql.
+-- 6. Alle übrigen Funktionen: Nur die Sätze werden ersetzt. Ein Schlüssel steht für eine Ursache, deshalb teilen sich mehrere
+-- alte Sätze einen neuen, und wo ein alter Satz mehrere Ursachen hatte, wird die Prüfung geteilt. Was am Ende herauskommt,
+-- zeigt types/functions.sql.
 
 do $do$
 declare
@@ -510,6 +537,33 @@ begin
   for v_f in select oid, pg_get_functiondef(oid) as source from pg_proc
               where pronamespace in ('public'::regnamespace, 'private'::regnamespace) loop
     v_new := v_f.source;
+    -- Geteilte Prüfungen
+    for v_s in select * from (values
+      -- Ausgelost ist etwas anderes, als auf ein neues Restaurant zu warten (draw_rotation)
+      ($$  if exists (select 1 from public.rotation_entries
+              where rotation_id = v_r.id and state in ('drawn', 'replace')) then$$,
+       $$  if exists (select 1 from public.rotation_entries where rotation_id = v_r.id and state = 'replace') then
+    perform private.fail('replacement_missing', 'Für das ausgeloste Los fehlt noch ein neues Restaurant.');
+  end if;
+  if exists (select 1 from public.rotation_entries where rotation_id = v_r.id and state = 'drawn') then$$),
+      -- Ein abgesagtes Festmahl ist weder bestätigt noch gestartet noch vorbei (confirm_meal, start_meal, skip_drawn, cancel_meal)
+      ($$  if v_meal.status <> 'planned' then
+    raise exception 'Der Tisch ist schon bestätigt oder die Fressung läuft.';$$,
+       $$  if v_meal.status = 'cancelled' then
+    perform private.fail('feast_cancelled', 'Dieses Festmahl fällt aus.');
+  elsif v_meal.status = 'confirmed' then
+    perform private.fail('table_already_confirmed', 'Der Tisch ist schon bestätigt.');
+  elsif v_meal.status <> 'planned' then
+    perform private.fail('feast_already_started', 'Das Festmahl läuft schon oder ist vorbei.');$$),
+      ($$  if v_meal.status not in ('planned', 'confirmed'$$,
+       $$  if v_meal.status = 'cancelled' then
+    perform private.fail('feast_cancelled', 'Dieses Festmahl fällt aus.');
+  elsif v_meal.status not in ('planned', 'confirmed'$$),
+      ($$v_meal.id is null or v_meal.entry_id is null$$, $$v_meal.id is null$$)
+    ) s (old, new) loop
+      v_new := replace(v_new, v_s.old, v_s.new);
+    end loop;
+    -- Sätze
     for v_s in select * from (values
       ('Bitte zuerst anmelden.', 'not_signed_in', 'Bitte melde dich zuerst an.', null),
       ('Profil nicht gefunden.', 'profile_not_found', 'Dein Profil wurde nicht gefunden.', null),
@@ -550,12 +604,12 @@ begin
       ('Die Rotation ist schon fertig.', 'round_over', 'Diese Runde ist schon vorbei.', null),
       ('Der Topf ist schon zu.', 'pot_closed', 'Der Topf ist schon zu.', null),
       ('Die Frist lässt sich nur beim Sammeln ändern.', 'pot_closed', 'Der Topf ist schon zu.', null),
-      ('Die Frist muss in der Zukunft liegen.', 'deadline_in_past', 'Die Frist muss in der Zukunft liegen.', null),
+      ('Die Frist muss in der Zukunft liegen.', 'deadline_too_soon', 'Die Frist muss mindestens {minutes} Minuten in der Zukunft liegen.', '{"minutes": 10}'),
       ('Im Topf ist noch nichts.', 'pot_empty', 'Im Topf ist noch nichts.', null),
-      ('Dieses Restaurant ist schon im Topf.', 'place_taken', 'Dieses Restaurant ist schon im Topf.', null),
+      ('Dieses Restaurant ist schon im Topf.', 'place_taken', 'Dieses Restaurant hat in dieser Runde schon jemand vorgeschlagen.', null),
       ('Unbekanntes Restaurant.', 'place_not_found', 'Dieses Restaurant gibt es nicht.', null),
-      ('Abgabe ist vorbei und dein Goldenes Ticket ist schon weg.', 'no_ticket_left', 'Der Topf ist zu, und du hast kein Goldenes Ticket mehr.', null),
-      ('Dein Goldenes Ticket ist schon weg.', 'no_ticket_left', 'Der Topf ist zu, und du hast kein Goldenes Ticket mehr.', null),
+      ('Abgabe ist vorbei und dein Goldenes Ticket ist schon weg.', 'no_ticket_left', 'Der Topf ist zu, und du hast kein Goldenes Ticket.', null),
+      ('Dein Goldenes Ticket ist schon weg.', 'no_ticket_left', 'Der Topf ist zu, und du hast kein Goldenes Ticket.', null),
       ('Dein Vorschlag ist schon gezogen oder raus.', 'lot_not_in_pot', 'Dieses Los ist nicht mehr im Topf.', null),
       ('Der Vorschlag ist nicht mehr im Topf.', 'lot_not_in_pot', 'Dieses Los ist nicht mehr im Topf.', null),
       ('Diesen Vorschlag gibt es nicht.', 'lot_not_found', 'Dieses Los gibt es nicht.', null),
@@ -568,18 +622,17 @@ begin
       ('Es wird noch gesammelt oder die Rotation ist vorbei.', 'round_not_running', 'Der Topf ist noch offen oder die Runde ist vorbei.', null),
       ('Erst die laufende Fressung abschließen.', 'already_drawn', 'Es ist schon ausgelost. Schließt erst dieses Festmahl ab.', null),
       ('Im Topf ist nichts, was gezogen werden kann (oder niemand mit Vorschlag hat Zeit).', 'nothing_to_draw',
-       'Gerade kann kein Los ausgelost werden. Entweder ist der Topf leer, oder niemand mit Los kann am Termin.', null),
+       'Gerade kann kein Los ausgelost werden. Entweder ist der Topf leer, oder niemand mit Los hat für den Termin zugesagt.', null),
       -- Meldung und Veto
       ('Melden geht nur, solange die gezogene Fressung noch nicht läuft.', 'report_not_possible', 'Melden geht nur nach der Auslosung und bevor das Festmahl beginnt.', null),
       ('Unbekannte Meldung.', 'invalid_value', 'Dieser Wert geht nicht.', '{"field": "kind"}'),
       ('Kein Tisch oder geschlossen meldet die/der Ausgeloste. Du kannst ein Veto einlegen.', 'veto_instead', 'Das meldet nur die ausgeloste Person. Du kannst ein Veto einlegen.', null),
       ('Dazu läuft schon eine Abstimmung.', 'vote_running', 'Dazu läuft schon eine Abstimmung.', null),
       ('Diese Meldung gibt es nicht.', 'report_not_found', 'Diese Meldung gibt es nicht.', null),
-      ('Die Abstimmung ist schon entschieden.', 'vote_over', 'Die Abstimmung ist schon entschieden.', null),
+      ('Die Abstimmung ist schon entschieden.', 'vote_over', 'Diese Abstimmung ist schon vorbei.', null),
       ('Nur wer gemeldet hat, kann zurückziehen.', 'not_your_report', 'Zurückziehen kann nur, wer gemeldet hat.', null),
       -- Festmahl und Bewertung
       ('Diese Fressung gibt es nicht.', 'feast_not_found', 'Dieses Festmahl gibt es nicht.', null),
-      ('Der Tisch ist schon bestätigt oder die Fressung läuft.', 'table_already_confirmed', 'Der Tisch ist schon bestätigt oder das Festmahl läuft schon.', null),
       ('Die Fressung läuft schon oder ist vorbei.', 'feast_already_started', 'Das Festmahl läuft schon oder ist vorbei.', null),
       ('Diese Fressung läuft schon oder ist vorbei.', 'feast_already_started', 'Das Festmahl läuft schon oder ist vorbei.', null),
       ('Die Fressung ist schon vorbei.', 'feast_over', 'Das Festmahl ist schon vorbei.', null),
@@ -589,15 +642,15 @@ begin
       ('Mindestens eine Person ist nicht in der Gruppe.', 'person_not_in_group', 'Mindestens eine Person ist nicht in der Gruppe.', null),
       ('Nur wer dabei war, bewertet.', 'not_at_feast', 'Das geht nur, wenn du beim Festmahl dabei bist.', null),
       ('Dieser Link gilt nicht mehr.', 'link_expired', 'Dieser Link gilt nicht mehr.', null),
-      ('Nur eigene Bewertungen aus einem Festmahl.', 'not_your_rating', 'Das geht nur bei deiner eigenen Bewertung.', null),
-      ('Nur eigene Sonderfressungen.', 'not_your_rating', 'Das geht nur bei deiner eigenen Bewertung.', null),
+      ('Nur eigene Bewertungen aus einem Festmahl.', 'not_your_feast_rating', 'Das geht nur bei deiner eigenen Bewertung aus einem Festmahl.', null),
+      ('Nur eigene Sonderfressungen.', 'not_your_solo_rating', 'Das geht nur bei deinem eigenen Sonderfestmahl.', null),
       ('Fotos nur zur eigenen Bewertung.', 'not_your_rating', 'Das geht nur bei deiner eigenen Bewertung.', null),
       ('Nur eigene Fotos.', 'not_your_photo', 'Das geht nur bei deinen eigenen Fotos.', null),
       ('Falscher Speicherort für das Foto.', 'photo_path_invalid', 'Das Foto liegt am falschen Speicherort.', null),
       -- Freunde
-      ('Diesen Freund gibt es nicht.', 'person_not_found', 'Diese Person gibt es nicht.', null),
       ('Diesen Freundescode gibt es nicht.', 'friend_code_unknown', 'Diesen Freundescode gibt es nicht.', null),
       ('Diese Person kannst du nicht hinzufügen.', 'cannot_befriend', 'Diese Person kannst du nicht hinzufügen.', null),
+      ('Diesen Freund gibt es nicht.', 'cannot_befriend', 'Diese Person kannst du nicht hinzufügen.', null),
       ('Keine offene Anfrage von dieser Person.', 'no_friend_request', 'Von dieser Person gibt es keine offene Anfrage.', null)
     ) s (old, key, new, data) loop
       v_new := replace(v_new, format('raise exception %L;', v_s.old),

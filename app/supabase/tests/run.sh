@@ -3,7 +3,8 @@
 # Braucht nur ein laufendes Postgres 17 (wie live), Verbindung über PGHOST, PGPORT und PGUSER wie bei psql.
 # Aufruf: run.sh               alle Tests
 #         run.sh push groups   nur diese
-# Endet mit Fehler, wenn psql einen meldet oder ein Test nicht mit der Zeile ALLE TESTS OK aufhört.
+# Endet mit Fehler, wenn psql einen meldet, ein Test nicht mit der Zeile ALLE TESTS OK aufhört oder (nur bei allen Tests)
+# ein Schlüssel aus types/errors.ts in keinem Test steht.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PGOPTIONS='--client-min-messages=warning'
@@ -31,5 +32,11 @@ done
 dropdb "$db"
 dropdb "$base"
 
-echo "${#tests[@]} Testdateien, $failed mit Fehler"
+if [ $# -eq 0 ]; then
+  while read -r key; do
+    grep -q "'$key'" tests/*_test.sql || { echo "FEHLER  kein Test löst den Fehler $key aus"; failed=$((failed + 1)); }
+  done < <(sed -nE 's/^  ([a-z_]+):.*/\1/p' types/errors.ts)
+fi
+
+echo "${#tests[@]} Testdateien, $failed Fehler"
 [ "$failed" = 0 ]
