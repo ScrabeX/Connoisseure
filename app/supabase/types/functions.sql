@@ -23,6 +23,9 @@ begin
   if (select count(*) from public.photos where (meal_id, member_id) = (p_photo.meal_id, p_photo.member_id) or rating_id = p_photo.rating_id) >= p_max then
     perform private.fail('too_many_photos', 'Mehr als {max} Fotos gehen nicht.', jsonb_build_object('max', p_max));
   end if;
+  if (select count(*) from storage.objects where bucket_id = 'photos' and name in (p_photo.path, p_photo.thumb_path)) < 2 then
+    perform private.fail('photo_missing', 'Das Foto ist nicht angekommen. Lade es noch mal hoch.');
+  end if;
   insert into public.photos (id, meal_id, member_id, rating_id, user_id, path, thumb_path, course)
   values (p_photo.id, p_photo.meal_id, p_photo.member_id, p_photo.rating_id, p_photo.user_id, p_photo.path, p_photo.thumb_path, p_photo.course);
   return p_photo.id;
@@ -350,6 +353,19 @@ begin
 end;
 $function$;
 
+CREATE OR REPLACE FUNCTION private.cron_files()
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  if exists (select 1 from private.file_trash where due_at <= now()) and private.function_url('cleanup') is not null then
+    perform net.http_post(url := private.function_url('cleanup'), body := '{}',
+      headers := jsonb_build_object('Content-Type', 'application/json', 'x-push-secret', private.push_secret()), timeout_milliseconds := 30000);
+  end if;
+end $function$;
+
 CREATE OR REPLACE FUNCTION private.cron_receipts()
  RETURNS void
  LANGUAGE plpgsql
@@ -388,6 +404,17 @@ AS $function$
   delete from cron.job_run_details where start_time < now() - interval '7 days';
   delete from public.notifications where created_at < now() - interval '90 days';
   delete from private.attempts where tried_at < now() - interval '1 day';
+  delete from auth.audit_log_entries where created_at < now() - interval '30 days';
+  insert into private.file_trash (bucket, path)
+  select o.bucket_id, o.name from storage.objects o
+   where o.bucket_id in ('photos', 'avatars') and o.created_at < now() - interval '24 hours'
+     and not exists (select 1 from private.used_files u where u.bucket = o.bucket_id and u.path = o.name)
+  on conflict do nothing;
+  delete from private.places p
+   where p.provider is distinct from 'osm'
+     and not exists (select 1 from private.place_owners x where x.place_id = p.id) and not exists (select 1 from public.saved_places x where x.place_id = p.id)
+     and not exists (select 1 from public.ratings x where x.place_id = p.id) and not exists (select 1 from public.rotation_entries x where x.place_id = p.id)
+     and not exists (select 1 from public.meals x where x.place_id = p.id) and not exists (select 1 from public.ticket_uses x where p.id in (x.old_place_id, x.new_place_id));
 $function$;
 
 CREATE OR REPLACE FUNCTION private.default_answer_by(p_group uuid, p_starts_at timestamp with time zone)
@@ -613,17 +640,17 @@ CREATE OR REPLACE FUNCTION private.handle_new_user()
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
+declare
+  v_meta jsonb := coalesce(new.raw_user_meta_data, '{}');
 begin
   insert into public.profiles (id, display_name)
-  values (
-    new.id,
-    coalesce(nullif(btrim(left(btrim(new.raw_user_meta_data ->> 'display_name'), 30)), ''), 'Neu')
-  )
+  values (new.id, coalesce((select btrim(left(btrim(x.name), 30)) from unnest(array[v_meta ->> 'display_name', v_meta ->> 'full_name', v_meta ->> 'name']) with ordinality x (name, i)
+                             where btrim(x.name) <> '' order by x.i limit 1), 'Neu'))
   on conflict (id) do nothing;
-  insert into public.profile_private (user_id) values (new.id) on conflict (user_id) do nothing;
+  insert into public.profile_private (user_id, locale) values (new.id, case when v_meta ->> 'locale' ilike 'en%' then 'en' else 'de' end)
+  on conflict (user_id) do nothing;
   return new;
-end;
-$function$;
+end $function$;
 
 CREATE OR REPLACE FUNCTION private.handle_profile_delete()
  RETURNS trigger
@@ -642,6 +669,8 @@ begin
    where user_id = old.id;
   -- Sonderfestmahle gehören nur dem Konto und gehen mit.
   delete from public.ratings where user_id = old.id and meal_id is null;
+  update storage.objects set owner = null, owner_id = null where owner_id = old.id::text;
+  delete from auth.audit_log_entries where payload ->> 'actor_id' = old.id::text;
   return old;
 end;
 $function$;
@@ -800,6 +829,17 @@ begin
   end if;
   return v_rep;
 end;
+$function$;
+
+CREATE OR REPLACE FUNCTION private.may_listen(p_topic text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select case when p_topic = 'user:' || auth.uid() then true
+              when p_topic ~ '^group:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' then private.is_member(substr(p_topic, 7)::uuid)
+              else false end
 $function$;
 
 CREATE OR REPLACE FUNCTION private.meal_group(p_meal uuid)
@@ -970,6 +1010,44 @@ begin
   end if;
 end;
 $function$;
+
+CREATE OR REPLACE FUNCTION private.on_change()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_new jsonb := case when tg_op <> 'DELETE' then to_jsonb(new) end;
+  v_old jsonb := case when tg_op <> 'INSERT' then to_jsonb(old) end;
+  v_row jsonb := coalesce(v_new, v_old);
+  v_group uuid;
+begin
+  if v_new - tg_argv = v_old - tg_argv then
+    return null;
+  end if;
+  if tg_table_name in ('notifications', 'friendships', 'group_members') then
+    perform private.signal('user:' || u) from (select distinct x.r ->> k as u from (values (v_new), (v_old)) x (r), unnest(array['user_id', 'user_a', 'user_b']) k) y where u is not null;
+  end if;
+  v_group := case tg_table_name
+    when 'groups' then v_row ->> 'id'
+    when 'group_members' then v_row ->> 'group_id'
+    when 'rotations' then v_row ->> 'group_id'
+    when 'meals' then v_row ->> 'group_id'
+    when 'rotation_entries' then private.rotation_group((v_row ->> 'rotation_id')::uuid)::text
+    when 'meal_dates' then private.rotation_group((v_row ->> 'rotation_id')::uuid)::text
+    when 'meal_date_answers' then private.rotation_group((select rotation_id from public.meal_dates where id = (v_row ->> 'date_id')::uuid))::text
+    when 'entry_reports' then private.entry_group((v_row ->> 'entry_id')::uuid)::text
+    when 'entry_report_votes' then private.entry_group((select entry_id from public.entry_reports where id = (v_row ->> 'report_id')::uuid))::text
+    when 'ratings' then private.meal_group((v_row ->> 'meal_id')::uuid)::text
+    when 'photos' then private.meal_group((v_row ->> 'meal_id')::uuid)::text
+  end;
+  -- Ein neues Festmahl ist eine Auslosung. Das Los, das dabei aufgeht, kommt kurz davor und hat kein eigenes Signal.
+  if v_group is not null and not (tg_table_name = 'rotation_entries' and v_row ->> 'state' = 'drawn') then
+    perform private.signal('group:' || v_group, case when tg_table_name = 'meals' and tg_op = 'INSERT' then (v_row ->> 'id')::uuid end);
+  end if;
+  return null;
+end $function$;
 
 CREATE OR REPLACE FUNCTION private.on_friendship()
  RETURNS trigger
@@ -1311,6 +1389,24 @@ AS $function$
                     private.when_text((p_params ->> 'time')::timestamptz, p_params ->> 'tz', t.locale), 'score', case when t.locale = 'de' then replace(p_params ->> 'score', '.', ',') else p_params ->> 'score' end) as params) p
 $function$;
 
+CREATE OR REPLACE FUNCTION private.require_setup()
+ RETURNS void
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_me public.profile_private := (select p from public.profile_private p where p.user_id = auth.uid());
+begin
+  if auth.uid() is null then
+    perform private.fail('not_signed_in', 'Bitte melde dich zuerst an.');
+  elsif v_me.user_id is null then
+    perform private.fail('profile_not_found', 'Dein Profil wurde nicht gefunden.');
+  elsif v_me.setup_done_at is null then
+    perform private.fail('setup_missing', 'Leg zuerst dein Profil an.');
+  end if;
+end $function$;
+
 CREATE OR REPLACE FUNCTION private.resolve_report(p_report uuid)
  RETURNS void
  LANGUAGE plpgsql
@@ -1509,6 +1605,22 @@ AS $function$
   )
 $function$;
 
+CREATE OR REPLACE FUNCTION private.signal(p_topic text, p_meal uuid DEFAULT NULL::uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_sent text := coalesce(current_setting('app.signals', true), '');
+begin
+  if p_topic is null or position(p_topic in v_sent) > 0 then
+    return;
+  end if;
+  perform set_config('app.signals', v_sent || ' ' || p_topic, true);
+  perform realtime.send(case when p_meal is null then '{}' else jsonb_build_object('meal_id', p_meal) end, case when p_meal is null then 'changed' else 'drawn' end, p_topic, true);
+end $function$;
+
 CREATE OR REPLACE FUNCTION private.still_sent(p_sent interval[], p_until timestamp with time zone)
  RETURNS interval[]
  LANGUAGE sql
@@ -1652,6 +1764,35 @@ AS $function$
    where user_id = auth.uid() and kind = p_kind and tried_at > now() - p_window
 $function$;
 
+CREATE OR REPLACE FUNCTION private.trash_avatar()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_folder text := case tg_table_name when 'groups' then 'groups/' else '' end || old.id || '/';
+begin
+  insert into private.file_trash (bucket, path)
+  select 'avatars', x.path from (
+    select old.avatar_path as path
+    union select o.name from storage.objects o where tg_op = 'DELETE' and o.bucket_id = 'avatars' and starts_with(o.name, v_folder)) x
+   where starts_with(x.path, v_folder)
+  on conflict do nothing;
+  return null;
+end $function$;
+
+CREATE OR REPLACE FUNCTION private.trash_photo()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  insert into private.file_trash (bucket, path) values ('photos', old.path), ('photos', old.thumb_path) on conflict do nothing;
+  return null;
+end $function$;
+
 CREATE OR REPLACE FUNCTION private.wants_push(p_user uuid, p_group uuid, p_topic text)
  RETURNS boolean
  LANGUAGE sql
@@ -1690,9 +1831,7 @@ AS $function$
 declare
   v_other uuid := (select user_id from public.profile_private where friend_code = private.clean_code(p_code));
 begin
-  if auth.uid() is null then
-    perform private.fail('not_signed_in', 'Bitte melde dich zuerst an.');
-  end if;
+  perform private.require_setup();
   if private.too_many('friend', 20, '1 hour') then
     return '{"state": "slow_down"}';
   end if;
@@ -1799,6 +1938,7 @@ declare
   v_me uuid := auth.uid();
 begin
   if coalesce(p_accept, false) then
+    perform private.require_setup();
     update public.friendships set status = 'accepted', accepted_at = now()
      where user_a = least(v_me, p_user) and user_b = greatest(v_me, p_user)
        and status = 'pending' and requested_by <> v_me;
@@ -1920,6 +2060,20 @@ AS $function$
   returning ticket_id
 $function$;
 
+CREATE OR REPLACE FUNCTION public.claim_trash(p_limit integer DEFAULT 100)
+ RETURNS TABLE(id bigint, bucket text, path text)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  delete from private.file_trash f where (f.bucket, f.path) in (select u.bucket, u.path from private.used_files u);
+  return query
+    update private.file_trash f set tries = f.tries + 1, due_at = now() + least(f.tries + 1, 24) * interval '1 hour'
+     where f.id in (select x.id from private.file_trash x where x.due_at <= now() order by x.due_at, x.id limit least(greatest(p_limit, 1), 500) for update skip locked)
+    returning f.id, f.bucket, f.path;
+end $function$;
+
 CREATE OR REPLACE FUNCTION public.close_pot(p_rotation uuid)
  RETURNS void
  LANGUAGE plpgsql
@@ -2004,12 +2158,7 @@ declare
   v_user uuid := auth.uid();
   v_group uuid;
 begin
-  if v_user is null then
-    perform private.fail('not_signed_in', 'Bitte melde dich zuerst an.');
-  end if;
-  if not exists (select 1 from public.profiles where id = v_user and deleted_at is null) then
-    perform private.fail('profile_not_found', 'Dein Profil wurde nicht gefunden.');
-  end if;
+  perform private.require_setup();
 
   if private.in_too_many_groups() then
     perform private.fail('too_many_groups', 'Du bist schon in {max} Gruppen. Verlass erst eine davon.', '{"max": 20}');
@@ -2261,6 +2410,26 @@ begin
   perform private.complete_meal(p_meal);
 end;
 $function$;
+
+CREATE OR REPLACE FUNCTION public.finish_setup(p_name text, p_terms_version text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  if auth.uid() is null then
+    perform private.fail('not_signed_in', 'Bitte melde dich zuerst an.');
+  end if;
+  if coalesce(btrim(p_terms_version), '') = '' then
+    perform private.fail('terms_missing', 'Stimm bitte zuerst den Bedingungen zu.');
+  end if;
+  update public.profiles set display_name = btrim(p_name) where id = auth.uid();
+  if not found then
+    perform private.fail('profile_not_found', 'Dein Profil wurde nicht gefunden.');
+  end if;
+  update public.profile_private set terms_version = btrim(p_terms_version), terms_accepted_at = now(), setup_done_at = coalesce(setup_done_at, now()) where user_id = auth.uid();
+end $function$;
 
 CREATE OR REPLACE FUNCTION public.friend_profile(p_user uuid)
  RETURNS TABLE(user_id uuid, name text, avatar_path text, home_city text, shared integer, average numeric, common_groups integer)
@@ -2517,9 +2686,7 @@ declare
   v_id uuid;
   v_inv public.group_invites;
 begin
-  if auth.uid() is null then
-    perform private.fail('not_signed_in', 'Bitte melde dich zuerst an.');
-  end if;
+  perform private.require_setup();
   select c.state, c.invite_id into v_state, v_id from private.check_invite(p_code) c;
   select * into v_inv from public.group_invites where id = v_id;
   if v_state = 'already_member' then
@@ -3166,9 +3333,7 @@ declare
   v_rating public.ratings;
   v_post public.posts;
 begin
-  if auth.uid() is null then
-    perform private.fail('not_signed_in', 'Bitte melde dich zuerst an.');
-  end if;
+  perform private.require_setup();
   if p_visibility not in ('friends', 'private') then
     perform private.fail('invalid_value', 'Dieser Wert geht nicht.', '{"field": "visibility"}');
   end if;
@@ -3561,6 +3726,14 @@ begin
   return v_state;
 end;
 $function$;
+
+CREATE OR REPLACE FUNCTION public.trash_done(p_ids bigint[])
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  delete from private.file_trash where id = any (p_ids) $function$;
 
 CREATE OR REPLACE FUNCTION public.unregister_push_device(p_token text)
  RETURNS void

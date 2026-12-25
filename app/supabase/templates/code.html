@@ -1,0 +1,16 @@
+<!-- Anmelde-Code, eine Vorlage für beide Sprachen. Im Supabase-Dashboard unter Authentication > Emails bei „Magic link“ UND „Confirm sign up“
+     eintragen. Betreff: {{ if eq .Data.locale "en" }}Your code: {{ .Token }}{{ else }}Dein Code: {{ .Token }}{{ end }}
+     Die Sprache kommt aus den Nutzerdaten der Anmeldung (options.data.locale), die App schickt sie mit. -->
+<div style="margin:0 auto;max-width:420px;padding:32px 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1f2a24">
+  {{ if eq .Data.locale "en" }}
+  <p style="margin:0 0 16px;font-size:16px;line-height:1.5">Here is your code to sign in:</p>
+  {{ else }}
+  <p style="margin:0 0 16px;font-size:16px;line-height:1.5">Hier ist dein Code zum Anmelden:</p>
+  {{ end }}
+  <p style="margin:0 0 16px;padding:18px 0;border-radius:14px;background:#eef2ec;text-align:center;font-size:34px;font-weight:600;letter-spacing:8px">{{ .Token }}</p>
+  {{ if eq .Data.locale "en" }}
+  <p style="margin:0;font-size:14px;line-height:1.5;color:#5d6b62">It works for 10 minutes. If you didn’t ask for it, just ignore this mail.</p>
+  {{ else }}
+  <p style="margin:0;font-size:14px;line-height:1.5;color:#5d6b62">Er gilt 10 Minuten. Du hast keinen angefordert? Dann ignorier diese Mail einfach.</p>
+  {{ end }}
+</div>

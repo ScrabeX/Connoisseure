@@ -6,6 +6,7 @@ do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'authenticator') then create role authenticator noinherit; end if;
 end $$;
 create schema auth;
+create table auth.audit_log_entries (instance_id uuid, id uuid primary key, payload json, created_at timestamptz, ip_address varchar not null default '');
 create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb default '{}');
 -- Die Tests setzen request.jwt.claim.sub, die echte Schnittstelle (api_test.mjs) schickt request.jwt.claims
 create function auth.uid() returns uuid language sql stable as $$
@@ -25,7 +26,7 @@ begin end $$;
 -- Speicher (nur was die Migrationen anfassen)
 create schema storage;
 create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
-create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner uuid, owner_id text);
+create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner uuid, owner_id text, created_at timestamptz default now());
 alter table storage.objects enable row level security;
 create function storage.foldername(name text) returns text[] language sql immutable as $$
   select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
@@ -51,3 +52,21 @@ create function cron.schedule(job_name text, schedule text, command text) return
   on conflict (jobname) do update set schedule = excluded.schedule, command = excluded.command returning jobid $$;
 create table cron.job_run_details (jobid bigint, runid bigserial primary key, job_pid integer, database text, username text,
   command text, status text, return_message text, start_time timestamptz, end_time timestamptz);
+-- Live-Signale: Tabelle, Rechte und send wie live (dort in Tage zerlegt)
+create schema realtime;
+create table realtime.messages (id uuid default gen_random_uuid(), topic text not null, extension text not null, payload jsonb, event text, private boolean default false,
+  inserted_at timestamp default (clock_timestamp() at time zone 'utc'));
+alter table realtime.messages enable row level security;
+grant usage on schema realtime to anon, authenticated, service_role;
+grant select, insert on realtime.messages to anon, authenticated, service_role;
+create function realtime.topic() returns text language sql stable as $$ select nullif(current_setting('realtime.topic', true), '')::text $$;
+create function realtime.send(payload jsonb, event text, topic text, private boolean default true) returns void language plpgsql as $$
+begin
+  begin
+    execute format('set local realtime.topic to %L', topic);
+    insert into realtime.messages (payload, event, topic, private, extension)
+    values (case when payload ? 'id' then payload else payload || jsonb_build_object('id', gen_random_uuid()) end, event, topic, private, 'broadcast');
+  exception when others then
+    raise warning 'WarnSendingBroadcastMessage: %', sqlerrm;
+  end;
+end $$;

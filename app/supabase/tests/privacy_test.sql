@@ -2,6 +2,7 @@
 --   U1 Admin · U2 Mitglied · U3 ausgelost · U4 mit U3 befreundet · U5 hat U3 angefragt · U6 fremd · U7 ist gegangen
 \ir helpers.sql
 insert into auth.users (id, raw_user_meta_data) values (pg_temp.u(7), '{"display_name": "U7"}');
+update public.profile_private set setup_done_at = now();
 insert into public.friendships (user_a, user_b, requested_by, status, accepted_at)
 values (pg_temp.u(3), pg_temp.u(4), pg_temp.u(3), 'accepted', now()), (pg_temp.u(3), pg_temp.u(5), pg_temp.u(5), 'pending', null);
 
@@ -27,6 +28,7 @@ select pg_temp.as_user(1); insert into t values ('m1', public.draw_rotation(pg_t
 select pg_temp.as_user(3); select public.start_meal(pg_temp.v('m1'), array[pg_temp.mem(1), pg_temp.mem(2), pg_temp.mem(7)]);
 insert into t values ('gast', public.add_meal_guest(pg_temp.v('m1'), 'Oma'));
 insert into t values ('note3', public.rate_meal(pg_temp.v('m1'), 4, 4, 4, 4, 'von U3'));
+insert into storage.objects (bucket_id, name, owner_id) select 'photos', 'meals/' || pg_temp.s('m1') || '/' || pg_temp.u(3) || x, pg_temp.u(3)::text from unnest(array['.jpg', '_t.jpg']) x;
 select public.add_meal_photo(pg_temp.v('m1'), 'meals/' || pg_temp.s('m1') || '/' || pg_temp.u(3) || '.jpg', 'meals/' || pg_temp.s('m1') || '/' || pg_temp.u(3) || '_t.jpg');
 select public.share_rating(pg_temp.v('note3'), 'rating', 'green');
 select pg_temp.as_user(1); select public.rate_meal(pg_temp.v('m1'), 4, 4, 4, 4, 'von U1');

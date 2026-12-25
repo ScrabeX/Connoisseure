@@ -3,6 +3,7 @@
 insert into auth.users (id, email, raw_user_meta_data)
 select ('00000000-0000-0000-0000-00000000000' || i)::uuid, 'u' || i || '@test', jsonb_build_object('display_name', 'U' || i)
   from generate_series(1, 6) i;
+update public.profile_private set setup_done_at = now();  -- Profil angelegt, wie nach finish_setup
 
 -- Merkzettel: insert into t values ('g', ...), danach v('g') als uuid oder s('g') als Text
 create temp table t (k text primary key, v text);

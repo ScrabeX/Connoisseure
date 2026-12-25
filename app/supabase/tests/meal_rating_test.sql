@@ -8,7 +8,7 @@ create function pg_temp.uuid(i int) returns uuid language sql as $$ select ('000
 create function pg_temp.photo_call(i int, n int) returns text language sql as $$
   select format('add_meal_photo(%L, %L, %L, ''main'')', pg_temp.v('m'), 'meals/' || pg_temp.v('m') || '/' || pg_temp.uuid(n) || '.jpg',
                 'meals/' || pg_temp.v('m') || '/' || pg_temp.uuid(n) || '_t.jpg') $$;
-create function pg_temp.photo(i int, n int) returns text language sql as $$ select pg_temp.act(i, pg_temp.photo_call(i, n)) $$;
+create function pg_temp.photo(i int, n int) returns text language sql as $$ select pg_temp.with_files(i, pg_temp.photo_call(i, n)) $$;
 -- Was U<i> auf eine Abfrage mit einem Wert bekommt
 create function pg_temp.sees(i int, query text) returns text language plpgsql as $$
 declare v text;
@@ -168,7 +168,8 @@ reset role;
 create function pg_temp.solo_call(n int) returns text language sql as $$
   select format('add_solo_photo(%L, %L, %L)', pg_temp.v('solo'), 'solo/' || pg_temp.v('solo') || '/' || pg_temp.uuid(n) || '.webp',
                 'solo/' || pg_temp.v('solo') || '/' || pg_temp.uuid(n) || '_t.webp') $$;
-select pg_temp.act(3, pg_temp.solo_call(n)) from generate_series(30, 35) n;
+select pg_temp.refused(3, pg_temp.solo_call(30), 'photo_missing');  -- eingetragen wird nur, was wirklich hochgeladen ist
+select pg_temp.with_files(3, pg_temp.solo_call(n)) from generate_series(30, 35) n;
 select pg_temp.refused(3, pg_temp.solo_call(36), 'too_many_photos', '{"max": 6}');
 select pg_temp.refused(1, pg_temp.solo_call(36), 'not_your_solo_rating');
 do $$ begin

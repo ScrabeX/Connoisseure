@@ -175,7 +175,7 @@ select pg_temp.refused(2, $$save_solo_rating(pg_temp.v('p4'), 3, 3, 3, 3, 'fremd
 do $$
 declare v_path text := 'solo/' || pg_temp.uuid(41) || '/' || pg_temp.uuid(42);
 begin
-  perform pg_temp.act(4, format('add_solo_photo(pg_temp.uuid(41), %L, %L)', v_path || '.webp', v_path || '_t.webp'));
+  perform pg_temp.with_files(4, format('add_solo_photo(pg_temp.uuid(41), %L, %L)', v_path || '.webp', v_path || '_t.webp'));
   perform pg_temp.act(4, 'share_rating(pg_temp.uuid(41), null, ''photo'', pg_temp.uuid(42))');
   perform pg_temp.act(4, 'delete_photo(pg_temp.uuid(42))');
   perform pg_temp.act(4, $c$save_solo_rating(pg_temp.v('p4'), 2, 2, 2, 2, 'ohne Bild', p_rating => pg_temp.uuid(41))$c$);
