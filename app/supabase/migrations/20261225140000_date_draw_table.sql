@@ -20,6 +20,13 @@ alter table public.meals add constraint meals_cancel_reason_check
   check (cancel_reason in ('cant', 'no_table', 'no_replacement', 'admin', 'host_left'));
 select private.let_app_read('public.meal_dates'), private.let_app_read('public.meals');
 
+-- Vorhandene Runden: Bisher löschte „Tisch bestätigt“ ohne Zeit den Termin, und ein Los, das auf Ersatz wartet, hatte kein Festmahl
+-- mehr. Solche Lose gehen raus (die Person kann neu einwerfen), sonst käme die Runde nie weiter.
+update public.meals m set reserved_for = d.starts_at from public.meal_dates d
+ where d.meal_id = m.id and d.status = 'drawn' and m.status in ('planned', 'confirmed') and m.reserved_for is null;
+update public.rotation_entries e set state = 'dropped' where state = 'replace' and not exists (select 1 from public.meals where entry_id = e.id);
+select private.refresh_rotation(id) from public.rotations where status = 'running';
+
 -- 2. Mitteilungen
 
 alter table public.notification_prefs drop constraint notification_prefs_event_check;
@@ -197,6 +204,8 @@ declare
   v_active integer;
   v_yes integer;
   v_no integer;
+  -- Wer mit der eigenen Stimme entscheidet, sieht das Ergebnis schon. Wer jemanden entfernt, noch nicht.
+  v_voter uuid := (select member_id from public.entry_report_votes where report_id = p_report and member_id = private.member_id(v_meal.group_id));
 begin
   select count(*), count(*) filter (where v.approve), count(*) filter (where not v.approve) into v_active, v_yes, v_no
     from public.group_members m left join public.entry_report_votes v on v.report_id = p_report and v.member_id = m.id
@@ -204,7 +213,7 @@ begin
   if v_rep.kind = 'veto' and v_yes * 2 <= v_active then
     if v_no * 2 >= v_active then
       update public.entry_reports set status = 'rejected', resolved_at = now() where id = p_report;
-      perform private.notify_meal(v_meal.id, 'vote_result', 'vote_result_rejected', private.member_id(v_meal.group_id));
+      perform private.notify_meal(v_meal.id, 'vote_result', 'vote_result_rejected', v_voter);
     end if;
     return;
   end if;
@@ -218,7 +227,7 @@ begin
   update public.rotation_entries set state = 'replace', updated_at = now() where id = v_rep.entry_id;
   update public.meals set status = 'planned', confirmed_at = null where id = v_meal.id;
   if v_rep.kind = 'veto' then
-    perform private.notify_meal(v_meal.id, 'vote_result', 'vote_result_accepted', private.member_id(v_meal.group_id));
+    perform private.notify_meal(v_meal.id, 'vote_result', 'vote_result_accepted', v_voter);
   else
     perform private.notify_meal(v_meal.id, 'place_closed', p_exclude => v_rep.reported_by);
   end if;
@@ -239,6 +248,14 @@ begin
   if not private.can_use_place(p_place) then
     perform private.fail('place_not_found', 'Dieses Restaurant gibt es nicht.');
   end if;
+  if p_place = (select place_id from public.rotation_entries where id = p_entry) then
+    perform private.fail('same_place', 'Nimm ein anderes Restaurant als bisher.');
+  end if;
+  -- Gebremst wie beim Einwerfen: Sonst probiert jemand mit „gibt es nicht mehr“ und Ersatz durch, was noch im Topf liegt
+  if private.too_many('lot', 20, '1 day') then
+    perform private.fail('too_many_lots', 'Du hast in den letzten 24 Stunden zu viele Lose eingeworfen. Probier es später nochmal.');
+  end if;
+  insert into private.attempts (user_id, kind) values (auth.uid(), 'lot');
   update public.rotation_entries set place_id = p_place, note = btrim(p_note), state = 'drawn', updated_at = now() where id = p_entry;
   update public.meals set place_id = p_place where entry_id = p_entry returning * into v_meal;
   perform private.notify_meal(v_meal.id, 'place_replaced', p_exclude => v_meal.host_member_id);
@@ -270,7 +287,8 @@ $$;
 -- 6. Der Tisch
 
 -- Ohne Zeit gilt der Termin. Haben alle über den Tag abgestimmt, ändert sich höchstens die Uhrzeit. Spontan sucht die ausgeloste
--- Person den Tag aus, und alle können dann zu- oder absagen; bei einem anderen Tag beginnen die Antworten von vorn.
+-- Person den Tag aus, und alle können dann zu- oder absagen; bei einem anderen Tag beginnen die Antworten von vorn. Genauso geht es,
+-- wenn der abgestimmte Tag schon vorbei ist, zum Beispiel weil der Ersatz zu spät kam.
 -- Nochmal aufrufen heißt ändern.
 create or replace function public.confirm_meal(p_meal uuid, p_reserved_for timestamptz default null) returns void
 language plpgsql security definer set search_path = '' as $$
@@ -295,11 +313,11 @@ begin
   if v_time is null then
     perform private.fail('time_missing', 'Sag dazu, für wann der Tisch reserviert ist.');
   end if;
-  if v_time <= now() and v_time is distinct from v_meal.reserved_for then
+  if v_time <= now() and (v_meal.status = 'planned' or v_time <> v_meal.reserved_for) then
     perform private.fail('date_in_past', 'Der Termin muss in der Zukunft liegen.');
   end if;
   v_new_day := v_date is null or private.local_day(v_meal.group_id, v_time) <> private.local_day(v_meal.group_id, v_meal.reserved_for);
-  if v_new_day and v_date is not null and (select scheduling from public.groups where id = v_meal.group_id) = 'planned' then
+  if v_new_day and v_date is not null and v_meal.reserved_for > now() and (select scheduling from public.groups where id = v_meal.group_id) = 'planned' then
     perform private.fail('day_is_fixed', 'Der Tag steht durch die Abstimmung fest. Ändern lässt sich nur die Uhrzeit.');
   end if;
 
@@ -310,7 +328,7 @@ begin
     insert into public.meal_date_answers (date_id, member_id, available) values (v_date, v_meal.host_member_id, true);
   end if;
   update public.meals set status = 'confirmed', confirmed_at = coalesce(confirmed_at, now()), reserved_for = v_time,
-         day_reminder_sent = day_reminder_sent and v_time = reserved_for, overdue_reminder_sent = overdue_reminder_sent and v_time = reserved_for
+         day_reminder_sent = day_reminder_sent and not v_new_day, overdue_reminder_sent = overdue_reminder_sent and v_time = reserved_for
    where id = p_meal;
   if v_new_day or v_meal.status = 'planned' or v_time <> v_meal.reserved_for then
     perform private.notify_meal(p_meal, 'table_confirmed',

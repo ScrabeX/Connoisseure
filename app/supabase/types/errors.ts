@@ -66,6 +66,7 @@ export const errors = {
   round_over: "Diese Runde ist schon vorbei.",
   round_paused: "Die Runde ist pausiert.",
   round_running: "Es läuft schon eine Runde.",
+  same_place: "Nimm ein anderes Restaurant als bisher.",
   time_missing: "Sag dazu, für wann der Tisch reserviert ist.",
   too_few: "Ihr müsst mindestens {need} sein.",
   too_many_lots: "Du hast in den letzten 24 Stunden zu viele Lose eingeworfen. Probier es später nochmal.",

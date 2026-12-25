@@ -152,6 +152,10 @@ select pg_temp.refused(2, $$start_meal(pg_temp.v('m'), array[pg_temp.mem(1)])$$,
 select pg_temp.refused(4, $$report_entry(pg_temp.lot(2), 'veto')$$, 'replacement_missing');
 select pg_temp.refused(2, $$submit_entry(pg_temp.v('r'), pg_temp.v('p3'), 'x')$$, 'lot_not_in_pot');
 select pg_temp.refused(2, $$replace_entry(pg_temp.lot(2), pg_temp.v('p5'), 'x')$$, 'place_taken');
+select pg_temp.refused(2, $$replace_entry(pg_temp.lot(2), pg_temp.v('p2'), 'Doch dasselbe')$$, 'same_place');
+insert into private.attempts (user_id, kind) select pg_temp.u(2), 'lot' from generate_series(1, 19);
+select pg_temp.refused(2, $$replace_entry(pg_temp.lot(2), pg_temp.v('p3'), 'x')$$, 'too_many_lots');  -- sonst lässt sich der Topf durchprobieren
+delete from private.attempts;
 update public.meals set reserved_for = now() + interval '2 hours' where id = pg_temp.v('m'); select pg_temp.tick();
 do $$ begin perform pg_temp.equal(pg_temp.sent('feast_day'), null, 'kein Hinweis auf ein Restaurant, das es nicht wird'); end $$;
 select pg_temp.act(2, $$replace_entry(pg_temp.lot(2), pg_temp.v('p3'), 'Dann das')$$);
@@ -171,6 +175,10 @@ do $$ begin
 end $$;
 select pg_temp.act(2, $$replace_entry(pg_temp.lot(2), pg_temp.v('p4'), 'Oder das')$$);
 select pg_temp.act(2, $$confirm_meal(pg_temp.v('m'))$$);
+-- Andere Uhrzeit am selben Tag: Der Hinweis zum Tag war schon da und kommt nicht nochmal
+update public.meals set day_reminder_sent = true, reserved_for = private.local_time(pg_temp.v('g'), private.local_day(pg_temp.v('g')) + 1, '18:00') where id = pg_temp.v('m');
+select pg_temp.act(2, format('confirm_meal(pg_temp.v(''m''), %L)', (pg_temp.m()).reserved_for + interval '1 hour'));
+do $$ begin perform pg_temp.equal((pg_temp.m()).day_reminder_sent, true, 'nur einmal'); end $$;
 -- Noch ein Veto, diesmal ohne Mehrheit
 delete from t where k = 'veto'; insert into t values ('veto', pg_temp.act(3, $$report_entry(pg_temp.lot(2), 'veto')$$)); delete from public.notifications;
 select pg_temp.act(i, $$vote_report(pg_temp.v('veto'), false)$$) from unnest(array[1, 2, 5]) i;
@@ -186,6 +194,21 @@ select set_config('request.jwt.claim.sub', '', false); select private.expire_rep
 do $$ begin perform pg_temp.equal(pg_temp.sent('vote_result'), '12345: Veto abgelaufen / Es kam keine Mehrheit zusammen. Es bleibt bei Ort 4.', 'einmal'); end $$;
 select pg_temp.act(2, $$start_meal(pg_temp.v('m'), array[pg_temp.mem(1), pg_temp.mem(3), pg_temp.mem(4)])$$); select pg_temp.rate_all(1, 2, 3, 4);
 do $$ begin perform pg_temp.equal((pg_temp.m()).status, 'completed', 'Abend 3 vorbei'); end $$;
+
+-- Der Ersatz kommt erst, als der Termin schon vorbei ist: Dann darf es ein neuer Tag sein, und alle antworten neu
+select pg_temp.new_round(3, 0, 'planned'); select pg_temp.lots(2); select pg_temp.act(1, $$close_pot(pg_temp.v('r'))$$);
+select pg_temp.keep('d', pg_temp.act(1, $$set_meal_date(pg_temp.v('r'), now() + interval '1 day')$$)); select pg_temp.act(2, $$answer_meal_date(pg_temp.v('d'), true)$$);
+select pg_temp.draw(2); select pg_temp.act(2, $$report_entry(pg_temp.lot(2), 'closed')$$); select pg_temp.later('2 days');
+select pg_temp.act(2, $$replace_entry(pg_temp.lot(2), pg_temp.v('p3'), 'Spät gefunden')$$);
+select pg_temp.refused(2, $$confirm_meal(pg_temp.v('m'))$$, 'date_in_past');
+select pg_temp.act(2, $$confirm_meal(pg_temp.v('m'), now() + interval '5 days')$$);
+do $$ begin perform pg_temp.equal((select count(*)::int from public.meal_dates where meal_id = pg_temp.v('m') and status = 'drawn'), 1, 'ein neuer Termin'); end $$;
+-- Ein Admin entfernt die Person, deren Stimme noch fehlte: Das Ergebnis sieht der Admin auch, denn abgestimmt hat er nicht
+select pg_temp.new_round(5); select pg_temp.lots(2); select pg_temp.act(1, $$close_pot(pg_temp.v('r'))$$); select pg_temp.draw(2);
+delete from t where k = 'veto'; insert into t values ('veto', pg_temp.act(3, $$report_entry(pg_temp.lot(2), 'veto')$$));
+select pg_temp.act(4, $$vote_report(pg_temp.v('veto'), false)$$); select pg_temp.act(2, $$vote_report(pg_temp.v('veto'), false)$$); delete from public.notifications;
+select pg_temp.act(1, $$remove_member(pg_temp.mem(5))$$);
+do $$ begin perform pg_temp.equal(pg_temp.sent('vote_result'), '1234: Veto abgelehnt / Es bleibt bei Ort 2.', 'zwei von vier dagegen'); end $$;
 
 -- 4. Der Ersatz kommt nicht (missing_replacement_can_be_redrawn): Ein Admin nimmt das Los raus, der Termin bleibt
 select pg_temp.new_round(3, 0, 'planned'); select pg_temp.lots(1, 2, 3); select pg_temp.act(1, $$close_pot(pg_temp.v('r'))$$);
