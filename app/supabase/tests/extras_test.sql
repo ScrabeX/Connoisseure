@@ -41,7 +41,7 @@ select public.add_rating_photo(pg_temp.v('rt'), pg_temp.s('rt') || '/a.jpg') whe
 do $$ declare pre text := pg_temp.u(1)::text || '/' || pg_temp.s('rt') || '/'; begin
   perform public.add_rating_photo(pg_temp.v('rt'), pre || i || '.jpg', pre || i || '-thumb.jpg', 'main') from generate_series(1, 6) i;
 end $$;
-select pg_temp.expect_error($$select public.add_rating_photo(pg_temp.v('rt'), pg_temp.u(1)::text || '/' || pg_temp.s('rt') || '/7.jpg')$$, 'too_many_photos');
+select pg_temp.expect_error($$select public.add_rating_photo(pg_temp.v('rt'), pg_temp.u(1)::text || '/' || pg_temp.s('rt') || '/7.jpg')$$, 'too_many_photos', '{"max": 6}');
 reset role; update public.groups set premium_until = now() + interval '1 month'; set role authenticated;
 select public.add_rating_photo(pg_temp.v('rt'), pg_temp.u(1)::text || '/' || pg_temp.s('rt') || '/7.jpg');
 select pg_temp.as_user(2);
@@ -66,8 +66,8 @@ insert into t select 'code1', friend_code from public.profiles where id = pg_tem
 select pg_temp.as_user(5);
 do $$ begin assert public.add_friend_by_code(lower(pg_temp.s('code1'))) = 'pending'; end $$;
 select pg_temp.expect_error($$select public.add_friend_by_code('XXXXXXXX')$$, 'friend_code_unknown');
-insert into t values ('solo', public.save_solo_rating(pg_temp.v('p'), 5, 5, 5, 5, 'Sonderfressung mit Kollegen', p_visited_on => current_date));
-insert into t values ('priv', public.save_solo_rating(pg_temp.v('p'), 2, 2, 2, 2, 'nur für mich', 'private', p_visited_on => current_date));
+insert into t values ('solo', public.save_solo_rating(pg_temp.v('p'), 5, 5, 5, 5, 'Sonderfressung mit Kollegen', p_visited_on => '2026-12-20'));
+insert into t values ('priv', public.save_solo_rating(pg_temp.v('p'), 2, 2, 2, 2, 'nur für mich', 'private', p_visited_on => '2026-12-20'));
 select pg_temp.as_user(1);
 do $$ begin
   assert (select count(*) from public.profiles where id = pg_temp.u(5)) = 1, 'Anfragender sichtbar';
@@ -89,6 +89,7 @@ select pg_temp.as_user(1);
 select pg_temp.expect_error($$select public.delete_solo_rating(pg_temp.v('solo'))$$, 'not_your_solo_rating');
 select pg_temp.as_user(5);
 select public.save_solo_rating(pg_temp.v('p'), 4, 4, 4, 4, 'geändert', 'friends', pg_temp.v('solo'));
+do $$ begin assert (select comment || ' ' || visited_on from public.ratings where id = pg_temp.v('solo')) = 'geändert 2026-12-20', 'ohne Tag bleibt der alte'; end $$;
 select public.delete_solo_rating(pg_temp.v('priv'));
 -- Freundschaft beenden
 select public.answer_friend(pg_temp.u(1), false);

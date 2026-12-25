@@ -16,18 +16,20 @@ create function pg_temp.as_user(i int) returns void language sql as $$ select se
 create function pg_temp.mem(i int) returns uuid language sql as $$
   select id from public.group_members where user_id = pg_temp.u(i) and group_id = pg_temp.v('g') $$;
 
--- Erwartet einen Fehler. Unsere eigenen haben einen Schlüssel (private.fail), der muss genau stimmen.
--- Bei Fehlern von Postgres selbst (Rechte, check) reicht ein Stück der Meldung.
-create function pg_temp.expect_error(sql text, expected text) returns void language plpgsql as $$
+-- Erwartet einen Fehler. Unsere eigenen haben einen Schlüssel (private.fail), der muss genau stimmen, und wenn data dabeisteht,
+-- auch die Werte. Bei Fehlern von Postgres selbst (Rechte, check) reicht ein Stück der Meldung.
+create function pg_temp.expect_error(sql text, expected text, data jsonb default null) returns void language plpgsql as $$
 declare
   v_state text;
   v_text text;
   v_key text;
+  v_data text;
 begin
   begin execute sql; exception when others then
-    get stacked diagnostics v_state = returned_sqlstate, v_text = message_text, v_key = pg_exception_hint;
-    if v_key = expected or (v_state <> 'P0001' and position(expected in v_text) > 0) then return; end if;
-    raise exception 'falscher Fehler: % (%), erwartet %', v_text, v_key, expected;
+    get stacked diagnostics v_state = returned_sqlstate, v_text = message_text, v_key = pg_exception_hint, v_data = pg_exception_detail;
+    if v_state = 'P0001' and v_key = expected and (data is null or v_data::jsonb = data) then return; end if;
+    if v_state <> 'P0001' and position(expected in v_text) > 0 then return; end if;
+    raise exception 'falscher Fehler: % (% %), erwartet % %', v_text, v_key, v_data, expected, data;
   end;
   raise exception 'kein Fehler bei: %', sql;
 end $$;

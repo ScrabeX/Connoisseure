@@ -8,6 +8,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PGOPTIONS='--client-min-messages=warning'
+export PGTZ=UTC  # wie live: Dort ist „1 day“ immer 24 Stunden, auch bei der Zeitumstellung
 
 base=connoisseure_test_base
 db=connoisseure_test

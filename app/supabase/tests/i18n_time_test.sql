@@ -254,23 +254,29 @@ create function pg_temp.sent_to_u6() returns text language sql as $$
   with gone as (delete from public.notifications where user_id = pg_temp.u(6) returning event, group_id)
   select string_agg(g.name || ' ' || n.event, ', ' order by g.name, n.event) from gone n join public.groups g on g.id = n.group_id
 $$;
-create function pg_temp.break_group() returns trigger language plpgsql as $$ begin raise exception 'kaputt'; end $$;
+insert into t values ('kaputt?', 'ja');
+create function pg_temp.break_group() returns trigger language plpgsql as $$ begin
+  if pg_temp.s('kaputt?') = 'ja' then raise exception 'kaputt'; end if;
+  return new;
+end $$;
 select format('create trigger break_group before insert on public.notifications for each row when (new.group_id = %L) execute function pg_temp.break_group()', id)
   from public.groups where name = 'kaputt' \gexec
 set client_min_messages = error;
 do $$ begin
   perform private.tick();
   assert pg_temp.sent_to_u6() = 'heil deadline_reminder, heil feast_day, heil rating_missing', 'Erinnerungen der heilen Gruppe';
+  update t set v = 'nein' where k = 'kaputt?';
+  perform private.tick();
+  assert pg_temp.sent_to_u6() = 'kaputt deadline_reminder, kaputt feast_day, kaputt rating_missing', 'Erinnerungen nachgeholt';
+  update t set v = 'ja' where k = 'kaputt?';
   update public.rotations set submit_until = now() where group_id in (select id from public.groups where name in ('heil', 'kaputt'));
   perform private.tick();
   assert pg_temp.sent_to_u6() = 'heil pot_closed', 'Topf der heilen Gruppe';
+  update t set v = 'nein' where k = 'kaputt?';
+  perform private.tick();
+  assert pg_temp.sent_to_u6() = 'kaputt pot_closed', 'Topf nachgeholt';
 end $$;
 reset client_min_messages;
-drop trigger break_group on public.notifications;
-do $$ begin
-  perform private.tick();
-  assert pg_temp.sent_to_u6() = 'kaputt feast_day, kaputt pot_closed, kaputt rating_missing', 'nachgeholt';
-end $$;
 
 -- Sonderfestmahl ohne Gruppe: Heute gilt überall auf der Welt, erst ein Tag weiter ist die Zukunft
 set role authenticated;
