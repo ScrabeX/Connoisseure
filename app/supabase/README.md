@@ -42,6 +42,7 @@ Eigenes Supabase-Projekt **Connoisseure-app** (`mdkgrmtobdjxtvatuirw`, eu-west-1
 | `20261225200000_places` | Schritt 24, Restaurants: Stadtteil und Land; Orte von der Karte schreibt nur der Server (`save_map_place`), Orte von Hand legt `create_place` an, `upsert_place` und `set_place_contact` sind weg; `place_request` ist die Bremse der Suche (60 je Minute) und findet eigene Orte; `place_page` liefert die Seite eines Restaurants, `group_place_scores` auch Stadtteil, Stadt und Punkt; Punkt der Heimatstadt in `profile_private` | nein |
 | `20261225210000_screens` | Schritt 25, ein Aufruf pro Bildschirm: `my_groups`, `group_home` (mit `phase` und `my_part`), `rounds`, `round_page` mit Auszeichnungen, `meal_page`, `group_stats`, `group_photos`; `my_stats` behält die Besuche in Gruppen, die man verlassen hat | nein |
 | `20261225220000_live` | Schritt 26, Live-Signale: private Kanäle `group:<id>` und `user:<id>` über Realtime Broadcast, Signal ohne Inhalt (`changed`, bei einer Auslosung `drawn` mit `meal_id`), höchstens eins je Kanal und Transaktion; hören darf nur, wer dazugehört, senden niemand | nein |
+| `20261225230000_accounts` | Schritt 27, Konto: Name auch aus Google (`full_name`), Sprache aus der Anmeldung; `finish_setup` mit Zustimmung zu den Bedingungen, vorher kein Gründen, Beitreten, Befreunden und kein Sonderfestmahl (`setup_missing`); Dateien, die niemand mehr braucht, kommen in `private.file_trash`, Cron `file-cleanup` weckt alle 5 Minuten die Edge Function `cleanup`; `deleted_at` ist weg | nein |
 
 Entscheidungen (15.12.): nur die 4 festen Kategorien; wer geht oder sein Konto löscht, bleibt in Bewertungen als "Gelöschter User"; Zieh-Raum kommt später.
 
@@ -207,6 +208,22 @@ Fehler: 400 `invalid_value`, 401 `not_signed_in`, 404 `place_not_found`, 429 `sl
 300 Millisekunden nach dem letzten Tippen, denn kostenlos sind 3.000 Anfragen am Tag. Ein Zwischenspeicher fehlt mit Absicht: Wie
 schnell eine Antwort kommt, würde verraten, dass jemand das Restaurant gerade gesucht hat. Wo Ergebnisse stehen, gehört
 „Powered by Geoapify“ und „© OpenStreetMap“ dazu.
+
+## Konto
+
+Neue Konten bekommen ihren Namen aus `display_name`, `full_name` oder `name` der Anmeldung, die Sprache aus `locale`. Danach zeigt die
+App den Namen zum Bestätigen und die Bedingungen und ruft `finish_setup(p_name, p_terms_version)` auf.
+
+- Edge Function `delete-account` (`functions/delete-account/`, Verify JWT aus, die Anmeldung prüft Supabase Auth):
+  `supabase.functions.invoke('delete-account', { body: { apple_code } })`. `apple_code` gibt es nur bei Apple-Konten, die App holt ihn
+  direkt vorher frisch. Antwort `{ state: 'deleted', apple }`: `none` (kein Apple-Konto), `revoked` (Verbindung gelöst) oder `manual`
+  (hat nicht geklappt, das Konto ist trotzdem weg: Die App zeigt, wie man die Verbindung in den iPhone-Einstellungen löst). Secrets:
+  `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` (Inhalt der .p8-Datei), `APPLE_CLIENT_ID`.
+- Edge Function `cleanup` (`functions/cleanup/`, Verify JWT aus, Header `x-push-secret` wie `push`, keine eigenen Secrets) löscht, was
+  in `private.file_trash` liegt. Hinein kommen gelöschte Fotos, ersetzte Bilder, die Bilder gelöschter Konten und Gruppen und nachts
+  alles, was seit 24 Stunden ohne Eintrag herumliegt. Was nicht klappt, kommt später wieder dran.
+- `templates/code.html` ist die Mail mit dem Code, in beiden Sprachen. Sie braucht einen eigenen Mail-Dienst. Im Dashboard: 6 Ziffern,
+  600 Sekunden gültig, 30 Sekunden Abstand.
 
 ## Typen und Testdaten
 
