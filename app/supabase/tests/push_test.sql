@@ -1,4 +1,4 @@
--- Push und Fristen. Basis: stub_supabase.sql + alle Migrationen (eigene Daten).
+-- Die Uhr: Fristen, Erinnerungen und wer wann etwas ins Postfach bekommt. Schalter und Verschicken: inbox_push_test.sql. Basis: stub_supabase.sql + alle Migrationen (eigene Daten).
 \ir helpers.sql
 create function pg_temp.n(i int, ev text) returns bigint language sql as $$
   select count(*) from public.notifications where user_id = pg_temp.u(i) and event = ev $$;
@@ -13,9 +13,6 @@ select public.register_push_device('ExponentPushToken[abc]', 'ios');
 select public.register_push_device('ExponentPushToken[abc]', 'ios');  -- doppelt ist ok
 select pg_temp.as_user(3); select public.join_group((select v from t where k='inv'));
 select pg_temp.as_user(4); select public.join_group((select v from t where k='inv'));
-select public.set_notification_pref('round_started', false);           -- U4 will das nicht
-select public.set_notification_pref('all', false, pg_temp.v('g'));     -- U4 schaltet die Gruppe stumm ...
-select public.set_notification_pref('deadline_reminder', true, pg_temp.v('g')); -- ... außer Erinnerungen
 insert into t select 'p' || i, public.upsert_place('Ort ' || i, null, 'Hannover', null, null, 'osm', 'node/' || i)
   from generate_series(1, 4) i;
 
@@ -25,8 +22,7 @@ reset role;
 do $$ begin
   assert (select count(*) from public.push_devices) = 1, 'ein Gerät';
   assert pg_temp.n(1, 'round_started') = 0, 'wer startet, bekommt nichts';
-  assert pg_temp.n(2, 'round_started') = 1 and pg_temp.n(3, 'round_started') = 1, 'andere bekommen Start';
-  assert pg_temp.n(4, 'round_started') = 0, 'U4 hat es ausgeschaltet';
+  assert pg_temp.n(2, 'round_started') = 1 and pg_temp.n(3, 'round_started') = 1 and pg_temp.n(4, 'round_started') = 1, 'andere bekommen Start';
 end $$;
 set role authenticated;
 select pg_temp.as_user(2);
@@ -56,7 +52,7 @@ select private.cron_tick();
 reset client_min_messages;
 do $$ begin
   assert (select status from public.rotations) = 'running', 'startet nach Frist';
-  assert pg_temp.n(1, 'pot_closed') = 1 and pg_temp.n(4, 'pot_closed') = 0, 'Topf zu (U4 stumm)';
+  assert pg_temp.n(1, 'pot_closed') = 1 and pg_temp.n(4, 'pot_closed') = 1, 'Topf zu';
   assert not exists (select 1 from net.calls), 'ohne Adresse kein Aufruf';
 end $$;
 -- ... mit Adresse genau an dieses Projekt
@@ -76,29 +72,14 @@ reset role;
 do $$
 declare v_host uuid := (select u.user_id from public.meals m join public.group_members u on u.id = m.host_member_id);
 begin
-  assert (select count(*) from public.notifications where event = 'drawn') = 3, 'drawn an U1-U3 (U4 stumm)';
+  assert (select count(*) from public.notifications where event = 'drawn') = 4, 'drawn an alle';
   assert (select title from public.notifications where event = 'drawn' and user_id = v_host) = 'Du bist ausgelost', 'eigener Text';
 end $$;
 
 -- Tag des Festmahls: 3 Stunden vorher eine Erinnerung
 update public.meals set reserved_for = now() + interval '2 hours';
 select private.tick(); select private.tick();
-do $$ begin assert (select count(*) from public.notifications where event = 'feast_day') = 3, 'Tag-Erinnerung einmal'; end $$;
-
--- Abholen für die Edge Function: nur service_role, jede Mitteilung genau einmal
-set role authenticated;
-do $$ begin
-  perform public.claim_notifications();
-  raise exception 'claim darf nicht gehen';
-exception when insufficient_privilege then null;
-end $$;
-set role service_role;
-do $$
-declare v_all int := (select count(*) from public.notifications where sent_at is null);
-begin
-  assert (select count(*) from public.claim_notifications(1000)) = v_all and v_all > 0, 'alle abgeholt';
-  assert (select count(*) from public.claim_notifications(1000)) = 0, 'nichts doppelt';
-end $$;
+do $$ begin assert (select count(*) from public.notifications where event = 'feast_day') = 4, 'Tag-Erinnerung einmal'; end $$;
 
 -- Freunde
 reset role;

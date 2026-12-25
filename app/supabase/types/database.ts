@@ -640,24 +640,24 @@ export type Database = {
       notification_prefs: {
         Row: {
           enabled: boolean
-          event: string
           group_id: string | null
           id: string
+          topic: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
           enabled: boolean
-          event: string
           group_id?: string | null
           id?: string
+          topic: string
           user_id: string
         }
         Update: {
           enabled?: boolean
-          event?: string
           group_id?: string | null
           id?: string
+          topic?: string
           user_id?: string
         }
         Relationships: [
@@ -679,6 +679,7 @@ export type Database = {
       }
       notifications: {
         Row: {
+          actor_id: string | null
           body: string
           created_at: string
           data: NonNullable<Json>
@@ -686,12 +687,12 @@ export type Database = {
           group_id: string | null
           id: string
           read_at: string | null
-          sent_at: string | null
           title: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
+          actor_id?: string | null
           body: string
           created_at?: string
           data?: NonNullable<Json>
@@ -699,11 +700,11 @@ export type Database = {
           group_id?: string | null
           id?: string
           read_at?: string | null
-          sent_at?: string | null
           title: string
           user_id: string
         }
         Update: {
+          actor_id?: string | null
           body?: string
           created_at?: string
           data?: NonNullable<Json>
@@ -711,11 +712,17 @@ export type Database = {
           group_id?: string | null
           id?: string
           read_at?: string | null
-          sent_at?: string | null
           title?: string
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "notifications_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "notifications_group_id_fkey"
             columns: ["group_id"]
@@ -1327,24 +1334,16 @@ export type Database = {
       claim_notifications: {
         Args: { p_limit?: number }
         Returns: {
+          badge: number
           body: string
-          created_at: string
-          data: NonNullable<Json>
-          event: string
-          group_id: string | null
+          data: Json
+          expires_at: string
           id: string
-          read_at: string | null
-          sent_at: string | null
           title: string
-          user_id: string
+          tokens: string[]
         }[]
-        SetofOptions: {
-          from: "*"
-          to: "notifications"
-          isOneToOne: false
-          isSetofReturn: true
-        }
       }
+      claim_receipts: { Args: Record<PropertyKey, never>; Returns: string[] }
       close_pot: { Args: { p_rotation: string }; Returns: undefined }
       confirm_meal: {
         Args: { p_meal: string; p_reserved_for?: string }
@@ -1359,6 +1358,13 @@ export type Database = {
           p_valid_days?: number
         }
         Returns: string
+      }
+      current_invite: {
+        Args: { p_group: string }
+        Returns: {
+          code: string
+          valid_until: string
+        }[]
       }
       delete_my_account: {
         Args: Record<PropertyKey, never>
@@ -1429,10 +1435,7 @@ export type Database = {
         Args: { p_rotation: string; p_until?: string }
         Returns: undefined
       }
-      poke_member: {
-        Args: { p_member: string; p_rotation: string }
-        Returns: undefined
-      }
+      poke_missing: { Args: { p_rotation: string }; Returns: number }
       pot_status: {
         Args: { p_rotation: string }
         Returns: {
@@ -1446,6 +1449,15 @@ export type Database = {
         }[]
       }
       preview_invite: { Args: { p_code: string }; Returns: Json }
+      push_result: {
+        Args: {
+          p_dead?: string[]
+          p_ids: string[]
+          p_ok: boolean
+          p_tickets?: Json
+        }
+        Returns: undefined
+      }
       rate_meal: {
         Args: {
           p_ambience: number
@@ -1456,6 +1468,10 @@ export type Database = {
           p_value: number
         }
         Returns: string
+      }
+      receipts_result: {
+        Args: { p_dead: string[]; p_tickets: string[] }
+        Returns: undefined
       }
       register_push_device: {
         Args: { p_platform: string; p_token: string }
@@ -1504,7 +1520,7 @@ export type Database = {
       }
       set_my_locale: { Args: { p_locale: string }; Returns: undefined }
       set_notification_pref: {
-        Args: { p_enabled: boolean; p_event: string; p_group?: string }
+        Args: { p_enabled: boolean; p_group?: string; p_topic: string }
         Returns: undefined
       }
       set_place_contact: {
@@ -1553,6 +1569,10 @@ export type Database = {
         Returns: string
       }
       unregister_push_device: { Args: { p_token: string }; Returns: undefined }
+      update_invite: {
+        Args: { p_invite: string; p_max_uses: number; p_valid_days: number }
+        Returns: undefined
+      }
       upsert_place: {
         Args: {
           p_address?: string

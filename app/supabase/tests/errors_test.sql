@@ -45,8 +45,7 @@ select pg_temp.as_user(3); insert into t values ('los3', public.submit_entry(pg_
 select pg_temp.as_user(4); insert into t values ('los4', public.submit_entry(pg_temp.v('r'), pg_temp.v('Dora'), 'd'));
 select pg_temp.as_user(1); select public.remove_entry(pg_temp.v('los4'));
 select pg_temp.refused(1, $$remove_entry(pg_temp.v('los4'))$$, 'lot_not_in_pot');
-select pg_temp.refused(2, $$poke_member(pg_temp.v('r'), pg_temp.mem(2))$$, 'cannot_nudge');
-select pg_temp.refused(2, $$poke_member(pg_temp.v('unbekannt'), pg_temp.mem(3))$$, 'round_not_found');
+select pg_temp.refused(2, $$poke_missing(pg_temp.v('unbekannt'))$$, 'round_not_found');
 select pg_temp.refused(2, $$report_entry(pg_temp.v('unbekannt'), 'veto')$$, 'lot_not_found');
 select pg_temp.refused(2, $$report_entry(pg_temp.v('los3'), 'veto')$$, 'report_not_possible');
 select pg_temp.refused(2, $$vote_report(pg_temp.v('unbekannt'), true)$$, 'report_not_found');

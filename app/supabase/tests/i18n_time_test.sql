@@ -26,7 +26,7 @@ begin
     from (select event, title, body, ids, string_agg(right(user_id::text, 1), '' order by user_id) as who
             from public.notifications,
                  lateral (select ' (' || string_agg(d.key || ' ' || coalesce(t.k, '?'), ', ' order by d.key) || ')' as ids
-                            from jsonb_each_text(data - 'event' - 'group_id') d left join t on t.v = d.value) x
+                            from jsonb_each_text(data - 'event' - 'group_id' - 'target') d left join t on t.v = d.value) x
            group by event, title, body, ids) n;
   if v_got is distinct from expected then
     raise exception E'erwartet:\n%\nbekommen:\n%', expected, v_got;
@@ -38,14 +38,11 @@ create function pg_temp.zone_at(p_time time) returns text language sql as $$
   select 'XXX' || date_trunc('second', now() at time zone 'UTC' - p_time)::time
 $$;
 
--- Jedes Ereignis, das sich abschalten lässt, hat einen deutschen Text (every_event_has_german_text)
+-- Jedes Ereignis hat einen deutschen Text (every_event_has_german_text)
 do $$
 declare
-  v text := (select string_agg(event, ', ')
-               from (select (regexp_matches(pg_get_constraintdef(oid), '''(\w+)''', 'g'))[1] as event
-                       from pg_constraint where conname = 'notification_prefs_event_check') e
-              where event <> 'all'
-                and not exists (select 1 from private.texts t where t.locale = 'de' and (t.key = event or starts_with(t.key, event || '_'))));
+  v text := (select string_agg(event, ', ') from private.events
+              where not exists (select 1 from private.texts t where t.locale = 'de' and (t.key = event or starts_with(t.key, event || '_'))));
 begin
   assert v is null, 'ohne deutschen Text: ' || v;
 end $$;
@@ -74,8 +71,8 @@ insert into t values ('r', public.start_rotation(pg_temp.v('g'), '2099-12-11 19:
 select pg_temp.expect_sent('round_started an 234 (rotation_id r): Runde 1 startet / Wirf bis Fr., 11. Dez., 20:00 ein Restaurant in den Topf.');
 select pg_temp.as_user(2); select public.submit_entry(pg_temp.v('r'), public.upsert_place('Bella'), 'b');
 select pg_temp.as_user(3); select public.submit_entry(pg_temp.v('r'), public.upsert_place('Cala'), 'c');
-select public.poke_member(pg_temp.v('r'), pg_temp.mem(4));
-select pg_temp.expect_sent('nudged an 4 (rotation_id r): U3 hat dich angestupst / Du hast noch keinen Vorschlag im Topf.');
+select public.poke_missing(pg_temp.v('r'));
+select pg_temp.expect_sent('nudged an 14 (rotation_id r): U3 hat dich angestupst / Du hast noch keinen Vorschlag im Topf.');
 reset role;
 select set_config('request.jwt.claim.sub', '', false);
 -- Tage zählt der Kalender: Kurz nach Mitternacht ist die Frist in 24 Stunden noch heute und die in 48 Stunden schon morgen
@@ -153,7 +150,8 @@ select pg_temp.expect_sent('friend_request an 3 (user_id U5): U5 möchte mit dir
 select pg_temp.as_user(3); select public.answer_friend(pg_temp.u(5), true);
 select pg_temp.expect_sent('friend_accepted an 5 (user_id U3): Du und U3 seid jetzt befreundet / ');
 select pg_temp.as_user(1); select public.leave_group(pg_temp.v('g'));
-select pg_temp.expect_sent('role an 2: Du bist jetzt Admin / In Runde Sache gibt es keinen anderen Admin mehr. Du bist am längsten dabei.');
+select pg_temp.expect_sent(E'role an 2: Du bist jetzt Admin / In Runde Sache gibt es keinen anderen Admin mehr. Du bist am längsten dabei.\n'
+  || 'role an 34: U2 ist jetzt Admin / ');
 
 -- Fehler: Schlüssel für die App, deutscher Satz als Ersatz, Werte als JSON (error_has_key)
 select pg_temp.as_user(2);
@@ -177,7 +175,7 @@ select pg_temp.expect_sent(E'date_set an 3: Date is set / Sat, 18 Dec, 19:30. Ar
   || 'date_set an 24: Termin steht fest / Sa., 18. Dez., 19:30. Bist du dabei?');
 select private.notify(pg_temp.v('g'), 'round_started', jsonb_build_object('number', 7, 'time', '2027-12-18 18:30+00'::timestamptz), p_members => array[pg_temp.mem(3)]);
 select pg_temp.expect_sent('round_started an 3: Runde 7 startet / Wirf bis Sa., 18. Dez., 19:30 ein Restaurant in den Topf.');
-select private.notify(pg_temp.v('g'), 'nudged', jsonb_build_object('name', private.member_name(pg_temp.mem(4)), 'time', now()), p_members => array[pg_temp.mem(3)]);
+select private.notify(pg_temp.v('g'), 'nudged', jsonb_build_object('time', now()), p_members => array[pg_temp.mem(3)], p_actor => pg_temp.mem(4));
 select pg_temp.expect_sent('nudged an 3: {time} hat dich angestupst / Du hast noch keinen Vorschlag im Topf.');
 select private.notify_user(pg_temp.u(5), null, 'friend_request', p_text => 'gibt_es_nicht');
 select pg_temp.expect_sent('friend_request an 5: gibt_es_nicht / ');

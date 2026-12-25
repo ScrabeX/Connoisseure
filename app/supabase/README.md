@@ -36,6 +36,8 @@ Eigenes Supabase-Projekt **Connoisseure-app** (`mdkgrmtobdjxtvatuirw`, eu-west-1
 | `20261225140000_date_draw_table` | Schritt 18, Termin, Auslosung, Tisch: Antwortfrist `answer_by` (Vortag 20 Uhr), nur rechtzeitige Zusagen werden ausgelost, Zu- und Absagen gehen bis zum Start; nach Veto oder „gibt es nicht mehr“ bleiben Festmahl, Termin und ausgeloste Person, nur das Restaurant wechselt; pot_status statt rotation_submitters; confirm_meal behält den Termin, ändert die Uhrzeit und legt spontan den Termin an; Festmahle haben eine Nummer; Ergebnis jeder Abstimmung als Mitteilung | nein |
 | `20261225150000_meal_rating` | Schritt 19, Festmahl und Bewertung: eine Bewertung ist endgültig (dieselbe nochmal senden geht); jedes fertige Festmahl behält seine Gewichte (`meals.weights`), Noten rechnet nur noch `private.score`, je Festmahl in der Sicht `meal_scores`; meal_raters sagt der ganzen Gruppe, wer schon bewertet hat; start_meal nimmt Gäste gleich mit und nennt ihre Codes; `photos` statt rating_photos: am Festmahl, auch vor der Bewertung und nach dem Abschluss, oder am Sonderfestmahl, Bucket `photos`; Grenzwerte aus dem Design | nein |
 | `20261225160000_guest_code` | Schritt 20, Gast-Code: acht Zeichen statt langem Token, einmal nutzbar; guest_meal und submit_guest_rating antworten mit einem Zustand (`ok`, `used`, `closed`, `expired`, `unknown`), dieselbe Bewertung nochmal senden geht; meal_guests zeigt der Gruppe die Gäste, den Code nur ausgeloster Person, Admins und wer eingeladen hat; ein abgelaufener Gast bekommt beim erneuten Hinzufügen einen neuen Code; `guest_links` liegt in `private` | nein |
+| `20261225170000_inbox_push` | Schritt 21, Postfach und Push: Alles landet im Postfach, die 13 Schalter (`set_notification_pref`) gelten nur für den Push; `private.events` kennt zu jedem Ereignis Schalter, Symbol und Ziel in der App; `private.push_queue` hält, was noch raus muss, `private.push_receipts` die Quittungen; Push sofort über `private.push_now`, Wiederholung nach 1, 5 und 30 Minuten; Einträge mit einem Namen verschwinden mit dessen Konto; `poke_missing` stupst alle ohne Los an und ersetzt `poke_member` | nein |
+| `20261225180000_invites_members` | Schritt 22, Einladungen und Mitglieder: höchstens 50 Mitglieder je Gruppe (ohne Gäste) und 20 Gruppen je Konto (`group_full`, `too_many_groups`); die Vorschau zeigt Namen und Bilder der Mitglieder; `current_invite` gibt allen Mitgliedern den Code zum Teilen, `update_invite` ändert Dauer und Grenze einer gültigen Einladung; wer einen Platz übernimmt, heißt wie im eigenen Profil; eine neue Rolle erfährt die ganze Gruppe | nein |
 
 Entscheidungen (15.12.): nur die 4 festen Kategorien; wer geht oder sein Konto löscht, bleibt in Bewertungen als "Gelöschter User"; Zieh-Raum kommt später.
 
@@ -133,10 +135,18 @@ Jeder Fehler muss den wahren Grund nennen.
 
 ## Edge Function `push`
 
-Quelle: `functions/push/index.ts`. Live mit Verify JWT aus; schützt sich selbst über den Header
-`x-push-secret` (Abgleich mit dem Vault per `check_push_secret`). Holt neue Mitteilungen ab und
-schickt sie an den Expo Push Service; abgemeldete Geräte (DeviceNotRegistered) werden gelöscht.
-Keine eigenen Secrets nötig (nur `SUPABASE_URL` und `SUPABASE_SECRET_KEYS`, die Supabase selbst setzt).
+Quelle: `functions/push/` (`index.ts` nimmt den Aufruf an, `send.ts` verschickt). Live mit Verify JWT aus; schützt sich selbst
+über den Header `x-push-secret` (Abgleich mit dem Vault per `check_push_secret`). Nur `SUPABASE_URL` und `SUPABASE_SECRET_KEYS`
+sind nötig, die setzt Supabase selbst. `EXPO_ACCESS_TOKEN` kommt als Secret dazu, sobald im Expo-Projekt „Enhanced Security“ an ist.
+
+So läuft ein Push: `private.notify` schreibt ins Postfach und, wenn der Schalter an ist und es ein Gerät gibt, in
+`private.push_queue`. `private.push_now` ruft gleich danach die Function, höchstens einmal je Transaktion; `ritual-tick` schaut jede
+Minute nach, ob etwas liegen geblieben ist. Was älter als eine Stunde, abgelaufen oder schon gelesen ist, geht nicht mehr raus.
+Alle 15 Minuten fragt `push-receipts` die Quittungen ab und löscht Geräte, auf denen die App nicht mehr ist.
+Tests gegen einen nachgebauten Expo-Server: `npx deno@2 test --allow-net=127.0.0.1 app/supabase/functions`.
+
+Ein neues Ereignis braucht eine Zeile in `private.events`, einen deutschen Text in `private.texts` und danach neue Typen.
+Steht darin `{name}`, sagt `p_actor`, wessen Name das ist.
 
 Die Datenbank ruft sie unter der Adresse auf, die im Vault als `project_url` liegt. Die trägt man je Projekt einmal ein.
 Fehlt sie, gehen keine Push raus, alles andere läuft:
@@ -153,6 +163,7 @@ select vault.create_secret('https://<projekt>.supabase.co', 'project_url');
 - `types/errors.ts`: alle Schlüssel für Fehler mit ihrem deutschen Satz, erzeugt.
 - `types/functions.sql`: Quelltext aller Funktionen, wie er heute ist, erzeugt. Zum Nachlesen und damit ein Pull Request
   zeigt, was sich an einer Funktion wirklich ändert.
+- `types/events.ts`: alle Ereignisse im Postfach mit Schalter, Symbol und Ziel, erzeugt aus `private.events`.
 - `types/values.ts`: erlaubte Werte der Textspalten (status, role, ...) und der Antworten mit `state`, von Hand gepflegt.
 - `seed/testgruppe.sql`: "Testgruppe" mit 7 Personen ohne Konto, 10 ausgedachten Restaurants in Hannover,
   11 Fressungen, 57 Bewertungen; Rotation 2 läuft gerade. Live eingespielt am 15.12.2026; erneut ausführen

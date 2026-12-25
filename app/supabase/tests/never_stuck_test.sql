@@ -77,8 +77,8 @@ select pg_temp.new_round(4); select pg_temp.lots(1, 2, 3);
 select pg_temp.act(1, $$remove_entry(pg_temp.lot(1))$$);
 select pg_temp.act(1, $$remove_entry(pg_temp.lot(3))$$);
 do $$ begin perform pg_temp.equal(pg_temp.sent('lot_removed'), '3: Dein Los ist raus / Ein Admin hat es aus dem Topf genommen. Solange der Topf offen ist, kannst du ein neues einwerfen.', 'nur die Person, nicht der Admin selbst'); end $$;
-select pg_temp.act(4, $$poke_member(pg_temp.v('r'), pg_temp.mem(3))$$);
-select pg_temp.refused(4, $$poke_member(pg_temp.v('r'), pg_temp.mem(2))$$, 'has_lot');
+select pg_temp.act(4, $$poke_missing(pg_temp.v('r'))$$);
+do $$ begin perform pg_temp.equal(left(pg_temp.sent('nudged'), 4), '13: ', 'anstupsen kann man auch, wessen Los raus ist, U2 hat eins'); end $$;
 update public.rotations set submit_until = now() + interval '115 minutes' where id = pg_temp.v('r'); select pg_temp.tick();
 do $$ begin perform pg_temp.equal(left(pg_temp.sent('deadline_reminder'), 5), '134: ', 'erinnert auch, wessen Los raus ist'); end $$;
 select pg_temp.lots(3);  -- dasselbe Restaurant nochmal

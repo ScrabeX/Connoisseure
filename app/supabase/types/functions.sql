@@ -226,6 +226,9 @@ begin
     when v_inv.revoked_at is not null or v_place.status = 'left' then 'revoked'
     when v_inv.use_count >= v_inv.max_uses or v_place.user_id is not null then 'used_up'
     when v_inv.expires_at <= now() then 'expired'
+    -- Wer einen Platz von früher übernimmt, zählt dort schon mit
+    when v_inv.claims_member_id is null and private.group_is_full(v_inv.group_id) then 'group_full'
+    when private.in_too_many_groups() then 'too_many_groups'
     else 'ok' end;
   if state <> 'revoked' then
     invite_id := v_inv.id;
@@ -296,24 +299,31 @@ begin
 end;
 $function$;
 
+CREATE OR REPLACE FUNCTION private.cron_receipts()
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  if exists (select 1 from private.push_receipts where check_at <= now()) then
+    perform private.push_now('{"receipts": true}');
+  end if;
+end;
+$function$;
+
 CREATE OR REPLACE FUNCTION private.cron_tick()
  RETURNS void
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-declare
-  v_waiting integer := private.tick();
-  v_url text := private.function_url('push');
 begin
-  if v_waiting > 0 and v_url is null then
-    raise warning 'Push wartet, aber im Vault fehlt project_url (siehe README)';
-  elsif v_waiting > 0 then
-    perform net.http_post(
-      url := v_url,
-      body := '{}'::jsonb,
-      headers := jsonb_build_object('Content-Type', 'application/json', 'x-push-secret', private.push_secret()),
-      timeout_milliseconds := 10000);
+  if private.tick() > 0 then
+    if private.function_url('push') is null then
+      raise warning 'Push wartet, aber im Vault fehlt project_url (siehe README)';
+    end if;
+    perform private.push_now();
   end if;
 end;
 $function$;
@@ -416,6 +426,18 @@ AS $function$
   select decrypted_secret || '/functions/v1/' || p_name from vault.decrypted_secrets where name = 'project_url'
 $function$;
 
+CREATE OR REPLACE FUNCTION private.group_is_full(p_group uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  perform pg_advisory_xact_lock(hashtextextended('group:' || p_group, 0));
+  return (select count(*) from public.group_members where group_id = p_group and status = 'active' and role <> 'guest') >= 50;
+end;
+$function$;
+
 CREATE OR REPLACE FUNCTION private.guest_state(p_link private.guest_links)
  RETURNS text
  LANGUAGE sql
@@ -467,6 +489,27 @@ begin
   delete from public.ratings where user_id = old.id and meal_id is null;
   return old;
 end;
+$function$;
+
+CREATE OR REPLACE FUNCTION private.in_too_many_groups()
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  perform pg_advisory_xact_lock(hashtextextended('account:' || auth.uid(), 0));
+  return (select count(*) from public.group_members where user_id = auth.uid()) >= 20;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION private.invite_open(p_invite group_invites)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO ''
+AS $function$
+  select p_invite.revoked_at is null and p_invite.expires_at > now() and (p_invite.max_uses is null or p_invite.use_count < p_invite.max_uses)
 $function$;
 
 CREATE OR REPLACE FUNCTION private.is_admin(p_group uuid)
@@ -695,14 +738,17 @@ begin
 end;
 $function$;
 
-CREATE OR REPLACE FUNCTION private.notify(p_group uuid, p_event text, p_params jsonb DEFAULT '{}'::jsonb, p_data jsonb DEFAULT '{}'::jsonb, p_members uuid[] DEFAULT NULL::uuid[], p_exclude uuid DEFAULT NULL::uuid, p_text text DEFAULT NULL::text)
+CREATE OR REPLACE FUNCTION private.notify(p_group uuid, p_event text, p_params jsonb DEFAULT '{}'::jsonb, p_data jsonb DEFAULT '{}'::jsonb, p_members uuid[] DEFAULT NULL::uuid[], p_exclude uuid DEFAULT NULL::uuid, p_text text DEFAULT NULL::text, p_actor uuid DEFAULT NULL::uuid)
  RETURNS void
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
+declare
+  v_params jsonb := p_params || case when p_actor is null then '{}' else jsonb_build_object('name', private.member_name(p_actor)) end;
+  v_actor uuid := (select user_id from public.group_members where id = p_actor);
 begin
-  perform private.notify_user(m.user_id, p_group, p_event, p_params, p_data, p_text)
+  perform private.notify_user(m.user_id, p_group, p_event, v_params, p_data, p_text, v_actor)
      from public.group_members m
     where m.group_id = p_group and m.status = 'active' and m.user_id is not null
       and (p_members is null or m.id = any (p_members))
@@ -716,25 +762,41 @@ CREATE OR REPLACE FUNCTION private.notify_meal(p_meal uuid, p_event text, p_text
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  select private.notify(m.group_id, p_event, jsonb_build_object('name', private.member_name(m.host_member_id), 'time', m.reserved_for,
-      'place', (select name from private.places where id = m.place_id)), jsonb_build_object('meal_id', m.id), p_exclude => p_exclude, p_text => p_text)
+  select private.notify(m.group_id, p_event, jsonb_build_object('time', m.reserved_for,
+      'place', (select name from private.places where id = m.place_id)), jsonb_build_object('meal_id', m.id),
+      p_exclude => p_exclude, p_text => p_text, p_actor => m.host_member_id)
     from public.meals m where m.id = p_meal
 $function$;
 
-CREATE OR REPLACE FUNCTION private.notify_user(p_user uuid, p_group uuid, p_event text, p_params jsonb DEFAULT '{}'::jsonb, p_data jsonb DEFAULT '{}'::jsonb, p_text text DEFAULT NULL::text)
+CREATE OR REPLACE FUNCTION private.notify_user(p_user uuid, p_group uuid, p_event text, p_params jsonb DEFAULT '{}'::jsonb, p_data jsonb DEFAULT '{}'::jsonb, p_text text DEFAULT NULL::text, p_actor uuid DEFAULT NULL::uuid)
  RETURNS void
- LANGUAGE sql
+ LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  insert into public.notifications (user_id, group_id, event, title, body, data)
-  select u.user_id, g.id, p_event, coalesce(t.title, p_text, p_event), coalesce(t.body, ''),
-         p_data || jsonb_strip_nulls(jsonb_build_object('event', p_event, 'group_id', g.id))
+declare
+  v_event private.events;
+  v_key text := coalesce(p_text, p_event);
+  v_time timestamptz := p_params ->> 'time';
+  v_note uuid;
+begin
+  select * into strict v_event from private.events where event = p_event;
+  insert into public.notifications (user_id, group_id, actor_id, event, title, body, data)
+  select u.user_id, g.id, case when exists (select 1 from private.texts where key = v_key and concat(title, body) like '%{name}%') then p_actor end,
+         p_event, coalesce(t.title, v_key), coalesce(t.body, ''),
+         p_data || jsonb_strip_nulls(jsonb_build_object('event', p_event, 'group_id', g.id, 'target', v_event.target))
     from public.profile_private u
     left join public.groups g on g.id = p_group
-    left join lateral private.render(coalesce(p_text, p_event), u.locale,
-                p_params || jsonb_build_object('group', g.name, 'tz', g.timezone)) t on true
-   where u.user_id = p_user and private.wants(u.user_id, p_group, p_event)
+    left join lateral private.render(v_key, u.locale, p_params || jsonb_build_object('group', g.name, 'tz', g.timezone)) t on true
+   where u.user_id = p_user
+  returning id into v_note;
+  if v_note is not null and v_event.pushes and private.wants_push(p_user, p_group, v_event.topic)
+     and exists (select 1 from public.push_devices where user_id = p_user) then
+    insert into private.push_queue (notification_id, expires_at)
+    values (v_note, least(now() + interval '1 day', case when v_time > now() then v_time end));
+    perform private.push_now();
+  end if;
+end;
 $function$;
 
 CREATE OR REPLACE FUNCTION private.on_friendship()
@@ -749,11 +811,11 @@ begin
   if tg_op = 'INSERT' then
     perform private.notify_user(v_asked, null, 'friend_request',
       jsonb_build_object('name', (select display_name from public.profiles where id = new.requested_by)),
-      jsonb_build_object('user_id', new.requested_by));
+      jsonb_build_object('user_id', new.requested_by), p_actor => new.requested_by);
   elsif old.status = 'pending' and new.status = 'accepted' then
     perform private.notify_user(new.requested_by, null, 'friend_accepted',
       jsonb_build_object('name', (select display_name from public.profiles where id = v_asked)),
-      jsonb_build_object('user_id', v_asked));
+      jsonb_build_object('user_id', v_asked), p_actor => v_asked);
   end if;
   return new;
 end;
@@ -766,7 +828,7 @@ CREATE OR REPLACE FUNCTION private.on_meal_change()
  SET search_path TO ''
 AS $function$
 declare
-  v_params jsonb := jsonb_build_object('name', private.member_name(new.host_member_id), 'time', new.reserved_for,
+  v_params jsonb := jsonb_build_object('time', new.reserved_for,
                                        'place', (select name from private.places where id = new.place_id));
   v_data jsonb := jsonb_build_object('meal_id', new.id);
 begin
@@ -774,8 +836,8 @@ begin
     if new.entry_id is null then
       return new;
     end if;
-    perform private.notify(new.group_id, 'drawn', v_params, v_data, p_members => array[new.host_member_id], p_text => 'drawn_you');
-    perform private.notify(new.group_id, 'drawn', v_params, v_data, p_exclude => new.host_member_id);
+    perform private.notify(new.group_id, 'drawn', v_params, v_data, p_members => array[new.host_member_id], p_text => 'drawn_you', p_actor => new.host_member_id);
+    perform private.notify(new.group_id, 'drawn', v_params, v_data, p_exclude => new.host_member_id, p_actor => new.host_member_id);
   elsif new.status is distinct from old.status then
     if new.status = 'running' then
       perform private.notify(new.group_id, 'feast_started', v_params, v_data,
@@ -785,8 +847,9 @@ begin
         from public.ratings where meal_id = new.id));
       perform private.notify(new.group_id, 'feast_closed', v_params, v_data);
     elsif new.status = 'cancelled' then
-      perform private.notify(new.group_id, 'meal_cancelled', v_params || jsonb_build_object('by', private.member_name(new.cancelled_by)),
-        v_data, p_exclude => new.cancelled_by, p_text => 'meal_cancelled_' || new.cancel_reason);
+      perform private.notify(new.group_id, 'meal_cancelled', v_params,
+        v_data, p_exclude => new.cancelled_by, p_text => 'meal_cancelled_' || new.cancel_reason,
+        p_actor => case when new.cancel_reason = 'admin' then new.cancelled_by else new.host_member_id end);
     end if;
   end if;
   return new;
@@ -819,8 +882,8 @@ declare
 begin
   if new.kind = 'veto' then
     perform private.notify(private.rotation_group(v_e.rotation_id), 'veto_started',
-      jsonb_build_object('name', private.member_name(new.reported_by), 'place', (select name from private.places where id = v_e.place_id)),
-      jsonb_build_object('report_id', new.id), p_exclude => new.reported_by);
+      jsonb_build_object('place', (select name from private.places where id = v_e.place_id)),
+      jsonb_build_object('report_id', new.id), p_exclude => new.reported_by, p_actor => new.reported_by);
   end if;
   return new;
 end;
@@ -873,8 +936,8 @@ begin
      is distinct from
      (old.min_participants, old.tickets_per_rotation, old.default_deadline_days, old.default_deadline_time,
       old.reminder_offsets, old.weight_food, old.weight_service, old.weight_ambience, old.weight_value, old.scheduling) then
-    perform private.notify(new.id, 'rules', jsonb_build_object('name', coalesce(private.member_name(v_by), 'Ein Admin')),
-      p_exclude => v_by);
+    perform private.notify(new.id, 'rules', '{"name": "Ein Admin"}',
+      p_exclude => v_by, p_actor => v_by);
   end if;
   return null;
 end;
@@ -892,6 +955,29 @@ begin
     perform private.fail('photo_path_invalid', 'Das Foto liegt am falschen Speicherort.');
   end if;
   return v_id;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION private.push_now(p_body jsonb DEFAULT '{}'::jsonb)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_url text := private.function_url('push');
+begin
+  if v_url is null or current_setting('app.push_called', true) = 'yes' then
+    return;
+  end if;
+  perform set_config('app.push_called', 'yes', true);
+  perform net.http_post(
+    url := v_url,
+    body := p_body,
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-push-secret', private.push_secret()),
+    timeout_milliseconds := 10000);
+exception when others then
+  raise warning 'Push anstoßen: %', sqlerrm;
 end;
 $function$;
 
@@ -1081,6 +1167,7 @@ begin
     returning id into v_new;
     if v_new is not null then
       perform private.notify(v_m.group_id, 'role', p_members => array[v_new]);
+      perform private.notify(v_m.group_id, 'role', p_exclude => v_new, p_actor => v_new, p_text => 'role_admin');
     end if;
   end if;
   -- Allein in der Gruppe: Gruppe geht mit (Mitglieder ohne Konto aus dem Import zählen mit)
@@ -1097,9 +1184,8 @@ CREATE OR REPLACE FUNCTION private.revoke_invites(p_group uuid, p_personal boole
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  update public.group_invites set revoked_at = now()
-   where group_id = p_group and (claims_member_id is not null) = p_personal
-     and revoked_at is null and expires_at > now() and (max_uses is null or use_count < max_uses)
+  update public.group_invites i set revoked_at = now()
+   where i.group_id = p_group and (i.claims_member_id is not null) = p_personal and private.invite_open(i)
 $function$;
 
 CREATE OR REPLACE FUNCTION private.rotation_group(p_rotation uuid)
@@ -1247,10 +1333,13 @@ begin
        where id = v_meal.id and v_event is not null;
       if found and (v_event <> 'feast_day' or v_meal.reserved_for > now()) then
         perform private.notify(v_meal.group_id, v_event,
-          jsonb_build_object('place', (select name from private.places where id = v_meal.place_id),
+          jsonb_build_object('place', (select name from private.places where id = v_meal.place_id), 'time', v_meal.reserved_for,
             'clock', (select to_char(v_meal.reserved_for at time zone timezone, 'HH24:MI') from public.groups where id = v_meal.group_id)),
           jsonb_build_object('meal_id', v_meal.id),
           p_members => case v_event
+            when 'feast_day' then array(select g.id from public.group_members g where g.group_id = v_meal.group_id
+              and not exists (select 1 from public.meal_date_answers a join public.meal_dates d on d.id = a.date_id
+                               where d.meal_id = v_meal.id and d.status = 'drawn' and a.member_id = g.id and not a.available))
             when 'feast_overdue' then private.admins(v_meal.group_id) || v_meal.host_member_id
             when 'feast_open' then private.admins(v_meal.group_id)
             when 'rating_missing' then array(select p.member_id from public.meal_participants p where p.meal_id = v_meal.id
@@ -1261,7 +1350,7 @@ begin
     end;
   end loop;
 
-  return (select count(*) from public.notifications where sent_at is null)::integer;
+  return (select count(*) from private.push_queue where due_at <= now())::integer;
 end;
 $function$;
 
@@ -1275,18 +1364,17 @@ AS $function$
    where user_id = auth.uid() and kind = p_kind and tried_at > now() - p_window
 $function$;
 
-CREATE OR REPLACE FUNCTION private.wants(p_user uuid, p_group uuid, p_event text)
+CREATE OR REPLACE FUNCTION private.wants_push(p_user uuid, p_group uuid, p_topic text)
  RETURNS boolean
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  select coalesce(
-    (select enabled from public.notification_prefs where user_id = p_user and group_id = p_group and event = p_event),
-    (select enabled from public.notification_prefs where user_id = p_user and group_id = p_group and event = 'all'),
-    (select enabled from public.notification_prefs where user_id = p_user and group_id is null and event = p_event),
-    (select enabled from public.notification_prefs where user_id = p_user and group_id is null and event = 'all'),
-    true)
+  select not exists (select 1 from public.notification_prefs
+                      where user_id = p_user and topic = 'all' and not enabled and (group_id is null or group_id = p_group))
+     and coalesce((select enabled from public.notification_prefs where user_id = p_user and group_id = p_group and topic = p_topic),
+                  (select enabled from public.notification_prefs where user_id = p_user and group_id is null and topic = p_topic),
+                  p_topic is distinct from 'pot_closed')
 $function$;
 
 CREATE OR REPLACE FUNCTION private.when_text(p_at timestamp with time zone, p_tz text, p_locale text)
@@ -1463,9 +1551,9 @@ begin
   on conflict (date_id, member_id) do update set available = excluded.available, answered_at = now()
    where a.available <> excluded.available;
   if found and v_meal.id is not null then
-    perform private.notify(v_meal.group_id, 'date_answer', jsonb_build_object('name', private.member_name(v_m.id), 'time', v_meal.reserved_for,
+    perform private.notify(v_meal.group_id, 'date_answer', jsonb_build_object('time', v_meal.reserved_for,
         'place', (select name from private.places where id = v_meal.place_id)), jsonb_build_object('meal_id', v_meal.id),
-      p_members => array[v_meal.host_member_id], p_text => case when p_available then 'date_answer_yes' else 'date_answer_no' end);
+      p_members => array[v_meal.host_member_id], p_text => case when p_available then 'date_answer_yes' else 'date_answer_no' end, p_actor => v_m.id);
   end if;
 end;
 $function$;
@@ -1505,15 +1593,43 @@ AS $function$
 $function$;
 
 CREATE OR REPLACE FUNCTION public.claim_notifications(p_limit integer DEFAULT 500)
- RETURNS SETOF notifications
+ RETURNS TABLE(id uuid, title text, body text, data jsonb, tokens text[], badge integer, expires_at timestamp with time zone)
  LANGUAGE sql
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  update public.notifications n set sent_at = now()
-   where n.id in (select id from public.notifications where sent_at is null
-                   order by created_at limit p_limit for update skip locked)
-  returning n.*
+  delete from private.push_queue where notification_id in (
+    select q.notification_id from private.push_queue q join public.notifications n on n.id = q.notification_id
+     where q.due_at <= now() and (q.expires_at <= now() or n.created_at < now() - interval '1 hour' or n.read_at is not null
+         or not exists (select 1 from public.push_devices d where d.user_id = n.user_id))
+       for update of q skip locked);
+  with taken as (
+    update private.push_queue set due_at = now() + interval '2 minutes', tries = tries + 1
+     where notification_id in (select q.notification_id from private.push_queue q where q.due_at <= now() order by q.due_at limit p_limit for update skip locked)
+    returning notification_id, push_queue.expires_at)
+  select n.id, e.emoji || ' ' || n.title,
+         concat_ws(' · ', case when position(g.name in n.title || ' ' || n.body) = 0 then g.name end, nullif(n.body, '')),
+         n.data || jsonb_build_object('notification_id', n.id),
+         array(select d.expo_token from public.push_devices d where d.user_id = n.user_id order by d.last_seen_at desc limit 10),
+         (select count(*) from public.notifications u where u.user_id = n.user_id and u.read_at is null)::integer,
+         t.expires_at
+    from taken t
+    join public.notifications n on n.id = t.notification_id
+    join private.events e on e.event = n.event
+    left join public.groups g on g.id = n.group_id
+   order by n.created_at
+$function$;
+
+CREATE OR REPLACE FUNCTION public.claim_receipts()
+ RETURNS SETOF text
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  delete from private.push_receipts where sent_at < now() - interval '1 day';
+  update private.push_receipts set check_at = now() + interval '1 hour'
+   where ticket_id in (select ticket_id from private.push_receipts where check_at <= now() order by check_at limit 1000 for update skip locked)
+  returning ticket_id
 $function$;
 
 CREATE OR REPLACE FUNCTION public.close_pot(p_rotation uuid)
@@ -1607,6 +1723,9 @@ begin
     perform private.fail('profile_not_found', 'Dein Profil wurde nicht gefunden.');
   end if;
 
+  if private.in_too_many_groups() then
+    perform private.fail('too_many_groups', 'Du bist schon in {max} Gruppen. Verlass erst eine davon.', '{"max": 20}');
+  end if;
   insert into public.groups (name, created_by) values (btrim(p_name), v_user) returning id into v_group;
   -- Wer gründet, ist Admin.
   insert into public.group_members (group_id, user_id, role)
@@ -1644,6 +1763,17 @@ begin
   returning code into v_code;
   return v_code;
 end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.current_invite(p_group uuid)
+ RETURNS TABLE(code text, valid_until timestamp with time zone)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select i.code, i.expires_at from public.group_invites i
+   where i.group_id = p_group and i.claims_member_id is null and private.invite_open(i) and private.is_member(p_group)
+   order by i.created_at desc, i.id limit 1
 $function$;
 
 CREATE OR REPLACE FUNCTION public.delete_my_account()
@@ -1901,7 +2031,7 @@ begin
   else
     -- „Das bin ich“: Das Konto übernimmt ein Mitglied ohne Konto samt Historie
     update public.group_members
-       set user_id = auth.uid(), role = case when role = 'guest' then 'member' else role end
+       set user_id = auth.uid(), display_name = null, role = case when role = 'guest' then 'member' else role end
      where id = v_inv.claims_member_id;
   end if;
   update public.group_members set role = 'admin'
@@ -2007,8 +2137,8 @@ begin
 end;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.poke_member(p_rotation uuid, p_member uuid)
- RETURNS void
+CREATE OR REPLACE FUNCTION public.poke_missing(p_rotation uuid)
+ RETURNS integer
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
@@ -2016,6 +2146,7 @@ AS $function$
 declare
   v_r public.rotations := (select r from public.rotations r where r.id = p_rotation);
   v_me public.group_members;
+  v_poked uuid[];
 begin
   if v_r.id is null then
     perform private.fail('round_not_found', 'Diese Runde gibt es nicht.');
@@ -2024,20 +2155,15 @@ begin
   if v_r.status <> 'collecting' then
     perform private.fail('pot_closed', 'Der Topf ist schon zu.');
   end if;
-  if p_member = v_me.id or not exists (select 1 from public.group_members
-      where id = p_member and group_id = v_r.group_id and status = 'active' and role <> 'guest') then
-    perform private.fail('cannot_nudge', 'Diese Person kannst du nicht anstupsen.');
-  end if;
-  if exists (select 1 from public.rotation_entries where rotation_id = p_rotation and member_id = p_member and state <> 'dropped') then
-    perform private.fail('has_lot', 'Diese Person hat schon ein Los im Topf.');
-  end if;
-  insert into public.pokes (rotation_id, from_member, to_member) values (p_rotation, v_me.id, p_member)
-  on conflict do nothing;
-  if not found then
-    perform private.fail('already_nudged', 'Du hast diese Person schon angestupst.');
-  end if;
-  perform private.notify(v_r.group_id, 'nudged', jsonb_build_object('name', private.member_name(v_me.id)),
-    jsonb_build_object('rotation_id', p_rotation), p_members => array[p_member]);
+  with poked as (
+    insert into public.pokes (rotation_id, from_member, to_member)
+    select p_rotation, v_me.id, m.id from public.group_members m
+     where m.group_id = v_r.group_id and m.status = 'active' and m.role <> 'guest' and m.user_id is not null and m.id <> v_me.id
+       and not exists (select 1 from public.rotation_entries e where e.rotation_id = p_rotation and e.member_id = m.id and e.state <> 'dropped')
+    on conflict do nothing returning to_member)
+  select coalesce(array_agg(to_member), '{}') into v_poked from poked;
+  perform private.notify(v_r.group_id, 'nudged', '{}', jsonb_build_object('rotation_id', p_rotation), p_members => v_poked, p_actor => v_me.id);
+  return cardinality(v_poked);
 end;
 $function$;
 
@@ -2083,8 +2209,9 @@ begin
               when 'already_member' then jsonb_build_object('group_id', g.id)
               when 'ok' then jsonb_build_object(
                 'group_avatar', g.avatar_path,
-                'member_count', (select count(*) from public.group_members m
-                                  where m.group_id = g.id and m.status = 'active' and m.role <> 'guest'),
+                'members', (select jsonb_agg(jsonb_build_object('name', private.member_name(m.id), 'avatar', p.avatar_path) order by m.joined_at, m.id)
+                              from public.group_members m left join public.profiles p on p.id = m.user_id
+                             where m.group_id = g.id and m.status = 'active' and m.role <> 'guest'),
                 'invited_by', (select private.member_name(m.id) from public.group_members m
                                 where m.id = i.created_by and m.status <> 'left'),
                 'claims_name', private.member_name(i.claims_member_id))
@@ -2094,6 +2221,19 @@ begin
    where i.id = v_id;
   return jsonb_build_object('state', v_state) || coalesce(v_details, '{}');
 end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.push_result(p_ids uuid[], p_ok boolean, p_tickets jsonb DEFAULT '{}'::jsonb, p_dead text[] DEFAULT '{}'::text[])
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  delete from private.push_queue where notification_id = any (p_ids) and (p_ok or tries > 3);
+  update private.push_queue set due_at = now() + case tries when 1 then interval '1 minute' when 2 then interval '5 minutes' else interval '30 minutes' end
+   where notification_id = any (p_ids);
+  insert into private.push_receipts (ticket_id, token) select key, value from jsonb_each_text(p_tickets) on conflict do nothing;
+  delete from public.push_devices where expo_token = any (p_dead);
 $function$;
 
 CREATE OR REPLACE FUNCTION public.rate_meal(p_meal uuid, p_food numeric, p_service numeric, p_ambience numeric, p_value numeric, p_comment text)
@@ -2128,6 +2268,17 @@ begin
   perform private.complete_meal_if_all_rated(p_meal);
   return v_mine.id;
 end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.receipts_result(p_tickets text[], p_dead text[])
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  delete from public.push_devices d using private.push_receipts r
+   where r.ticket_id = any (p_dead) and d.expo_token = r.token and d.last_seen_at <= r.sent_at;
+  delete from private.push_receipts where ticket_id = any (p_tickets);
 $function$;
 
 CREATE OR REPLACE FUNCTION public.register_push_device(p_token text, p_platform text)
@@ -2427,7 +2578,16 @@ begin
   ) then
     perform private.fail('last_admin', 'Eine Gruppe braucht mindestens einen Admin.');
   end if;
+  if v_m.role = p_role then
+    return;
+  end if;
   update public.group_members set role = p_role where id = p_member;
+  if v_m.user_id <> auth.uid() then
+    perform private.notify(v_m.group_id, 'role', p_members => array[p_member], p_actor => private.member_id(v_m.group_id),
+      p_text => case p_role when 'admin' then 'role_given' else 'role_taken' end);
+  end if;
+  perform private.notify(v_m.group_id, 'role', p_actor => p_member, p_text => 'role_' || p_role,
+    p_members => array(select id from public.group_members where group_id = v_m.group_id and id <> p_member and user_id <> auth.uid()));
   -- Admins sehen alle Codes. Ohne die Rolle soll die Person mit den persönlichen nichts mehr anfangen können.
   if v_m.role = 'admin' and p_role = 'member' then
     perform private.revoke_invites(v_m.group_id, p_personal => true);
@@ -2468,7 +2628,7 @@ begin
 end;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.set_notification_pref(p_event text, p_enabled boolean, p_group uuid DEFAULT NULL::uuid)
+CREATE OR REPLACE FUNCTION public.set_notification_pref(p_topic text, p_enabled boolean, p_group uuid DEFAULT NULL::uuid)
  RETURNS void
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -2481,9 +2641,9 @@ begin
   if p_group is not null and not private.is_member(p_group) then
     perform private.fail('not_in_group', 'Du bist nicht in dieser Gruppe.');
   end if;
-  insert into public.notification_prefs (user_id, group_id, event, enabled)
-  values (auth.uid(), p_group, p_event, coalesce(p_enabled, true))
-  on conflict (user_id, group_id, event) do update set enabled = excluded.enabled;
+  insert into public.notification_prefs (user_id, group_id, topic, enabled)
+  values (auth.uid(), p_group, p_topic, coalesce(p_enabled, true))
+  on conflict (user_id, group_id, topic) do update set enabled = excluded.enabled;
 end;
 $function$;
 
@@ -2757,6 +2917,31 @@ CREATE OR REPLACE FUNCTION public.unregister_push_device(p_token text)
  SET search_path TO ''
 AS $function$
   delete from public.push_devices where expo_token = p_token and user_id = auth.uid()
+$function$;
+
+CREATE OR REPLACE FUNCTION public.update_invite(p_invite uuid, p_valid_days integer, p_max_uses integer)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_inv public.group_invites;
+begin
+  select * into v_inv from public.group_invites where id = p_invite for update;
+  if v_inv.id is null or not private.is_admin(v_inv.group_id) then
+    perform private.fail('admins_only', 'Das können nur Admins.');
+  end if;
+  if (p_valid_days between 1 and 90) is not true then
+    perform private.fail('invite_days_invalid', 'Eine Einladung gilt 1 bis 90 Tage.');
+  end if;
+  if not private.invite_open(v_inv) then
+    perform private.fail('invite_over', 'Diese Einladung gilt nicht mehr. Erstell einfach eine neue.');
+  end if;
+  update public.group_invites
+     set expires_at = now() + make_interval(days => p_valid_days), max_uses = case when claims_member_id is null then p_max_uses else 1 end
+   where id = p_invite;
+end;
 $function$;
 
 CREATE OR REPLACE FUNCTION public.upsert_place(p_name text, p_address text DEFAULT NULL::text, p_city text DEFAULT NULL::text, p_lat double precision DEFAULT NULL::double precision, p_lng double precision DEFAULT NULL::double precision, p_provider text DEFAULT 'manual'::text, p_provider_ref text DEFAULT NULL::text)

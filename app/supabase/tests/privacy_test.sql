@@ -41,7 +41,7 @@ select pg_temp.as_user(7); select public.leave_group(pg_temp.v('g'));
 select pg_temp.as_user(1); insert into t values ('r2', public.start_rotation(pg_temp.v('g')));
 insert into t values ('Geheimtipp', public.upsert_place('Geheimtipp', p_provider => 'osm', p_provider_ref => 'node/2'));
 select public.submit_entry(pg_temp.v('r2'), pg_temp.v('Geheimtipp'), 'psst');
-select public.poke_member(pg_temp.v('r2'), pg_temp.mem(2));
+select public.poke_missing(pg_temp.v('r2'));
 select pg_temp.as_user(3); insert into t values ('Pizzeria', public.upsert_place('Pizzeria', p_provider => 'osm', p_provider_ref => 'node/1'));
 insert into t values ('los3', public.submit_entry(pg_temp.v('r2'), pg_temp.v('Pizzeria'), 'Holzofen'));
 select pg_temp.as_user(1); select public.close_pot(pg_temp.v('r2'));
@@ -120,6 +120,7 @@ insert into sight values
   ('group_member_stats',  0, 0, 0, 0, 4, 4, 4, 'select count(*) from public.group_member_stats(pg_temp.v(''g''))'),
   ('group_place_scores',  0, 0, 0, 0, 1, 1, 1, 'select count(*) from public.group_place_scores(pg_temp.v(''g''))'),
   ('my_stats',            0, 0, 0, 0, 1, 1, 1, 'select visits from public.my_stats()'),
+  ('current_invite',      0, 0, 0, 0, 1, 1, 1, 'select count(*) from public.current_invite(pg_temp.v(''g''))'),
   ('preview_invite', 'ok', 'ok', 'ok', 'ok', 'already_member', 'already_member', 'already_member',
      'select public.preview_invite(pg_temp.s(''inv'')) ->> ''state''');  -- den Rest prüft codes_test
 do $$
