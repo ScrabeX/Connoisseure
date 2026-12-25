@@ -71,7 +71,7 @@ Unter Profil, Einstellungen, „Darstellung“ wählt man Automatisch (wie das H
 - Farben holt jeder Baustein mit `const { colors, shadows } = useTheme()` (theme.ts), nie als Hex-Wert. Jede Rolle hat dort einen hellen und einen dunklen Wert.
 - `surface` ist eine Karte, `raised` ein Blatt oder Dialog. In Blättern werden Karten von selbst heller.
 - Flächen, die in beiden Darstellungen dunkel oder farbig sind (`dark`, `heroGreen`, `heroCopper`), tragen immer `onDark`.
-- Was für alle gleich aussehen muss, steht in `<ThemeContext value={light}>`: Bilder zum Teilen, die Auslosung, die Enthüllung, Fotos im Vollbild und der Scanner. QR-Codes bleiben immer dunkel auf Weiß.
+- Was für alle gleich aussehen muss, steht in `<ThemeContext value={light}>`: Bilder zum Teilen, die Auslosung, das Goldene Ticket, die Enthüllung, Fotos im Vollbild und der Scanner. QR-Codes bleiben immer dunkel auf Weiß.
 - Pott und die Stadtpläne (`assets/demo/map/dark/`) sind für den Dunkelmodus eigens gezeichnet.
 
 ### Bewegung
