@@ -802,6 +802,17 @@ begin
 end;
 $function$;
 
+CREATE OR REPLACE FUNCTION private.may_listen(p_topic text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select case when p_topic = 'user:' || auth.uid() then true
+              when p_topic ~ '^group:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' then private.is_member(substr(p_topic, 7)::uuid)
+              else false end
+$function$;
+
 CREATE OR REPLACE FUNCTION private.meal_group(p_meal uuid)
  RETURNS uuid
  LANGUAGE sql
@@ -970,6 +981,44 @@ begin
   end if;
 end;
 $function$;
+
+CREATE OR REPLACE FUNCTION private.on_change()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_new jsonb := case when tg_op <> 'DELETE' then to_jsonb(new) end;
+  v_old jsonb := case when tg_op <> 'INSERT' then to_jsonb(old) end;
+  v_row jsonb := coalesce(v_new, v_old);
+  v_group uuid;
+begin
+  if v_new - tg_argv = v_old - tg_argv then
+    return null;
+  end if;
+  if tg_table_name in ('notifications', 'friendships', 'group_members') then
+    perform private.signal('user:' || u) from (select distinct x.r ->> k as u from (values (v_new), (v_old)) x (r), unnest(array['user_id', 'user_a', 'user_b']) k) y where u is not null;
+  end if;
+  v_group := case tg_table_name
+    when 'groups' then v_row ->> 'id'
+    when 'group_members' then v_row ->> 'group_id'
+    when 'rotations' then v_row ->> 'group_id'
+    when 'meals' then v_row ->> 'group_id'
+    when 'rotation_entries' then private.rotation_group((v_row ->> 'rotation_id')::uuid)::text
+    when 'meal_dates' then private.rotation_group((v_row ->> 'rotation_id')::uuid)::text
+    when 'meal_date_answers' then private.rotation_group((select rotation_id from public.meal_dates where id = (v_row ->> 'date_id')::uuid))::text
+    when 'entry_reports' then private.entry_group((v_row ->> 'entry_id')::uuid)::text
+    when 'entry_report_votes' then private.entry_group((select entry_id from public.entry_reports where id = (v_row ->> 'report_id')::uuid))::text
+    when 'ratings' then private.meal_group((v_row ->> 'meal_id')::uuid)::text
+    when 'photos' then private.meal_group((v_row ->> 'meal_id')::uuid)::text
+  end;
+  -- Ein neues Festmahl ist eine Auslosung. Das Los, das dabei aufgeht, kommt kurz davor und hat kein eigenes Signal.
+  if v_group is not null and not (tg_table_name = 'rotation_entries' and v_row ->> 'state' = 'drawn') then
+    perform private.signal('group:' || v_group, case when tg_table_name = 'meals' and tg_op = 'INSERT' then (v_row ->> 'id')::uuid end);
+  end if;
+  return null;
+end $function$;
 
 CREATE OR REPLACE FUNCTION private.on_friendship()
  RETURNS trigger
@@ -1508,6 +1557,22 @@ AS $function$
        and b.user_id = p_user and b.status <> 'left'
   )
 $function$;
+
+CREATE OR REPLACE FUNCTION private.signal(p_topic text, p_meal uuid DEFAULT NULL::uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_sent text := coalesce(current_setting('app.signals', true), '');
+begin
+  if p_topic is null or position(p_topic in v_sent) > 0 then
+    return;
+  end if;
+  perform set_config('app.signals', v_sent || ' ' || p_topic, true);
+  perform realtime.send(case when p_meal is null then '{}' else jsonb_build_object('meal_id', p_meal) end, case when p_meal is null then 'changed' else 'drawn' end, p_topic, true);
+end $function$;
 
 CREATE OR REPLACE FUNCTION private.still_sent(p_sent interval[], p_until timestamp with time zone)
  RETURNS interval[]

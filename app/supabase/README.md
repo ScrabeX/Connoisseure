@@ -41,6 +41,7 @@ Eigenes Supabase-Projekt **Connoisseure-app** (`mdkgrmtobdjxtvatuirw`, eu-west-1
 | `20261225190000_friends_feed` | Schritt 23, Freunde und Feed: Geteilt wird eine Karte (`posts`: Inhalt, Look, Foto) mit `share_rating` und `unshare_rating`, ein Sonderfestmahl legt sie gleich mit an; `feed`, `friend_profile`, `my_friends`, `friend_requests`; Freunde lesen keine Bewertungen mehr, sondern nur die Karte und genau das Foto darauf; Bescheid `friend_post`, der Push wartet eine Minute; `ratings.visibility` und `set_rating_shared` sind weg | nein |
 | `20261225200000_places` | Schritt 24, Restaurants: Stadtteil und Land; Orte von der Karte schreibt nur der Server (`save_map_place`), Orte von Hand legt `create_place` an, `upsert_place` und `set_place_contact` sind weg; `place_request` ist die Bremse der Suche (60 je Minute) und findet eigene Orte; `place_page` liefert die Seite eines Restaurants, `group_place_scores` auch Stadtteil, Stadt und Punkt; Punkt der Heimatstadt in `profile_private` | nein |
 | `20261225210000_screens` | Schritt 25, ein Aufruf pro Bildschirm: `my_groups`, `group_home` (mit `phase` und `my_part`), `rounds`, `round_page` mit Auszeichnungen, `meal_page`, `group_stats`, `group_photos`; `my_stats` behält die Besuche in Gruppen, die man verlassen hat | nein |
+| `20261225220000_live` | Schritt 26, Live-Signale: private Kanäle `group:<id>` und `user:<id>` über Realtime Broadcast, Signal ohne Inhalt (`changed`, bei einer Auslosung `drawn` mit `meal_id`), höchstens eins je Kanal und Transaktion; hören darf nur, wer dazugehört, senden niemand | nein |
 
 Entscheidungen (15.12.): nur die 4 festen Kategorien; wer geht oder sein Konto löscht, bleibt in Bewertungen als "Gelöschter User"; Zieh-Raum kommt später.
 
@@ -119,6 +120,13 @@ der Test rot. Die Grundsätze:
   selbst. Alles über viele Festmahle prüft einmal die Mitgliedschaft und nimmt nur fertige Festmahle (`private.done_meals`).
 - **`score` und `member_score`:** Gäste zählen in der Note eines Festmahls mit, in Ranglisten und Auszeichnungen nicht. Sortiert wird nach `member_score`.
 - **Auszeichnungen** gehen bei Gleichstand an alle. Ein Schlusslicht gibt es nur, wenn ein anderes Festmahl besser war.
+
+## Live
+
+- Die App hört auf `group:<id>` der offenen Gruppe und auf `user:<eigene id>` (beide mit `private: true`). Bei jedem Signal lädt sie den
+  Bildschirm neu, der gerade offen ist. `drawn` startet die Auslosung auf allen Handys, das Ergebnis steht in `group_home`.
+- **Im Signal steht nichts,** nur bei `drawn` die Nummer des Festmahls. Wer sein Los tauscht, löst keins aus.
+- Neue Tabellen, deren Änderung man live sehen soll, bekommen den Trigger `live`. Seine Angaben sind Spalten, die niemand sieht.
 
 ## Feed
 
