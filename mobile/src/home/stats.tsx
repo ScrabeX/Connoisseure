@@ -12,7 +12,7 @@ import { Pott } from '@/components/pott';
 import { Fill } from '@/components/score-board';
 import { Swap } from '@/components/swap';
 import { Text } from '@/components/text';
-import { colors, shadows } from '@/components/theme';
+import { colors } from '@/components/theme';
 import { called, ME, person, usualScore } from '@/demo/data';
 import { allFeasts, bestPickers } from '@/demo/history';
 import { average, useGroup } from '@/demo/store';
@@ -62,10 +62,10 @@ export function Stats() {
                 ))}
               </Col>
             </Card>
-            <View style={{ gap: 20, paddingTop: 20, paddingHorizontal: 20, borderRadius: 28, backgroundColor: colors.accent, boxShadow: shadows.hero }}>
-              <Text v="titleM" color="onAccent" accessibilityRole="header">Eure Top 3</Text>
-              <Podium feasts={top} height={136} onOpen={(feast) => router.push(`/feast/${feast.id}`)} />
-            </View>
+            <Card gap={2} style={{ paddingTop: 10, paddingHorizontal: 14, paddingBottom: 0, overflow: 'hidden' }}>
+              <Text v="titleS" accessibilityRole="header">Top 3</Text>
+              <Podium small feasts={top} onOpen={(feast) => router.push(`/feast/${feast.id}`)} />
+            </Card>
             {!onlyCurrent && <Strictness names={group.members} />}
           </>
         )}

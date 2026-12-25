@@ -37,7 +37,7 @@ export default function RoundScreen() {
             <Pott mood="partying" size={80} />
           </View>
         </Row>
-        <Podium feasts={round.feasts.slice(0, 3)} height={156} onOpen={open} />
+        <Podium feasts={round.feasts.slice(0, 3)} onOpen={open} />
       </View>
       {round.feasts.length > 3 && (
         <List inset={0}>
