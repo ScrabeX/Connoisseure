@@ -8,7 +8,7 @@ import { Col } from '@/components/layout';
 import { openOverlay } from '@/components/overlay';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
-import { colors } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import { ME, person } from '@/demo/data';
 import { initialDemo, startFresh } from '@/demo/store';
 import { isNameOk, ProfileFields } from '@/profile/fields';
@@ -17,6 +17,7 @@ import { enterApp } from '@/start/enter';
 
 /** Letzter Schritt bei einem neuen Konto. Danach ist man drin, aber noch in keiner Gruppe. */
 export default function CreateProfileScreen() {
+  const { colors } = useTheme();
   const { email = initialDemo.profile.email, name: start = ME } = useLocalSearchParams<{ email?: string; name?: string }>();
   const [name, setName] = useState(start);
   const [city, setCity] = useState(initialDemo.profile.city);

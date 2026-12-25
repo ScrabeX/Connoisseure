@@ -6,10 +6,11 @@ import { Icon } from '@/components/icon';
 import { List, ListRow } from '@/components/list';
 import { showToast } from '@/components/overlay';
 import { Screen } from '@/components/screen';
-import { colors } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import { signOut, useDemo } from '@/demo/store';
 
 export default function AccountScreen() {
+  const { colors } = useTheme();
   const router = useRouter();
   const { email, via } = useDemo((state) => state.profile);
   const leave = () => {

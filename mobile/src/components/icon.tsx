@@ -1,6 +1,6 @@
 import Svg, { Path } from 'react-native-svg';
 
-import { colors, type Color } from './theme';
+import { type Color, useTheme } from './theme';
 
 // Icon-Satz aus dem Design-System: 24er-Raster, Strich 1,8, runde Enden.
 const paths = {
@@ -61,6 +61,7 @@ const paths = {
   mail: 'M5 5.5h14a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1zM4.5 7l7.5 6 7.5-6',
   lock: 'M7 11V8a5 5 0 0 1 10 0v3M6 11h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1z',
   eye: 'M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12zM12 9.5a2.5 2.5 0 1 0 0 5.0a2.5 2.5 0 1 0 0-5.0z',
+  contrast: 'M12 3.5a8.5 8.5 0 1 0 0 17.0a8.5 8.5 0 1 0 0-17.0zM12 3.5v17M12 8l6.8-1M12 12h8.500M12 16l6.800 1',
   language: 'M4 5h9M8.5 3v2M6 5c.8 3.5 3.5 6.5 7 8M11 5c-.8 3.5-3.5 6.5-7 8M13 21l4-9 4 9M14.3 18h5.4',
   document: 'M6 3.5h8.5L19 8v11.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1zM14 3.5V8h5M8.5 12.5h7M8.5 16h7',
   help: 'M12 3.5a8.5 8.5 0 1 0 0 17.0a8.5 8.5 0 1 0 0-17.0zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 16.299999999999997a0.6 0.6 0 1 0 0 1.2a0.6 0.6 0 1 0 0-1.2z',
@@ -79,6 +80,7 @@ export type IconName = keyof typeof paths;
 type IconProps = { name: IconName; size?: number; color?: Color; filled?: boolean };
 
 export function Icon({ name, size = 20, color = 'text', filled = false }: IconProps) {
+  const { colors } = useTheme();
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
       <Path

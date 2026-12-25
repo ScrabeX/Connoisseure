@@ -8,12 +8,13 @@ import { Pott } from '@/components/pott';
 import { Screen } from '@/components/screen';
 import { Score } from '@/components/stars';
 import { Name, Text } from '@/components/text';
-import { colors, shadows } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import { byWhom, called, type Feast } from '@/demo/data';
 import { average, findRestaurant, useGroup } from '@/demo/store';
 import { formatScore, plural } from '@/lib/format';
 
 export default function RoundScreen() {
+  const { colors, shadows } = useTheme();
   const router = useRouter();
   const { no } = useLocalSearchParams<{ no: string }>();
   const { rounds } = useGroup();
@@ -27,11 +28,11 @@ export default function RoundScreen() {
   ];
   return (
     <Screen title={`Runde ${round.no}`} top={4}>
-      <View style={{ gap: 28, paddingTop: 24, paddingHorizontal: 20, borderRadius: 28, backgroundColor: colors.accent, boxShadow: shadows.hero }}>
+      <View style={{ gap: 28, paddingTop: 24, paddingHorizontal: 20, borderRadius: 28, backgroundColor: colors.heroCopper, boxShadow: shadows.hero }}>
         <Row gap={12} justify="space-between">
           <Col gap={6} flex={1}>
-            <Name v="titleL" room={(screen) => screen - 180} color="onAccent" accessibilityRole="header">{`${findRestaurant(round.feasts[0].restaurantId).name} holt Runde ${round.no}`}</Name>
-            <Text v="bodyS" color="onAccent">{round.longDates ?? round.dates}</Text>
+            <Name v="titleL" room={(screen) => screen - 180} color="onDark" accessibilityRole="header">{`${findRestaurant(round.feasts[0].restaurantId).name} holt Runde ${round.no}`}</Name>
+            <Text v="bodyS" color="onDark">{round.longDates ?? round.dates}</Text>
           </Col>
           <View style={{ width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface }}>
             <Pott mood="partying" size={80} />

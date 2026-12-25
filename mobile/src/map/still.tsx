@@ -5,7 +5,7 @@ import type { Frame } from './camera';
 import { Needle } from './pins';
 import { regions, spots } from './tiles';
 import { MapCanvas, MapCredit, OnMap, useCamera } from './view';
-import { colors } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import type { Restaurant } from '@/demo/data';
 
 /** Auf welchem Stadtplan ein Restaurant wo liegt. Wo ein von Hand angelegtes steht, weiß niemand, es kommt in die Mitte. */
@@ -16,9 +16,10 @@ export function placeOf({ city, x, y }: Pick<Restaurant, 'city' | 'x' | 'y'>) {
 
 /** Kleiner Ausschnitt für Listen. Von Hand angelegte Restaurants haben kein eigenes Bild und bekommen die Innenstadt. */
 export function MapThumb({ restaurant, pin, style }: { restaurant: Restaurant; pin: number; style: ViewStyle }) {
+  const { scheme, colors } = useTheme();
   return (
     <View accessibilityLabel="Karte" style={[{ overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill }, style]}>
-      <Image source={spots[restaurant.id] ?? spots.hiller} style={{ position: 'absolute', width: '100%', height: '100%' }} />
+      <Image source={(spots[restaurant.id] ?? spots.hiller)[scheme]} style={{ position: 'absolute', width: '100%', height: '100%' }} />
       <View style={{ paddingBottom: (pin * 55) / 48 }}><Needle size={pin} /></View>
     </View>
   );
@@ -26,6 +27,7 @@ export function MapThumb({ restaurant, pin, style }: { restaurant: Restaurant; p
 
 /** Größerer Ausschnitt mit Straßennamen, füllt den Platz, den er bekommt. */
 export function MapStill({ restaurant, pin, style }: { restaurant: Pick<Restaurant, 'city' | 'x' | 'y'>; pin: number; style: ViewStyle }) {
+  const { colors } = useTheme();
   const [size, setSize] = useState<{ width: number; height: number }>();
   const place = placeOf(restaurant);
   return (

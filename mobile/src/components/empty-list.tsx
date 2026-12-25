@@ -5,12 +5,13 @@ import { Col } from './layout';
 import { Pott, type PottMood } from './pott';
 import { Ribbon } from './ribbon';
 import { Text } from './text';
-import { colors } from './theme';
+import { useTheme } from './theme';
 
 type EmptyListProps = { shape: 'place' | 'person'; mood: PottMood; title: string; text: string; action?: { label: string; onPress: () => void } };
 
 /** Leere Liste: Pott sitzt auf dem gestrichelten Platz für den ersten Eintrag. */
 export function EmptyList({ shape, mood, title, text, action }: EmptyListProps) {
+  const { colors } = useTheme();
   const place = shape === 'place';
   const bar = { borderRadius: 999, backgroundColor: colors.fill };
   return (

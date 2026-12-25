@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeepsStill } from './bottom-sheet';
 import { haptic } from './button';
 import { Text } from './text';
-import { colors } from './theme';
+import { useTheme } from './theme';
 
 const ROW = 40;
 const PAD = 8;
@@ -67,6 +67,7 @@ function Column({ options, value, onChange }: ColumnProps) {
 
 /** Datumsrad: liegt ganz unten im Fuß eines Screens oder Sheets und reicht bis an die Ränder, mit `inline` mitten im Formular. Die Mitte zählt. */
 export function Wheel({ columns, inline = false }: { columns: ColumnProps[]; inline?: boolean }) {
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const bottom = Math.max(insets.bottom, 16) + 8;
   const place: ViewStyle = inline

@@ -8,7 +8,7 @@ import { Row } from '@/components/layout';
 import { closeOverlay, Sheet, showToast } from '@/components/overlay';
 import { RadioRow } from '@/components/radio';
 import { Text } from '@/components/text';
-import { colors } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import { ME } from '@/demo/data';
 import { findRestaurant, openVeto, putBack, useGroup, vetoNeeds } from '@/demo/store';
 
@@ -52,6 +52,7 @@ function Point({ icon, text }: { icon: IconName; text: string }) {
 
 /** „Geht nicht?“ für alle anderen: ein Veto, über das die Gruppe abstimmt. */
 export function VetoSheet() {
+  const { colors } = useTheme();
   const group = useGroup();
   const { drawn, members } = group;
   if (!drawn) return null;

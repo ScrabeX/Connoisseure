@@ -9,11 +9,12 @@ import { useGlide } from './motion';
 import { Pott, type PottMood } from './pott';
 import { Press } from './press';
 import { Text } from './text';
-import { colors, shadows, type Color } from './theme';
+import { type Color, useTheme } from './theme';
 
 type CardProps = { children: ReactNode; big?: boolean; gap?: number; pad?: number; onPress?: () => void; label?: string; style?: StyleProp<ViewStyle> };
 
 export function Card({ children, big = false, gap = 16, pad = big ? 24 : 16, onPress, label, style }: CardProps) {
+  const { colors, shadows } = useTheme();
   const look = [{ gap, padding: pad, borderRadius: big ? 28 : 20, backgroundColor: colors.surface, boxShadow: shadows.card }, style];
   return onPress ? <Press accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={look}>{children}</Press> : <View style={look}>{children}</View>;
 }
@@ -30,13 +31,14 @@ const tones = {
   warning: { bg: 'warningSoft', text: 'warning' },
   danger: { bg: 'dangerSoft', text: 'danger' },
   info: { bg: 'infoSoft', text: 'info' },
-  ticket: { bg: 'ticket', text: 'text' },
+  ticket: { bg: 'ticket', text: 'onTicket' },
 } satisfies Record<string, { bg: Color; text: Color }>;
 
 export type Tone = keyof typeof tones;
 
 /** Kleine Fläche mit Icon, vorne in Listen und Karten. */
 export function Tile({ icon, tone = 'neutral', size = 32, round = false }: { icon: IconName; tone?: Tone; size?: number; round?: boolean }) {
+  const { colors } = useTheme();
   return (
     <View
       style={{
@@ -67,6 +69,7 @@ export function LinkCard({ icon, tone, title, text, onPress }: { icon: IconName;
 
 /** Etikett für einen Status. */
 export function Badge({ label, icon, dot = false, tone = 'neutral' }: { label: string; icon?: IconName; dot?: boolean; tone?: Tone }) {
+  const { colors } = useTheme();
   return (
     <Row gap={6} style={{ minHeight: 24, paddingHorizontal: 10, borderRadius: 999, backgroundColor: colors[tones[tone].bg] }}>
       {dot && <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors[tones[tone].text] }} />}
@@ -80,6 +83,7 @@ type BannerProps = { title?: string; text: string; icon: IconName; tone: Tone; a
 
 /** Hinweis im Inhalt, in der zarten Farbe seines Tons. */
 export function Banner({ title, text, icon, tone, action }: BannerProps) {
+  const { colors } = useTheme();
   return (
     <Row align="flex-start" gap={12} accessibilityRole="alert" style={{ paddingVertical: 14, paddingHorizontal: 16, borderRadius: 20, backgroundColor: colors[tones[tone].bg] }}>
       <Icon name={icon} size={22} color={tones[tone].text} />
@@ -131,6 +135,7 @@ export function Message({ mood, title, text, children }: { mood: PottMood; title
 
 /** Platzhalter beim Laden, pulsiert sanft. */
 export function Skeleton({ width, height, radius = 8 }: { width: ViewStyle['width']; height: number; radius?: number }) {
+  const { colors } = useTheme();
   const still = useReducedMotion();
   return (
     <Animated.View
@@ -143,6 +148,7 @@ export function Skeleton({ width, height, radius = 8 }: { width: ViewStyle['widt
 }
 
 export function Progress({ value, color = 'primary' }: { value: number; color?: Color }) {
+  const { colors } = useTheme();
   const glide = useGlide('width');
   return (
     <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(value * 100) }} style={{ height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: colors.fill }}>

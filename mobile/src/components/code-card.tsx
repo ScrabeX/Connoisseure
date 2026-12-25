@@ -7,12 +7,13 @@ import { Col, Row } from './layout';
 import { showToast } from './overlay';
 import { QrCode } from './qr';
 import { Text } from './text';
-import { colors } from './theme';
+import { useTheme } from './theme';
 
 type CodeCardProps = { picture?: ReactNode; title: string; subtitle: string; code: string; note: string; qrSize?: number; children?: ReactNode };
 
 /** QR-Code zum Scannen, darunter derselbe Code zum Abtippen. */
 export function CodeCard({ picture, title, subtitle, code, note, qrSize = 184, children }: CodeCardProps) {
+  const { colors } = useTheme();
   return (
     <Card big style={{ alignItems: 'center' }}>
       {picture}

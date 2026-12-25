@@ -10,7 +10,7 @@ import { List } from '@/components/list';
 import { showToast } from '@/components/overlay';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
-import { colors } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import { person } from '@/demo/data';
 import { currentMessages, type Message } from '@/demo/inbox';
 import { acceptFriend, declineFriend, setDemo, useDemo } from '@/demo/store';
@@ -18,6 +18,7 @@ import { acceptFriend, declineFriend, setDemo, useDemo } from '@/demo/store';
 const row: ViewStyle = { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12, paddingHorizontal: 16 };
 
 function MessageRow({ message }: { message: Message }) {
+  const { colors } = useTheme();
   const router = useRouter();
   const { unread, requests } = useDemo();
   const { id, title, text, source, icon, by, groupId, href } = message;
@@ -82,6 +83,7 @@ function Loading() {
 
 /** Alles, was in den Gruppen und bei Freunden passiert ist. Ein Tipp führt dorthin. */
 export default function InboxScreen() {
+  const { colors } = useTheme();
   const state = useDemo();
   const { condition, unread } = state;
   const shown = currentMessages(state);

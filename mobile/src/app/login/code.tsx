@@ -10,7 +10,7 @@ import { Col, Row } from '@/components/layout';
 import { showToast } from '@/components/overlay';
 import { Screen, useBack } from '@/components/screen';
 import { Bold, Text } from '@/components/text';
-import { colors } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import { isWrongLoginCode } from '@/demo/only';
 import { initialDemo } from '@/demo/store';
 import { plural } from '@/lib/format';
@@ -21,6 +21,7 @@ const WAIT_SECONDS = 24;
 type State = 'open' | 'checking' | 'wrong' | 'expired';
 
 export default function CodeScreen() {
+  const { colors } = useTheme();
   const router = useRouter();
   const back = useBack();
   const { email = initialDemo.profile.email, code: start = '', state: startState = 'open' } = useLocalSearchParams<{ email?: string; code?: string; state?: State }>();

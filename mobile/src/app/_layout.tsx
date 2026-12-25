@@ -1,16 +1,18 @@
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, type ReactNode } from 'react';
-import { Platform } from 'react-native';
+import { Appearance, Platform, useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { softCurve, SWITCH } from '@/components/motion';
 import { OverlayHost } from '@/components/overlay';
-import { colors, MAX_WIDTH } from '@/components/theme';
+import { dark, light, MAX_WIDTH, ThemeContext } from '@/components/theme';
 import { TestButton } from '@/demo/test-button';
+import { useAppearance } from '@/settings/appearance';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -26,6 +28,10 @@ function WebScreen({ options, children }: { options: { presentation?: string }; 
 }
 
 export default function RootLayout() {
+  const { choice, ready } = useAppearance();
+  const system = useColorScheme();
+  const theme = (choice === 'auto' ? system : choice) === 'dark' ? dark : light;
+  const { colors } = theme;
   const [loaded] = useFonts({
     'Bricolage-Title': require('@/assets/fonts/Bricolage-Title.ttf'),
     'Bricolage-Number': require('@/assets/fonts/Bricolage-Number.ttf'),
@@ -38,27 +44,35 @@ export default function RootLayout() {
   });
 
   useEffect(() => {
-    if (loaded) SplashScreen.hide();
-  }, [loaded]);
+    if (loaded && ready) SplashScreen.hide();
+  }, [loaded, ready]);
 
-  if (!loaded) return null;
+  useEffect(() => {
+    // Damit auch Tastatur und Menüs des Handys zur Wahl passen. Im Browser gibt es das nicht.
+    if (ready && Platform.OS !== 'web') Appearance.setColorScheme(choice === 'auto' ? 'unspecified' : choice);
+  }, [choice, ready]);
+
+  if (!loaded || !ready) return null;
 
   // Im Browser bleibt die App so schmal wie ein Handy, und Expo Router kennt dort die Ränder des Bildschirms nicht.
   return (
-    <GestureHandlerRootView style={{ flex: 1, alignItems: 'center', backgroundColor: colors.fill }}>
-      <SafeAreaProvider style={{ width: '100%', maxWidth: MAX_WIDTH, overflow: 'hidden', backgroundColor: colors.bg }}>
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} screenLayout={Platform.OS === 'web' ? WebScreen : undefined}>
-          <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
-          {/* Auf einer Karte bewegt der Finger die Karte, er wischt nicht zurück. Bei den Runden steht sie schon da, nur die Seite davor blendet aus. */}
-          <Stack.Screen name="round/map" options={{ animation: 'fade', animationDuration: SWITCH, gestureEnabled: false }} />
-          <Stack.Screen name="propose/map" options={{ gestureEnabled: false }} />
-          <Stack.Screen name="feast/rate" options={overPrevious} />
-          <Stack.Screen name="special/rate" options={overPrevious} />
-          <Stack.Screen name="feast/reveal" options={overPrevious} />
-        </Stack>
-        <TestButton />
-        <OverlayHost />
-      </SafeAreaProvider>
-    </GestureHandlerRootView>
+    <ThemeContext value={theme}>
+      <StatusBar style={theme === dark ? 'light' : 'dark'} />
+      <GestureHandlerRootView style={{ flex: 1, alignItems: 'center', backgroundColor: colors.fill }}>
+        <SafeAreaProvider style={{ width: '100%', maxWidth: MAX_WIDTH, overflow: 'hidden', backgroundColor: colors.bg }}>
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} screenLayout={Platform.OS === 'web' ? WebScreen : undefined}>
+            <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+            {/* Auf einer Karte bewegt der Finger die Karte, er wischt nicht zurück. Bei den Runden steht sie schon da, nur die Seite davor blendet aus. */}
+            <Stack.Screen name="round/map" options={{ animation: 'fade', animationDuration: SWITCH, gestureEnabled: false }} />
+            <Stack.Screen name="propose/map" options={{ gestureEnabled: false }} />
+            <Stack.Screen name="feast/rate" options={overPrevious} />
+            <Stack.Screen name="special/rate" options={overPrevious} />
+            <Stack.Screen name="feast/reveal" options={overPrevious} />
+          </Stack>
+          <TestButton />
+          <OverlayHost />
+        </SafeAreaProvider>
+      </GestureHandlerRootView>
+    </ThemeContext>
   );
 }

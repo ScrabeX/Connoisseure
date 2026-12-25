@@ -7,10 +7,13 @@ import { Photo } from '@/components/photo';
 import { Pott } from '@/components/pott';
 import { Stars } from '@/components/stars';
 import { Name, Text } from '@/components/text';
-import { colors, shadows, type Color } from '@/components/theme';
+import { type Color, light, ThemeContext } from '@/components/theme';
 import { categories, totalScore, type Restaurant, type Scores } from '@/demo/data';
 import { formatScore } from '@/lib/format';
 import { moodFor } from '@/rating/fields';
+
+// Ein geteiltes Bild sieht für alle gleich aus, egal welche Darstellung sie gewählt haben.
+const { colors, shadows } = light;
 
 // Bild zum Teilen: als Story (9:16) und im Feed der Freunde (3:4). Kein Datum, keine Gruppennote, keine Namen anderer.
 const STORY_WIDTH = 270;
@@ -141,7 +144,9 @@ export function ScaledStory({ width, format = 'story', ...story }: Story & { wid
   const scale = width / STORY_WIDTH;
   return (
     <View style={{ width, height: storyHeight[format] * scale }}>
-      <View style={{ width: STORY_WIDTH, transform: [{ scale }], transformOrigin: '0 0' }}><StoryCard {...story} format={format} /></View>
+      <View style={{ width: STORY_WIDTH, transform: [{ scale }], transformOrigin: '0 0' }}>
+        <ThemeContext value={light}><StoryCard {...story} format={format} /></ThemeContext>
+      </View>
     </View>
   );
 }

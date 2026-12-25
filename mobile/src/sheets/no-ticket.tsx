@@ -6,11 +6,12 @@ import { Icon } from '@/components/icon';
 import { Row } from '@/components/layout';
 import { closeOverlay, Sheet } from '@/components/overlay';
 import { Text } from '@/components/text';
-import { colors } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import { useGroup } from '@/demo/store';
 import { inWords } from '@/lib/format';
 
 export function NoTicketSheet() {
+  const { colors } = useTheme();
   const { round, rules } = useGroup();
   return (
     <Sheet title="Goldenes Ticket" footer={<Button size={48} variant="soft" label="Verstanden" onPress={closeOverlay} />}>

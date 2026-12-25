@@ -7,7 +7,7 @@ import { Icon } from './icon';
 import { Row } from './layout';
 import { useGlide } from './motion';
 import { Text } from './text';
-import { colors, type Color } from './theme';
+import { type Color, useTheme } from './theme';
 import { formatScore } from '@/lib/format';
 
 const STAR = 'M12 2.8l2.8 5.7 6.3.9-4.55 4.45 1.07 6.25L12 17.1l-5.62 2.95 1.07-6.25L2.9 9.4l6.3-.9z';
@@ -21,6 +21,7 @@ type StarsProps = { value: number; size?: number; gap?: number; color?: Color; l
 
 /** Fünf Sterne in halben Schritten, abgerundet. */
 export function Stars({ value, size = 16, gap = 0.7, color = 'star', line = 'starLine', empty = 'starEmpty' }: StarsProps) {
+  const { colors } = useTheme();
   const step = 24 + (gap / size) * 24;
   return (
     <Svg width={size * 5 + gap * 4} height={size} viewBox={`0 0 ${step * 4 + 24} 24`}>
@@ -46,6 +47,7 @@ const ease = Easing.out(Easing.quad);
 
 /** Ein großer Stern. Die Füllung läuft von links hinein und wieder heraus. */
 function BigStar({ index, value, tapped, scale }: { index: number; value: number; tapped: SharedValue<number>; scale: SharedValue<number> }) {
+  const { colors } = useTheme();
   const glide = useGlide('width', 200);
   const pop = useAnimatedStyle(() => ({ transform: [{ scale: tapped.value === index ? scale.value : 1 }] }));
   const fill = Math.min(1, Math.max(0, value - index));
@@ -107,8 +109,9 @@ const scoreSizes = { S: { height: 24, icon: 12, pad: 8, font: 13 }, M: { height:
 
 /** Note als Pille: ab 4,5 grün, ab 3,5 zart, darunter Sand. */
 export function Score({ value, size = 'M', plain = false }: { value: number; size?: keyof typeof scoreSizes; /** Ohne Stern. */ plain?: boolean }) {
+  const { colors } = useTheme();
   const s = scoreSizes[size];
-  const [bg, text, star]: Color[] = value >= 4.5 ? ['primary', 'onPrimary', 'accentOnDark'] : value >= 3.5 ? ['primarySoft', 'onPrimarySoft', 'onPrimarySoft'] : ['fill', 'text', 'text'];
+  const [bg, text, star]: Color[] = value >= 4.5 ? ['primary', 'onPrimary', 'starOnPrimary'] : value >= 3.5 ? ['primarySoft', 'onPrimarySoft', 'onPrimarySoft'] : ['fill', 'text', 'text'];
   return (
     <Row
       gap={4}

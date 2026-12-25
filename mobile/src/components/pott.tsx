@@ -4,10 +4,15 @@ import Animated, { useReducedMotion, type CSSAnimationKeyframes, type CSSAnimati
 import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
 
 import { startOf } from './motion';
+import { useTheme } from './theme';
 
 // Pott, das Maskottchen. Gezeichnet auf 120 × 120. Alles, was sich bewegt, liegt auf einer eigenen Ebene.
-const GREEN = '#1F4D3A', DARK_GREEN = '#143628', COPPER = '#B8502F', DARK_COPPER = '#8C3A20', PEACH = '#F2A98B', INK = '#231A1D';
-const LIGHT = '#CFE2D6', PAPER = '#F7DED3', WOOD = '#B9834F', MOUTH = '#0E1F17', STEAM = '#B5ABA6';
+const inks = {
+  light: { GREEN: '#1F4D3A', DARK_GREEN: '#143628', COPPER: '#B8502F', DARK_COPPER: '#8C3A20', PEACH: '#F2A98B', INK: '#231A1D', LIGHT: '#CFE2D6', PAPER: '#F7DED3', WOOD: '#B9834F', STEAM: '#B5ABA6', LOCK: '#231A1D', SHADOW: 'rgba(35,26,29,0.14)' },
+  // Auf dunklem Grund ginge sein Flaschengrün unter, deshalb ist er dort heller.
+  dark: { GREEN: '#3F8A68', DARK_GREEN: '#2E6650', COPPER: '#E07A55', DARK_COPPER: '#B8502F', PEACH: '#F2C4AF', INK: '#231A1D', LIGHT: '#E3EEE7', PAPER: '#F7DED3', WOOD: '#C9965F', STEAM: '#8A7E81', LOCK: '#143628', SHADOW: 'rgba(0,0,0,0.35)' },
+};
+const MOUTH = '#0E1F17';
 
 type Motion = Partial<CSSAnimationProperties> & Partial<ReturnType<typeof startOf>> & { origin?: [number, number] };
 type Seconds = `${number}s`;
@@ -163,69 +168,78 @@ function Layer({ motion = {}, scale, svg = true, children }: { motion?: Motion; 
 
 const stroke = (color: string, width: number) => ({ stroke: color, strokeWidth: width, strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' }) as const;
 
-const lidShape = (
-  <>
-    <Path d="M20 47q40-25 80 0z" fill={COPPER} />
-    <Rect x="55" y="27" width="10" height="8" rx="4" fill={DARK_COPPER} />
-    <Path d="M32 42q12-7 24-8" {...stroke('rgba(255,255,255,0.3)', 2.5)} />
-  </>
-);
-
-const eyes: Record<Look['eyes'], ReactNode> = {
-  normal: <><Circle cx="47" cy="71" r="7" fill="#FFF" /><Circle cx="73" cy="71" r="7" fill="#FFF" /></>,
-  happy: <Path d="M41 73q6-7 12 0M67 73q6-7 12 0" {...stroke('#FFF', 2.6)} />,
-  closed: <Path d="M41 70q6 6 12 0M67 70q6 6 12 0" {...stroke('#FFF', 2.6)} />,
-  squeezed: <Path d="M42 67l9 4-9 4M78 67l-9 4 9 4" {...stroke('#FFF', 2.6)} />,
-  big: <><Circle cx="46" cy="70" r="9" fill="#FFF" /><Circle cx="74" cy="70" r="9" fill="#FFF" /><Circle cx="46" cy="71" r="2.2" fill={INK} /><Circle cx="74" cy="71" r="2.2" fill={INK} /></>,
-  critical: (
-    <>
-      <Circle cx="47" cy="72" r="6" fill="#FFF" /><Circle cx="48" cy="73" r="3" fill={INK} />
-      <Path d="M40 72a7 7 0 0 1 14 0z" fill={GREEN} /><Path d="M40 72h14" {...stroke(DARK_GREEN, 1.6)} />
-      <Circle cx="73" cy="71" r="8" fill="#FFF" /><Circle cx="74" cy="72" r="3.8" fill={INK} />
-    </>
-  ),
-  sad: (
-    <>
-      <Circle cx="47" cy="71" r="7" fill="#FFF" /><Circle cx="73" cy="71" r="7" fill="#FFF" />
-      <Circle cx="47" cy="74" r="3.4" fill={INK} /><Circle cx="73" cy="74" r="3.4" fill={INK} />
-      <Path d="M39 63h16v2.5L39 70.5zM65 63h16v7.5L65 65.5z" fill={GREEN} />
-      <Path d="M41 61Q47 60.5 52 57.5M79 61Q73 60.5 68 57.5" {...stroke(PEACH, 2.4)} />
-    </>
-  ),
-};
-
-const mouths: Record<Look['mouth'], ReactNode> = {
-  smile: <Path d="M53 92q7 6 14 0" {...stroke(LIGHT, 2.4)} />,
-  open: <><Ellipse cx="60" cy="94" rx="7" ry="5.5" fill={MOUTH} /><Ellipse cx="60" cy="97" rx="4" ry="2" fill={COPPER} /></>,
-  o: <Ellipse cx="60" cy="94" rx="3.2" ry="4" fill={MOUTH} />,
-  grin: <><Path d="M51 90q9 12 18 0z" fill={MOUTH} /><Path d="M55 95.5q5 2.5 10 0" {...stroke(COPPER, 2.5)} /></>,
-  flat: <Path d="M54 93h12" {...stroke(LIGHT, 2.4)} />,
-  wavy: <Path d="M52 94q4-3 8 0t8 0" {...stroke(LIGHT, 2.4)} />,
-  sad: <Path d="M53 96q7-6 14 0" {...stroke(LIGHT, 2.4)} />,
-};
-
-const rightFoot = <Rect x="66" y="101" width="14" height="9" rx="4.5" fill={DARK_GREEN} />;
-const armUpLeft = <><Path d="M25 70Q11 66 10 48" {...stroke(GREEN, 6)} /><Circle cx="10" cy="45" r="5.5" fill={GREEN} /></>;
-const armUpRight = <><Path d="M95 70Q109 66 110 48" {...stroke(GREEN, 6)} /><Circle cx="110" cy="45" r="5.5" fill={GREEN} /></>;
-const rightHand = (scale: number) => <Layer scale={scale}><Circle cx="108" cy="46" r="5.5" fill={GREEN} /></Layer>;
 const moustache = 'M60 83c-2-3-7-4-11-1-2 1.5-4 1.6-6 .2 1 4 5 6.5 9 5.6 3-.6 6-2.2 8-4.3 2 2.1 5 3.7 8 4.3 4 .9 8-1.6 9-5.6-2 1.4-4 1.3-6-.2-4-3-9-2-11 1z';
-
 type Sparkle = [path: string, x: number, y: number, color: string];
-const twinkles: Sparkle[] = [
-  ['M18 22l2 5 5 2-5 2-2 5-2-5-5-2 5-2z', 18, 29, COPPER],
-  ['M102 14l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z', 102, 20, PEACH],
-  ['M110 62l1.4 3.4 3.4 1.4-3.4 1.4-1.4 3.4-1.4-3.4-3.4-1.4 3.4-1.4z', 110, 67, COPPER],
-];
-const sparks: Sparkle[] = [
-  ['M30 -2l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z', 30, 4, PEACH],
-  ['M92 0l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z', 92, 6, COPPER],
-  ['M60 -14l2 5 5 2-5 2-2 5-2-5-5-2 5-2z', 60, -7, PEACH],
-];
-const confetti: [x: number, y: number, turn: number, color: string][] = [
-  [14, 18, 20, COPPER], [98, 10, -25, GREEN], [106, 30, 40, PEACH], [26, 4, -35, PEACH], [4, 34, 15, GREEN],
-];
+
+/** Alles an ihm, was eine Farbe hat und mehrmals vorkommt. */
+function draw({ GREEN, DARK_GREEN, COPPER, DARK_COPPER, PEACH, INK, LIGHT }: (typeof inks)['light']) {
+  const lidShape = (
+    <>
+      <Path d="M20 47q40-25 80 0z" fill={COPPER} />
+      <Rect x="55" y="27" width="10" height="8" rx="4" fill={DARK_COPPER} />
+      <Path d="M32 42q12-7 24-8" {...stroke('rgba(255,255,255,0.3)', 2.5)} />
+    </>
+  );
+
+  const eyes: Record<Look['eyes'], ReactNode> = {
+    normal: <><Circle cx="47" cy="71" r="7" fill="#FFF" /><Circle cx="73" cy="71" r="7" fill="#FFF" /></>,
+    happy: <Path d="M41 73q6-7 12 0M67 73q6-7 12 0" {...stroke('#FFF', 2.6)} />,
+    closed: <Path d="M41 70q6 6 12 0M67 70q6 6 12 0" {...stroke('#FFF', 2.6)} />,
+    squeezed: <Path d="M42 67l9 4-9 4M78 67l-9 4 9 4" {...stroke('#FFF', 2.6)} />,
+    big: <><Circle cx="46" cy="70" r="9" fill="#FFF" /><Circle cx="74" cy="70" r="9" fill="#FFF" /><Circle cx="46" cy="71" r="2.2" fill={INK} /><Circle cx="74" cy="71" r="2.2" fill={INK} /></>,
+    critical: (
+      <>
+        <Circle cx="47" cy="72" r="6" fill="#FFF" /><Circle cx="48" cy="73" r="3" fill={INK} />
+        <Path d="M40 72a7 7 0 0 1 14 0z" fill={GREEN} /><Path d="M40 72h14" {...stroke(DARK_GREEN, 1.6)} />
+        <Circle cx="73" cy="71" r="8" fill="#FFF" /><Circle cx="74" cy="72" r="3.8" fill={INK} />
+      </>
+    ),
+    sad: (
+      <>
+        <Circle cx="47" cy="71" r="7" fill="#FFF" /><Circle cx="73" cy="71" r="7" fill="#FFF" />
+        <Circle cx="47" cy="74" r="3.4" fill={INK} /><Circle cx="73" cy="74" r="3.4" fill={INK} />
+        <Path d="M39 63h16v2.5L39 70.5zM65 63h16v7.5L65 65.5z" fill={GREEN} />
+        <Path d="M41 61Q47 60.5 52 57.5M79 61Q73 60.5 68 57.5" {...stroke(PEACH, 2.4)} />
+      </>
+    ),
+  };
+
+  const mouths: Record<Look['mouth'], ReactNode> = {
+    smile: <Path d="M53 92q7 6 14 0" {...stroke(LIGHT, 2.4)} />,
+    open: <><Ellipse cx="60" cy="94" rx="7" ry="5.5" fill={MOUTH} /><Ellipse cx="60" cy="97" rx="4" ry="2" fill={COPPER} /></>,
+    o: <Ellipse cx="60" cy="94" rx="3.2" ry="4" fill={MOUTH} />,
+    grin: <><Path d="M51 90q9 12 18 0z" fill={MOUTH} /><Path d="M55 95.5q5 2.5 10 0" {...stroke(COPPER, 2.5)} /></>,
+    flat: <Path d="M54 93h12" {...stroke(LIGHT, 2.4)} />,
+    wavy: <Path d="M52 94q4-3 8 0t8 0" {...stroke(LIGHT, 2.4)} />,
+    sad: <Path d="M53 96q7-6 14 0" {...stroke(LIGHT, 2.4)} />,
+  };
+
+  const rightFoot = <Rect x="66" y="101" width="14" height="9" rx="4.5" fill={DARK_GREEN} />;
+  const armUpLeft = <><Path d="M25 70Q11 66 10 48" {...stroke(GREEN, 6)} /><Circle cx="10" cy="45" r="5.5" fill={GREEN} /></>;
+  const armUpRight = <><Path d="M95 70Q109 66 110 48" {...stroke(GREEN, 6)} /><Circle cx="110" cy="45" r="5.5" fill={GREEN} /></>;
+  const rightHand = (scale: number) => <Layer scale={scale}><Circle cx="108" cy="46" r="5.5" fill={GREEN} /></Layer>;
+
+  const twinkles: Sparkle[] = [
+    ['M18 22l2 5 5 2-5 2-2 5-2-5-5-2 5-2z', 18, 29, COPPER],
+    ['M102 14l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z', 102, 20, PEACH],
+    ['M110 62l1.4 3.4 3.4 1.4-3.4 1.4-1.4 3.4-1.4-3.4-3.4-1.4 3.4-1.4z', 110, 67, COPPER],
+  ];
+  const sparks: Sparkle[] = [
+    ['M30 -2l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z', 30, 4, PEACH],
+    ['M92 0l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z', 92, 6, COPPER],
+    ['M60 -14l2 5 5 2-5 2-2 5-2-5-5-2 5-2z', 60, -7, PEACH],
+  ];
+  const confetti: [x: number, y: number, turn: number, color: string][] = [
+    [14, 18, 20, COPPER], [98, 10, -25, GREEN], [106, 30, 40, PEACH], [26, 4, -35, PEACH], [4, 34, 15, GREEN],
+  ];
+  return { lidShape, eyes, mouths, rightFoot, armUpLeft, armUpRight, rightHand, twinkles, sparks, confetti };
+}
+const drawings = { light: draw(inks.light), dark: draw(inks.dark) };
 
 export function Pott({ mood = 'curious', size = 120 }: { mood?: PottMood; size?: number }) {
+  const { scheme } = useTheme();
+  const { GREEN, DARK_GREEN, COPPER, PEACH, INK, PAPER, WOOD, STEAM, LOCK, SHADOW } = inks[scheme];
+  const { lidShape, eyes, mouths, rightFoot, armUpLeft, armUpRight, rightHand, twinkles, sparks, confetti } = drawings[scheme];
   const look: Look = looks[mood];
   const has = (extra: Extra) => look.extra?.includes(extra);
   const scale = size / 120;
@@ -233,7 +247,7 @@ export function Pott({ mood = 'curious', size = 120 }: { mood?: PottMood; size?:
   return (
     <View style={{ width: size, height: size }} aria-hidden pointerEvents="none">
       <View style={{ position: 'absolute', left: -MARGIN * scale, top: -MARGIN * scale, width: CANVAS * scale, height: CANVAS * scale }}>
-        <Layer scale={scale}><Ellipse cx="60" cy="113" rx="30" ry="4" fill="rgba(35,26,29,0.14)" /></Layer>
+        <Layer scale={scale}><Ellipse cx="60" cy="113" rx="30" ry="4" fill={SHADOW} /></Layer>
         <Layer scale={scale} motion={look.body} svg={false}>
           {has('stir') && (
             <Layer scale={scale} motion={move.stir}><Path d="M60 62L86 12" {...stroke(WOOD, 4.5)} /><Circle cx="86" cy="12" r="3" fill="#9A6A3C" /></Layer>
@@ -303,7 +317,7 @@ export function Pott({ mood = 'curious', size = 120 }: { mood?: PottMood; size?:
           )}
           {has('lock') && (
             <Layer scale={scale} motion={lockDrop}>
-              <Path d="M54.5 25v-5a5.5 5.5 0 0 1 11 0v5" stroke={INK} strokeWidth={3} fill="none" /><Rect x="51" y="24" width="18" height="14" rx="3.5" fill={INK} />
+              <Path d="M54.5 25v-5a5.5 5.5 0 0 1 11 0v5" stroke={LOCK} strokeWidth={3} fill="none" /><Rect x="51" y="24" width="18" height="14" rx="3.5" fill={LOCK} />
               <Circle cx="60" cy="29.5" r="2" fill={PEACH} /><Path d="M60 30.5v3.5" {...stroke(PEACH, 1.8)} />
             </Layer>
           )}

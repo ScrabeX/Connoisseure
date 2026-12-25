@@ -2,7 +2,7 @@
 
 Die native App zu Connoisseure, gebaut mit [Expo](https://docs.expo.dev) (React Native, SDK 58) und TypeScript. Die Web-App im Repository-Root bleibt davon unberührt.
 
-**Stand:** Klickbarer Prototyp des Triple-A-Designs mit rund 200 Screens. Alles sind Beispieldaten. Es gibt keine Verbindung zur Datenbank, und nach dem Neuladen fängt alles von vorne an.
+**Stand:** Klickbarer Prototyp des Triple-A-Designs mit rund 200 Screens. Alles sind Beispieldaten. Es gibt keine Verbindung zur Datenbank, und nach dem Neuladen fängt alles von vorne an. Nur die gewählte Darstellung (hell oder dunkel) bleibt.
 
 ## Starten
 
@@ -63,6 +63,16 @@ src/
 ```
 
 Ordner in Klammern wie `(tabs)` gruppieren Screens, tauchen aber nicht in der URL auf: `src/app/(tabs)/saved.tsx` ist die Route `/saved`.
+
+### Hell und Dunkel
+
+Unter Profil, Einstellungen, „Darstellung“ wählt man Automatisch (wie das Handy), Hell oder Dunkel. Die Wahl bleibt nach dem Neustart erhalten.
+
+- Farben holt jeder Baustein mit `const { colors, shadows } = useTheme()` (theme.ts), nie als Hex-Wert. Jede Rolle hat dort einen hellen und einen dunklen Wert.
+- `surface` ist eine Karte, `raised` ein Blatt oder Dialog. In Blättern werden Karten von selbst heller.
+- Flächen, die in beiden Darstellungen dunkel oder farbig sind (`dark`, `heroGreen`, `heroCopper`), tragen immer `onDark`.
+- Was für alle gleich aussehen muss, steht in `<ThemeContext value={light}>`: Bilder zum Teilen, die Auslosung, die Enthüllung, Fotos im Vollbild und der Scanner. QR-Codes bleiben immer dunkel auf Weiß.
+- Pott und die Stadtpläne (`assets/demo/map/dark/`) sind für den Dunkelmodus eigens gezeichnet.
 
 ### Bewegung
 

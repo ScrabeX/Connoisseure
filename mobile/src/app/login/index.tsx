@@ -9,17 +9,24 @@ import { Pott } from '@/components/pott';
 import { Press } from '@/components/press';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
+import { useTheme, type Theme } from '@/components/theme';
 import { setDemo, useDemo, type Brand } from '@/demo/store';
 import { enterApp } from '@/start/enter';
 
-/** So schreiben Apple und Google ihre Knöpfe vor. */
+/** So schreiben Apple und Google ihre Knöpfe vor, für helle und dunkle Seiten. */
 const brandLooks = {
-  Apple: { button: { backgroundColor: '#000000' }, text: { color: '#FFFFFF', fontSize: 17 } },
-  Google: { button: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#747775' }, text: { color: '#1F1F1F', fontFamily: 'Inter-Medium' } },
-} satisfies Record<Brand, unknown>;
+  light: {
+    Apple: { button: { backgroundColor: '#000000' }, text: { color: '#FFFFFF', fontSize: 17 } },
+    Google: { button: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#747775' }, text: { color: '#1F1F1F', fontFamily: 'Inter-Medium' } },
+  },
+  dark: {
+    Apple: { button: { backgroundColor: '#FFFFFF' }, text: { color: '#000000', fontSize: 17 } },
+    Google: { button: { backgroundColor: '#131314', borderWidth: 1, borderColor: '#8E918F' }, text: { color: '#E3E3E3', fontFamily: 'Inter-Medium' } },
+  },
+} satisfies Record<Theme['scheme'], Record<Brand, unknown>>;
 
 function BrandButton({ brand, onPress }: { brand: Brand; onPress: () => void }) {
-  const { button, text } = brandLooks[brand];
+  const { button, text } = brandLooks[useTheme().scheme][brand];
   return (
     <Press
       accessibilityRole="button"

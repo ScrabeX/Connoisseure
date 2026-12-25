@@ -13,13 +13,14 @@ import { Press } from '@/components/press';
 import { Score } from '@/components/stars';
 import { Swap } from '@/components/swap';
 import { Bold, Text } from '@/components/text';
-import { colors, shadows } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import { byWhom, listNames, ME, person } from '@/demo/data';
 import { findRestaurant, waitingFor, type Group } from '@/demo/store';
 import { inWords } from '@/lib/format';
 
 /** Ein Zettel im Topf: versiegelt, der eigene mit Rand, wer fehlt gestrichelt. */
 function LotTile({ name, inPot, onPress }: { name: string; inPot: boolean; onPress?: () => void }) {
+  const { colors, shadows } = useTheme();
   const me = name === ME;
   const open = !inPot;
   return (
@@ -58,6 +59,7 @@ function potHead(group: Group): { mood: PottMood; line: string } | null {
 }
 
 export function PotSection({ group }: { group: Group }) {
+  const { colors, shadows } = useTheme();
   const router = useRouter();
   const collecting = group.phase === 'collecting';
   const [tab, setTab] = useState<'pot' | 'drawn'>(collecting ? 'pot' : 'drawn');
@@ -136,6 +138,7 @@ export function PotSection({ group }: { group: Group }) {
 }
 
 function Position({ value, active = false }: { value: number; active?: boolean }) {
+  const { colors } = useTheme();
   return (
     <View style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: active ? colors.accentSoft : colors.sunken }}>
       <Text v="numberM" color={active ? 'onAccentSoft' : 'text'} style={{ fontSize: 15 }}>{value}</Text>

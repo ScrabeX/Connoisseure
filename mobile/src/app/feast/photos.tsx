@@ -9,9 +9,12 @@ import { Row } from '@/components/layout';
 import { Photo } from '@/components/photo';
 import { useBack } from '@/components/screen';
 import { Text } from '@/components/text';
-import { colors, MAX_WIDTH } from '@/components/theme';
+import { light, MAX_WIDTH, ThemeContext } from '@/components/theme';
 import { feastDetails } from '@/demo/history';
 import { useGroup } from '@/demo/store';
+
+// Eine dunkle Bühne, in beiden Darstellungen dieselbe.
+const { colors } = light;
 
 /** Nur die Fotos, sonst nichts. Wischen oder auf den Rand tippen blättert. */
 export default function PhotosScreen() {
@@ -25,36 +28,38 @@ export default function PhotosScreen() {
   const go = (next: number, animated = true) => pager.current?.scrollTo({ x: next * width, animated });
 
   return (
-    <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 16) + 12, backgroundColor: colors.dark }}>
-      <StatusBar style="light" />
-      <Row justify="space-between" style={{ height: 52, paddingHorizontal: 16 }}>
-        <RoundButton icon="close" label="Schließen" look="dark" color="onDark" onPress={back} />
-        <Text v="label" color="onDark">{index + 1} von {photos.length}</Text>
-        <View style={{ width: 44 }} />
-      </Row>
-      <ScrollView
-        ref={pager}
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        scrollEventThrottle={16}
-        onLayout={() => go(index, false)}
-        onScroll={({ nativeEvent }) => setIndex(Math.min(photos.length - 1, Math.max(0, Math.round(nativeEvent.contentOffset.x / width))))}
-      >
-        {photos.map((item, i) => (
-          <Pressable
-            key={i}
-            accessibilityLabel={`Foto ${i + 1} von ${photos.length}`}
-            onPress={({ nativeEvent }) => go(i + (nativeEvent.locationX > width / 2 ? 1 : -1))}
-            style={{ width, height: '100%', justifyContent: 'center' }}
-          >
-            <View pointerEvents="none" style={{ width, aspectRatio: 3 / 4, maxHeight: '100%' }}><Photo index={item.photo} /></View>
-          </Pressable>
-        ))}
-      </ScrollView>
-      <Row gap={4} justify="center" style={{ paddingTop: 12 }}>
-        {photos.map((_, i) => <View key={i} style={{ width: i === index ? 16 : 6, height: 6, borderRadius: 3, backgroundColor: colors.onDark, opacity: i === index ? 1 : 0.4 }} />)}
-      </Row>
-    </View>
+    <ThemeContext value={light}>
+      <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 16) + 12, backgroundColor: colors.dark }}>
+        <StatusBar style="light" />
+        <Row justify="space-between" style={{ height: 52, paddingHorizontal: 16 }}>
+          <RoundButton icon="close" label="Schließen" look="dark" color="onDark" onPress={back} />
+          <Text v="label" color="onDark">{index + 1} von {photos.length}</Text>
+          <View style={{ width: 44 }} />
+        </Row>
+        <ScrollView
+          ref={pager}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          scrollEventThrottle={16}
+          onLayout={() => go(index, false)}
+          onScroll={({ nativeEvent }) => setIndex(Math.min(photos.length - 1, Math.max(0, Math.round(nativeEvent.contentOffset.x / width))))}
+        >
+          {photos.map((item, i) => (
+            <Pressable
+              key={i}
+              accessibilityLabel={`Foto ${i + 1} von ${photos.length}`}
+              onPress={({ nativeEvent }) => go(i + (nativeEvent.locationX > width / 2 ? 1 : -1))}
+              style={{ width, height: '100%', justifyContent: 'center' }}
+            >
+              <View pointerEvents="none" style={{ width, aspectRatio: 3 / 4, maxHeight: '100%' }}><Photo index={item.photo} /></View>
+            </Pressable>
+          ))}
+        </ScrollView>
+        <Row gap={4} justify="center" style={{ paddingTop: 12 }}>
+          {photos.map((_, i) => <View key={i} style={{ width: i === index ? 16 : 6, height: 6, borderRadius: 3, backgroundColor: colors.onDark, opacity: i === index ? 1 : 0.4 }} />)}
+        </Row>
+      </View>
+    </ThemeContext>
   );
 }

@@ -9,11 +9,12 @@ import { useGlide } from './motion';
 import { Press } from './press';
 import { Pop } from './swap';
 import { Text, textStyles } from './text';
-import { colors, shadows } from './theme';
+import { useTheme } from './theme';
 
 type TextFieldProps = Omit<TextInputProps, 'style'> & { label: string; icon?: IconName; hint?: string; error?: string; max?: number };
 
 export function TextField({ label, icon, hint, error, max, multiline, value = '', autoFocus, ...props }: TextFieldProps) {
+  const { colors } = useTheme();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const [focused, setFocused] = useState(false);
   useEffect(() => {
@@ -72,6 +73,7 @@ export function SearchField({ value, onChangeText, placeholder, onFocus, autoFoc
   /** Direkt auf dem Hintergrund statt in einer Karte. */
   white?: boolean;
 }) {
+  const { colors, shadows } = useTheme();
   return (
     <Row
       gap={10}
@@ -98,19 +100,23 @@ export function SearchField({ value, onChangeText, placeholder, onFocus, autoFoc
 }
 
 /** Blinkender Strich im Kästchen, das als Nächstes dran ist. */
-const Caret = () => (
-  <Animated.View
-    style={{
-      width: 2, height: 26, backgroundColor: colors.primary,
-      animationName: { '0%': { opacity: 1 }, '50%': { opacity: 1 }, '60%': { opacity: 0 }, '90%': { opacity: 0 }, '100%': { opacity: 1 } }, animationDuration: '1.1s', animationIterationCount: 'infinite',
-    }}
-  />
-);
+function Caret() {
+  const { colors } = useTheme();
+  return (
+    <Animated.View
+      style={{
+        width: 2, height: 26, backgroundColor: colors.primary,
+        animationName: { '0%': { opacity: 1 }, '50%': { opacity: 1 }, '60%': { opacity: 0 }, '90%': { opacity: 0 }, '100%': { opacity: 1 } }, animationDuration: '1.1s', animationIterationCount: 'infinite',
+      }}
+    />
+  );
+}
 
 const DIGITS = 6;
 
 /** Sechs Kästchen über einem unsichtbaren Feld, damit das Handy den Code aus der Mail anbietet. */
 export function CodeInput({ value, onChange, state = 'open' }: { value: string; onChange: (value: string) => void; state?: 'open' | 'error' | 'expired' }) {
+  const { colors } = useTheme();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   return (
     <Pressable accessibilityLabel="Sechsstelliger Code" onPress={() => input.current?.focus()} style={{ flexDirection: 'row', gap: 8, justifyContent: 'center' }}>
@@ -160,15 +166,16 @@ export function Segments<T extends string>({ options, value, onChange, small = f
   /** Die Kapsel steht genau hier, zum Beispiel bei 0,4 zwischen den ersten beiden Feldern. Ohne diesen Wert gleitet sie zum gewählten Feld. */
   position?: SharedValue<number>;
 }) {
+  const { colors, shadows } = useTheme();
   const glide = useGlide('transform');
   const at = options.findIndex((option) => option.value === value);
   const follow = useAnimatedStyle(() => ({ transform: [{ translateX: `${(position?.value ?? 0) * 100}%` }] }));
   return (
     <Row gap={4} accessibilityRole="tablist" style={{ padding: 4, borderRadius: 999, backgroundColor: colors.fill }}>
-      {/* Die weiße Kapsel gleitet hinter den Feldern her. Ein Schritt ist ein Feld samt Abstand. */}
+      {/* Die helle Kapsel gleitet hinter den Feldern her. Ein Schritt ist ein Feld samt Abstand. */}
       <View pointerEvents="none" style={{ position: 'absolute', top: 4, bottom: 4, left: 4, right: 0 }}>
         <Animated.View style={[{ width: `${100 / options.length}%`, height: '100%', paddingRight: 4 }, position ? follow : { transform: [{ translateX: `${at * 100}%` }], ...glide }]}>
-          <View style={{ flex: 1, borderRadius: 999, backgroundColor: colors.surface, boxShadow: shadows.card }} />
+          <View style={{ flex: 1, borderRadius: 999, backgroundColor: colors.segment, boxShadow: shadows.card }} />
         </Animated.View>
       </View>
       {options.map((option) => {
@@ -211,6 +218,7 @@ export function Stepper({ label, hint, strong = false, value, min = 1, max = 9, 
 }
 
 export function Chip({ label, icon, big = false, selected = false, onPress }: { label: string; icon?: IconName; big?: boolean; selected?: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
   const shown = selected ? 'check' : icon;
   const glide = useGlide('width', 200);
   return (

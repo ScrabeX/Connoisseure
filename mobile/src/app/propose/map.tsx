@@ -9,7 +9,7 @@ import { Col, Row } from '@/components/layout';
 import { Where } from '@/components/place-card';
 import { useBack } from '@/components/screen';
 import { Name, Text } from '@/components/text';
-import { colors, MAX_WIDTH, shadows } from '@/components/theme';
+import { MAX_WIDTH, useTheme } from '@/components/theme';
 import { restaurants } from '@/demo/data';
 import { isSaved, useDemo } from '@/demo/store';
 import { fit, reveal } from '@/map/camera';
@@ -24,6 +24,7 @@ const CARD = 326;
 const GAP = 12;
 
 export default function ProposeMapScreen() {
+  const { colors, shadows } = useTheme();
   const router = useRouter();
   const back = useBack();
   const insets = useSafeAreaInsets();
@@ -69,7 +70,7 @@ export default function ProposeMapScreen() {
       <MapTouch region={region} camera={camera} frame={frame} onTap={(at, view) => tap(at, view, frame)} style={{ position: 'absolute', top: 0, left: 0 }}>
         <MapCanvas region={region} camera={camera} frame={frame}>{pins}</MapCanvas>
       </MapTouch>
-      <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 130, backgroundImage: `linear-gradient(${colors.bg} 24%, rgba(245,242,238,0))` }} />
+      <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 130, backgroundImage: `linear-gradient(${colors.bg} 24%, ${colors.bg}00)` }} />
       <Row gap={8} style={{ marginTop: insets.top, height: 56, paddingHorizontal: 16, paddingBottom: 4 }}>
         <RoundButton icon="close" label="Schließen" onPress={back} />
         <Pressable

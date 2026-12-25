@@ -11,7 +11,7 @@ import { LotPaper } from '@/components/lot-paper';
 import { curve, once } from '@/components/motion';
 import { Pott } from '@/components/pott';
 import { Bold, Text } from '@/components/text';
-import { colors } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import { ME, person } from '@/demo/data';
 import { dayAndClock } from '@/demo/dates';
 import { findRestaurant, useGroup, type Lot } from '@/demo/store';
@@ -76,14 +76,15 @@ const splash = (x: number, y: number, turn: number) =>
     '100%': { opacity: 0, transform: [{ translateX: x }, { translateY: y }, { rotate: `${turn}deg` }] },
   });
 const scraps = [
-  { left: -45, color: colors.accent, motion: splash(-54, -62, -70) },
-  { left: -13, color: colors.lineStrong, motion: splash(-18, -92, 40) },
-  { left: 17, color: colors.accentSoft, motion: splash(26, -84, -30) },
-  { left: 45, color: colors.primary, motion: splash(62, -54, 80) },
-];
+  { left: -45, color: 'accent', motion: splash(-54, -62, -70) },
+  { left: -13, color: 'lineStrong', motion: splash(-18, -92, 40) },
+  { left: 17, color: 'accentSoft', motion: splash(26, -84, -30) },
+  { left: 45, color: 'primary', motion: splash(62, -54, 80) },
+] as const;
 
 /** Einwurf: Der Zettel hebt ab und fällt in den Topf, der Deckel geht zu, dann geht es von selbst nach Hause. */
 export function Drop({ lot }: { lot: Lot }) {
+  const { colors } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const group = useGroup();
@@ -112,7 +113,7 @@ export function Drop({ lot }: { lot: Lot }) {
           <Pott mood={shut ? 'full' : 'expecting'} size={250} />
         </Animated.View>
         {!reduced && scraps.map(({ left, color, motion }) => (
-          <Animated.View key={left} style={[{ position: 'absolute', top: 84, left: 125 + left, width: 9, height: 12, borderRadius: 2, backgroundColor: color }, motion]} />
+          <Animated.View key={left} style={[{ position: 'absolute', top: 84, left: 125 + left, width: 9, height: 12, borderRadius: 2, backgroundColor: colors[color] }, motion]} />
         ))}
       </Animated.View>
 

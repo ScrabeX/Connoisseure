@@ -9,7 +9,7 @@ import { Icon, type IconName } from '@/components/icon';
 import { Col, Row } from '@/components/layout';
 import { closeOverlay, openOverlay, showToast } from '@/components/overlay';
 import { Text } from '@/components/text';
-import { colors } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import { leavesApp } from '@/demo/only';
 
 type App = { name: string; look: ViewStyle; size: number; path: string; line?: boolean };
@@ -37,7 +37,11 @@ const forPicture = {
   actions: [['Bild sichern', 'image', 'Das Bild ist in deinen Fotos.'], ['Bild kopieren', 'copy', 'Bild kopiert.']],
 } as const;
 
-const HAIRLINE = 'rgba(60,60,67,0.14)';
+/** Die Farben des Menüs gibt das iPhone vor, nicht unser Design. */
+const menu = {
+  light: { sheet: '#F2F1F4', group: '#FFFFFF', line: 'rgba(60,60,67,0.14)' },
+  dark: { sheet: '#1C1C1E', group: '#2C2C2E', line: 'rgba(235,235,245,0.16)' },
+};
 
 type ShareProps = { title: string; subtitle?: string; /** Verkleinertes Bild. Ohne Bild wird ein Link geteilt. */ picture?: ReactNode };
 
@@ -78,12 +82,13 @@ export function ShareRow(props: ShareProps) {
 
 /** So sieht das Teilen-Menü des iPhones aus. Im Prototyp ist es nachgebaut, damit nichts wirklich verschickt wird. */
 export function ShareSheet({ title, subtitle = 'connoisseure.app', picture }: ShareProps) {
+  const { scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const { apps, actions } = picture ? forPicture : forLink;
   return (
     <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { justifyContent: 'flex-end' }]}>
-      <Panel look={{ borderTopLeftRadius: 36, borderTopRightRadius: 36, backgroundColor: '#F2F1F4' }}>
-        <PanelHead style={{ paddingHorizontal: 20, borderBottomWidth: 1, borderColor: HAIRLINE }}>
+      <Panel look={{ borderTopLeftRadius: 36, borderTopRightRadius: 36, backgroundColor: menu[scheme].sheet }}>
+        <PanelHead style={{ paddingHorizontal: 20, borderBottomWidth: 1, borderColor: menu[scheme].line }}>
           {picture ?? <Tile icon="pot" tone="primaryFull" size={48} />}
           <Col gap={2} flex={1}>
             <Text v="labelL" accessibilityRole="header">{title}</Text>
@@ -95,7 +100,7 @@ export function ShareSheet({ title, subtitle = 'connoisseure.app', picture }: Sh
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingHorizontal: 16 }}>
               {apps.map((app) => <Target key={app.name} label={app.name} onPress={() => { closeOverlay(); leavesApp(app.name); }}><AppIcon app={app} /></Target>)}
             </ScrollView>
-            <View style={{ marginHorizontal: 16, borderRadius: 20, backgroundColor: colors.surface }}>
+            <View style={{ marginHorizontal: 16, borderRadius: 20, backgroundColor: menu[scheme].group }}>
               {actions.map(([label, icon, done], i) => (
                 <Action key={label} label={label} icon={icon} first={i === 0} onPress={() => { closeOverlay(); showToast(done); }} />
               ))}
@@ -110,7 +115,7 @@ export function ShareSheet({ title, subtitle = 'connoisseure.app', picture }: Sh
 function Action({ label, icon, first, onPress }: { label: string; icon: IconName; first: boolean; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={{ paddingLeft: 16 }}>
-      <Row justify="space-between" style={{ minHeight: 52, paddingRight: 16, borderTopWidth: first ? 0 : 1, borderColor: HAIRLINE }}>
+      <Row justify="space-between" style={{ minHeight: 52, paddingRight: 16, borderTopWidth: first ? 0 : 1, borderColor: menu[useTheme().scheme].line }}>
         <Text v="bodyL">{label}</Text>
         <Icon name={icon} size={22} />
       </Row>

@@ -8,7 +8,7 @@ import { Button } from '@/components/button';
 import { Col, Row } from '@/components/layout';
 import { Footer } from '@/components/screen';
 import { Text } from '@/components/text';
-import { colors, MAX_WIDTH } from '@/components/theme';
+import { MAX_WIDTH, useTheme } from '@/components/theme';
 import { useDemo } from '@/demo/store';
 import { slides, STAGE } from '@/start/slides';
 
@@ -16,6 +16,7 @@ import { slides, STAGE } from '@/start/slides';
 const BELOW = 340;
 
 export default function WelcomeScreen() {
+  const { colors } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();

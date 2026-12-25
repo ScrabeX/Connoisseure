@@ -18,7 +18,7 @@ export function phaseLine(group: Group): { text: string; dot: Color } {
     case 'drawn': return { text: by === ME ? 'Du bist dran' : `${by} ist dran`, dot: 'primary' };
     case 'booked': return { text: 'Der Tisch steht', dot: 'primary' };
     case 'today': return { text: 'Heute ist Festmahl', dot: 'primary' };
-    case 'running': return { text: 'Bewerten läuft', dot: 'dark' };
+    case 'running': return { text: 'Bewerten läuft', dot: 'text' };
     case 'finished': return { text: `Runde ${group.round} ist durch`, dot: 'accent' };
     case 'paused': return { text: 'Pausiert', dot: 'fill' };
   }

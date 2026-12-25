@@ -5,13 +5,14 @@ import { Col, Row } from './layout';
 import { Photo } from './photo';
 import { Press } from './press';
 import { Text } from './text';
-import { colors, shadows } from './theme';
+import { useTheme } from './theme';
 import { byWhom, type Feast } from '@/demo/data';
 import { findRestaurant } from '@/demo/store';
 import { formatScore } from '@/lib/format';
 
 /** Letztes Festmahl mit Foto, Note und einem Zitat. */
 export function FeastCard({ feast, round, onPress }: { feast: Feast; round: boolean; onPress: () => void }) {
+  const { colors, shadows } = useTheme();
   return (
     <Press
       accessibilityRole="button"

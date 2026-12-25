@@ -10,7 +10,7 @@ import { OwnScore } from '@/components/score-board';
 import { Score, Stars } from '@/components/stars';
 import { Slot } from '@/components/swap';
 import { Text } from '@/components/text';
-import { colors, shadows } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import { categories, howManyRated, ME, people, person, totalScore, type Review, type Scores } from '@/demo/data';
 import { averageScores, feastDetails } from '@/demo/history';
 import { addPhoto, countOwn, findRestaurant, MAX_PHOTOS, useGroup } from '@/demo/store';
@@ -20,6 +20,7 @@ import { formatScore } from '@/lib/format';
 const tile = { width: 112, height: 112, borderRadius: 16 };
 
 function ReviewRow({ review: { by, guest, scores, comment }, weights }: { review: Review; weights?: Scores }) {
+  const { colors } = useTheme();
   return (
     <Col gap={14} style={{ paddingVertical: 16 }}>
       <Row gap={12}>
@@ -44,6 +45,7 @@ function ReviewRow({ review: { by, guest, scores, comment }, weights }: { review
 }
 
 export default function FeastScreen() {
+  const { colors, shadows } = useTheme();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const group = useGroup();

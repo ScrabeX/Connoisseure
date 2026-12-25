@@ -12,7 +12,7 @@ import { Col } from '@/components/layout';
 import { BigScore, CategoryBars } from '@/components/score-board';
 import { Footer, useBack } from '@/components/screen';
 import { Name, Text } from '@/components/text';
-import { colors } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import { ScrollUnderClock, TopEdge } from '@/components/top-edge';
 import type { Restaurant, Scores } from '@/demo/data';
 
@@ -33,6 +33,7 @@ type DetailScreenProps = {
 
 /** Ein Festmahl zum Nachlesen: dunkler Kopf mit Note und Kategorien, darunter Fotos und Kommentare. */
 export function DetailScreen({ over, restaurant, line, scoreLabel, score, scores, weights, beside, onShare, children }: DetailScreenProps) {
+  const { scheme, colors } = useTheme();
   const router = useRouter();
   const back = useBack();
   const insets = useSafeAreaInsets();
@@ -54,7 +55,7 @@ export function DetailScreen({ over, restaurant, line, scoreLabel, score, scores
 
   return (
     <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: colors.bg }}>
-      {inFront && <StatusBar animated style={clockOnDark ? 'light' : 'dark'} />}
+      {inFront && <StatusBar animated style={clockOnDark || scheme === 'dark' ? 'light' : 'dark'} />}
       <ScrollUnderClock ref={scroll} contentContainerStyle={{ paddingBottom: onShare ? 24 : Math.max(insets.bottom, 24) }}>
         {/* Beim Ziehen über den Rand hinaus bleibt es oben dunkel. */}
         <View style={{ position: 'absolute', top: -600, left: 0, right: 0, height: 601, backgroundColor: colors.dark }} />
@@ -76,7 +77,7 @@ export function DetailScreen({ over, restaurant, line, scoreLabel, score, scores
         </View>
         <Col gap={24} style={{ paddingTop: 20, paddingHorizontal: 16 }}>{children}</Col>
       </ScrollUnderClock>
-      <TopEdge tint="dark" cut={end} />
+      <TopEdge over="dark" cut={end} />
       <TopEdge cut={end} />
       {onShare && <Footer><Button icon="share" label="Teilen" onPress={onShare} /></Footer>}
     </View>

@@ -8,7 +8,9 @@ import { Icon } from '@/components/icon';
 import { Col, Row } from '@/components/layout';
 import { curve, once, startOf } from '@/components/motion';
 import { Text } from '@/components/text';
-import { colors } from '@/components/theme';
+import { light } from '@/components/theme';
+
+const { colors } = light;
 
 const WIDTH = 320;
 const HEIGHT = 190;

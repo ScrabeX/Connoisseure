@@ -9,7 +9,7 @@ import { Col, Row } from '@/components/layout';
 import { openOverlay, showToast } from '@/components/overlay';
 import { Pott, type PottMood } from '@/components/pott';
 import { Bold, Text } from '@/components/text';
-import { colors } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import { ME, people } from '@/demo/data';
 import { clock, dayMonth, shortDay } from '@/demo/dates';
 import { findRestaurant, inPlay, isAdmin, isLastDay, resumeRound, sitOut, waitingFor, type Group } from '@/demo/store';
@@ -35,6 +35,7 @@ function Plain({ title, text, mood, children }: { title: string; text?: string; 
 
 /** Solange Vorschläge gesammelt werden. */
 export function Collecting({ group }: { group: Group }) {
+  const { colors } = useTheme();
   const router = useRouter();
   const missing = waitingFor(group);
   const mine = group.lots.includes(ME);

@@ -7,7 +7,7 @@ import { showToast } from '@/components/overlay';
 import { Where } from '@/components/place-card';
 import { Ribbon } from '@/components/ribbon';
 import { Text } from '@/components/text';
-import { colors, shadows } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import type { Restaurant } from '@/demo/data';
 import { setDemo, unsave, useDemo } from '@/demo/store';
 import { MapThumb } from '@/map/still';
@@ -22,6 +22,7 @@ export function forget({ id, name }: Restaurant) {
 
 /** Gemerktes Restaurant. Ein Tipp auf das Lesezeichen nimmt es herunter. */
 export function SavedCard({ restaurant, note, onPress, children }: { restaurant: Restaurant; note?: string; onPress?: () => void; children?: ReactNode }) {
+  const { colors, shadows } = useTheme();
   return (
     <View style={{ borderRadius: 20, backgroundColor: colors.surface, boxShadow: shadows.card }}>
       <Pressable accessibilityRole={onPress && 'button'} disabled={!onPress} onPress={onPress} style={({ pressed }) => ({ flexDirection: 'row', minHeight: 96, opacity: pressed ? 0.8 : 1 })}>

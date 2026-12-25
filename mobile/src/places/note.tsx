@@ -5,7 +5,7 @@ import { Button } from '@/components/button';
 import { Row } from '@/components/layout';
 import { closeOverlay, Sheet } from '@/components/overlay';
 import { Text, textStyles } from '@/components/text';
-import { colors } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import { setNote, useDemo } from '@/demo/store';
 
 const MAX = 140;
@@ -16,6 +16,7 @@ export function NoteCounter({ note }: { note: string }) {
 
 /** Feld für die eigene Notiz, in Potts Schrift. */
 export function NoteInput({ value, onChange, tall = false, autoFocus }: { value: string; onChange: (note: string) => void; tall?: boolean; autoFocus?: boolean }) {
+  const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
   const thick = focused ? 2 : 1;
   return (

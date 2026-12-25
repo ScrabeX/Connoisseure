@@ -14,7 +14,7 @@ import { Screen } from '@/components/screen';
 import { Score } from '@/components/stars';
 import { Pop, Slot } from '@/components/swap';
 import { Name, Text } from '@/components/text';
-import { colors } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import { byWhom } from '@/demo/data';
 import { withoutWeekday } from '@/demo/dates';
 import { averageScores, visitsTo } from '@/demo/history';
@@ -28,6 +28,7 @@ import { forget } from '@/places/saved-card';
 type ActionProps = { icon: IconName; label: string; /** Für Screenreader, wenn `label` allein nicht reicht. */ name?: string; /** Das Icon ploppt auf, sobald das angeht. */ pop?: boolean; onPress: () => void };
 
 function Action({ icon, label, name = label, pop = false, onPress }: ActionProps) {
+  const { colors } = useTheme();
   return (
     <Press
       accessibilityRole="button"

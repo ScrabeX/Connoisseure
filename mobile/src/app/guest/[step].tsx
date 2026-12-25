@@ -10,7 +10,7 @@ import { Col, Row } from '@/components/layout';
 import { Pott, type PottMood } from '@/components/pott';
 import { Screen } from '@/components/screen';
 import { Name, Text } from '@/components/text';
-import { colors } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import { totalScore } from '@/demo/data';
 import { clock } from '@/demo/dates';
 import { leavesApp } from '@/demo/only';
@@ -21,6 +21,7 @@ import { CategoryStars, CommentField, emptyRating, ScoreBox, SubmitRating } from
 
 /** Gäste bewerten ohne App. Deshalb sieht alles hier wie eine Webseite aus. */
 function WebPage({ children, footer, logo = true }: { children: ReactNode; footer: ReactNode; logo?: boolean }) {
+  const { colors } = useTheme();
   return (
     <Screen
       header={

@@ -6,24 +6,25 @@ import { Tile, type Tone } from './card';
 import { Icon, type IconName } from './icon';
 import { Col, Row } from './layout';
 import { Text } from './text';
-import { colors, shadows, type Color } from './theme';
+import { type Color, type Theme, useTheme } from './theme';
 
-const listLooks = {
+const listLooks = ({ colors, shadows }: Theme) => ({
   card: { backgroundColor: colors.surface, boxShadow: shadows.card },
-  /** Auf Weiß, also in Sheets. */
+  /** In einem Blatt oder Dialog. */
   sunken: { backgroundColor: colors.sunken },
   plain: { marginHorizontal: -16 },
-} satisfies Record<string, ViewStyle>;
+}) satisfies Record<string, ViewStyle>;
 
 /** Überschrift, Karte mit Zeilen, Trennlinien dazwischen. */
-export function List({ title, note, inset = 56, look = 'card', children }: { title?: string; note?: string; inset?: number; look?: keyof typeof listLooks; children: ReactNode }) {
+export function List({ title, note, inset = 56, look = 'card', children }: { title?: string; note?: string; inset?: number; look?: keyof ReturnType<typeof listLooks>; children: ReactNode }) {
+  const theme = useTheme();
   return (
     <Col gap={8}>
       {title && <Text v="over" color="muted" accessibilityRole="header" style={{ paddingHorizontal: 16 }}>{title}</Text>}
-      <View style={[{ borderRadius: 20 }, listLooks[look]]}>
+      <View style={[{ borderRadius: 20 }, listLooks(theme)[look]]}>
         {Children.toArray(children).map((row, i) => (
           <Fragment key={i}>
-            {i > 0 && <View style={{ height: 1, marginLeft: inset, marginBottom: -1, backgroundColor: colors.line }} />}
+            {i > 0 && <View style={{ height: 1, marginLeft: inset, marginBottom: -1, backgroundColor: theme.colors.line }} />}
             {row}
           </Fragment>
         ))}
@@ -35,6 +36,7 @@ export function List({ title, note, inset = 56, look = 'card', children }: { tit
 
 /** Der Schalter aus dem Design. Der eingebaute sieht auf iOS, Android und im Web jeweils anders aus. */
 function Switch({ on, disabled }: { on: boolean; disabled: boolean }) {
+  const { colors } = useTheme();
   return (
     <Animated.View
       style={{
@@ -73,6 +75,7 @@ type ListRowProps = {
 };
 
 export function ListRow({ title, subtitle, subtitleColor = 'muted', dot, icon, tone = 'neutral', leading, value, trailing, action, strong = false, danger = false, on, disabled = false, onPress }: ListRowProps) {
+  const { colors } = useTheme();
   const isSwitch = on !== undefined;
   const row: ViewStyle = { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: subtitle || strong ? 64 : 52, paddingVertical: 10, paddingHorizontal: 16 };
   const content = (

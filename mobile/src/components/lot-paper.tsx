@@ -6,7 +6,7 @@ import { Icon } from './icon';
 import { Col, Row } from './layout';
 import { Where } from './place-card';
 import { Name, Text, textStyles } from './text';
-import { colors, shadows } from './theme';
+import { useTheme } from './theme';
 import { ME, person, type Restaurant } from '@/demo/data';
 
 const PLEA_MAX = 280;
@@ -26,6 +26,7 @@ type LotPaperProps = {
 
 /** Das Los als Zettel mit umgeknickter Ecke und Linien für das Plädoyer. */
 export function LotPaper({ round, restaurant, plea, onChange, swap, missing = false }: LotPaperProps) {
+  const { colors, shadows } = useTheme();
   const writing = [textStyles.voice, { minHeight: LINE * LINES, padding: 0, paddingTop: 2, fontSize: 20, lineHeight: LINE, color: colors.text }];
   return (
     <View style={{ gap: 14, paddingTop: 22, paddingHorizontal: 20, paddingBottom: 16, borderRadius: 22, backgroundColor: colors.surface, boxShadow: shadows.hero }}>

@@ -9,7 +9,7 @@ import { List, ListRow } from '@/components/list';
 import { openOverlay } from '@/components/overlay';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
-import { colors } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import { ME, person } from '@/demo/data';
 import { useGroup } from '@/demo/store';
 import { MemberSheet, sinceWhen } from '@/groups/member-sheet';
@@ -17,6 +17,7 @@ import { plural } from '@/lib/format';
 
 /** Wer dabei ist und welche Rolle alle haben. Admins stehen oben. */
 export default function MembersScreen() {
+  const { colors } = useTheme();
   const router = useRouter();
   const group = useGroup();
   const { members, admins } = group;

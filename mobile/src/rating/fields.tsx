@@ -8,7 +8,7 @@ import { Pott, type PottMood } from '@/components/pott';
 import { WeightBadge } from '@/components/score-board';
 import { StarInput } from '@/components/stars';
 import { Text } from '@/components/text';
-import { colors } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import { categories, defaultWeights, totalScore, type Scores } from '@/demo/data';
 import { MAX_PHOTOS, type Rating } from '@/demo/store';
 import { formatScore } from '@/lib/format';
@@ -22,6 +22,7 @@ const missingParts = ({ scores, comment }: Rating) => [...categories.filter((_, 
 export const moodFor = (score: number): PottMood => (score >= 4.4 ? 'thrilled' : score >= 3.8 ? 'content' : score >= 2.8 ? 'skeptical' : 'shocked');
 
 export function ScoreBox({ scores, weights }: { scores: Scores; weights?: Scores }) {
+  const { colors } = useTheme();
   const score = totalScore(scores, weights);
   return (
     <Row gap={16} style={{ padding: 16, borderRadius: 20, backgroundColor: colors.sunken }}>
@@ -68,6 +69,7 @@ const tile = { width: 96, height: 96, borderRadius: 12 };
 
 /** Eigene Fotos. Statt der Kamera kommt im Prototyp der nächste Platzhalter dazu. */
 export function PhotoPicker({ photos, onChange, note }: { photos: number[]; onChange: (photos: number[]) => void; note?: string }) {
+  const { colors } = useTheme();
   return (
     <Col gap={12}>
       <Row justify="space-between" gap={8}>

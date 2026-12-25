@@ -7,7 +7,7 @@ import { Row } from '@/components/layout';
 import { Pott, type PottMood } from '@/components/pott';
 import { Stars } from '@/components/stars';
 import { Text } from '@/components/text';
-import { colors } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import { person } from '@/demo/data';
 
 /** Die Zettel liegen auf einer festen Bühne, so breit wie das Handy im Design. */
@@ -15,6 +15,7 @@ export const STAGE = { width: 390, height: 416 };
 
 /** Weißer Zettel, der leise schwebt. */
 function Slip({ left, top, turn = 0, late = false, look, children }: { left: number; top: number; turn?: number; late?: boolean; look?: ViewStyle; children: ReactNode }) {
+  const { colors, shadows } = useTheme();
   const still = useReducedMotion();
   return (
     <Animated.View
@@ -28,7 +29,7 @@ function Slip({ left, top, turn = 0, late = false, look, children }: { left: num
     >
       <View
         style={[
-          { gap: 2, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, backgroundColor: colors.surface, boxShadow: '0 12px 26px -10px rgba(35,26,29,0.28)', transform: [{ rotate: `${turn}deg` }] },
+          { gap: 2, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, backgroundColor: colors.surface, boxShadow: shadows.slip, transform: [{ rotate: `${turn}deg` }] },
           look,
         ]}
       >

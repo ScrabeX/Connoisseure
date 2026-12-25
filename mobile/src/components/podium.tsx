@@ -6,7 +6,7 @@ import { Col, Row } from './layout';
 import { once, softCurve } from './motion';
 import { Press } from './press';
 import { Bold, Name, Text } from './text';
-import { colors } from './theme';
+import { useTheme } from './theme';
 import { byWhom, type Feast } from '@/demo/data';
 import { findRestaurant } from '@/demo/store';
 import { formatScore } from '@/lib/format';
@@ -39,23 +39,24 @@ export function Podium({ feasts, small = false, onOpen }: { feasts: Feast[]; sma
 type StepProps = { name: string; feast: Feast; rank: number };
 
 function BigStep({ name, feast, rank }: StepProps) {
+  const { colors } = useTheme();
   const winner = rank === 1;
   return (
     <Col gap={10}>
       <Col gap={2} align="center">
-        <Name v={winner ? 'titleS' : 'labelL'} room={(screen) => (screen - 88) / 3} color="onAccent" center numberOfLines={2}>{name}</Name>
-        <Text v="bodyS" color="onAccent" center>{byWhom(feast.by)}</Text>
+        <Name v={winner ? 'titleS' : 'labelL'} room={(screen) => (screen - 88) / 3} color="onDark" center numberOfLines={2}>{name}</Name>
+        <Text v="bodyS" color="onDark" center>{byWhom(feast.by)}</Text>
       </Col>
       <Col
         gap={2}
         align="center"
         style={{
           height: 156 * [1, 0.74, 0.55][rank - 1], paddingTop: 12, borderTopLeftRadius: 16, borderTopRightRadius: 16,
-          backgroundColor: winner ? colors.surface : colors.accentPressed,
+          backgroundColor: winner ? colors.surface : colors.heroCopperDeep,
         }}
       >
-        <Text v="caption" color={winner ? 'onAccentSoft' : 'onAccent'}>Platz {rank}</Text>
-        <Text v="numberL" color={winner ? 'onAccentSoft' : 'onAccent'}>{formatScore(feast.score)}</Text>
+        <Text v="caption" color={winner ? 'onAccentSoft' : 'onDark'}>Platz {rank}</Text>
+        <Text v="numberL" color={winner ? 'onAccentSoft' : 'onDark'}>{formatScore(feast.score)}</Text>
       </Col>
     </Col>
   );
@@ -68,6 +69,7 @@ const smallSteps = [
 ] as const;
 
 function SmallStep({ name, feast, rank }: StepProps) {
+  const { scheme, colors } = useTheme();
   const winner = rank === 1;
   const { height, fontSize, bg, color } = smallSteps[rank - 1];
   return (
@@ -80,7 +82,7 @@ function SmallStep({ name, feast, rank }: StepProps) {
         </Row>
       </Col>
       <Col gap={3} align="center" style={{ height, paddingTop: 8, borderTopLeftRadius: 10, borderTopRightRadius: 10, backgroundColor: colors[bg] }}>
-        {winner && <Icon name="crown" size={16} color="ticket" filled />}
+        {winner && <Icon name="crown" size={16} color={scheme === 'dark' ? 'onAccent' : 'ticket'} filled />}
         <Text v="titleS" color={color} style={{ fontSize, lineHeight: fontSize }}>{rank}</Text>
       </Col>
     </Col>
