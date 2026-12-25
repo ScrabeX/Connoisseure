@@ -2,6 +2,7 @@
 --   U1 Admin · U2 Mitglied · U3 ausgelost · U4 mit U3 befreundet · U5 hat U3 angefragt · U6 fremd · U7 ist gegangen
 \ir helpers.sql
 insert into auth.users (id, raw_user_meta_data) values (pg_temp.u(7), '{"display_name": "U7"}');
+update public.profile_private set setup_done_at = now();
 insert into public.friendships (user_a, user_b, requested_by, status, accepted_at)
 values (pg_temp.u(3), pg_temp.u(4), pg_temp.u(3), 'accepted', now()), (pg_temp.u(3), pg_temp.u(5), pg_temp.u(5), 'pending', null);
 

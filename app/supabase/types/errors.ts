@@ -67,6 +67,8 @@ export const errors = {
   round_paused: "Die Runde ist pausiert.",
   round_running: "Es läuft schon eine Runde.",
   same_place: "Nimm ein anderes Restaurant als bisher.",
+  setup_missing: "Leg zuerst dein Profil an.",
+  terms_missing: "Stimm bitte zuerst den Bedingungen zu.",
   time_missing: "Sag dazu, für wann der Tisch reserviert ist.",
   too_few: "Ihr müsst mindestens {need} sein.",
   too_many_groups: "Du bist schon in {max} Gruppen. Verlass erst eine davon.",

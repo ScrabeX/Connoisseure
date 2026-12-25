@@ -905,6 +905,9 @@ export type Database = {
           home_lat: number | null
           home_lng: number | null
           locale: string
+          setup_done_at: string | null
+          terms_accepted_at: string | null
+          terms_version: string | null
           user_id: string
         }
         ComputedFields: never
@@ -914,6 +917,9 @@ export type Database = {
           home_lat?: number | null
           home_lng?: number | null
           locale?: string
+          setup_done_at?: string | null
+          terms_accepted_at?: string | null
+          terms_version?: string | null
           user_id: string
         }
         Update: {
@@ -922,6 +928,9 @@ export type Database = {
           home_lat?: number | null
           home_lng?: number | null
           locale?: string
+          setup_done_at?: string | null
+          terms_accepted_at?: string | null
+          terms_version?: string | null
           user_id?: string
         }
         Relationships: [
@@ -938,7 +947,6 @@ export type Database = {
         Row: {
           avatar_path: string | null
           created_at: string
-          deleted_at: string | null
           display_name: string
           id: string
         }
@@ -946,14 +954,12 @@ export type Database = {
         Insert: {
           avatar_path?: string | null
           created_at?: string
-          deleted_at?: string | null
           display_name?: string
           id: string
         }
         Update: {
           avatar_path?: string | null
           created_at?: string
-          deleted_at?: string | null
           display_name?: string
           id?: string
         }
@@ -1409,6 +1415,14 @@ export type Database = {
         }[]
       }
       claim_receipts: { Args: Record<PropertyKey, never>; Returns: string[] }
+      claim_trash: {
+        Args: { p_limit?: number }
+        Returns: {
+          bucket: string
+          id: number
+          path: string
+        }[]
+      }
       close_pot: { Args: { p_rotation: string }; Returns: undefined }
       confirm_meal: {
         Args: { p_meal: string; p_reserved_for?: string }
@@ -1486,6 +1500,10 @@ export type Database = {
         }[]
       }
       finish_meal: { Args: { p_meal: string }; Returns: undefined }
+      finish_setup: {
+        Args: { p_name: string; p_terms_version: string }
+        Returns: undefined
+      }
       friend_profile: {
         Args: { p_user: string }
         Returns: {
@@ -1776,6 +1794,7 @@ export type Database = {
         }
         Returns: string
       }
+      trash_done: { Args: { p_ids: number[] }; Returns: undefined }
       unregister_push_device: { Args: { p_token: string }; Returns: undefined }
       unshare_rating: { Args: { p_rating: string }; Returns: undefined }
       update_invite: {
