@@ -106,7 +106,6 @@ insert into t values ('note', public.rate_meal(pg_temp.v('m3'), 4, 4, 4, 4, 'gut
 insert into t values ('solo', public.save_solo_rating(pg_temp.v('Dora'), 4, 4, 4, 4, 'allein', p_visited_on => '2026-12-20'));
 select pg_temp.refused(1, $$rate_meal(pg_temp.v('m3'), 4, 4, 4, 4, 'doch anders')$$, 'already_rated');
 select pg_temp.refused(1, $$cancel_meal(pg_temp.v('m3'))$$, 'has_ratings');
-select pg_temp.refused(1, $$set_rating_shared(pg_temp.v('solo'), true)$$, 'not_your_feast_rating');
 select pg_temp.refused(1, $$delete_solo_rating(pg_temp.v('note'))$$, 'not_your_solo_rating');
 select pg_temp.refused(1, $$save_solo_rating(pg_temp.v('Dora'), 4, 4, 4, 4, 'x', p_rating => pg_temp.v('note'))$$, 'not_your_solo_rating');
 select pg_temp.refused(1, $$save_solo_rating(pg_temp.v('Dora'), 4, 4, 4, 4, 'ohne Tag')$$, 'invalid_value', '{"field": "visited_on"}');

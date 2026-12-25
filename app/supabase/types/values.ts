@@ -11,7 +11,10 @@ export const values = {
   reportStatus: ["open", "accepted", "rejected"],
   mealStatus: ["planned", "confirmed", "running", "completed", "cancelled"],
   mealDateStatus: ["open", "drawn", "cancelled"],
-  ratingVisibility: ["group", "friends", "public", "private"],
+  soloVisibility: ["friends", "private"], // save_solo_rating
+  postContent: ["rating", "detail", "plea"],
+  postLook: ["green", "dark", "copper", "gingham", "photo"],
+  feedOccasion: ["meal", "solo"], // feed
   photoCourse: ["starter", "main", "dessert", "drink", "other"],
   friendshipStatus: ["pending", "accepted"],
   pushPlatform: ["ios", "android"],

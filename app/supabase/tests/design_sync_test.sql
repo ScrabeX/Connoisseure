@@ -86,18 +86,16 @@ select pg_temp.as_user(3); select public.rate_meal(pg_temp.v('m2'), 4, 4, 4, 4, 
 select pg_temp.as_user(5); insert into t select 'code5', friend_code from public.profile_private;
 select pg_temp.as_user(1); select public.add_friend_by_code(pg_temp.s('code5'));
 select pg_temp.as_user(5); select public.answer_friend(pg_temp.u(1), true);
-select pg_temp.as_user(1); select public.set_rating_shared(pg_temp.v('rt1'), true);
-select pg_temp.as_user(2);
-select pg_temp.expect_error($$select public.set_rating_shared(pg_temp.v('rt1'), true)$$, 'not_your_feast_rating');
+select pg_temp.as_user(1); select public.share_rating(pg_temp.v('rt1'), 'rating', 'green');
 select pg_temp.as_user(5);
-do $$ begin assert (select count(*) from public.ratings) = 0, 'vor Abschluss nicht im Feed'; end $$;
+do $$ begin assert (select count(*) from public.feed()) = 0, 'vor Abschluss nicht im Feed'; end $$;
 select pg_temp.as_user(4); select public.rate_meal(pg_temp.v('m2'), 4, 4, 4, 4, 'gut');
 do $$ begin assert (select status from public.meals where id = pg_temp.v('m2')) = 'completed'; end $$;
 select pg_temp.as_user(5);
-do $$ begin assert (select count(*) from public.ratings) = 1, 'geteilte Bewertung im Feed'; end $$;
-select pg_temp.as_user(1); select public.set_rating_shared(pg_temp.v('rt1'), false);
+do $$ begin assert (select count(*) from public.feed()) = 1, 'geteilte Bewertung im Feed'; end $$;
+select pg_temp.as_user(1); select public.unshare_rating(pg_temp.v('rt1'));
 select pg_temp.as_user(5);
-do $$ begin assert (select count(*) from public.ratings) = 0, 'zurückgenommen'; end $$;
+do $$ begin assert (select count(*) from public.feed()) = 0, 'zurückgenommen'; end $$;
 
 -- Statistik
 select pg_temp.as_user(1);

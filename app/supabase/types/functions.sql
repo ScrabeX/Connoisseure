@@ -35,6 +35,26 @@ AS $function$
   select array(select id from public.group_members where group_id = p_group and role = 'admin' and status = 'active')
 $function$;
 
+CREATE OR REPLACE FUNCTION private.announce_post(p_post uuid)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select private.notify_user(s.viewer_id, null, 'friend_post',
+           jsonb_build_object('name', a.display_name, 'place', pl.name, 'score', round(private.score(r.food, r.service, r.ambience, r.value,
+             coalesce(m.weights, '{3,1,1,1}')), 1)::text),
+           jsonb_build_object('post_id', s.id), case when s.content = 'plea' then 'friend_post_plea' end, s.author_id)
+    from private.seen_posts s
+    join public.profiles a on a.id = s.author_id
+    join public.ratings r on r.id = s.rating_id
+    join private.places pl on pl.id = s.place_id
+    left join public.meals m on m.id = s.meal_id
+   where s.id = p_post and s.viewer_id <> s.author_id
+     and not exists (select 1 from public.meal_participants mp join public.group_members gm on gm.id = mp.member_id
+                      where mp.meal_id = s.meal_id and gm.user_id = s.viewer_id)
+$function$;
+
 CREATE OR REPLACE FUNCTION private.apply_rules(p_old groups, p_new groups)
  RETURNS void
  LANGUAGE plpgsql
@@ -91,6 +111,19 @@ begin
   return (select case status when 'accepted' then 'already_friends' else 'already_sent' end
             from public.friendships where user_a = v_a and user_b = v_b);
 end;
+$function$;
+
+CREATE OR REPLACE FUNCTION private.can_read_photo(p_name text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select exists (select 1 from public.photos p
+    where p.id = substring(p_name from '/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:_t)?\.(?:jpg|webp)$')::uuid and p_name in (p.path, p.thumb_path)
+      and (p.user_id = auth.uid()
+        or exists (select 1 from public.meals m where m.id = p.meal_id and private.is_member(m.group_id))
+        or exists (select 1 from private.seen_posts s where s.viewer_id = auth.uid() and s.photo_id = p.id)))
 $function$;
 
 CREATE OR REPLACE FUNCTION private.can_see_entry(p_entry uuid)
@@ -272,6 +305,8 @@ begin
   update public.meals set status = 'completed', completed_at = now(),
          weights = (select array[g.weight_food, g.weight_service, g.weight_ambience, g.weight_value] from public.groups g where g.id = group_id)
    where id = p_meal and status = 'running' returning * into v_meal;
+  update public.posts set shared_at = now() where rating_id in (select id from public.ratings where meal_id = v_meal.id);
+  perform private.announce_post(p.id) from public.posts p join public.ratings r on r.id = p.rating_id where r.meal_id = v_meal.id;
   if v_meal.entry_id is not null then
     update public.rotation_entries set state = 'done', updated_at = now()
      where id = v_meal.entry_id returning rotation_id into v_rotation;
@@ -610,6 +645,24 @@ begin
 end;
 $function$;
 
+CREATE OR REPLACE FUNCTION private.lock_my_rating(p_rating uuid)
+ RETURNS ratings
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_rating public.ratings;
+begin
+  perform private.lock_meal(meal_id) from public.ratings where id = p_rating and user_id = auth.uid() and meal_id is not null;
+  select * into v_rating from public.ratings where id = p_rating and user_id = auth.uid() for update;
+  if v_rating.id is null then
+    perform private.fail('not_your_rating', 'Das geht nur bei deiner eigenen Bewertung.');
+  end if;
+  return v_rating;
+end;
+$function$;
+
 CREATE OR REPLACE FUNCTION private.lock_report(p_report uuid)
  RETURNS entry_reports
  LANGUAGE plpgsql
@@ -627,15 +680,6 @@ begin
   end if;
   return v_rep;
 end;
-$function$;
-
-CREATE OR REPLACE FUNCTION private.meal_completed(p_meal uuid)
- RETURNS boolean
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$
-  select exists (select 1 from public.meals where id = p_meal and status = 'completed')
 $function$;
 
 CREATE OR REPLACE FUNCTION private.meal_group(p_meal uuid)
@@ -686,6 +730,16 @@ begin
 end;
 $function$;
 
+CREATE OR REPLACE FUNCTION private.my_friend_ids()
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select case when user_a = auth.uid() then user_b else user_a end from public.friendships
+   where status = 'accepted' and (user_a = auth.uid() or user_b = auth.uid())
+$function$;
+
 CREATE OR REPLACE FUNCTION private.my_places()
  RETURNS SETOF uuid
  LANGUAGE sql
@@ -700,11 +754,7 @@ AS $function$
   union all select p.id from public.ticket_uses u join mine on mine.id = u.member_id
       cross join lateral (values (u.old_place_id), (u.new_place_id)) p (id) where p.id is not null
   union all select m.place_id from public.meals m join mine on mine.group_id = m.group_id
-  union all select r.place_id from public.friendships f
-      join public.ratings r on r.user_id = case when f.user_a = auth.uid() then f.user_b else f.user_a end
-      left join public.meals m on m.id = r.meal_id
-     where (f.user_a = auth.uid() or f.user_b = auth.uid()) and f.status = 'accepted'
-       and r.visibility in ('friends', 'public') and (r.meal_id is null or m.status = 'completed')
+  union all select place_id from private.seen_posts where viewer_id = auth.uid()
 $function$;
 
 CREATE OR REPLACE FUNCTION private.new_guest(p_meal meals, p_name text, p_by uuid)
@@ -792,9 +842,11 @@ begin
   returning id into v_note;
   if v_note is not null and v_event.pushes and private.wants_push(p_user, p_group, v_event.topic)
      and exists (select 1 from public.push_devices where user_id = p_user) then
-    insert into private.push_queue (notification_id, expires_at)
-    values (v_note, least(now() + interval '1 day', case when v_time > now() then v_time end));
-    perform private.push_now();
+    insert into private.push_queue (notification_id, expires_at, due_at)
+    values (v_note, least(now() + interval '1 day', case when v_time > now() then v_time end), now() + v_event.push_delay);
+    if v_event.push_delay = interval '0' then  -- sonst holt ihn die Uhr
+      perform private.push_now();
+    end if;
   end if;
 end;
 $function$;
@@ -868,6 +920,18 @@ begin
       jsonb_build_object('date_id', new.id, 'rotation_id', new.rotation_id), p_exclude => new.created_by);
   end if;
   return new;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION private.on_post_hidden()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  delete from public.notifications where actor_id = old.author_id and event = 'friend_post' and data ->> 'post_id' = old.id::text;
+  return null;
 end;
 $function$;
 
@@ -1195,6 +1259,43 @@ CREATE OR REPLACE FUNCTION private.rotation_group(p_rotation uuid)
  SET search_path TO ''
 AS $function$
   select group_id from public.rotations where id = p_rotation
+$function$;
+
+CREATE OR REPLACE FUNCTION private.save_post(p_rating ratings, p_content text, p_look text, p_photo uuid, p_only_me boolean)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_old public.posts;
+  v_id uuid;
+begin
+  select * into v_old from public.posts where rating_id = p_rating.id;
+  p_content := coalesce(p_content, v_old.content, 'rating');
+  p_look := coalesce(p_look, v_old.look, 'green');
+  if p_content not in ('rating', 'detail', 'plea')
+     or p_content = 'plea' and not exists (select 1 from public.meals where id = p_rating.meal_id and host_member_id = p_rating.member_id and entry_id is not null) then
+    perform private.fail('invalid_value', 'Dieser Wert geht nicht.', '{"field": "content"}');
+  end if;
+  if p_photo is not null and not exists (select 1 from public.photos where id = p_photo and user_id = p_rating.user_id
+                                            and (meal_id = p_rating.meal_id or rating_id = p_rating.id)) then
+    perform private.fail('invalid_value', 'Dieser Wert geht nicht.', '{"field": "photo"}');
+  end if;
+  if p_look not in ('green', 'dark', 'copper', 'gingham', 'photo') or p_look = 'photo' and p_photo is null then
+    perform private.fail('invalid_value', 'Dieser Wert geht nicht.', '{"field": "look"}');
+  end if;
+  insert into public.posts as p (author_id, rating_id, content, look, photo_id, only_me)
+  values (p_rating.user_id, p_rating.id, p_content, p_look, p_photo, p_only_me)
+  on conflict (rating_id) do update
+     set content = excluded.content, look = excluded.look, photo_id = excluded.photo_id, only_me = excluded.only_me,
+         shared_at = case when p.only_me and not excluded.only_me then now() else p.shared_at end
+  returning id into v_id;
+  if v_old.id is null or v_old.only_me then
+    perform private.announce_post(v_id);
+  end if;
+  return v_id;
+end;
 $function$;
 
 CREATE OR REPLACE FUNCTION private.score(p_food numeric, p_service numeric, p_ambience numeric, p_value numeric, p_weights smallint[])
@@ -1888,6 +1989,42 @@ begin
 end;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.feed(p_before timestamp with time zone DEFAULT NULL::timestamp with time zone, p_before_id uuid DEFAULT NULL::uuid, p_limit integer DEFAULT 20, p_author uuid DEFAULT NULL::uuid)
+ RETURNS TABLE(post_id uuid, shared_at timestamp with time zone, author_id uuid, author_name text, author_avatar text, author_city text, occasion text, people integer, day date, place_id uuid, place_name text, place_city text, content text, look text, score numeric, scores numeric[], text text, photo_path text, photo_thumb_path text, is_mine boolean, is_private boolean, saved boolean, rating_id uuid)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  with page as (
+    select s.* from private.seen_posts s
+     where s.viewer_id = auth.uid() and (p_author is null or s.author_id = p_author)
+       and (p_before is null or (s.shared_at, s.id) < (p_before, coalesce(p_before_id, '00000000-0000-0000-0000-000000000000')))
+     order by s.shared_at desc, s.id desc limit least(greatest(p_limit, 1), 50)
+  )
+  select s.id, s.shared_at, s.author_id, a.display_name, a.avatar_path, ap.home_city,
+         case when s.meal_id is null then 'solo' else 'meal' end,
+         case when s.meal_id is not null then (select count(*)::integer from public.meal_participants mp
+           join public.group_members gm on gm.id = mp.member_id where mp.meal_id = s.meal_id and gm.role <> 'guest') end,
+         coalesce(r.visited_on, private.local_day(m.group_id, m.started_at)),
+         s.place_id, pl.name, pl.city,
+         s.content, case when s.look = 'photo' and ph.id is null then 'green' else s.look end,
+         case when s.content <> 'plea' then round(private.score(r.food, r.service, r.ambience, r.value, coalesce(m.weights, '{3,1,1,1}')), 2) end,
+         case when s.content = 'detail' then array[r.food, r.service, r.ambience, r.value] end,
+         case s.content when 'rating' then r.comment when 'plea' then (select note from public.rotation_entries where id = m.entry_id) end,
+         ph.path, ph.thumb_path,
+         s.author_id = auth.uid(), s.only_me,
+         exists (select 1 from public.saved_places sp where sp.user_id = auth.uid() and sp.place_id = s.place_id),
+         case when s.author_id = auth.uid() then s.rating_id end
+    from page s
+    join public.ratings r on r.id = s.rating_id
+    left join public.meals m on m.id = s.meal_id
+    join private.places pl on pl.id = s.place_id
+    join public.profiles a on a.id = s.author_id
+    left join public.profile_private ap on ap.user_id = s.author_id
+    left join public.photos ph on ph.id = s.photo_id
+   order by s.shared_at desc, s.id desc
+$function$;
+
 CREATE OR REPLACE FUNCTION public.finish_meal(p_meal uuid)
  RETURNS void
  LANGUAGE plpgsql
@@ -1909,6 +2046,40 @@ begin
   end if;
   perform private.complete_meal(p_meal);
 end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.friend_profile(p_user uuid)
+ RETURNS TABLE(user_id uuid, name text, avatar_path text, home_city text, shared integer, average numeric, common_groups integer)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select p.id, p.display_name, p.avatar_path, pp.home_city, x.shared, x.average,
+         (select count(*)::integer from public.group_members a join public.group_members b on b.group_id = a.group_id
+           where a.user_id = auth.uid() and a.status <> 'left' and b.user_id = p.id and b.status <> 'left')
+    from public.profiles p
+    join public.profile_private pp on pp.user_id = p.id
+    cross join lateral (
+      select count(*)::integer as shared,
+             round(avg(private.score(r.food, r.service, r.ambience, r.value, coalesce(m.weights, '{3,1,1,1}'))) filter (where s.content <> 'plea'), 2) as average
+        from private.seen_posts s join public.ratings r on r.id = s.rating_id left join public.meals m on m.id = s.meal_id
+       where s.viewer_id = auth.uid() and s.author_id = p.id) x
+   where p.id = p_user and p.id in (select private.my_friend_ids())
+$function$;
+
+CREATE OR REPLACE FUNCTION public.friend_requests()
+ RETURNS TABLE(user_id uuid, name text, avatar_path text, group_name text, requested_at timestamp with time zone)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select p.id, p.display_name, p.avatar_path,
+         (select min(g.name) from public.groups g join public.group_members a on a.group_id = g.id join public.group_members b on b.group_id = g.id
+           where a.user_id = auth.uid() and a.status <> 'left' and b.user_id = p.id and b.status <> 'left'),
+         f.created_at
+    from public.friendships f join public.profiles p on p.id = f.requested_by
+   where f.status = 'pending' and f.requested_by <> auth.uid() and (f.user_a = auth.uid() or f.user_b = auth.uid())
+   order by f.created_at desc, p.id
 $function$;
 
 CREATE OR REPLACE FUNCTION public.group_member_stats(p_group uuid, p_rotation uuid DEFAULT NULL::uuid)
@@ -2089,6 +2260,19 @@ AS $function$
   select p.member_id, r.rated_at
     from public.meal_participants p left join public.ratings r on r.meal_id = p.meal_id and r.member_id = p.member_id
    where p.meal_id = p_meal and private.is_member(private.meal_group(p_meal))
+$function$;
+
+CREATE OR REPLACE FUNCTION public.my_friends()
+ RETURNS TABLE(user_id uuid, name text, avatar_path text, home_city text, shared integer)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select p.id, p.display_name, p.avatar_path, pp.home_city, coalesce(x.shared, 0)
+    from public.profiles p join public.profile_private pp on pp.user_id = p.id
+    left join (select author_id, count(*)::integer as shared from private.seen_posts where viewer_id = auth.uid() group by author_id) x on x.author_id = p.id
+   where p.id in (select private.my_friend_ids())
+   order by lower(p.display_name), p.id
 $function$;
 
 CREATE OR REPLACE FUNCTION public.my_stats()
@@ -2477,14 +2661,14 @@ begin
 end;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.save_solo_rating(p_place uuid, p_food numeric, p_service numeric, p_ambience numeric, p_value numeric, p_comment text, p_visibility text DEFAULT 'friends'::text, p_rating uuid DEFAULT NULL::uuid, p_visited_on date DEFAULT NULL::date)
+CREATE OR REPLACE FUNCTION public.save_solo_rating(p_place uuid, p_food numeric, p_service numeric, p_ambience numeric, p_value numeric, p_comment text, p_visibility text DEFAULT 'friends'::text, p_rating uuid DEFAULT NULL::uuid, p_visited_on date DEFAULT NULL::date, p_content text DEFAULT NULL::text, p_look text DEFAULT NULL::text)
  RETURNS uuid
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
 declare
-  v_id uuid;
+  v_rating public.ratings;
 begin
   if auth.uid() is null then
     perform private.fail('not_signed_in', 'Bitte melde dich zuerst an.');
@@ -2502,22 +2686,22 @@ begin
     perform private.fail('place_not_found', 'Dieses Restaurant gibt es nicht.');
   end if;
   if p_rating is null then
-    insert into public.ratings (user_id, place_id, food, service, ambience, value, comment, visibility, visited_on)
-    values (auth.uid(), p_place, p_food, p_service, p_ambience, p_value, btrim(p_comment),
-            case when p_visibility = 'private' then 'private' else 'friends' end, p_visited_on)
-    returning id into v_id;
+    insert into public.ratings (user_id, place_id, food, service, ambience, value, comment, visited_on)
+    values (auth.uid(), p_place, p_food, p_service, p_ambience, p_value, btrim(p_comment), p_visited_on)
+    returning * into v_rating;
   else
     update public.ratings
        set place_id = p_place, food = p_food, service = p_service, ambience = p_ambience, value = p_value,
-           comment = btrim(p_comment), visibility = case when p_visibility = 'private' then 'private' else 'friends' end,
-           visited_on = coalesce(p_visited_on, visited_on), updated_at = now()
+           comment = btrim(p_comment), visited_on = coalesce(p_visited_on, visited_on), updated_at = now()
      where id = p_rating and user_id = auth.uid() and meal_id is null
-    returning id into v_id;
-    if v_id is null then
+    returning * into v_rating;
+    if v_rating.id is null then
       perform private.fail('not_your_solo_rating', 'Das geht nur bei deinem eigenen Sonderfestmahl.');
     end if;
   end if;
-  return v_id;
+  perform private.save_post(v_rating, p_content, p_look, (select photo_id from public.posts where rating_id = v_rating.id),
+                            coalesce(p_visibility, 'friends') = 'private');
+  return v_rating.id;
 end;
 $function$;
 
@@ -2668,21 +2852,6 @@ begin
 end;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.set_rating_shared(p_rating uuid, p_shared boolean)
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
-begin
-  update public.ratings set visibility = case when p_shared then 'friends' else 'group' end, updated_at = now()
-   where id = p_rating and user_id = auth.uid() and meal_id is not null;
-  if not found then
-    perform private.fail('not_your_feast_rating', 'Das geht nur bei deiner eigenen Bewertung aus einem Festmahl.');
-  end if;
-end;
-$function$;
-
 CREATE OR REPLACE FUNCTION public.set_rotation_deadline(p_rotation uuid, p_submit_until timestamp with time zone)
  RETURNS void
  LANGUAGE plpgsql
@@ -2707,6 +2876,15 @@ begin
   update public.rotations set submit_until = p_submit_until, reminders_sent = private.still_sent(reminders_sent, p_submit_until)
    where id = p_rotation;
 end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.share_rating(p_rating uuid, p_content text, p_look text, p_photo uuid DEFAULT NULL::uuid)
+ RETURNS uuid
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select private.save_post(private.lock_my_rating(p_rating), p_content, p_look, p_photo, false)
 $function$;
 
 CREATE OR REPLACE FUNCTION public.skip_drawn(p_meal uuid)
@@ -2917,6 +3095,24 @@ CREATE OR REPLACE FUNCTION public.unregister_push_device(p_token text)
  SET search_path TO ''
 AS $function$
   delete from public.push_devices where expo_token = p_token and user_id = auth.uid()
+$function$;
+
+CREATE OR REPLACE FUNCTION public.unshare_rating(p_rating uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_rating public.ratings := private.lock_my_rating(p_rating);
+begin
+  -- Ein Sonderfestmahl bleibt im eigenen Feed stehen, mit Schloss
+  if v_rating.meal_id is null then
+    update public.posts set only_me = true where rating_id = p_rating;
+  else
+    delete from public.posts where rating_id = p_rating;
+  end if;
+end;
 $function$;
 
 CREATE OR REPLACE FUNCTION public.update_invite(p_invite uuid, p_valid_days integer, p_max_uses integer)

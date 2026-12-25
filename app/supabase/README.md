@@ -38,6 +38,7 @@ Eigenes Supabase-Projekt **Connoisseure-app** (`mdkgrmtobdjxtvatuirw`, eu-west-1
 | `20261225160000_guest_code` | Schritt 20, Gast-Code: acht Zeichen statt langem Token, einmal nutzbar; guest_meal und submit_guest_rating antworten mit einem Zustand (`ok`, `used`, `closed`, `expired`, `unknown`), dieselbe Bewertung nochmal senden geht; meal_guests zeigt der Gruppe die Gäste, den Code nur ausgeloster Person, Admins und wer eingeladen hat; ein abgelaufener Gast bekommt beim erneuten Hinzufügen einen neuen Code; `guest_links` liegt in `private` | nein |
 | `20261225170000_inbox_push` | Schritt 21, Postfach und Push: Alles landet im Postfach, die 13 Schalter (`set_notification_pref`) gelten nur für den Push; `private.events` kennt zu jedem Ereignis Schalter, Symbol und Ziel in der App; `private.push_queue` hält, was noch raus muss, `private.push_receipts` die Quittungen; Push sofort über `private.push_now`, Wiederholung nach 1, 5 und 30 Minuten; Einträge mit einem Namen verschwinden mit dessen Konto; `poke_missing` stupst alle ohne Los an und ersetzt `poke_member` | nein |
 | `20261225180000_invites_members` | Schritt 22, Einladungen und Mitglieder: höchstens 50 Mitglieder je Gruppe (ohne Gäste) und 20 Gruppen je Konto (`group_full`, `too_many_groups`); die Vorschau zeigt Namen und Bilder der Mitglieder; `current_invite` gibt allen Mitgliedern den Code zum Teilen, `update_invite` ändert Dauer und Grenze einer gültigen Einladung; wer einen Platz übernimmt, heißt wie im eigenen Profil; eine neue Rolle erfährt die ganze Gruppe | nein |
+| `20261225190000_friends_feed` | Schritt 23, Freunde und Feed: Geteilt wird eine Karte (`posts`: Inhalt, Look, Foto) mit `share_rating` und `unshare_rating`, ein Sonderfestmahl legt sie gleich mit an; `feed`, `friend_profile`, `my_friends`, `friend_requests`; Freunde lesen keine Bewertungen mehr, sondern nur die Karte und genau das Foto darauf; Bescheid `friend_post`, der Push wartet eine Minute; `ratings.visibility` und `set_rating_shared` sind weg | nein |
 
 Entscheidungen (15.12.): nur die 4 festen Kategorien; wer geht oder sein Konto löscht, bleibt in Bewertungen als "Gelöschter User"; Zieh-Raum kommt später.
 
@@ -106,6 +107,15 @@ der Test rot. Die Grundsätze:
   `meals/<Festmahl>/<uuid>.jpg` und `…/<uuid>_t.jpg` (oder `solo/<Sonderfestmahl>/…`, auch `.webp`) und ruft dann
   `add_meal_photo` oder `add_solo_photo` auf. Kam die Antwort nicht an, einfach nochmal aufrufen. Löschen: erst `delete_photo`,
   dann die beiden Dateien.
+
+## Feed
+
+- **Wer welchen Beitrag sieht,** steht nur an einer Stelle, in `private.seen_posts`: man selbst und bestätigte Freunde, aus einem
+  Festmahl erst nach dem Abschluss. Feed, Freundesprofil, Restaurants, Fotos und der Bescheid fragen alle dort.
+- **Auf der Karte** steht nur, was geteilt ist: `rating` = Note und Kommentar, `detail` = Note und Einzelnoten, `plea` = nur das
+  eigene Plädoyer (ohne Note, und nur bei der ausgelosten Person). Der Look `photo` braucht ein Foto, ohne wird daraus `green`.
+- **Weiterblättern:** `feed` mit `shared_at` und `post_id` des letzten Beitrags aufrufen, bis nichts mehr kommt.
+- **Zurücknehmen** löscht auch den Bescheid bei den Freunden. Der Push dazu wartet eine Minute (`private.events.push_delay`).
 
 ## Testen
 

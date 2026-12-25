@@ -55,11 +55,11 @@ insert into t values ('priv', public.save_solo_rating(pg_temp.v('p'), 2, 2, 2, 2
 select pg_temp.as_user(1);
 do $$ begin
   assert (select count(*) from public.profiles where id = pg_temp.u(5)) = 1, 'Anfragender sichtbar';
-  assert (select count(*) from public.ratings where meal_id is null) = 0, 'vor dem Annehmen kein Feed';
+  assert (select count(*) from public.feed()) = 0, 'vor dem Annehmen kein Feed';
 end $$;
 select public.answer_friend(pg_temp.u(5), true);
 do $$ begin
-  assert (select count(*) from public.ratings where meal_id is null) = 1, 'Feed zeigt Sonderfressung, nicht die private';
+  assert (select count(*) from public.feed()) = 1, 'Feed zeigt Sonderfressung, nicht die private';
   assert (select count(*) from public.ratings where meal_id is not null) = 5, 'Gruppenbewertungen sieht U5 nicht, U1 schon';
 end $$;
 select pg_temp.as_user(5);

@@ -28,7 +28,7 @@ select pg_temp.as_user(3); select public.start_meal(pg_temp.v('m1'), array[pg_te
 insert into t values ('gast', public.add_meal_guest(pg_temp.v('m1'), 'Oma'));
 insert into t values ('note3', public.rate_meal(pg_temp.v('m1'), 4, 4, 4, 4, 'von U3'));
 select public.add_meal_photo(pg_temp.v('m1'), 'meals/' || pg_temp.s('m1') || '/' || pg_temp.u(3) || '.jpg', 'meals/' || pg_temp.s('m1') || '/' || pg_temp.u(3) || '_t.jpg');
-select public.set_rating_shared(pg_temp.v('note3'), true);
+select public.share_rating(pg_temp.v('note3'), 'rating', 'green');
 select pg_temp.as_user(1); select public.rate_meal(pg_temp.v('m1'), 4, 4, 4, 4, 'von U1');
 select pg_temp.as_user(2); select public.rate_meal(pg_temp.v('m1'), 4, 4, 4, 4, 'von U2');
 select pg_temp.as_user(7); select public.rate_meal(pg_temp.v('m1'), 4, 4, 4, 4, 'von U7');
@@ -97,6 +97,7 @@ insert into sight values
   ('friendships',        0, 1, 1, 0, 0, 2, 0),
   ('saved_places',       0, 0, 0, 0, 1, 0, 0),
   ('profile_private',    1, 1, 1, 1, 1, 1, 1),
+  ('posts',              0, 0, 2, 0, 0, 1, 0),
   ('push_devices',       0, 0, 0, 0, 0, 1, 0),
   ('notification_prefs', 0, 0, 0, 0, 0, 1, 0),
   ('pokes',              '-', '-', '-', '-', '-', '-', '-');
@@ -104,8 +105,8 @@ insert into sight values
   ('notifications',    0, 0, 0, 1, 2, 2, 0, 'select count(*) from public.notifications where event = ''round_started'''),
   ('rotation_entries', '', '', '', '', 'done drawn pot', 'done drawn', 'done drawn pot',
      'select string_agg(state, '' '' order by state) from public.rotation_entries'),
-  ('ratings', '', '', 'geteilt von U4, privat von U4, von U3', 'von U7', 'von U1, von U2, von U3, von U7',
-     'geteilt von U4, von U1, von U2, von U3, von U7', 'von U1, von U2, von U3, von U7',
+  ('ratings', '', '', 'geteilt von U4, privat von U4', 'von U7', 'von U1, von U2, von U3, von U7',
+     'von U1, von U2, von U3, von U7', 'von U1, von U2, von U3, von U7',
      'select string_agg(comment, '', '' order by comment) from public.ratings'),
   ('places', 'Fremdlokal', '', 'Eckkneipe, Stammlokal, Strandbar', 'Eckkneipe, Imbiss', 'Eckkneipe, Hinterhof, Merkort, Pizzeria',
      'Eckkneipe, Pizzeria, Strandbar', 'Eckkneipe, Geheimtipp, Pizzeria',
@@ -120,6 +121,10 @@ insert into sight values
   ('group_member_stats',  0, 0, 0, 0, 4, 4, 4, 'select count(*) from public.group_member_stats(pg_temp.v(''g''))'),
   ('group_place_scores',  0, 0, 0, 0, 1, 1, 1, 'select count(*) from public.group_place_scores(pg_temp.v(''g''))'),
   ('my_stats',            0, 0, 0, 0, 1, 1, 1, 'select visits from public.my_stats()'),
+  ('feed', '', '', 'geteilt von U4, privat von U4, von U3', '', '', 'geteilt von U4, von U3', '', 'select string_agg(text, '', '' order by text) from public.feed()'),
+  ('friend_profile',      0, 0, 1, 0, 0, 0, 0, 'select count(*) from public.friend_profile(pg_temp.u(3))'),
+  ('my_friends', '', '', 'U3', '', '', 'U4', '', 'select string_agg(name, '' '') from public.my_friends()'),
+  ('friend_requests',     0, 0, 0, 0, 0, 1, 0, 'select count(*) from public.friend_requests()'),
   ('current_invite',      0, 0, 0, 0, 1, 1, 1, 'select count(*) from public.current_invite(pg_temp.v(''g''))'),
   ('preview_invite', 'ok', 'ok', 'ok', 'ok', 'already_member', 'already_member', 'already_member',
      'select public.preview_invite(pg_temp.s(''inv'')) ->> ''state''');  -- den Rest prüft codes_test
