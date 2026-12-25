@@ -14,7 +14,7 @@ import { PhotoGrid } from '@/components/photo';
 import { Score } from '@/components/stars';
 import { Swap } from '@/components/swap';
 import { Text } from '@/components/text';
-import { colors } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import { byWhom, people, person, type Feast, type Round } from '@/demo/data';
 import { allFeasts, feastDetails } from '@/demo/history';
 import { average, findRestaurant, useDemo, useGroup, type Group } from '@/demo/store';
@@ -100,13 +100,14 @@ function RoundCards({ onCurrent }: { onCurrent: () => void }) {
 }
 
 function FinishedRound({ round, onPress }: { round: Round; onPress: () => void }) {
+  const { colors } = useTheme();
   const [winner] = round.feasts;
   return (
     <Card gap={14} onPress={onPress}>
       <RoundHead title={`Runde ${round.no}`} dates={round.dates} badge={<Badge icon="check" label="Abgeschlossen" tone="primary" />} />
       <Row gap={12} style={{ padding: 12, borderRadius: 16, backgroundColor: colors.sunken }}>
         <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary }}>
-          <Icon name="star" size={20} color="accentOnDark" filled />
+          <Icon name="star" size={20} color="starOnPrimary" filled />
         </View>
         <Col gap={2} flex={1}>
           <Text v="over" color="muted">Sieger der Runde</Text>

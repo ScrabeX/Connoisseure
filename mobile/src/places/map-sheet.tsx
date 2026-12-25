@@ -8,7 +8,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { RoundButton } from '@/components/button';
 import { useBack } from '@/components/screen';
-import { colors, MAX_WIDTH, shadows } from '@/components/theme';
+import { MAX_WIDTH, useTheme } from '@/components/theme';
 import { ScrollUnderClock, TopEdge } from '@/components/top-edge';
 import type { Restaurant } from '@/demo/data';
 import { Needle } from '@/map/pins';
@@ -27,6 +27,7 @@ const WEB = Platform.OS === 'web';
 
 /** Feste Karte, über die sich das Blatt mit dem Inhalt schiebt. Zieht man das Blatt herunter, füllt die Karte den Screen, und man kann in ihr wischen und zoomen. */
 export function MapSheet({ restaurant, children }: { restaurant: Restaurant; children: ReactNode }) {
+  const { colors, shadows } = useTheme();
   const back = useBack();
   const insets = useSafeAreaInsets();
   const still = useReducedMotion();

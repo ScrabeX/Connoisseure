@@ -7,7 +7,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { Row } from './layout';
 import { softly } from './motion';
 import { goesAway } from './pull';
-import { colors, shadows } from './theme';
+import { raised, ThemeContext, useTheme } from './theme';
 
 // Alles, was ein Blatt von unten kann: Es gleitet herein, folgt dem Finger und gleitet beim Schließen wieder hinaus.
 
@@ -38,6 +38,7 @@ const hideKeyboard = () => Keyboard.dismiss();
 
 /** Der Platz für ein Blatt oder einen Dialog. Dahinter ist es abgedunkelt, und je weiter das Blatt heruntergezogen ist, desto heller wird es. */
 export function Stage({ onClosed, children }: { /** Räumt ab, sobald das Blatt draußen ist. */ onClosed: () => void; children: ReactNode }) {
+  const { colors } = useTheme();
   const y = useSharedValue(0);
   const height = useSharedValue(0);
   const leaving = useSharedValue(false);
@@ -80,6 +81,8 @@ export function Stage({ onClosed, children }: { /** Räumt ab, sobald das Blatt 
 
 /** Das Blatt selbst, so hoch wie sein Inhalt oder mit `tall` so hoch wie der Platz. */
 export function Panel({ tall = false, look, children }: { tall?: boolean; look?: ViewStyle; children: ReactNode }) {
+  const theme = useTheme();
+  const { colors, shadows } = theme;
   const { y, height, close } = useStage();
   const edge = { originY: useWindowDimensions().height };
   const size: ViewStyle = tall ? { flex: 1 } : { flexShrink: 1 };
@@ -90,9 +93,9 @@ export function Panel({ tall = false, look, children }: { tall?: boolean; look?:
         accessibilityViewIsModal
         onAccessibilityEscape={close}
         onLayout={({ nativeEvent }) => height.set(nativeEvent.layout.height)}
-        style={[size, { borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: colors.surface, boxShadow: shadows.raised }, look, pulled]}
+        style={[size, { borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: colors.raised, boxShadow: shadows.raised }, look, pulled]}
       >
-        {children}
+        <ThemeContext value={raised(theme)}>{children}</ThemeContext>
       </Animated.View>
     </Animated.View>
   );
@@ -127,6 +130,7 @@ export function Grab({ mouse = false, children }: { mouse?: boolean; children: R
 
 /** Der Griff. Ein Tipp darauf schließt auch, denn wischen können Tastatur und Screenreader nicht. */
 function Grip() {
+  const { colors } = useTheme();
   const { y, close } = useStage();
   // Wer ihn mit der Maus zieht und loslässt, hat ihn nicht angetippt.
   const tap = () => y.get() === 0 && close();
@@ -154,9 +158,10 @@ export const GRIP = 29;
 
 /** Nur der Griff: Alles andere scrollt darunter weg und läuft weich aus. */
 export function PanelGrip() {
+  const { colors } = useTheme();
   return (
     <Grab mouse>
-      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, backgroundImage: `linear-gradient(${colors.surface} 50%, rgba(255,255,255,0))` }}><Grip /></View>
+      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, backgroundImage: `linear-gradient(${colors.raised} 50%, ${colors.raised}00)` }}><Grip /></View>
     </Grab>
   );
 }

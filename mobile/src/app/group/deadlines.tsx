@@ -8,7 +8,7 @@ import { List } from '@/components/list';
 import { showToast } from '@/components/overlay';
 import { HeaderAction, Screen, useBack } from '@/components/screen';
 import { Text } from '@/components/text';
-import { colors } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import { TimeWheel } from '@/components/when';
 import { clock, withTime } from '@/demo/dates';
 import { changeRules, useGroup, type Rules } from '@/demo/store';
@@ -18,6 +18,7 @@ const cell: ViewStyle = { paddingVertical: 12, paddingHorizontal: 16 };
 
 /** Mitmachen, Frist und Erinnerungen. */
 export default function DeadlinesScreen() {
+  const { colors } = useTheme();
   const back = useBack();
   const [rules, setRules] = useState(useGroup().rules);
   const [picking, setPicking] = useState(false);

@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, RoundButton } from './button';
 import { Row } from './layout';
 import { Text } from './text';
-import { colors, TAB_BAR_SPACE } from './theme';
+import { TAB_BAR_SPACE, useTheme } from './theme';
 import { ScrollUnderClock, TopEdge } from './top-edge';
 
 /** Zurück, und falls es kein Zurück gibt (Direktlink), nach Hause. */
@@ -61,6 +61,7 @@ type ScreenProps = HeaderProps & {
 };
 
 export function Screen({ children, header, footer, floating, gap = 24, top = 8, centered = false, tabs = false, contentStyle, ref, ...headerProps }: ScreenProps) {
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const own = useAnimatedRef<Animated.ScrollView>();
   const scroll = ref ?? own;
@@ -90,11 +91,12 @@ export function Screen({ children, header, footer, floating, gap = 24, top = 8, 
 }
 
 export function Footer({ children }: { children: ReactNode }) {
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <View style={{ gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: Math.max(insets.bottom, 16), backgroundColor: colors.bg }}>
       {/* Über den Knöpfen läuft der Inhalt weich aus, statt hart abzuschneiden. */}
-      <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: -16, height: 16, backgroundImage: `linear-gradient(rgba(245,242,238,0), ${colors.bg})` }} />
+      <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: -16, height: 16, backgroundImage: `linear-gradient(${colors.bg}00, ${colors.bg})` }} />
       {children}
     </View>
   );

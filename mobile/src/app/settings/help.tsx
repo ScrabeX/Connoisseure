@@ -8,7 +8,7 @@ import { List, ListRow } from '@/components/list';
 import { openOverlay, Sheet } from '@/components/overlay';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
-import { colors } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import { leavesApp } from '@/demo/only';
 
 const steps = [
@@ -28,6 +28,7 @@ const questions = [
 ];
 
 export default function HelpScreen() {
+  const { colors } = useTheme();
   const router = useRouter();
   return (
     <Screen title="Hilfe & Regeln">

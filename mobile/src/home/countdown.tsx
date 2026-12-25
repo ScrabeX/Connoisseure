@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 import { Col, Row } from '@/components/layout';
 import { Text } from '@/components/text';
-import { colors } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import { clock, weekday } from '@/demo/dates';
 import { isLastDay, type Group } from '@/demo/store';
 
@@ -13,6 +13,7 @@ const DAY = 24 * HOUR;
 
 /** Zählt ab dem Öffnen herunter. Am letzten Tag in Kupfer und mit Sekunden. */
 export function Countdown({ group }: { group: Group }) {
+  const { colors } = useTheme();
   const { deadline, now } = group;
   const lastDay = isLastDay(group);
   const [left, setLeft] = useState(Math.max(0, Math.floor((deadline.getTime() - now.getTime()) / 1000)));

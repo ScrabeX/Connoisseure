@@ -6,7 +6,7 @@ import { Segments, Stepper } from '@/components/field';
 import { Col } from '@/components/layout';
 import { Screen } from '@/components/screen';
 import { Bold, Text } from '@/components/text';
-import { colors } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import { useWhen } from '@/components/when';
 import { clock, withTime } from '@/demo/dates';
 import { changeNewGroup, useDemo, type Rules } from '@/demo/store';
@@ -15,6 +15,7 @@ import { inShort, WeightSteppers } from '@/groups/rules';
 import { StepBar } from '@/groups/step-bar';
 
 function Rule({ title, text, tip, children }: { title: string; text: string; tip: string; children: ReactNode }) {
+  const { colors } = useTheme();
   return (
     <Card gap={14}>
       <Col gap={4}>

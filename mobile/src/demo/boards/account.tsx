@@ -75,6 +75,7 @@ export const accountAreas: Area[] = [
       at('B2.18', 'Benachrichtigungen einer Gruppe', '/settings/notifications/dc'),
       at('B2.18b', 'Gruppe stumm', '/settings/notifications/dc', () => { stage('collecting'); mute('dc', true); }),
       at('B2.19', 'Sprache', '/settings/language'),
+      at('B2.19b', 'Darstellung', '/settings/appearance'),
       at('B2.20', 'Konto', '/settings/account'),
       at('B2.20b', 'Konto mit Apple', '/settings/account', withDemo({ profile: { ...initialDemo.profile, via: 'Apple' } })),
       at('B2.21', 'Hilfe & Regeln', '/settings/help'),

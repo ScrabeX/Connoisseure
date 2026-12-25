@@ -5,10 +5,11 @@ import { Icon } from './icon';
 import { Col } from './layout';
 import { Pop } from './swap';
 import { Text } from './text';
-import { colors } from './theme';
+import { useTheme } from './theme';
 
 /** Eine von mehreren Möglichkeiten, mit Erklärung darunter. */
 export function RadioRow({ title, subtitle, selected, onPress }: { title: string; subtitle?: string; selected: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
   return (
     <Pressable
       accessibilityRole="radio"
@@ -31,6 +32,7 @@ export function RadioRow({ title, subtitle, selected, onPress }: { title: string
 }
 
 export function Checkbox({ checked }: { checked: boolean }) {
+  const { colors } = useTheme();
   return (
     <View
       style={{

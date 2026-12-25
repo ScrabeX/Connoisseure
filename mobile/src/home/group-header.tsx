@@ -8,7 +8,7 @@ import { Row } from '@/components/layout';
 import { openOverlay } from '@/components/overlay';
 import { Swap } from '@/components/swap';
 import { Text, useFit } from '@/components/text';
-import { colors, shadows } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import { isAdmin, useGroup } from '@/demo/store';
 import { plural } from '@/lib/format';
 import { GroupMenuSheet } from '@/sheets/group-menu';
@@ -16,6 +16,7 @@ import { GroupsSheet } from '@/sheets/groups';
 
 /** Gruppenname mit Wechsel, rechts Postfach und Verwalten. */
 export function GroupHeader() {
+  const { colors, shadows } = useTheme();
   const router = useRouter();
   const group = useGroup();
   // Lange Namen werden kleiner, nicht gleich abgeschnitten.

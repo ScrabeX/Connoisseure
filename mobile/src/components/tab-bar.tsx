@@ -9,7 +9,7 @@ import { Row } from './layout';
 import { useGlide } from './motion';
 import { Pop } from './swap';
 import { Text } from './text';
-import { colors, shadows } from './theme';
+import { useTheme } from './theme';
 
 const tabs: Record<string, { label: string; icon: IconName }> = {
   index: { label: 'Gruppe', icon: 'pot' },
@@ -25,6 +25,7 @@ export const useAboveTabBar = () => useBottom() + HEIGHT + 17;
 
 /** Schwebende Kapsel, liegt über dem Inhalt. */
 export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
+  const { colors, shadows } = useTheme();
   const bottom = useBottom();
   const glide = useGlide('transform');
   return (

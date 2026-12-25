@@ -2,12 +2,13 @@ import Animated from 'react-native-reanimated';
 
 import { Button, type ButtonProps } from './button';
 import { useToastShown } from './overlay';
-import { shadows } from './theme';
+import { useTheme } from './theme';
 
 const TOAST_SPACE = 68;
 
 /** Schwebt unten rechts über einer Liste, höchstens einer pro Screen. Kommt ein Hinweis, rückt er darüber. */
 export function FloatingButton({ bottom, ...props }: ButtonProps & { bottom: number }) {
+  const { shadows } = useTheme();
   const lifted = useToastShown();
   return (
     <Animated.View

@@ -8,7 +8,7 @@ import { Icon, type IconName } from '@/components/icon';
 import { Col, Row } from '@/components/layout';
 import { Score } from '@/components/stars';
 import { Name, Text } from '@/components/text';
-import { colors } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import { ME, possessive } from '@/demo/data';
 import { allFeasts, lastFeast } from '@/demo/history';
 import { leavesApp } from '@/demo/only';
@@ -16,7 +16,7 @@ import { findRestaurant, useDemo, type Group } from '@/demo/store';
 import { MapStill } from '@/map/still';
 
 const full = { width: '100%' } as const;
-const under = { ...full, paddingTop: 16, borderTopWidth: 1, borderColor: colors.line } as const;
+const under = { ...full, paddingTop: 16, borderTopWidth: 1 } as const;
 
 /**
  * Die Rückseite ist so groß wie die Vorderseite, und die ist mal niedrig und mal hoch. Deshalb zeigt sie von oben so viele Teile,
@@ -57,10 +57,11 @@ export function IdeasBack() {
 }
 
 function LastFeast({ group }: { group: Group }) {
+  const { colors } = useTheme();
   const last = lastFeast(group);
   if (!last) return null;
   return (
-    <Col gap={8} style={under}>
+    <Col gap={8} style={[under, { borderColor: colors.line }]}>
       <Text v="over" color="muted">Nachlese · letztes Festmahl</Text>
       <Row gap={12}>
         <Text v="labelL" style={{ flex: 1 }}>{findRestaurant(last.restaurantId).name}</Text>
@@ -73,6 +74,7 @@ function LastFeast({ group }: { group: Group }) {
 
 /** Solange es noch kein Restaurant gibt: das eigene Los und die Nachlese. Auf ganz niedrigen Karten ist fürs Plädoyer nur eine Zeile Platz (`low`). */
 export function LotBack({ group, low = false }: { group: Group; low?: boolean }) {
+  const { colors } = useTheme();
   const { myLot, round } = group;
   const feasts = allFeasts(group);
   const last = lastFeast(group);
@@ -89,7 +91,7 @@ export function LotBack({ group, low = false }: { group: Group; low?: boolean })
       </Col>
       <LastFeast group={group} />
       {feasts.filter((feast) => feast !== last).map((feast) => (
-        <Row key={feast.id} gap={12} style={under}>
+        <Row key={feast.id} gap={12} style={[under, { borderColor: colors.line }]}>
           <Col gap={2} flex={1}>
             <Text v="labelL">{findRestaurant(feast.restaurantId).name}</Text>
             <Text v="bodyS" color="muted">Runde {feast.round} · {feast.date}</Text>
@@ -103,6 +105,7 @@ export function LotBack({ group, low = false }: { group: Group; low?: boolean })
 
 /** Steht das Restaurant fest: wo es ist und wie man es erreicht, darunter das Plädoyer und die Nachlese. Die Karte füllt, was übrig bleibt. */
 export function ContactBack({ group }: { group: Group }) {
+  const { colors } = useTheme();
   if (!group.drawn) return null;
   const { by, plea, restaurantId } = group.drawn;
   const restaurant = findRestaurant(restaurantId);
@@ -122,7 +125,7 @@ export function ContactBack({ group }: { group: Group }) {
       </Row>
       {!!street && <MapStill restaurant={restaurant} pin={36} style={{ ...full, flexGrow: 1, flexBasis: 64, borderRadius: 16 }} />}
       {group.phase !== 'drawn' && (
-        <Col gap={6} style={under}>
+        <Col gap={6} style={[under, { borderColor: colors.line }]}>
           <Text v="over" color="muted">{by === ME ? 'Dein' : possessive(by)} Plädoyer</Text>
           <Text v="voice" numberOfLines={4}>„{plea}“</Text>
         </Col>

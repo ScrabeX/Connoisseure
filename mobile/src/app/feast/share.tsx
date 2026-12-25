@@ -17,7 +17,7 @@ import { hideToast, showToast } from '@/components/overlay';
 import { Press } from '@/components/press';
 import { Screen, useBack } from '@/components/screen';
 import { Text } from '@/components/text';
-import { colors, MAX_WIDTH, shadows } from '@/components/theme';
+import { light, MAX_WIDTH, ThemeContext, useTheme } from '@/components/theme';
 import { web } from '@/components/wheel';
 import { ME, totalScore } from '@/demo/data';
 import { feastDetails } from '@/demo/history';
@@ -35,7 +35,7 @@ const SPOT = 44;
 
 const contentNames: Record<StoryContent, string> = { rating: 'Bewertung', detail: 'Im Detail', plea: 'Plädoyer' };
 const looks: [StoryLook, string, string][] = [
-  ['green', 'Grün', '#2E6650'], ['dark', 'Dunkel', colors.dark], ['copper', 'Kupfer', colors.accent], ['gingham', 'Karo', colors.accentFaint], ['photo', 'Nur Foto', colors.fill],
+  ['green', 'Grün', '#2E6650'], ['dark', 'Dunkel', light.colors.dark], ['copper', 'Kupfer', light.colors.accent], ['gingham', 'Karo', light.colors.accentFaint], ['photo', 'Nur Foto', light.colors.fill],
 ];
 const firstLooks: Record<StoryContent, StoryLook> = { rating: 'green', detail: 'dark', plea: 'copper' };
 
@@ -50,6 +50,7 @@ const arrive = once({
 
 /** Ein Tipp teilt sofort: Der alte Text fliegt weg, der neue kommt nach. */
 function FeedButton({ shared, onPress }: { shared: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
   const still = useReducedMotion();
   const [shown, setShown] = useState(shared);
   const [touched, setTouched] = useState(false);
@@ -76,11 +77,12 @@ function FeedButton({ shared, onPress }: { shared: boolean; onPress: () => void 
 }
 
 function LookButton({ look, name, color, selected, onPress }: { look: StoryLook; name: string; color: string; selected: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected }} onPress={onPress} style={{ width: SPOT, height: SPOT, alignItems: 'center', justifyContent: 'center' }}>
-      <View style={{ width: 28, height: 28, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(35,26,29,0.16)', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: color }}>
+      <View style={{ width: 28, height: 28, borderRadius: 14, borderWidth: 1, borderColor: colors.lineStrong, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: color }}>
         {look === 'gingham' && <Svg width={28} height={28} style={{ position: 'absolute' }}><Path d="M0 0h7v28H0zM14 0h7v28h-7z" fill="rgba(184,80,47,0.45)" /><Path d="M0 0h28v7H0zM0 14h28v7H0z" fill="rgba(184,80,47,0.45)" /></Svg>}
-        {look === 'photo' && <Icon name="image" size={16} color="muted" />}
+        {look === 'photo' && <ThemeContext value={light}><Icon name="image" size={16} color="muted" /></ThemeContext>}
       </View>
     </Pressable>
   );
@@ -97,6 +99,7 @@ function Slide({ index, position, width, children }: { index: number; position: 
 
 /** Eigene Bewertung als Bild. Die Reiter oben wechseln, was darauf steht, die Kreise das Design. */
 export default function ShareScreen() {
+  const { colors, shadows } = useTheme();
   const back = useBack();
   const still = useReducedMotion();
   const insets = useSafeAreaInsets();

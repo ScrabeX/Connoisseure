@@ -12,7 +12,7 @@ import { List, ListRow } from '@/components/list';
 import { openOverlay } from '@/components/overlay';
 import { Screen, TabHeader } from '@/components/screen';
 import { Name, Text } from '@/components/text';
-import { colors, shadows } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import { ME, people, person } from '@/demo/data';
 import { MY_CODE } from '@/demo/friends';
 import { allFeasts } from '@/demo/history';
@@ -41,6 +41,7 @@ function Loading() {
 }
 
 function FriendsCard() {
+  const { colors, shadows } = useTheme();
   const router = useRouter();
   const { friends, requests } = useDemo();
   const alone = friends.length + requests.length === 0;
@@ -112,6 +113,7 @@ function Groups() {
 }
 
 export default function ProfileScreen() {
+  const { colors, shadows } = useTheme();
   const router = useRouter();
   const { profile, groups, condition } = useDemo();
   const capsule = (

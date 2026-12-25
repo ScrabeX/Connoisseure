@@ -12,10 +12,13 @@ import { curve, once } from '@/components/motion';
 import { Pott } from '@/components/pott';
 import { useBack } from '@/components/screen';
 import { Name, Text } from '@/components/text';
-import { colors, shadows } from '@/components/theme';
+import { light, ThemeContext } from '@/components/theme';
 import { listNames, ME, person } from '@/demo/data';
 import { drawLot, findRestaurant, finishDraw, getGroup, inPlay, isAdmin } from '@/demo/store';
 import { plural } from '@/lib/format';
+
+// Eine dunkle Bühne, in beiden Darstellungen dieselbe.
+const { colors, shadows } = light;
 
 const ROW = 96;
 /** So viele Namen laufen vorbei, dann steht die Walze. */
@@ -126,61 +129,63 @@ export default function DrawScreen() {
   }, [step, reduced, drawn]);
 
   return (
-    <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 16), overflow: 'hidden', backgroundColor: colors.dark, backgroundImage: 'radial-gradient(70% 40% at 50% 42%, rgba(242,169,139,0.16) 0%, rgba(242,169,139,0) 70%)' }}>
-      <StatusBar style="light" />
-      {step === 'ready' && <RoundButton icon="close" label="Schließen" look="dark" color="onDark" onPress={back} style={{ position: 'absolute', zIndex: 1, top: insets.top, left: 16 }} />}
-      <Col flex={1} gap={24} align="center" justify="center" style={{ paddingHorizontal: 24 }}>
-        {step === 'ready' && (
-          <>
-            <Pott mood="curious" size={180} />
-            <Text v="over" color="accentOnDark">{title}</Text>
-            <Text v="display" color="onDark" center accessibilityRole="header">{plural(lots, 'Los', 'Lose')} im Topf.</Text>
-            <Text color="onDark" center style={{ opacity: 0.85 }}>{text}</Text>
-          </>
-        )}
-        {step === 'turning' && (
-          <Animated.View entering={FadeIn.duration(220)} exiting={makeWay} style={{ alignSelf: 'stretch', alignItems: 'center', gap: 20 }}>
-            <Text v="over" color="accentOnDark">{title}</Text>
-            <Text v="display" color="onDark" center accessibilityRole="header">Wer ist dran?</Text>
-            <Reel names={names} />
-            <Animated.View style={!reduced && stir}><Pott mood="stirring" size={160} /></Animated.View>
-            <Text v="voice" color="onDark" style={{ opacity: 0.85 }}>Es wird gerührt …</Text>
-          </Animated.View>
-        )}
-        {step === 'drawn' && (
-          <Col gap={28} align="center" style={{ alignSelf: 'stretch' }}>
-            {!reduced && confetti.map(({ color, flight }, i) => (
-              <Animated.View key={i} style={[{ position: 'absolute', left: '50%', top: 92, width: 10, height: 16, marginLeft: -5, borderRadius: 2, backgroundColor: color }, flight]} />
-            ))}
-            <Animated.View
-              accessible
-              accessibilityLiveRegion="polite"
-              accessibilityLabel={mine ? 'Du bist dran!' : `${drawn.by} ist dran!`}
-              style={[{ width: 272, gap: 10, paddingTop: 28, paddingBottom: 26, paddingHorizontal: 24, alignItems: 'center', borderRadius: 24, backgroundColor: colors.surface, boxShadow: '0 30px 60px -20px rgba(0,0,0,0.6)' }, reduced ? { transform: [{ rotate: '-2deg' }] } : flip]}
-            >
-              <Avatar person={person(drawn.by)} size={64} />
-              <Text v="display" center numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 56, lineHeight: 58 }}>{mine ? 'Du' : drawn.by}</Text>
-              <Text v="voiceL" color="primary">{mine ? 'bist dran!' : 'ist dran!'}</Text>
-              <Animated.View style={[{ position: 'absolute', top: 18, right: -14, paddingVertical: 5, paddingHorizontal: 10, borderRadius: 6, backgroundColor: colors.accent, boxShadow: shadows.pin }, reduced ? { transform: [{ rotate: '10deg' }] } : stamp]}>
-                <Text v="titleS" color="onAccent" style={{ fontSize: 14, lineHeight: 17, letterSpacing: 2 }}>AUSGELOST</Text>
+    <ThemeContext value={light}>
+      <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 16), overflow: 'hidden', backgroundColor: colors.dark, backgroundImage: 'radial-gradient(70% 40% at 50% 42%, rgba(242,169,139,0.16) 0%, rgba(242,169,139,0) 70%)' }}>
+        <StatusBar style="light" />
+        {step === 'ready' && <RoundButton icon="close" label="Schließen" look="dark" color="onDark" onPress={back} style={{ position: 'absolute', zIndex: 1, top: insets.top, left: 16 }} />}
+        <Col flex={1} gap={24} align="center" justify="center" style={{ paddingHorizontal: 24 }}>
+          {step === 'ready' && (
+            <>
+              <Pott mood="curious" size={180} />
+              <Text v="over" color="accentOnDark">{title}</Text>
+              <Text v="display" color="onDark" center accessibilityRole="header">{plural(lots, 'Los', 'Lose')} im Topf.</Text>
+              <Text color="onDark" center style={{ opacity: 0.85 }}>{text}</Text>
+            </>
+          )}
+          {step === 'turning' && (
+            <Animated.View entering={FadeIn.duration(220)} exiting={makeWay} style={{ alignSelf: 'stretch', alignItems: 'center', gap: 20 }}>
+              <Text v="over" color="accentOnDark">{title}</Text>
+              <Text v="display" color="onDark" center accessibilityRole="header">Wer ist dran?</Text>
+              <Reel names={names} />
+              <Animated.View style={!reduced && stir}><Pott mood="stirring" size={160} /></Animated.View>
+              <Text v="voice" color="onDark" style={{ opacity: 0.85 }}>Es wird gerührt …</Text>
+            </Animated.View>
+          )}
+          {step === 'drawn' && (
+            <Col gap={28} align="center" style={{ alignSelf: 'stretch' }}>
+              {!reduced && confetti.map(({ color, flight }, i) => (
+                <Animated.View key={i} style={[{ position: 'absolute', left: '50%', top: 92, width: 10, height: 16, marginLeft: -5, borderRadius: 2, backgroundColor: color }, flight]} />
+              ))}
+              <Animated.View
+                accessible
+                accessibilityLiveRegion="polite"
+                accessibilityLabel={mine ? 'Du bist dran!' : `${drawn.by} ist dran!`}
+                style={[{ width: 272, gap: 10, paddingTop: 28, paddingBottom: 26, paddingHorizontal: 24, alignItems: 'center', borderRadius: 24, backgroundColor: colors.surface, boxShadow: '0 30px 60px -20px rgba(0,0,0,0.6)' }, reduced ? { transform: [{ rotate: '-2deg' }] } : flip]}
+              >
+                <Avatar person={person(drawn.by)} size={64} />
+                <Text v="display" center numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 56, lineHeight: 58 }}>{mine ? 'Du' : drawn.by}</Text>
+                <Text v="voiceL" color="primary">{mine ? 'bist dran!' : 'ist dran!'}</Text>
+                <Animated.View style={[{ position: 'absolute', top: 18, right: -14, paddingVertical: 5, paddingHorizontal: 10, borderRadius: 6, backgroundColor: colors.accent, boxShadow: shadows.pin }, reduced ? { transform: [{ rotate: '10deg' }] } : stamp]}>
+                  <Text v="titleS" color="onAccent" style={{ fontSize: 14, lineHeight: 17, letterSpacing: 2 }}>AUSGELOST</Text>
+                </Animated.View>
               </Animated.View>
-            </Animated.View>
-            <Animated.View style={[{ flexDirection: 'row', alignItems: 'center', gap: 14, alignSelf: 'stretch', maxWidth: 330 }, !reduced && rise]}>
-              <View style={{ width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.liveSoft }}><Pott mood="thrilled" size={76} /></View>
-              <Col gap={4} flex={1}>
-                <Text v="over" color="accentOnDark">{mine ? 'Dein' : 'Der'} Vorschlag</Text>
-                <Name v="titleM" room={(screen) => Math.min(330, screen - 48) - 102} color="onDark">{findRestaurant(drawn.restaurantId).name}</Name>
-                <Text v="voiceS" color="onDark" style={{ opacity: 0.85 }}>„{drawn.plea}“</Text>
-              </Col>
-            </Animated.View>
-          </Col>
-        )}
-      </Col>
-      <View style={{ paddingTop: 12, paddingHorizontal: 16 }}>
-        {step === 'ready' && <Button variant="accent" icon="shuffle" label="Jetzt auslosen" onPress={() => setStep('turning')} />}
-        {step === 'turning' && <Button size={48} variant="textLight" label="Überspringen" onPress={() => setStep('drawn')} />}
-        {step === 'drawn' && <Button variant="accent" label="Weiter" onPress={() => router.dismissTo('/')} />}
+              <Animated.View style={[{ flexDirection: 'row', alignItems: 'center', gap: 14, alignSelf: 'stretch', maxWidth: 330 }, !reduced && rise]}>
+                <View style={{ width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.liveSoft }}><Pott mood="thrilled" size={76} /></View>
+                <Col gap={4} flex={1}>
+                  <Text v="over" color="accentOnDark">{mine ? 'Dein' : 'Der'} Vorschlag</Text>
+                  <Name v="titleM" room={(screen) => Math.min(330, screen - 48) - 102} color="onDark">{findRestaurant(drawn.restaurantId).name}</Name>
+                  <Text v="voiceS" color="onDark" style={{ opacity: 0.85 }}>„{drawn.plea}“</Text>
+                </Col>
+              </Animated.View>
+            </Col>
+          )}
+        </Col>
+        <View style={{ paddingTop: 12, paddingHorizontal: 16 }}>
+          {step === 'ready' && <Button variant="accent" icon="shuffle" label="Jetzt auslosen" onPress={() => setStep('turning')} />}
+          {step === 'turning' && <Button size={48} variant="textLight" label="Überspringen" onPress={() => setStep('drawn')} />}
+          {step === 'drawn' && <Button variant="accent" label="Weiter" onPress={() => router.dismissTo('/')} />}
+        </View>
       </View>
-    </View>
+    </ThemeContext>
   );
 }

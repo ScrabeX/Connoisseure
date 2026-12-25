@@ -8,7 +8,7 @@ import { Col, Row } from '@/components/layout';
 import { openOverlay, showToast } from '@/components/overlay';
 import { Pott } from '@/components/pott';
 import { Name, Text } from '@/components/text';
-import { colors } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import { ME, person, possessive } from '@/demo/data';
 import { clock, longDay } from '@/demo/dates';
 import { leavesApp } from '@/demo/only';
@@ -32,6 +32,7 @@ function DateBox({ title, text, date }: { title: string; text: string; date: Dat
 
 /** Das Restaurant steht fest, bis das Festmahl beginnt. */
 export function Drawn({ group }: { group: Group }) {
+  const { colors } = useTheme();
   const router = useRouter();
   const { drawn, veto, phase, date } = group;
   if (!drawn) return null;

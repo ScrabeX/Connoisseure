@@ -2,10 +2,11 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { Text, useFit } from './text';
-import { colors, type Color } from './theme';
+import { type Color, useTheme } from './theme';
 
 /** Kleine Pille in Großbuchstaben: oben auf der Hauptkarte und bei „Dran“. */
 export function OverPill({ label, bg = 'accentSoft', color = 'onAccentSoft', leading }: { label: string; bg?: Color; color?: Color; leading?: ReactNode }) {
+  const { colors } = useTheme();
   // Am längsten ist „Runde 4 · Gleich wird ausgelost“, neben dem Knopf zum Umdrehen.
   const fontSize = useFit('over', 240, 154);
   return (

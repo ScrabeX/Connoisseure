@@ -8,7 +8,7 @@ import { Col, Row } from '@/components/layout';
 import { openOverlay } from '@/components/overlay';
 import { BigScore, CategoryBars, OwnScore } from '@/components/score-board';
 import { Bold, Name, Text } from '@/components/text';
-import { colors } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import { byWhom, ME, people, person, totalScore, whoIsMissing } from '@/demo/data';
 import { averageScores } from '@/demo/history';
 import { addPhoto, average, countOwn, currentReviews, findRestaurant, isAdmin, MAX_PHOTOS, type Group } from '@/demo/store';
@@ -19,6 +19,7 @@ import { HeroCard } from './card';
 
 /** Das Festmahl läuft: Wer hat bewertet, und wie steht es? Es endet, sobald alle bewertet haben. */
 export function Running({ group }: { group: Group }) {
+  const { colors } = useTheme();
   const router = useRouter();
   const { drawn, attending, rated, myRating, rules: { weights } } = group;
   if (!drawn) return null;

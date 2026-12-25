@@ -6,7 +6,7 @@ import { useDemo, type Group } from '@/demo/store';
 import { Icon } from './icon';
 import { Row } from './layout';
 import { Text } from './text';
-import { avatarColors, colors, type Color } from './theme';
+import { avatarColors, type Color, useTheme } from './theme';
 
 // Jede Farbe hat ihr eigenes Muster, damit man Leute ohne Foto auseinanderhält.
 const patterns = [
@@ -43,6 +43,7 @@ type AvatarProps = {
 };
 
 export function Avatar({ person, size = 40, missing = false, onDark = false, ring = false, badge, style }: AvatarProps) {
+  const { colors } = useTheme();
   // Eigener Name und eigenes Bild gelten sofort überall.
   const me = useDemo(({ profile }) => (person.name === ME ? profile : undefined));
   const name = me?.name ?? person.name;
@@ -68,7 +69,7 @@ export function Avatar({ person, size = 40, missing = false, onDark = false, rin
             alignItems: 'center', justifyContent: 'center', backgroundColor: badge === 'crown' ? colors.primary : colors.success,
           }}
         >
-          <Icon name={badge} size={10} color="onDark" />
+          <Icon name={badge} size={10} color="onPrimary" />
         </View>
       )}
     </View>
@@ -86,8 +87,9 @@ type AvatarStackProps = {
 };
 
 export function AvatarStack({ people, missing = [], size = 32, max = 7, onDark = false }: AvatarStackProps) {
+  const { colors } = useTheme();
   // Der Rand in der Farbe des Untergrunds trennt die Bilder voneinander.
-  const rim = onDark ? '#312A2C' : colors.surface;
+  const rim = onDark ? colors.liveRim : colors.surface;
   const shown = people.length > max ? people.slice(0, max - 1) : people;
   const rest = people.length - shown.length;
   const ringed = (first: boolean): ViewStyle => ({ borderWidth: 2, borderColor: rim, backgroundColor: rim, borderRadius: size, marginLeft: first ? -2 : -size / 4 - 4 });
@@ -116,6 +118,7 @@ const badgeLooks = {
 
 /** Gruppen haben ohne Bild ihre Anfangsbuchstaben auf einer eckigen Fläche. */
 export function GroupBadge({ group: { initials, picture }, size = 44, look = 'full' }: { group: Pick<Group, 'initials' | 'picture'>; size?: number; look?: keyof typeof badgeLooks }) {
+  const { colors } = useTheme();
   return (
     <View
       style={{

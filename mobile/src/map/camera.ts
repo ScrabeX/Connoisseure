@@ -2,7 +2,8 @@
 
 export type Point = { x: number; y: number };
 type Size = { width: number; height: number };
-export type Tile = Point & Size & { image: number };
+/** `dark` ist dasselbe Stück für die dunkle Darstellung. */
+export type Tile = Point & Size & { image: number; dark: number };
 /** Eine Stadt in Stufen, von grob nach fein. In `m` Metern je Punkt ist eine Stufe gezeichnet. */
 export type Region = Size & { levels: { m: number; tiles: Tile[] }[] };
 

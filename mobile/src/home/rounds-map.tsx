@@ -11,7 +11,7 @@ import { Score } from '@/components/stars';
 import { Swap } from '@/components/swap';
 import { useAboveTabBar } from '@/components/tab-bar';
 import { Text } from '@/components/text';
-import { colors, MAX_WIDTH, shadows } from '@/components/theme';
+import { MAX_WIDTH, useTheme } from '@/components/theme';
 import type { Feast } from '@/demo/data';
 import { visits } from '@/demo/history';
 import { plural } from '@/lib/format';
@@ -51,6 +51,7 @@ type PlacesMapProps = {
 
 /** Stadtplan mit allen Restaurants und ihren Noten. Unten steht das gewählte. */
 export function PlacesMap({ feasts, frame, edges, inset, onFree }: PlacesMapProps) {
+  const { shadows } = useTheme();
   const router = useRouter();
   const places = placesOf(feasts);
   const id = useChosen((state) => state.id);
@@ -101,6 +102,7 @@ const ABOVE = 232;
 
 /** Karte aller Festmahle auf der Runden-Seite. Sie füllt den Platz bis zur Tab-Leiste, ein Tipp neben die Restaurants öffnet sie im Vollbild. */
 export function RoundsMap({ feasts, round }: { feasts: Feast[]; /** Nur diese Runde ist zu sehen. */ round?: string }) {
+  const { colors } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();

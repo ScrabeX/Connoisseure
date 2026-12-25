@@ -5,12 +5,13 @@ import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { Row, Col } from './layout';
 import { once, softCurve } from './motion';
 import { Text } from './text';
-import { colors, type Color } from './theme';
+import { type Color, useTheme } from './theme';
 import { categories, defaultWeights, type Scores } from '@/demo/data';
 import { formatScore } from '@/lib/format';
 
 /** „×3“ oder „zählt ×3“ neben einer Kategorie, die mehr oder weniger zählt als die anderen. */
 export function WeightBadge({ weight, long = false }: { weight: number; long?: boolean }) {
+  const { colors } = useTheme();
   if (weight === 1) return null;
   return (
     <View style={{ height: 24, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 999, backgroundColor: colors.accentSoft }}>
@@ -46,6 +47,7 @@ export function OwnScore({ value }: { value: number }) {
 
 /** Füllung eines Balkens. Sie wächst, wenn der Balken erscheint, einer nach dem anderen. */
 export function Fill({ share, color, order = 0 }: { share: number; color: Color; /** Der wievielte Balken der Reihe. */ order?: number }) {
+  const { colors } = useTheme();
   const still = useReducedMotion();
   const width = `${share * 100}%` as const;
   return (
@@ -59,6 +61,7 @@ export function Fill({ share, color, order = 0 }: { share: number; color: Color;
 }
 
 export function CategoryBars({ scores, weights = defaultWeights, onDark = false }: { scores: Scores; weights?: Scores; onDark?: boolean }) {
+  const { colors } = useTheme();
   return (
     <Col gap={10}>
       {categories.map((name, i) => (

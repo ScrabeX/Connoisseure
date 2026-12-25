@@ -5,7 +5,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 
 import { SOFT, SWITCH } from '@/components/motion';
 import { TabBar } from '@/components/tab-bar';
-import { colors } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import { useDemo } from '@/demo/store';
 
 /** Wie beim Reiter: Die neue Seite kommt von der Seite, auf der ihr Tab liegt. Die alte ist da schon fast weg, so liegen nie zwei Texte lesbar übereinander. */
@@ -20,6 +20,7 @@ const change: BottomTabNavigationOptions = {
 };
 
 export default function TabsLayout() {
+  const { colors } = useTheme();
   const signedIn = useDemo((state) => state.signedIn);
   const still = useReducedMotion();
   if (!signedIn) return <Redirect href="/welcome" />;

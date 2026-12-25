@@ -51,7 +51,7 @@ test('a tap chooses the chip under the finger, never a neighbour', () => {
 });
 
 test('fine tiles come only when needed and lie above the coarse ones', () => {
-  const tile = (x: number, y: number, size: number, image: number) => ({ x, y, width: size, height: size, image });
+  const tile = (x: number, y: number, size: number, image: number) => ({ x, y, width: size, height: size, image, dark: -image });
   const city: Region = { ...region, levels: [{ m: 16, tiles: [tile(0, 0, 15000, 1)] }, { m: 4, tiles: [tile(5000, 6000, 2500, 2), tile(0, 0, 1000, 3)] }, { m: 2, tiles: [tile(6000, 7000, 1000, 4)] }] };
   const images = (m: number) => tilesFor({ x: 6000, y: 7000, m }, city, frame).map(({ image }) => image);
   assert.deepEqual(images(12), [1]);

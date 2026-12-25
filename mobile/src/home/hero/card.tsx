@@ -5,17 +5,17 @@ import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, w
 import { haptic, RoundButton } from '@/components/button';
 import { Row } from '@/components/layout';
 import { OverPill } from '@/components/over-pill';
-import { colors, shadows, type Color } from '@/components/theme';
+import { type Color, useTheme } from '@/components/theme';
 
 const looks = {
   light: { bg: 'surface', pill: 'accentSoft', pillText: 'onAccentSoft' },
   paused: { bg: 'surface', pill: 'fill', pillText: 'text' },
-  green: { bg: 'primary', pill: 'accent', pillText: 'onAccent' },
-  dark: { bg: 'dark', pill: 'liveSoft', pillText: 'accentOnDark' },
-  copper: { bg: 'accent', pill: 'dark', pillText: 'accentOnDark' },
+  green: { bg: 'heroGreen', pill: 'accent', pillText: 'onAccent' },
+  dark: { bg: 'live', pill: 'liveSoft', pillText: 'accentOnDark' },
+  copper: { bg: 'heroCopper', pill: 'dark', pillText: 'accentOnDark' },
 } satisfies Record<string, { bg: Color; pill: Color; pillText: Color }>;
 
-const card: ViewStyle = { gap: 20, padding: 24, borderRadius: 28, boxShadow: shadows.hero };
+const card: ViewStyle = { gap: 20, padding: 24, borderRadius: 28 };
 
 type HeroCardProps = {
   look: keyof typeof looks;
@@ -35,6 +35,7 @@ const turned = (angle: number, side: number) => {
 
 /** Hauptkarte der Gruppe. Farbe und Pille zeigen die Phase, hinten steht, was man seltener braucht. Die Vorderseite gibt die Größe vor. */
 export function HeroCard({ look, pill, live = false, back, children }: HeroCardProps) {
+  const { colors, shadows } = useTheme();
   const [flipped, setFlipped] = useState(false);
   const still = useReducedMotion();
   const angle = useSharedValue(0);
@@ -54,7 +55,7 @@ export function HeroCard({ look, pill, live = false, back, children }: HeroCardP
 
   return (
     <View>
-      <Animated.View {...side(!flipped)} style={[card, { backgroundColor: colors[bg] }, front]}>
+      <Animated.View {...side(!flipped)} style={[card, { backgroundColor: colors[bg], boxShadow: shadows[look === 'dark' ? 'live' : 'hero'] }, front]}>
         <Row justify="space-between" gap={6} style={{ minHeight: 44 }}>
           <OverPill label={pill} bg={pillColor} color={pillText} leading={live && <LiveDot />} />
           {back && <RoundButton icon="flip" iconSize={20} label="Karte umdrehen" look={onDark ? 'dark' : 'glass'} color={onDark ? 'onDark' : 'text'} onPress={turn} />}
@@ -62,8 +63,8 @@ export function HeroCard({ look, pill, live = false, back, children }: HeroCardP
         {children}
       </Animated.View>
       {back && (
-        <Animated.View {...side(flipped)} style={[card, StyleSheet.absoluteFill, { gap: 16, backgroundColor: colors.paper }, rear]}>
-          <View style={{ position: 'absolute', top: 8, bottom: 8, left: 8, right: 8, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(31,77,58,0.22)' }} />
+        <Animated.View {...side(flipped)} style={[card, StyleSheet.absoluteFill, { gap: 16, backgroundColor: colors.paper, boxShadow: shadows.hero }, rear]}>
+          <View style={{ position: 'absolute', top: 8, bottom: 8, left: 8, right: 8, borderRadius: 22, borderWidth: 1, borderColor: colors.primary, opacity: 0.22 }} />
           <Row justify="space-between" gap={6} style={{ minHeight: 44 }}>
             <OverPill label="Rückseite" bg="primarySoft" color="onPrimarySoft" />
             <RoundButton icon="flip" iconSize={20} label="Zurück zur Vorderseite" look="glass" color="text" onPress={turn} />
@@ -76,6 +77,7 @@ export function HeroCard({ look, pill, live = false, back, children }: HeroCardP
 }
 
 function LiveDot() {
+  const { colors } = useTheme();
   return (
     <View style={{ width: 14, height: 14, borderRadius: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(242,169,139,0.3)' }}>
       <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accentOnDark }} />

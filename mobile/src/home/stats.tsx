@@ -12,7 +12,7 @@ import { Pott } from '@/components/pott';
 import { Fill } from '@/components/score-board';
 import { Swap } from '@/components/swap';
 import { Text } from '@/components/text';
-import { colors } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import { called, ME, person, usualScore } from '@/demo/data';
 import { allFeasts, bestPickers } from '@/demo/history';
 import { average, useGroup } from '@/demo/store';
@@ -20,6 +20,7 @@ import { formatScore } from '@/lib/format';
 
 /** „Statistik“ der Gruppe, für alle Runden oder nur die laufende. */
 export function Stats() {
+  const { colors } = useTheme();
   const router = useRouter();
   const group = useGroup();
   const [onlyCurrent, setOnlyCurrent] = useState(false);
@@ -79,6 +80,7 @@ const at = (score: number) => `${((score - 2.5) / 2.5) * 100}%` as const;
 const lines = [3, 4, 5];
 
 function Strictness({ names }: { names: string[] }) {
+  const { colors } = useTheme();
   const strictest = [...names].sort((a, b) => usualScore(a) - usualScore(b));
   return (
     <Card gap={12} style={{ paddingHorizontal: 18 }}>

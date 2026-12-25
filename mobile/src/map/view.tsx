@@ -8,7 +8,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { hold, tilesFor, zoomAt, type Frame, type Point, type Region, type Tile, type View as MapView } from './camera';
 import { softly, SWITCH, useGlide } from '@/components/motion';
 import { Text } from '@/components/text';
-import { colors } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 
 /** Worauf eine Karte gerade schaut. Zwei Karten können sich eine Kamera teilen, dann zeigen sie dasselbe. */
 export type Camera = { x: SharedValue<number>; y: SharedValue<number>; m: SharedValue<number> };
@@ -42,6 +42,7 @@ type MapProps = { region: Region; camera: Camera; frame: Frame };
 
 /** Der gezeichnete Stadtplan. Was darauf steht, kommt als `children` und liegt in Metern. */
 export function MapCanvas({ region, camera, frame, style, children }: MapProps & { style?: StyleProp<ViewStyle>; children?: ReactNode }) {
+  const { colors } = useTheme();
   // Der grobe Plan steht vom ersten Bild an, bis die Kamera sagt, was genau gebraucht wird.
   const [tiles, setTiles] = useState(region.levels[0].tiles);
   const look = (view: MapView) => {
@@ -73,7 +74,8 @@ export function MapCanvas({ region, camera, frame, style, children }: MapProps &
 const kept = new Set<number>();
 
 /** Ein Stück Stadtplan. Feine Stücke blenden über den groben ein, sobald sie geladen sind. */
-function TileImage({ tile: { x, y, width, height, image }, coarse }: { tile: Tile; coarse: boolean }) {
+function TileImage({ tile: { x, y, width, height, ...tile }, coarse }: { tile: Tile; coarse: boolean }) {
+  const image = useTheme().scheme === 'dark' ? tile.dark : tile.image;
   const [loaded, setLoaded] = useState(coarse || kept.has(image));
   const fading = useGlide('opacity', 200);
   const onLoad = () => {
@@ -155,8 +157,9 @@ export function MapTouch({ region, camera, frame, onTap, onFree, style, children
 
 /** Woher die Karte kommt. Die Lizenz verlangt es auf jeder größeren Karte. */
 export function MapCredit({ style }: { style?: ViewStyle }) {
+  const { colors } = useTheme();
   return (
-    <View pointerEvents="none" style={[{ alignSelf: 'flex-start', paddingHorizontal: 6, borderRadius: 6, backgroundColor: 'rgba(255,255,255,0.72)' }, style]}>
+    <View pointerEvents="none" style={[{ alignSelf: 'flex-start', paddingHorizontal: 6, borderRadius: 6, backgroundColor: colors.credit }, style]}>
       <Text v="tab" color="muted" maxFontSizeMultiplier={1}>© OpenStreetMap</Text>
     </View>
   );

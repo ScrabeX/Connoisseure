@@ -11,7 +11,7 @@ import { Row } from '@/components/layout';
 import { useGlide } from '@/components/motion';
 import { Pop } from '@/components/swap';
 import { Text } from '@/components/text';
-import { colors, shadows, type Color } from '@/components/theme';
+import { type Color, useTheme } from '@/components/theme';
 import { formatScore } from '@/lib/format';
 
 export type MapPin = Point & {
@@ -52,6 +52,7 @@ export function usePins({ pins, active, camera, onSelect }: { pins: MapPin[]; ac
 }
 
 function Pin({ pin, active, small, camera, onPress }: { pin: MapPin; active: boolean; small: boolean; camera: Camera; onPress: () => void }) {
+  const { colors, shadows } = useTheme();
   const weak = pin.score !== undefined && pin.score < 3.5;
   const strong = pin.saved || (pin.score ?? 0) >= 4.5;
   const [bg, text]: [Color, Color] = active ? ['accent', 'onAccent'] : strong ? ['primary', 'onPrimary'] : weak ? ['fill', 'muted'] : ['surface', 'text'];
@@ -99,6 +100,7 @@ const NEEDLE = 'M24 55C16 44 5 35 5 22a19 19 0 0 1 38 0c0 13-11 22-19 33z';
 
 /** Kupferne Nadel, ihre Spitze sitzt auf der Mitte der Unterkante. */
 export function Needle({ size }: { size: number }) {
+  const { colors } = useTheme();
   const small = size < 32;
   return (
     <Svg width={size} height={(size * 55) / 48} viewBox="0 0 48 55" style={{ overflow: 'visible' }}>

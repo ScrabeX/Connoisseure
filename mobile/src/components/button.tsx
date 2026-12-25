@@ -5,7 +5,7 @@ import { Icon, type IconName } from './icon';
 import { Press, type PressProps } from './press';
 import { Pop } from './swap';
 import { Text, type TextVariant } from './text';
-import { colors, shadows, type Color } from './theme';
+import { type Color, type Theme, useTheme } from './theme';
 
 /** Kurzes Tippgefühl, nur als Antwort auf eigene Aktionen. Im Browser gibt es das nicht. */
 export function haptic(style: 'light' | 'medium' | 'success' | 'select') {
@@ -24,7 +24,7 @@ const looks = {
   outline: { bg: 'surface', text: 'text', border: 'lineStrong' },
   fill: { bg: 'fill', text: 'text' },
   text: { bg: 'transparent', text: 'link' },
-  danger: { bg: 'danger', pressed: 'dangerPressed', text: 'onDark' },
+  danger: { bg: 'danger', pressed: 'dangerPressed', text: 'onDanger' },
   dangerSoft: { bg: 'dangerSoft', text: 'danger' },
   ink: { bg: 'dark', text: 'onDark' },
   outlineDark: { bg: 'transparent', text: 'onDark', border: 'lineOnDark' },
@@ -52,6 +52,7 @@ export type ButtonProps = Omit<PressProps, 'style' | 'pressedStyle' | 'children'
 };
 
 export function Button({ label, icon, variant = 'primary', size = 56, busy = false, hug = false, disabled, style, ...props }: ButtonProps) {
+  const { colors } = useTheme();
   const look: Look = disabled ? { bg: variant === 'text' ? 'transparent' : 'fill', text: 'disabled' } : looks[variant];
   const s = sizes[size];
   return (
@@ -81,7 +82,7 @@ export function Button({ label, icon, variant = 'primary', size = 56, busy = fal
   );
 }
 
-const roundLooks = {
+const roundLooks = ({ colors, shadows }: Theme) => ({
   glass: { backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.glassLine, boxShadow: shadows.card },
   surface: { backgroundColor: colors.surface, boxShadow: shadows.raised },
   fill: { backgroundColor: colors.fill },
@@ -89,12 +90,12 @@ const roundLooks = {
   primary: { backgroundColor: colors.primary },
   soft: { backgroundColor: colors.primarySoft },
   dark: { backgroundColor: 'rgba(255,255,255,0.12)' },
-} satisfies Record<string, ViewStyle>;
+}) satisfies Record<string, ViewStyle>;
 
 type RoundButtonProps = Omit<PressProps, 'style' | 'pressedStyle' | 'children'> & {
   icon: IconName;
   label: string;
-  look?: keyof typeof roundLooks;
+  look?: keyof ReturnType<typeof roundLooks>;
   color?: Color;
   size?: number;
   iconSize?: number;
@@ -105,6 +106,8 @@ type RoundButtonProps = Omit<PressProps, 'style' | 'pressedStyle' | 'children'> 
 };
 
 export function RoundButton({ icon, label, look = 'glass', color = 'text', size = 44, iconSize = 22, filled = false, badge, style, ...props }: RoundButtonProps) {
+  const theme = useTheme();
+  const { colors } = theme;
   return (
     <Press
       accessibilityRole="button"
@@ -114,7 +117,7 @@ export function RoundButton({ icon, label, look = 'glass', color = 'text', size 
       pressedStyle={{ opacity: 0.6 }}
       style={[
         { width: size, height: size, borderRadius: 999, alignItems: 'center', justifyContent: 'center', opacity: props.disabled ? 0.4 : 1 },
-        roundLooks[look],
+        roundLooks(theme)[look],
         style,
       ]}
     >

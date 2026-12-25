@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { TextInput, View, type TextInputProps } from 'react-native';
 
 import { Text, textStyles } from './text';
-import { colors } from './theme';
+import { useTheme } from './theme';
 
 /** Textfeld als Zeile in einer Liste: links die Beschriftung, rechts der Text. */
 export function FormRow({ label, ...props }: Omit<TextInputProps, 'style'> & { label: string }) {
+  const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, paddingHorizontal: 16 }}>

@@ -4,7 +4,7 @@ import { Pressable } from 'react-native';
 import { Icon, type IconName } from './icon';
 import { Col } from './layout';
 import { Text } from './text';
-import { colors } from './theme';
+import { useTheme } from './theme';
 import { Wheel } from './wheel';
 import { clock, daysAround, hours, longDay, minutes, wheelDay, withTime } from '@/demo/dates';
 
@@ -24,6 +24,7 @@ type Field = {
 
 /** Sieht aus wie ein Textfeld, öffnet aber das Datumsrad. */
 function DateField({ label, kind, value, icon = kind === 'day' ? 'calendar' : 'clock', text = kind === 'day' ? longDay(value) : clock(value), hint, locked = false, active, onPress }: Field & { active: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
   return (
     <Col gap={6}>
       <Text v="labelS" color={locked ? 'disabled' : 'text'}>{label}</Text>

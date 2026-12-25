@@ -10,8 +10,11 @@ import { showToast } from '@/components/overlay';
 import { QrCode } from '@/components/qr';
 import { useBack } from '@/components/screen';
 import { Text } from '@/components/text';
-import { colors } from '@/components/theme';
+import { light, ThemeContext } from '@/components/theme';
 import { askFriend } from '@/demo/store';
+
+// Eine dunkle Bühne, in beiden Darstellungen dieselbe.
+const { colors } = light;
 
 // Unscharfes Lokal statt des Kamerabilds.
 const camera = [
@@ -36,7 +39,7 @@ export default function ScanScreen() {
   const back = useBack();
   const insets = useSafeAreaInsets();
   const { for: purpose } = useLocalSearchParams<{ for?: 'group' }>();
-  const [light, setLight] = useState(false);
+  const [lit, setLit] = useState(false);
 
   const recognise = () => {
     haptic('success');
@@ -47,28 +50,30 @@ export default function ScanScreen() {
   };
 
   return (
-    <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 16), overflow: 'hidden', backgroundColor: colors.dark, backgroundImage: camera }}>
-      <StatusBar style="light" />
-      <Row justify="space-between" style={{ zIndex: 1, paddingHorizontal: 16 }}>
-        <RoundButton icon="close" look="dark" color="onDark" label="Schließen" onPress={back} />
-        <Text v="label" color="onDark">Code scannen</Text>
-        <RoundButton icon="flash" look={light ? 'surface' : 'dark'} color={light ? 'text' : 'onDark'} filled={light} label={light ? 'Licht aus' : 'Licht an'} onPress={() => setLight(!light)} />
-      </Row>
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="QR-Code im Bild"
-          onPress={recognise}
-          style={{ width: FRAME, height: FRAME, borderRadius: 26, alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 0 999px rgba(0,0,0,0.42)' }}
-        >
-          <View style={{ padding: 14, borderRadius: 14, backgroundColor: '#F3EEE8', transform: [{ rotate: '-5deg' }] }}><QrCode size={126} /></View>
-          {corners.map((position, i) => <View key={i} style={[corner, position]} />)}
-        </Pressable>
+    <ThemeContext value={light}>
+      <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 16), overflow: 'hidden', backgroundColor: colors.dark, backgroundImage: camera }}>
+        <StatusBar style="light" />
+        <Row justify="space-between" style={{ zIndex: 1, paddingHorizontal: 16 }}>
+          <RoundButton icon="close" look="dark" color="onDark" label="Schließen" onPress={back} />
+          <Text v="label" color="onDark">Code scannen</Text>
+          <RoundButton icon="flash" look={lit ? 'surface' : 'dark'} color={lit ? 'text' : 'onDark'} filled={lit} label={lit ? 'Licht aus' : 'Licht an'} onPress={() => setLit(!lit)} />
+        </Row>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="QR-Code im Bild"
+            onPress={recognise}
+            style={{ width: FRAME, height: FRAME, borderRadius: 26, alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 0 999px rgba(0,0,0,0.42)' }}
+          >
+            <View style={{ padding: 14, borderRadius: 14, backgroundColor: '#F3EEE8', transform: [{ rotate: '-5deg' }] }}><QrCode size={126} /></View>
+            {corners.map((position, i) => <View key={i} style={[corner, position]} />)}
+          </Pressable>
+        </View>
+        <Col gap={12} style={{ zIndex: 1, paddingHorizontal: 24, paddingBottom: 24 }}>
+          <Text color="onDark" center>Halte die Kamera auf den QR-Code {purpose === 'group' ? 'der Einladung' : 'deines Freundes'}.</Text>
+          <Button size={48} variant="glassDark" label="Code lieber eintippen" onPress={back} />
+        </Col>
       </View>
-      <Col gap={12} style={{ zIndex: 1, paddingHorizontal: 24, paddingBottom: 24 }}>
-        <Text color="onDark" center>Halte die Kamera auf den QR-Code {purpose === 'group' ? 'der Einladung' : 'deines Freundes'}.</Text>
-        <Button size={48} variant="glassDark" label="Code lieber eintippen" onPress={back} />
-      </Col>
-    </View>
+    </ThemeContext>
   );
 }

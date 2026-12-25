@@ -1,6 +1,6 @@
 import { Text as RNText, useWindowDimensions, type TextProps as RNTextProps, type TextStyle } from 'react-native';
 
-import { colors, MAX_WIDTH, type Color } from './theme';
+import { MAX_WIDTH, type Color, useTheme } from './theme';
 
 const title = { fontFamily: 'Bricolage-Title' };
 const number: TextStyle = { fontFamily: 'Bricolage-Number', fontVariant: ['tabular-nums'] };
@@ -41,6 +41,7 @@ const maxScale: Partial<Record<TextVariant, number>> = {
 type TextProps = RNTextProps & { v?: TextVariant; color?: Color; center?: boolean };
 
 export function Text({ v = 'body', color = 'text', center, style, ...props }: TextProps) {
+  const { colors } = useTheme();
   return (
     <RNText
       maxFontSizeMultiplier={maxScale[v] ?? 2}

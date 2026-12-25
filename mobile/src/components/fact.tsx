@@ -2,10 +2,11 @@ import { View } from 'react-native';
 
 import { Row } from './layout';
 import { Text, useFit } from './text';
-import { colors, shadows } from './theme';
+import { useTheme } from './theme';
 
 /** Drei große Zahlen nebeneinander. */
 export function Facts({ items }: { items: [value: string, label: string][] }) {
+  const { colors, shadows } = useTheme();
   // Die längsten Wörter („Gruppenschnitt“) füllen ihre Kachel.
   const fontSize = useFit('caption', 270, 120);
   return (

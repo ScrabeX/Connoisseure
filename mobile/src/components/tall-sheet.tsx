@@ -7,7 +7,7 @@ import { Col } from './layout';
 import { OverlayHost } from './overlay';
 import { useBack } from './screen';
 import { Name, Text } from './text';
-import { colors } from './theme';
+import { useTheme } from './theme';
 
 type TallSheetProps = { title: string; subtitle: string; children: ReactNode; /** Bekommt `close`, damit auch ein Knopf das Blatt schließen kann. */ footer: (close: () => void) => ReactNode };
 
@@ -24,6 +24,7 @@ export function TallSheet(props: TallSheetProps) {
 }
 
 function Content({ title, subtitle, children, footer }: TallSheetProps) {
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { close } = useStage();
   return (

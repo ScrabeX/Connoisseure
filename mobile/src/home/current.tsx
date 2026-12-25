@@ -13,7 +13,7 @@ import { PhotoGrid } from '@/components/photo';
 import { Pott } from '@/components/pott';
 import { Press } from '@/components/press';
 import { Bold, Text } from '@/components/text';
-import { colors, shadows } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 
 import { ME, people, person, possessive } from '@/demo/data';
 import { clock, longDay, shortDay, weekday } from '@/demo/dates';
@@ -26,6 +26,7 @@ import { Hero } from './hero';
 import { PotSection } from './pot-section';
 
 export function DateVote({ group, onStatus, onChange }: { group: Group; onStatus?: () => void; onChange?: () => void }) {
+  const { colors } = useTheme();
   const { yes, no, members, date, moved } = group;
   const open = members.filter((name) => !yes.includes(name) && !no.includes(name));
   const mine = yes.includes(ME) ? 'yes' : no.includes(ME) ? 'no' : null;
@@ -101,6 +102,7 @@ const steps = [
 ];
 
 function NextSteps({ group }: { group: Group }) {
+  const { colors, shadows } = useTheme();
   return (
     <View style={{ gap: 4, padding: 20, borderRadius: 24, backgroundColor: colors.surface, boxShadow: shadows.card }}>
       <Text v="titleS" style={{ marginBottom: 8 }}>So geht’s weiter</Text>
@@ -146,6 +148,7 @@ function SavedIdeas() {
 
 /** „Aktuell“: die Hauptkarte und darunter, was in dieser Phase noch wichtig ist. */
 export function Current({ onStats }: { onStats: () => void }) {
+  const { colors, shadows } = useTheme();
   const router = useRouter();
   const group = useGroup();
   const condition = useDemo((state) => state.condition);

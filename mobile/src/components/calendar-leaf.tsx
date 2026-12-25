@@ -1,10 +1,11 @@
 import { View } from 'react-native';
 
 import { Text } from './text';
-import { colors } from './theme';
+import { useTheme } from './theme';
 
 /** Abreißkalender mit Wochentag und Tag. */
 export function CalendarLeaf({ date, outlined = false }: { date: Date; outlined?: boolean }) {
+  const { colors } = useTheme();
   return (
     <View style={{ width: 52, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.surface, borderWidth: outlined ? 1 : 0, borderColor: colors.line }}>
       <View style={{ height: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent }}>

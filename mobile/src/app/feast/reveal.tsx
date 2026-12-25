@@ -10,11 +10,14 @@ import { Row } from '@/components/layout';
 import { curve, once } from '@/components/motion';
 import { Pott } from '@/components/pott';
 import { Text } from '@/components/text';
-import { colors, MAX_WIDTH } from '@/components/theme';
+import { light, MAX_WIDTH, ThemeContext } from '@/components/theme';
 import { howManyRated, ME, person, totalScore } from '@/demo/data';
 import { feastDetails } from '@/demo/history';
 import { findRestaurant, useGroup } from '@/demo/store';
 import { formatScore } from '@/lib/format';
+
+// Eine dunkle Bühne, in beiden Darstellungen dieselbe.
+const { colors } = light;
 
 // Gezeichnet auf 390 × 844. Pott steht unten in der Mitte, aus seiner Öffnung fliegen die Noten der anderen an ihre Plätze.
 const WIDTH = 390, HEIGHT = 844;
@@ -83,37 +86,39 @@ export default function RevealScreen() {
   const scale = Math.min(1, width / WIDTH, window.height / HEIGHT);
 
   return (
-    <Pressable accessibilityLabel="Überspringen" onPress={() => setStep('leave')} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-      <StatusBar style="light" />
-      <Animated.View style={[{ position: 'absolute', width: '100%', height: '100%', backgroundColor: '#121A16' }, leaving ? vanish : appear]} />
-      <View style={{ width: WIDTH, height: HEIGHT, transform: [{ scale }] }}>
-        <Animated.View style={[{ position: 'absolute', width: WIDTH, height: HEIGHT }, leaving ? vanish : appear]}>
-          <View style={{ position: 'absolute', left: 55, top: 360, width: 280, height: 280, backgroundImage: 'radial-gradient(140px 140px at 50% 50%, rgba(242,169,139,0.26), rgba(242,169,139,0))' }} />
-          {(step === 'score' || leaving) && (
-            <Animated.View accessibilityRole="alert" style={[{ position: 'absolute', left: 16, right: 16, top: first ? 180 : 100, gap: 4, alignItems: 'center' }, rise]}>
-              <Text v="over" color="onDarkMuted" center>{findRestaurant(feast.restaurantId).name} · {id ? 'Gruppennote' : 'Zwischenstand'}</Text>
-              <Text v="number80" color="accentOnDark" maxFontSizeMultiplier={1} style={{ fontSize: 104, lineHeight: 94 }}>{formatScore(feast.score)}</Text>
-              <Text color="onDarkMuted">{howManyRated(members.length, feast.attending?.length ?? members.length)}</Text>
-            </Animated.View>
-          )}
-          {open && others.map((review, i) => (
-            <Animated.View key={review.by} style={[{ position: 'absolute', left: spots[i][0] - 52, top: spots[i][1] - 22, width: 104, gap: 6, alignItems: 'center' }, flyOut(spots[i], i)]}>
-              <Row gap={8} style={{ height: 44, paddingLeft: 6, paddingRight: 14, borderRadius: 22, backgroundColor: colors.surface, boxShadow: '0 10px 24px -8px rgba(0,0,0,0.5)' }}>
-                <Avatar person={person(review.by)} size={32} />
-                <Text v="numberL" maxFontSizeMultiplier={1}>{formatScore(totalScore(review.scores, feast.weights))}</Text>
-              </Row>
-              <Text v="labelS" color="onDarkMuted">{review.by}</Text>
-            </Animated.View>
-          ))}
-          {open && (
-            <Animated.View style={[{ position: 'absolute', left: 286, top: 500, maxWidth: 96, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 16, backgroundColor: colors.surface, transformOrigin: '12px 100%' }, pop]}>
-              <View style={{ position: 'absolute', left: -4, top: 14, width: 10, height: 10, backgroundColor: colors.surface, transform: [{ rotate: '45deg' }] }} />
-              <Text v="voiceS">{first ? '„Du legst vor!“' : '„Voilà!“'}</Text>
-            </Animated.View>
-          )}
-        </Animated.View>
-        <Animated.View style={[{ position: 'absolute', left: 95, top: 400 }, leaving ? pottOut : pottIn]}><Pott mood={open ? 'revealing' : 'curious'} size={200} /></Animated.View>
-      </View>
-    </Pressable>
+    <ThemeContext value={light}>
+      <Pressable accessibilityLabel="Überspringen" onPress={() => setStep('leave')} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+        <StatusBar style="light" />
+        <Animated.View style={[{ position: 'absolute', width: '100%', height: '100%', backgroundColor: '#121A16' }, leaving ? vanish : appear]} />
+        <View style={{ width: WIDTH, height: HEIGHT, transform: [{ scale }] }}>
+          <Animated.View style={[{ position: 'absolute', width: WIDTH, height: HEIGHT }, leaving ? vanish : appear]}>
+            <View style={{ position: 'absolute', left: 55, top: 360, width: 280, height: 280, backgroundImage: 'radial-gradient(140px 140px at 50% 50%, rgba(242,169,139,0.26), rgba(242,169,139,0))' }} />
+            {(step === 'score' || leaving) && (
+              <Animated.View accessibilityRole="alert" style={[{ position: 'absolute', left: 16, right: 16, top: first ? 180 : 100, gap: 4, alignItems: 'center' }, rise]}>
+                <Text v="over" color="onDarkMuted" center>{findRestaurant(feast.restaurantId).name} · {id ? 'Gruppennote' : 'Zwischenstand'}</Text>
+                <Text v="number80" color="accentOnDark" maxFontSizeMultiplier={1} style={{ fontSize: 104, lineHeight: 94 }}>{formatScore(feast.score)}</Text>
+                <Text color="onDarkMuted">{howManyRated(members.length, feast.attending?.length ?? members.length)}</Text>
+              </Animated.View>
+            )}
+            {open && others.map((review, i) => (
+              <Animated.View key={review.by} style={[{ position: 'absolute', left: spots[i][0] - 52, top: spots[i][1] - 22, width: 104, gap: 6, alignItems: 'center' }, flyOut(spots[i], i)]}>
+                <Row gap={8} style={{ height: 44, paddingLeft: 6, paddingRight: 14, borderRadius: 22, backgroundColor: colors.surface, boxShadow: '0 10px 24px -8px rgba(0,0,0,0.5)' }}>
+                  <Avatar person={person(review.by)} size={32} />
+                  <Text v="numberL" maxFontSizeMultiplier={1}>{formatScore(totalScore(review.scores, feast.weights))}</Text>
+                </Row>
+                <Text v="labelS" color="onDarkMuted">{review.by}</Text>
+              </Animated.View>
+            ))}
+            {open && (
+              <Animated.View style={[{ position: 'absolute', left: 286, top: 500, maxWidth: 96, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 16, backgroundColor: colors.surface, transformOrigin: '12px 100%' }, pop]}>
+                <View style={{ position: 'absolute', left: -4, top: 14, width: 10, height: 10, backgroundColor: colors.surface, transform: [{ rotate: '45deg' }] }} />
+                <Text v="voiceS">{first ? '„Du legst vor!“' : '„Voilà!“'}</Text>
+              </Animated.View>
+            )}
+          </Animated.View>
+          <Animated.View style={[{ position: 'absolute', left: 95, top: 400 }, leaving ? pottOut : pottIn]}><Pott mood={open ? 'revealing' : 'curious'} size={200} /></Animated.View>
+        </View>
+      </Pressable>
+    </ThemeContext>
   );
 }

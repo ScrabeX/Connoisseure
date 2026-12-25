@@ -9,10 +9,11 @@ import { BottomFade, PlaceCard } from '@/components/place-card';
 import { Press } from '@/components/press';
 import { Header, Screen } from '@/components/screen';
 import { Text } from '@/components/text';
-import { colors, shadows } from '@/components/theme';
+import { useTheme } from '@/components/theme';
 import { findRestaurant, useDemo } from '@/demo/store';
 
 export default function ProposeScreen() {
+  const { colors, shadows } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const saved = useDemo((state) => state.saved);

@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 import { Col, Row } from './layout';
 import { Text } from './text';
-import { colors, shadows } from './theme';
+import { useTheme } from './theme';
 import { whereIs, type Restaurant } from '@/demo/data';
 import { MapThumb } from '@/map/still';
 
@@ -27,6 +27,7 @@ type PlaceProps = { restaurant: Restaurant; /** Der Knopf dazu. */ children: Rea
 
 /** Restaurant als Karte, links ein Ausschnitt vom Stadtplan. */
 export function PlaceCard({ restaurant, note, children }: PlaceProps & { note?: string }) {
+  const { colors, shadows } = useTheme();
   return (
     <View style={{ flexDirection: 'row', minHeight: 124, borderRadius: 20, backgroundColor: colors.surface, boxShadow: shadows.card }}>
       <MapThumb restaurant={restaurant} pin={26} style={{ width: 96, borderTopLeftRadius: 20, borderBottomLeftRadius: 20 }} />
@@ -58,5 +59,6 @@ export function PlaceRow({ restaurant, children }: PlaceProps) {
 
 /** Weicher Übergang am unteren Rand, darüber schweben Knöpfe. */
 export function BottomFade({ height = 72 }: { height?: number }) {
-  return <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height, backgroundImage: `linear-gradient(rgba(245,242,238,0), ${colors.bg} 62%)` }} />;
+  const { colors } = useTheme();
+  return <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height, backgroundImage: `linear-gradient(${colors.bg}00, ${colors.bg} 62%)` }} />;
 }
