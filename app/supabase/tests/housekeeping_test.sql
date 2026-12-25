@@ -13,4 +13,5 @@ do $$ begin
   assert (select string_agg(command, ',') from cron.job_run_details) = 'neu', 'Protokolle nach 7 Tagen weg';
   assert (select string_agg(title, ',') from public.notifications) = 'neu', 'Mitteilungen nach 90 Tagen weg';
 end $$;
+do $$ begin raise exception 'Absichtlich kaputt: Beweis, dass der Pull Request rot wird'; end $$;
 \echo 'ALLE TESTS OK'
