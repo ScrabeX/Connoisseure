@@ -416,13 +416,18 @@ AS $function$
   select decrypted_secret || '/functions/v1/' || p_name from vault.decrypted_secrets where name = 'project_url'
 $function$;
 
-CREATE OR REPLACE FUNCTION private.guest_link(p_token text)
- RETURNS guest_links
+CREATE OR REPLACE FUNCTION private.guest_state(p_link private.guest_links)
+ RETURNS text
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  select * from public.guest_links where token = p_token and expires_at > now()
+  select case
+    when p_link.id is null then 'unknown'
+    when exists (select 1 from public.ratings where meal_id = p_link.meal_id and member_id = p_link.guest_member_id) then 'used'
+    when (select status from public.meals where id = p_link.meal_id) <> 'running' then 'closed'
+    when p_link.expires_at <= now() then 'expired'
+    else 'ok' end
 $function$;
 
 CREATE OR REPLACE FUNCTION private.handle_new_user()
@@ -660,28 +665,32 @@ AS $function$
 $function$;
 
 CREATE OR REPLACE FUNCTION private.new_guest(p_meal meals, p_name text, p_by uuid)
- RETURNS guest_links
+ RETURNS private.guest_links
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
 declare
   v_name text := btrim(p_name);
+  v_until timestamptz := private.local_time(p_meal.group_id, private.local_day(p_meal.group_id) + 1, '12:00');
   v_guest uuid;
-  v_link public.guest_links;
+  v_link private.guest_links;
 begin
   if (char_length(v_name) between 1 and 20) is not true then
     perform private.fail('guest_name_invalid', 'Gib dem Gast einen Namen mit höchstens {max} Zeichen.', '{"max": 20}');
   end if;
-  if exists (select 1 from public.meal_participants p join public.group_members m on m.id = p.member_id
-              where p.meal_id = p_meal.id and m.role = 'guest' and lower(m.display_name) = lower(v_name)) then
-    perform private.fail('guest_name_taken', 'Es ist schon ein Gast namens {name} dabei.', jsonb_build_object('name', v_name));
+  select l.* into v_link from private.guest_links l join public.group_members m on m.id = l.guest_member_id
+   where l.meal_id = p_meal.id and lower(m.display_name) = lower(v_name);
+  if v_link.id is not null then
+    if private.guest_state(v_link) <> 'expired' then
+      perform private.fail('guest_name_taken', 'Es ist schon ein Gast namens {name} dabei.', jsonb_build_object('name', v_name));
+    end if;
+    update private.guest_links set code = private.random_code(), created_by = p_by, expires_at = v_until where id = v_link.id returning * into v_link;
+    return v_link;
   end if;
   insert into public.group_members (group_id, display_name, role) values (p_meal.group_id, v_name, 'guest') returning id into v_guest;
   insert into public.meal_participants (meal_id, member_id) values (p_meal.id, v_guest);
-  insert into public.guest_links (meal_id, guest_member_id, created_by, expires_at)
-  values (p_meal.id, v_guest, p_by, private.local_time(p_meal.group_id, private.local_day(p_meal.group_id) + 1, '12:00'))
-  returning * into v_link;
+  insert into private.guest_links (meal_id, guest_member_id, created_by, expires_at) values (p_meal.id, v_guest, p_by, v_until) returning * into v_link;
   return v_link;
 end;
 $function$;
@@ -1353,7 +1362,7 @@ begin
   if not exists (select 1 from public.meal_participants where meal_id = p_meal and member_id = v_m.id) then
     perform private.fail('not_at_feast', 'Das geht nur, wenn du beim Festmahl dabei bist.');
   end if;
-  return (private.new_guest(v_meal, p_name, v_m.id)).token;
+  return (private.new_guest(v_meal, p_name, v_m.id)).code;
 end;
 $function$;
 
@@ -1833,26 +1842,28 @@ AS $function$
    order by 6 desc nulls last
 $function$;
 
-CREATE OR REPLACE FUNCTION public.guest_meal(p_token text)
- RETURNS TABLE(place_name text, place_city text, group_name text, guest_name text, meal_status text, food numeric, service numeric, ambience numeric, value numeric, comment text)
+CREATE OR REPLACE FUNCTION public.guest_meal(p_code text)
+ RETURNS jsonb
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
 declare
-  v_l public.guest_links := private.guest_link(p_token);
+  v_link private.guest_links;
+  v_state text;
+  v_details jsonb;
 begin
-  if v_l.id is null then
-    perform private.fail('link_expired', 'Dieser Link gilt nicht mehr.');
-  end if;
-  return query
-    select p.name, p.city, g.name, gm.display_name, m.status, r.food, r.service, r.ambience, r.value, r.comment
-      from public.meals m
-      join private.places p on p.id = m.place_id
-      join public.groups g on g.id = m.group_id
-      join public.group_members gm on gm.id = v_l.guest_member_id
-      left join public.ratings r on r.meal_id = m.id and r.member_id = v_l.guest_member_id
-     where m.id = v_l.meal_id;
+  select * into v_link from private.guest_links where code = private.clean_code(p_code);
+  v_state := private.guest_state(v_link);
+  select jsonb_build_object('guest', private.member_name(v_link.guest_member_id), 'place', p.name,
+           'invited_by', (select private.member_name(id) from public.group_members where id = v_link.created_by and status <> 'left'))
+         || case when v_state = 'ok' then jsonb_build_object('group', g.name, 'city', p.city, 'time', coalesce(m.reserved_for, m.started_at),
+              'timezone', g.timezone, 'valid_until', v_link.expires_at,
+              'weights', array[g.weight_food, g.weight_service, g.weight_ambience, g.weight_value]) else '{}' end
+    into v_details
+    from public.meals m join public.groups g on g.id = m.group_id join private.places p on p.id = m.place_id
+   where m.id = v_link.meal_id;
+  return jsonb_build_object('state', v_state) || coalesce(v_details, '{}');
 end;
 $function$;
 
@@ -1924,6 +1935,19 @@ CREATE OR REPLACE FUNCTION public.mark_notifications_read(p_ids uuid[] DEFAULT N
 AS $function$
   update public.notifications set read_at = now()
    where user_id = auth.uid() and read_at is null and (p_ids is null or id = any (p_ids))
+$function$;
+
+CREATE OR REPLACE FUNCTION public.meal_guests(p_meal uuid)
+ RETURNS TABLE(member_id uuid, name text, state text, code text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select l.guest_member_id, private.member_name(l.guest_member_id), s.state,
+         case when s.state = 'ok' and (private.is_admin(m.group_id) or private.member_id(m.group_id) in (m.host_member_id, l.created_by)) then l.code end
+    from public.meals m join private.guest_links l on l.meal_id = m.id, lateral private.guest_state(l) s (state)
+   where m.id = p_meal and private.is_member(m.group_id)
+   order by l.created_at, l.id
 $function$;
 
 CREATE OR REPLACE FUNCTION public.meal_raters(p_meal uuid)
@@ -2559,7 +2583,7 @@ declare
   v_host boolean := v_meal.host_member_id is not distinct from v_m.id;
   v_ids uuid[];
   v_min smallint;
-  v_link public.guest_links;
+  v_link private.guest_links;
 begin
   if not v_host and not private.is_admin(v_meal.group_id) then
     perform private.fail('host_or_admin_only', 'Das können nur die ausgeloste Person und Admins.');
@@ -2590,7 +2614,7 @@ begin
   update public.meals set status = 'running', started_at = now() where id = p_meal;
   foreach name in array coalesce(p_guests, '{}') loop
     v_link := private.new_guest(v_meal, name, v_m.id);
-    guest_member_id := v_link.guest_member_id; name := btrim(name); code := v_link.token;
+    guest_member_id := v_link.guest_member_id; name := btrim(name); code := v_link.code;
     return next;
   end loop;
 end;
@@ -2696,30 +2720,33 @@ begin
 end;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.submit_guest_rating(p_token text, p_food numeric, p_service numeric, p_ambience numeric, p_value numeric, p_comment text)
- RETURNS void
+CREATE OR REPLACE FUNCTION public.submit_guest_rating(p_code text, p_food numeric, p_service numeric, p_ambience numeric, p_value numeric, p_comment text)
+ RETURNS text
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
 declare
-  v_l public.guest_links := private.guest_link(p_token);
-  v_meal public.meals;
+  v_link private.guest_links;
+  v_place uuid;
+  v_state text;
 begin
-  if v_l.id is null then
-    perform private.fail('link_expired', 'Dieser Link gilt nicht mehr.');
+  select * into v_link from private.guest_links where code = private.clean_code(p_code);
+  if v_link.id is null then
+    return 'unknown';
   end if;
-  v_meal := private.lock_meal(v_l.meal_id);
-  if v_meal.status <> 'running' then
-    perform private.fail('feast_not_running', 'Das geht nur, solange das Festmahl läuft.');
+  v_place := (private.lock_meal(v_link.meal_id)).place_id;
+  v_state := private.guest_state(v_link);
+  if v_state = 'ok' then
+    insert into public.ratings (meal_id, member_id, place_id, food, service, ambience, value, comment)
+    values (v_link.meal_id, v_link.guest_member_id, v_place, p_food, p_service, p_ambience, p_value, btrim(p_comment));
+    perform private.complete_meal_if_all_rated(v_link.meal_id);
+  elsif v_state = 'used' and exists (  -- dasselbe nochmal: Die Antwort kam nicht an
+    select 1 from public.ratings where meal_id = v_link.meal_id and member_id = v_link.guest_member_id
+       and (food, service, ambience, value, comment) = (p_food, p_service, p_ambience, p_value, btrim(p_comment))) then
+    v_state := 'ok';
   end if;
-  insert into public.ratings (meal_id, member_id, place_id, food, service, ambience, value, comment)
-  values (v_meal.id, v_l.guest_member_id, v_meal.place_id, p_food, p_service, p_ambience, p_value, btrim(p_comment))
-  on conflict (meal_id, member_id) where meal_id is not null do update
-     set food = excluded.food, service = excluded.service, ambience = excluded.ambience,
-         value = excluded.value, comment = excluded.comment, updated_at = now();
-  update public.guest_links set used_at = coalesce(used_at, now()) where id = v_l.id;
-  perform private.complete_meal_if_all_rated(v_meal.id);
+  return v_state;
 end;
 $function$;
 

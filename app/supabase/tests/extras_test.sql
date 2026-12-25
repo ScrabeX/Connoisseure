@@ -27,10 +27,8 @@ select pg_temp.as_user(1);
 insert into t values ('tok', public.add_meal_guest(pg_temp.v('m'), 'Oma'));
 reset role; set role anon;
 select pg_temp.expect_error($$select public.add_meal_guest(pg_temp.v('m'), 'x')$$, 'permission denied');
-do $$ begin assert (select guest_name from public.guest_meal(pg_temp.s('tok'))) = 'Oma'; end $$;
-select pg_temp.expect_error($$select * from public.guest_meal('falsch')$$, 'link_expired');
+do $$ begin assert public.guest_meal(pg_temp.s('tok')) ->> 'guest' = 'Oma'; end $$;
 select public.submit_guest_rating(pg_temp.s('tok'), 5, 4.5, 4, 4, 'Lecker');
-select public.submit_guest_rating(pg_temp.s('tok'), 4.5, 4.5, 4, 4, 'Doch 4,5');
 reset role; set role authenticated;
 
 -- Fertig ist das Festmahl erst, wenn alle bewertet haben, auch der Gast
@@ -44,7 +42,7 @@ do $$ begin
   assert (select count(*) from public.ratings where member_id = (select id from public.group_members where role = 'guest')) = 1;
 end $$;
 reset role; set role anon;
-select pg_temp.expect_error($$select public.submit_guest_rating(pg_temp.s('tok'), 1, 1, 1, 1, 'zu spät')$$, 'feast_not_running');
+do $$ begin assert public.submit_guest_rating(pg_temp.s('tok'), 1, 1, 1, 1, 'zu spät') = 'used'; end $$;
 reset role; set role authenticated;
 
 -- Freunde: U5 kennt niemanden, fragt U1 per Code an

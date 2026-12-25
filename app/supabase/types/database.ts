@@ -383,69 +383,6 @@ export type Database = {
           },
         ]
       }
-      guest_links: {
-        Row: {
-          created_at: string
-          created_by: string | null
-          expires_at: string
-          guest_member_id: string
-          id: string
-          meal_id: string
-          token: string
-          used_at: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          created_by?: string | null
-          expires_at: string
-          guest_member_id: string
-          id?: string
-          meal_id: string
-          token?: string
-          used_at?: string | null
-        }
-        Update: {
-          created_at?: string
-          created_by?: string | null
-          expires_at?: string
-          guest_member_id?: string
-          id?: string
-          meal_id?: string
-          token?: string
-          used_at?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "guest_links_created_by_fkey"
-            columns: ["created_by"]
-            isOneToOne: false
-            referencedRelation: "group_members"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "guest_links_guest_member_id_fkey"
-            columns: ["guest_member_id"]
-            isOneToOne: false
-            referencedRelation: "group_members"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "guest_links_meal_id_fkey"
-            columns: ["meal_id"]
-            isOneToOne: false
-            referencedRelation: "meal_scores"
-            referencedColumns: ["meal_id"]
-          },
-          {
-            foreignKeyName: "guest_links_meal_id_fkey"
-            columns: ["meal_id"]
-            isOneToOne: false
-            referencedRelation: "meals"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       meal_date_answers: {
         Row: {
           answered_at: string
@@ -1455,27 +1392,22 @@ export type Database = {
           visits: number
         }[]
       }
-      guest_meal: {
-        Args: { p_token: string }
-        Returns: {
-          ambience: number
-          comment: string
-          food: number
-          group_name: string
-          guest_name: string
-          meal_status: string
-          place_city: string
-          place_name: string
-          service: number
-          value: number
-        }[]
-      }
+      guest_meal: { Args: { p_code: string }; Returns: Json }
       health: { Args: Record<PropertyKey, never>; Returns: string }
       join_group: { Args: { p_code: string }; Returns: Json }
       leave_group: { Args: { p_group: string }; Returns: undefined }
       mark_notifications_read: {
         Args: { p_ids?: string[] }
         Returns: undefined
+      }
+      meal_guests: {
+        Args: { p_meal: string }
+        Returns: {
+          code: string
+          member_id: string
+          name: string
+          state: string
+        }[]
       }
       meal_raters: {
         Args: { p_meal: string }
@@ -1612,13 +1544,13 @@ export type Database = {
       submit_guest_rating: {
         Args: {
           p_ambience: number
+          p_code: string
           p_comment: string
           p_food: number
           p_service: number
-          p_token: string
           p_value: number
         }
-        Returns: undefined
+        Returns: string
       }
       unregister_push_device: { Args: { p_token: string }; Returns: undefined }
       upsert_place: {

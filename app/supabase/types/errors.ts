@@ -35,7 +35,6 @@ export const errors = {
   invite_days_invalid: "Eine Einladung gilt 1 bis 90 Tage.",
   last_admin: "Eine Gruppe braucht mindestens einen Admin.",
   leave_instead: "Zum Gehen nimm bitte „Gruppe verlassen“.",
-  link_expired: "Dieser Link gilt nicht mehr.",
   lot_not_found: "Dieses Los gibt es nicht.",
   lot_not_in_pot: "Dieses Los ist nicht mehr im Topf.",
   member_not_claimable: "Dieses Mitglied hat schon ein Konto oder gehört nicht zur Gruppe.",

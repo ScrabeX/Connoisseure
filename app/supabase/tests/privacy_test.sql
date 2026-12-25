@@ -99,7 +99,6 @@ insert into sight values
   ('profile_private',    1, 1, 1, 1, 1, 1, 1),
   ('push_devices',       0, 0, 0, 0, 0, 1, 0),
   ('notification_prefs', 0, 0, 0, 0, 0, 1, 0),
-  ('guest_links',        '-', '-', '-', '-', '-', '-', '-'),
   ('pokes',              '-', '-', '-', '-', '-', '-', '-');
 insert into sight values
   ('notifications',    0, 0, 0, 1, 2, 2, 0, 'select count(*) from public.notifications where event = ''round_started'''),
@@ -116,6 +115,7 @@ insert into sight values
   -- Lese-Funktionen
   ('pot_status',          0, 0, 0, 0, 3, 3, 3, 'select count(entry_id) from public.pot_status(pg_temp.v(''r2''))'),
   ('fremde Tickets',      0, 0, 0, 0, 0, 0, 0, 'select count(tickets_left) from public.pot_status(pg_temp.v(''r2'')) where member_id not in (select id from public.group_members where user_id = auth.uid())'),
+  ('meal_guests',         0, 0, 0, 0, 1, 1, 1, 'select count(*) from public.meal_guests(pg_temp.v(''m1''))'),
   ('meal_raters',         0, 0, 0, 0, 5, 5, 5, 'select count(*) from public.meal_raters(pg_temp.v(''m1''))'),
   ('group_member_stats',  0, 0, 0, 0, 4, 4, 4, 'select count(*) from public.group_member_stats(pg_temp.v(''g''))'),
   ('group_place_scores',  0, 0, 0, 0, 1, 1, 1, 'select count(*) from public.group_place_scores(pg_temp.v(''g''))'),
@@ -237,8 +237,8 @@ end $$;
 
 -- Den Gast-Link kennt nur, wer eingeladen hat (member_cannot_read_guest_code). Die Oma kommt mit ihm trotzdem rein.
 do $$ begin
-  assert (select token from public.guest_links) = pg_temp.s('gast'), 'add_meal_guest nennt ihn einmal';
-  assert (select guest_name from public.guest_meal(pg_temp.s('gast'))) = 'Oma', 'der Link geht';
+  assert (select code from private.guest_links) = pg_temp.s('gast'), 'add_meal_guest nennt ihn';
+  assert public.guest_meal(pg_temp.s('gast')) ->> 'guest' = 'Oma', 'der Link geht';
 end $$;
 
 -- „Gibt es nicht mehr“: U3 bleibt dran, also sieht die Gruppe das Los, auch mit dem neuen Restaurant. Gibt U3 es zurück, liegt es
