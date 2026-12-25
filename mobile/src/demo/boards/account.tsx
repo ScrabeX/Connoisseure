@@ -16,6 +16,10 @@ const founding = () => {
   changeNewGroup({ name: 'Die Connoisseure' });
 };
 const withDemo = (demo: Partial<Demo>) => () => stage('collecting', {}, demo);
+/** Stürzt beim Anzeigen ab, damit die Fehlerseite erscheint. */
+const Crash = (): never => {
+  throw new Error('Testabsturz aus „Alle Screens“');
+};
 const emptyPicture = <PictureSheet of="profile" onPick={() => {}} />;
 const trial = makeGroup({ id: 'pr', name: 'Probelauf', initials: 'PR', members: [ME] });
 
@@ -89,6 +93,7 @@ export const accountAreas: Area[] = [
       at('B2.25b', 'Konto löschen als einziger Admin', '/delete-account/admin', () => { stage('collecting'); setDemo(({ groups }) => ({ groups: [...groups, trial] })); }),
       at('B2.26', 'Löschen bestätigen', '/delete-account', undefined, <DeleteAccountDialog />),
       at('B2.27', 'Konto gelöscht', '/goodbye', signOut),
+      at('B2.28', 'App abgestürzt', '/', undefined, <Crash />),
     ],
   },
 ];

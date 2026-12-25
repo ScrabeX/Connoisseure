@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Button } from '@/components/button';
@@ -29,9 +30,11 @@ function Choices<T>({ title, options, value, onChange }: { title: string; option
 
 /** Spielt die anderen, springt zwischen den Phasen und findet jeden Screen des Designs. */
 export function TestMenu() {
+  const [crashed, setCrashed] = useState(false);
   const { condition, nextDrawn, testButton, groupId } = useDemo();
   const group = useGroup();
   const steps = groupId ? nextSteps(group) : [];
+  if (crashed) throw new Error('Testabsturz aus dem Testmenü');
   const run = (action: () => void) => () => {
     closeOverlay();
     action();
@@ -53,6 +56,7 @@ export function TestMenu() {
       <List look="sunken" inset={16}>
         <ListRow title="Alle Screens des Designs" subtitle="Jeden Screen direkt öffnen, nach Nummer sortiert" onPress={run(() => router.push('/test'))} />
         <ListRow title="Von vorne anfangen" subtitle="Zurück zum Willkommen, alles auf Anfang" onPress={run(() => { setDemo(initialDemo); router.dismissTo('/'); })} />
+        <ListRow title="App abstürzen lassen" subtitle="Zeigt die Seite, die bei einem Fehler erscheint" onPress={() => setCrashed(true)} />
         <SwitchRow title="Test-Knopf am Rand" subtitle="Ausgeblendet findest du das Menü in den Einstellungen" value={testButton} onChange={(on) => setDemo({ testButton: on })} />
       </List>
     </Sheet>

@@ -28,6 +28,7 @@ Mit `w` im Terminal öffnet sich der Prototyp im Browser. Änderungen am Code er
 - **Zu einer Phase springen:** vom Sammeln bis „Runde durch“.
 - **Du bist:** Admin oder Mitglied.
 - **Verbindung:** zeigt, wie die App beim Laden, bei Fehlern und ohne Netz aussieht.
+- **App abstürzen lassen:** zeigt die Seite, die bei einem Fehler erscheint.
 - **Alle Screens des Designs:** öffnet jeden Screen direkt über seine Nummer, zum Beispiel B4.05.
 
 **Codes:** Jeder Code gilt. Zum Ausprobieren der Fehler: Ein Login-Code, der auf 0 endet, ist falsch, und ein Einladungs- oder Freunde-Code, der auf Z endet, ist unbekannt.
@@ -39,7 +40,7 @@ Telefon, Karten, Website, Kamera und Teilen sind nur angedeutet, die App sagt da
 ```bash
 npm run typecheck   # TypeScript
 npm run lint        # ESLint, inklusive Architekturregel (siehe unten)
-npm test            # Logik-Tests (Ablauf einer Runde, Score, Aktivität, Datumsformat, Stadtplan, Karte der Restaurant-Seite, Herunterwischen der Blätter) mit dem Test-Runner von Node
+npm test            # Logik-Tests (Ablauf einer Runde, Score, Aktivität, Datumsformat, Stadtplan, Karte der Restaurant-Seite, Herunterwischen der Blätter, Absturz-Reports ohne Persönliches) mit dem Test-Runner von Node
 ```
 
 ## Aufbau
@@ -95,6 +96,20 @@ Oben bleibt nirgends eine Leiste stehen: Der Kopf einer Seite und der Titel eine
 
 Der Plan besteht aus fertigen Bildern in `assets/demo/map/`: Hannover in vier Zoomstufen, dazu ein Stück Celle und Berlin. Gezeichnet sind sie aus freien Daten von OpenStreetMap (Lizenz ODbL, bezogen über Overture Maps). Deshalb steht auf jeder größeren Karte „© OpenStreetMap“. Die Bilder zeigt `expo-image`: Es behält sie im Speicher, darum steht die Karte im Vollbild sofort. Tippen wertet die Karte selbst aus: Es zählt das Restaurant, das dem Finger am nächsten ist.
 
+### Absturz-Reports
+
+Stürzt ein Screen ab, fängt `ErrorBoundary` in `app/_layout.tsx` das ab und zeigt `CrashScreen` (crash-screen.tsx) statt eines weißen Bildschirms. Gemeldet wird der Fehler an [Sentry](https://sentry.io), eingerichtet in `lib/crash-reports.ts`. **Noch ist das aus:** Es fehlt das Konto, und solange `SENTRY_DSN` leer ist, wird nichts verschickt.
+
+Mit geht: der Fehler, die Stelle im Code, Handymodell, System- und App-Version und was die App kurz davor getan hat. Nicht mit gehen Name, E-Mail, IP-Adresse, Fotos, Screenshots und Suchwörter (`lib/without-personal-data.ts`). Fehlertexte gehen immer mit, also nie Eingaben hineinschreiben.
+
+Einschalten:
+
+1. Konto bei Sentry anlegen, beim Anlegen der Organisation als Speicherort **EU** wählen (lässt sich später nicht ändern), dann ein Projekt für React Native.
+2. Die DSN des Projekts in `lib/crash-reports.ts` eintragen. Sie ist nicht geheim.
+3. Prüfen: `npx expo start --no-dev`, in Expo Go öffnen und im Testmenü „App abstürzen lassen“. Der Fehler muss bei Sentry auftauchen. Ohne `--no-dev` meldet sich die App beim Entwickeln nicht.
+4. Vor dem ersten eigenen Build das Plugin `@sentry/react-native/expo` (mit `organization` und `project`) in `app.json` eintragen, in `metro.config.js` `getSentryExpoConfig` benutzen und bei EAS das geheime `SENTRY_AUTH_TOKEN` hinterlegen. Erst damit stehen in den Reports lesbare Zeilen aus unserem Code. Ohne Token bricht der Build mit dem Plugin ab.
+5. In einem eigenen Build auch einen Absturz außerhalb von JavaScript prüfen (`Sentry.nativeCrash()`). Expo Go kann solche nicht melden.
+
 ### Architekturregel
 
 Screens und Bausteine holen ihre Daten nur aus `@/demo`, vor allem mit `useGroup()` und `useDemo()`. `npm run lint` meldet jeden Import von `@supabase/...` oder `@/lib/api` als Fehler, damit der Prototyp garantiert nichts in der Datenbank ändert.
@@ -112,4 +127,5 @@ Screens und Bausteine holen ihre Daten nur aus `@/demo`, vor allem mit `useGroup
 - Push-Nachrichten, Kamera und Teilen in echt
 - Ein echter Kartendienst, denn die Bilder zeigen nur die Städte aus den Beispieldaten
 - App-Icon und Splash im Connoisseure-Design
+- Absturz-Reports einschalten, sobald es das Sentry-Konto gibt (siehe oben)
 - Store-Builds mit EAS (Bundle-ID, Signierung)
