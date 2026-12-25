@@ -6,7 +6,6 @@ import { Button } from '@/components/button';
 import { Tile } from '@/components/card';
 import { Icon, type IconName } from '@/components/icon';
 import { Col, Row } from '@/components/layout';
-import { StreetMap } from '@/components/map';
 import { Score } from '@/components/stars';
 import { Name, Text } from '@/components/text';
 import { colors } from '@/components/theme';
@@ -14,6 +13,7 @@ import { ME, possessive } from '@/demo/data';
 import { allFeasts, lastFeast } from '@/demo/history';
 import { leavesApp } from '@/demo/only';
 import { findRestaurant, useDemo, type Group } from '@/demo/store';
+import { MapStill } from '@/map/still';
 
 const full = { width: '100%' } as const;
 const under = { ...full, paddingTop: 16, borderTopWidth: 1, borderColor: colors.line } as const;
@@ -105,7 +105,8 @@ export function LotBack({ group, low = false }: { group: Group; low?: boolean })
 export function ContactBack({ group }: { group: Group }) {
   if (!group.drawn) return null;
   const { by, plea, restaurantId } = group.drawn;
-  const { name, street, area, city, byHand, turn } = findRestaurant(restaurantId);
+  const restaurant = findRestaurant(restaurantId);
+  const { name, street, area, city, byHand } = restaurant;
   const ways: [IconName, string, string][] = [
     ...(street ? [['pin', 'Route', 'die Karten-App'] as [IconName, string, string]] : []),
     ...(byHand ? [] : [['phone', 'Anrufen', 'die Telefon-App'], ['web', 'Website', 'die Website']] as [IconName, string, string][]),
@@ -119,7 +120,7 @@ export function ContactBack({ group }: { group: Group }) {
       <Row gap={8} style={{ ...full, flexWrap: 'wrap' }}>
         {ways.map(([icon, label, app]) => <Button key={label} size={36} variant="soft" icon={icon} label={label} onPress={() => leavesApp(app)} style={{ flexGrow: 1, minWidth: '30%', minHeight: 44, paddingHorizontal: 8 }} />)}
       </Row>
-      {!!street && <StreetMap turn={turn} pin={36} style={{ ...full, flexGrow: 1, flexBasis: 64, borderRadius: 16 }} />}
+      {!!street && <MapStill restaurant={restaurant} pin={36} style={{ ...full, flexGrow: 1, flexBasis: 64, borderRadius: 16 }} />}
       {group.phase !== 'drawn' && (
         <Col gap={6} style={under}>
           <Text v="over" color="muted">{by === ME ? 'Dein' : possessive(by)} Plädoyer</Text>

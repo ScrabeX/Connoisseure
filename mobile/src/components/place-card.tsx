@@ -2,10 +2,10 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { Col, Row } from './layout';
-import { StreetMap } from './map';
 import { Text } from './text';
 import { colors, shadows } from './theme';
 import { whereIs, type Restaurant } from '@/demo/data';
+import { MapThumb } from '@/map/still';
 
 /** „Marienstraße · Hannover“. Der Punkt rutscht aus dem Bild, wenn der Ort in die nächste Zeile muss. */
 export function Where({ restaurant }: { restaurant: Restaurant }) {
@@ -29,7 +29,7 @@ type PlaceProps = { restaurant: Restaurant; /** Der Knopf dazu. */ children: Rea
 export function PlaceCard({ restaurant, note, children }: PlaceProps & { note?: string }) {
   return (
     <View style={{ flexDirection: 'row', minHeight: 124, borderRadius: 20, backgroundColor: colors.surface, boxShadow: shadows.card }}>
-      <StreetMap turn={restaurant.turn} pin={26} style={{ width: 96, borderTopLeftRadius: 20, borderBottomLeftRadius: 20 }} />
+      <MapThumb restaurant={restaurant} pin={26} style={{ width: 96, borderTopLeftRadius: 20, borderBottomLeftRadius: 20 }} />
       <Col flex={1} justify="center" gap={12} style={{ paddingVertical: 14, paddingLeft: 14, paddingRight: 16 }}>
         <Col gap={2}>
           <Text v="titleS">{restaurant.name}</Text>
@@ -46,7 +46,7 @@ export function PlaceCard({ restaurant, note, children }: PlaceProps & { note?: 
 export function PlaceRow({ restaurant, children }: PlaceProps) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 72, paddingVertical: 12, paddingHorizontal: 16 }}>
-      <StreetMap turn={restaurant.turn} pin={20} style={{ width: 48, height: 48, borderRadius: 12 }} />
+      <MapThumb restaurant={restaurant} pin={20} style={{ width: 48, height: 48, borderRadius: 12 }} />
       <Col flex={1} gap={2}>
         <Text v="labelL">{restaurant.name}</Text>
         <Where restaurant={restaurant} />

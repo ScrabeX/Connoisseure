@@ -49,6 +49,9 @@ export default function RootLayout() {
       <SafeAreaProvider style={{ width: '100%', maxWidth: MAX_WIDTH, overflow: 'hidden', backgroundColor: colors.bg }}>
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} screenLayout={Platform.OS === 'web' ? WebScreen : undefined}>
           <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+          {/* Auf einer Karte bewegt der Finger die Karte, er wischt nicht zurück. Bei den Runden wächst sie aus ihrem Ausschnitt heraus. */}
+          <Stack.Screen name="round/map" options={{ animation: 'fade', gestureEnabled: false }} />
+          <Stack.Screen name="propose/map" options={{ gestureEnabled: false }} />
           <Stack.Screen name="feast/rate" options={overPrevious} />
           <Stack.Screen name="special/rate" options={overPrevious} />
           <Stack.Screen name="feast/reveal" options={overPrevious} />

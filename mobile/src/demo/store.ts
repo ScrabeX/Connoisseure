@@ -330,7 +330,7 @@ export function useSearch(query: string) {
 /** Legt ein Restaurant von Hand an und gibt seine Kennung zurück. */
 export function addRestaurant({ name, street, city }: Pick<Restaurant, 'name' | 'street' | 'city'>) {
   const id = `own-${Date.now()}`;
-  const restaurant: Restaurant = { id, name, street, area: '', city, byHand: true, turn: 20, x: 160, y: 480 };
+  const restaurant: Restaurant = { id, name, street, area: '', city, byHand: true, luck: 20 };
   setDemo((state) => ({ ownRestaurants: [...state.ownRestaurants, restaurant] }));
   return id;
 }
@@ -481,10 +481,10 @@ export const rateFeast = (myRating: Rating) => {
 /** Alle Bewertungen des laufenden Festmahls, die schon da sind. Die der Gäste kommen, sobald alle anderen fertig sind. */
 export function currentReviews({ drawn, done, rated, attending, guests, myRating }: Group): Review[] {
   if (!drawn) return [];
-  const { id, turn } = findRestaurant(drawn.restaurantId);
+  const { id, luck } = findRestaurant(drawn.restaurantId);
   const people = [...attending, ...guests];
   const reviewBy = (name: string) =>
-    (id === 'broyhan' && reviews.find((review) => review.by === name)) || inventReview(name, 4.1 + turn / 90, people.indexOf(name) + done.length + Math.abs(turn));
+    (id === 'broyhan' && reviews.find((review) => review.by === name)) || inventReview(name, 4.1 + luck / 90, people.indexOf(name) + done.length + Math.abs(luck));
   const mine = myRating && { by: ME, scores: myRating.scores, comment: myRating.comment };
   return [
     ...rated.flatMap((name) => (name === ME ? (mine ?? []) : reviewBy(name))),

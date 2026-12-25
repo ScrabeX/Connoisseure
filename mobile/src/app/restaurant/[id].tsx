@@ -47,7 +47,7 @@ export default function RestaurantScreen() {
   const entry = useDemo((state) => state.saved.find((saved) => saved.restaurantId === id));
   const visits = visitsTo(useGroup(), id);
   const restaurant = findRestaurant(id);
-  const { name, street, area, city, hours, byHand, turn } = restaurant;
+  const { name, street, area, city, hours, byHand } = restaurant;
   const reviews = visits.flatMap((visit) => visit.reviews);
 
   const content = (
@@ -139,5 +139,5 @@ export default function RestaurantScreen() {
     </>
   );
   // Ohne Adresse gibt es keine Karte.
-  return street ? <MapSheet title={name} turn={turn} street={street}>{content}</MapSheet> : <Screen>{content}</Screen>;
+  return street ? <MapSheet restaurant={restaurant}>{content}</MapSheet> : <Screen>{content}</Screen>;
 }

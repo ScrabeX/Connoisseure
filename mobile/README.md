@@ -39,7 +39,7 @@ Telefon, Karten, Website, Kamera und Teilen sind nur angedeutet, die App sagt da
 ```bash
 npm run typecheck   # TypeScript
 npm run lint        # ESLint, inklusive Architekturregel (siehe unten)
-npm test            # Logik-Tests (Ablauf einer Runde, Score, Aktivität, Datumsformat, Karte der Restaurant-Seite, Herunterwischen der Blätter) mit dem Test-Runner von Node
+npm test            # Logik-Tests (Ablauf einer Runde, Score, Aktivität, Datumsformat, Stadtplan, Karte der Restaurant-Seite, Herunterwischen der Blätter) mit dem Test-Runner von Node
 ```
 
 ## Aufbau
@@ -53,6 +53,7 @@ src/
   propose/      Vorschlagen und Goldenes Ticket
   feast/        Festmahl nachlesen und teilen
   rating/       Bewerten
+  map/          Der Stadtplan, in dem man wischt und zoomt, und die Restaurants darauf
   start/ groups/ friends/ places/ settings/ profile/   Bausteine der übrigen Bereiche
   sheets/       Was von unten aufgeht, und Dialoge
   components/   Das Design-System: Farben (theme.ts), Schriften (text.tsx), Knöpfe, Karten, Listen, Pott …
@@ -74,10 +75,15 @@ Neue Screens benutzen diese Bausteine aus `components/` statt eigener Animatione
 - `Sheet` (overlay.tsx) und `TallSheet` (tall-sheet.tsx): Blatt von unten. Es folgt dem Finger und hat deshalb kein Kreuz. Gebaut ist das in bottom-sheet.tsx. Dreht oder scrollt im Blatt noch etwas Eigenes, kommt es in `KeepsStill`.
 - `SwipeTabs` (swipe-tabs.tsx): Seiten nebeneinander, die man auch mit dem Finger wechselt.
 - `useGlide` (motion.ts): lässt einen Wert gleiten statt springen, etwa die Kapsel in der Tab-Leiste.
+- `once` (motion.ts): eine Bewegung mit eigenen Zwischenschritten. Ohne sie blitzt auf dem Handy kurz das Ende auf, bevor die Bewegung anfängt.
 
 Mit „Bewegung reduzieren“ in den Einstellungen des Handys steht alles still.
 
-Unter Uhr und Batterie liegt nie eine Fläche: `TopEdge` (top-edge.tsx) lässt den Inhalt dort weich auslaufen. Scroll-Listen fangen deshalb erst unter der Statusleiste an, sonst malt iOS dort seinen eigenen Rand.
+Oben bleibt nirgends eine Leiste stehen: Der Kopf einer Seite und der Titel eines Blatts gehören zum Inhalt und scrollen mit weg (`Screen` und `Sheet` machen das von selbst). Unter Uhr und Batterie liegt auch keine Fläche: `TopEdge` (top-edge.tsx) lässt den Inhalt dort weich auslaufen. Scroll-Listen fangen deshalb erst unter der Statusleiste an, sonst malt iOS dort seinen eigenen Rand.
+
+### Stadtplan
+
+Der Plan besteht aus fertigen Bildern in `assets/demo/map/`: Hannover in vier Zoomstufen, dazu ein Stück Celle und Berlin. Gezeichnet sind sie aus freien Daten von OpenStreetMap (Lizenz ODbL, bezogen über Overture Maps). Deshalb steht auf jeder größeren Karte „© OpenStreetMap“. Tippen wertet die Karte selbst aus: Es zählt das Restaurant, das dem Finger am nächsten ist.
 
 ### Architekturregel
 
@@ -93,6 +99,7 @@ Screens und Bausteine holen ihre Daten nur aus `@/demo`, vor allem mit `useGroup
 
 - Echte Fotos vom Essen, bis dahin gibt es unscharfe Platzhalter
 - Echte Rechtstexte und die Übersetzung ins Englische
-- Push-Nachrichten, Kamera, Karten und Teilen in echt
+- Push-Nachrichten, Kamera und Teilen in echt
+- Ein echter Kartendienst, denn die Bilder zeigen nur die Städte aus den Beispieldaten
 - App-Icon und Splash im Connoisseure-Design
 - Store-Builds mit EAS (Bundle-ID, Signierung)

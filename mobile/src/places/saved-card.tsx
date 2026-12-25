@@ -3,7 +3,6 @@ import { Pressable, View } from 'react-native';
 
 import { haptic } from '@/components/button';
 import { Col } from '@/components/layout';
-import { StreetMap } from '@/components/map';
 import { showToast } from '@/components/overlay';
 import { Where } from '@/components/place-card';
 import { Ribbon } from '@/components/ribbon';
@@ -11,6 +10,7 @@ import { Text } from '@/components/text';
 import { colors, shadows } from '@/components/theme';
 import type { Restaurant } from '@/demo/data';
 import { setDemo, unsave, useDemo } from '@/demo/store';
+import { MapThumb } from '@/map/still';
 
 /** Nimmt ein Restaurant von der Merkliste. „Rückgängig“ holt es mit Notiz an dieselbe Stelle zurück. */
 export function forget({ id, name }: Restaurant) {
@@ -25,7 +25,7 @@ export function SavedCard({ restaurant, note, onPress, children }: { restaurant:
   return (
     <View style={{ borderRadius: 20, backgroundColor: colors.surface, boxShadow: shadows.card }}>
       <Pressable accessibilityRole={onPress && 'button'} disabled={!onPress} onPress={onPress} style={({ pressed }) => ({ flexDirection: 'row', minHeight: 96, opacity: pressed ? 0.8 : 1 })}>
-        <StreetMap turn={restaurant.turn} pin={26} style={{ width: 96, borderTopLeftRadius: 20, borderBottomLeftRadius: children ? 0 : 20 }} />
+        <MapThumb restaurant={restaurant} pin={26} style={{ width: 96, borderTopLeftRadius: 20, borderBottomLeftRadius: children ? 0 : 20 }} />
         <Col flex={1} justify="center" gap={8} style={{ paddingVertical: 16, paddingLeft: 14, paddingRight: 16 }}>
           <Col gap={2} style={{ paddingRight: 36 }}>
             <Text v="titleS">{restaurant.name}</Text>

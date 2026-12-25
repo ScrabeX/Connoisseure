@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 
 import { Avatar, AvatarStack } from '@/components/avatar';
@@ -9,7 +9,6 @@ import { Chip } from '@/components/field';
 import { Icon } from '@/components/icon';
 import { Col, Row } from '@/components/layout';
 import { List, ListRow } from '@/components/list';
-import { CityMap } from '@/components/map';
 import { openOverlay } from '@/components/overlay';
 import { PhotoGrid } from '@/components/photo';
 import { Score } from '@/components/stars';
@@ -17,13 +16,21 @@ import { Swap } from '@/components/swap';
 import { Text } from '@/components/text';
 import { colors } from '@/components/theme';
 import { byWhom, people, person, type Feast, type Round } from '@/demo/data';
-import { allFeasts, feastDetails, visits } from '@/demo/history';
-import { average, findRestaurant, useDemo, useGroup } from '@/demo/store';
+import { allFeasts, feastDetails } from '@/demo/history';
+import { average, findRestaurant, useDemo, useGroup, type Group } from '@/demo/store';
 import { formatScore, plural } from '@/lib/format';
 import { RoundFilterSheet } from '@/sheets/round-filter';
+import { RoundsMap } from './rounds-map';
 
 const views = [{ value: 'list', label: 'Liste', icon: undefined }, { value: 'map', label: 'Karte', icon: 'map' }, { value: 'photos', label: 'Fotos', icon: 'image' }] as const;
 type RoundsView = (typeof views)[number]['value'];
+
+/** Alle Festmahle, oder nur die der gewählten Runde. Nach einem Gruppenwechsel kann sie fehlen. */
+export function feastsIn(group: Group, round?: string) {
+  const all = allFeasts(group);
+  const filter = all.find((feast) => String(feast.round) === round)?.round ?? null;
+  return { filter, feasts: all.filter((feast) => filter === null || feast.round === filter) };
+}
 
 /** „Runden“: alle Runden als Karten, dazu Karte und Fotos aller Festmahle. */
 export function Rounds({ onCurrent }: { onCurrent: () => void }) {
@@ -45,10 +52,7 @@ export function Rounds({ onCurrent }: { onCurrent: () => void }) {
     );
   }
 
-  const all = allFeasts(group);
-  // Nach einem Gruppenwechsel kann die gewählte Runde fehlen.
-  const filter = all.find((feast) => String(feast.round) === round)?.round ?? null;
-  const feasts = all.filter((feast) => filter === null || feast.round === filter);
+  const { filter, feasts } = feastsIn(group, round);
   return (
     <>
       <Row gap={5}>
@@ -65,7 +69,7 @@ export function Rounds({ onCurrent }: { onCurrent: () => void }) {
         </Pressable>
       </Row>
       <Swap id={`${show}-${filter}`} at={views.findIndex(({ value }) => value === show)} style={{ gap: 16 }}>
-        {show === 'map' ? <FeastMap feasts={feasts} /> : show === 'photos' ? <FeastPhotos feasts={feasts} /> : filter === null ? <RoundCards onCurrent={onCurrent} /> : <FeastList feasts={feasts} running={filter === group.round && group.done.length > 0} />}
+        {show === 'map' ? <RoundsMap feasts={feasts} round={round} /> : show === 'photos' ? <FeastPhotos feasts={feasts} /> : filter === null ? <RoundCards onCurrent={onCurrent} /> : <FeastList feasts={feasts} running={filter === group.round && group.done.length > 0} />}
       </Swap>
     </>
   );
@@ -154,39 +158,6 @@ function FeastList({ feasts, running }: { feasts: Feast[]; running: boolean }) {
         />
       ))}
     </List>
-  );
-}
-
-function FeastMap({ feasts }: { feasts: Feast[] }) {
-  const router = useRouter();
-  const places = visits(feasts);
-  const best = [...places].sort((a, b) => b.score - a.score)[0];
-  const [active, setActive] = useState(best?.restaurant.id);
-  const shown = places.find((place) => place.restaurant.id === active) ?? best;
-  return (
-    <>
-      <CityMap
-        top={200}
-        active={shown?.restaurant.id}
-        onSelect={setActive}
-        pins={places.map(({ restaurant, score }) => ({ key: restaurant.id, name: restaurant.name, x: restaurant.x, y: restaurant.y, score }))}
-        style={{ height: 470, borderRadius: 20, borderWidth: 1, borderColor: colors.line }}
-      />
-      {shown && (
-        <Swap id={shown.restaurant.id}>
-          <Card onPress={() => router.push(`/restaurant/${shown.restaurant.id}`)}>
-            <Row gap={12}>
-              <Tile icon="restaurant" tone="primary" size={40} />
-              <Col gap={2} flex={1}>
-                <Text v="labelL">{shown.restaurant.name}</Text>
-                <Text v="bodyS" color="muted">{shown.restaurant.area} · {plural(shown.feasts.length, 'Besuch', 'Besuche')}</Text>
-              </Col>
-              <Score value={shown.score} />
-            </Row>
-          </Card>
-        </Swap>
-      )}
-    </>
   );
 }
 

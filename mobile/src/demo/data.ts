@@ -44,46 +44,46 @@ export type Restaurant = {
   hours?: string;
   /** Von Hand angelegt: ohne Telefon, Website und Öffnungszeiten. */
   byHand?: boolean;
-  /** Dreht den Kartenausschnitt. */
-  turn: number;
-  /** Punkt auf dem Stadtplan. */
-  x: number;
-  y: number;
+  /** Wie erfundene Bewertungen ausfallen, von -45 (geht so) bis 45 (großartig). */
+  luck: number;
+  /** Lage auf dem Stadtplan, in Metern ab der Nordwestecke. Von Hand angelegte haben keine. */
+  x?: number;
+  y?: number;
 };
 
 const place = (id: string, name: string, street: string, area: string, x: number, y: number, more: Partial<Restaurant> = {}): Restaurant =>
-  ({ id, name, street, area, city: 'Hannover', hours: 'Di.–So. ab 17:30', turn: ((x * 7 + y) % 90) - 45, x, y, ...more });
+  ({ id, name, street, area, city: 'Hannover', hours: 'Di.–So. ab 17:30', luck: (x % 90) - 45, x, y, ...more });
 
 export const restaurants = [
-  place('broyhan', 'Broyhan Haus', 'Kramerstraße 24', 'Altstadt', 196, 452, { hours: 'Täglich 11:30–23:00', turn: 6 }),
-  place('jante', 'Jante', 'Marienstraße 116', 'Südstadt', 286, 512, { hours: 'Mi.–Sa. ab 18:30', turn: -9 }),
-  place('clichy', 'Clichy', 'Weißekreuzplatz 2', 'Oststadt', 92, 330, { hours: 'Di.–Sa. ab 18:00', turn: -24 }),
-  place('muehle', 'Zur Alten Mühle', 'Limmerstraße 12', 'Linden', 58, 470, { byHand: true, turn: 14 }),
-  place('gallo', 'Gallo Nero', 'Pasteurallee 12', 'Groß-Buchholz', 330, 276, { turn: 38 }),
-  place('titus', 'Titus', 'Wiesenstraße 98', 'Südstadt', 228, 610, { turn: -9 }),
-  place('titus-bistro', 'Titus Bistro', 'Lister Meile 40', 'List', 262, 236),
-  place('markthalle', 'Markthalle · Pastabar', 'Karmarschstraße 49', 'Mitte', 230, 399),
-  place('saigon', 'Saigon Kitchen', 'Lange Laube 18', 'Mitte', 150, 362),
-  place('gino', 'Da Gino', 'Voßstraße 51', 'List', 228, 271),
-  place('ramen', 'Ramen Kaiser', 'Jakobistraße 9', 'List', 271, 200),
-  place('hanoi', 'Hanoi Deli', 'Stephanusstraße 4', 'Linden', 84, 542),
-  place('weinloft', 'Weinloft', 'Goethestraße 22', 'Mitte', 115, 398),
-  place('loewen', 'Zum Löwen', 'Knochenhauerstraße 7', 'Altstadt', 171, 405),
-  place('shiso', 'Shiso', 'Königstraße 12', 'Mitte', 256, 344),
-  place('marktwirtschaft', 'Marktwirtschaft', 'Am Markte 3', 'Altstadt', 206, 442),
-  place('pier', 'Pier 51', 'Rudolf-von-Bennigsen-Ufer 51', 'Maschsee', 214, 700),
-  place('bodega', 'Bodega', 'Oststadtplatz 5', 'Oststadt', 312, 332),
-  place('bavarium', 'Bavarium', 'Windmühlenstraße 3', 'Mitte', 236, 380),
-  place('osteria', 'Osteria Due', 'Podbielskistraße 118', 'List', 327, 232),
-  place('krone', 'Gasthaus Krone', 'Fössestraße 60', 'Linden', 56, 506),
-  place('hiller', 'Hiller', 'Blumenstraße 3', 'Mitte', 246, 307),
-  place('brauhaus', 'Brauhaus Ernst August', 'Schmiedestraße 13', 'Altstadt', 227, 416),
-  place('brotzeit', 'Brotzeit', 'Zöllnerstraße 8', 'Altstadt', 110, 250, { city: 'Celle' }),
-  place('baron', 'Burger Barón', 'Engelbosteler Damm 41', 'Nordstadt', 120, 294),
-  place('pho', 'Pho Sớm', 'Limmerstraße 58', 'Linden', 59, 398),
-  place('trattoria', 'Trattoria Linden', 'Limmerstraße 71', 'Linden', 66, 434),
-  place('taverne', 'Taverne Elia', 'Deisterstraße 20', 'Linden', 112, 506),
-  place('lotte', 'Lotte & Ludwig', 'Weserstraße 14', 'Neukölln', 0, 0, { city: 'Berlin', turn: 22 }),
+  place('broyhan', 'Broyhan Haus', 'Kramerstraße 24', 'Altstadt', 5390, 8042, { hours: 'Täglich 11:30–23:00', luck: 6 }),
+  place('jante', 'Jante', 'Marienstraße 116', 'Südstadt', 7205, 8215, { hours: 'Mi.–Sa. ab 18:30', luck: -9 }),
+  place('clichy', 'Clichy', 'Weißekreuzplatz 2', 'Oststadt', 6172, 6976, { hours: 'Di.–Sa. ab 18:00', luck: -24 }),
+  place('muehle', 'Zur Alten Mühle', 'Limmerstraße 12', 'Linden', 3848, 7987, { byHand: true, luck: 14 }),
+  place('gallo', 'Gallo Nero', 'Pasteurallee 12', 'Groß-Buchholz', 10297, 4148, { luck: 38 }),
+  place('titus', 'Titus', 'Wiesenstraße 98', 'Südstadt', 6136, 9580, { luck: -9 }),
+  place('titus-bistro', 'Titus Bistro', 'Lister Meile 40', 'List', 6142, 6713),
+  place('markthalle', 'Markthalle · Pastabar', 'Karmarschstraße 49', 'Mitte', 5524, 8204),
+  place('saigon', 'Saigon Kitchen', 'Lange Laube 18', 'Mitte', 5058, 7492),
+  place('gino', 'Da Gino', 'Voßstraße 51', 'List', 6071, 5901),
+  place('ramen', 'Ramen Kaiser', 'Jakobistraße 9', 'List', 6367, 6129),
+  place('hanoi', 'Hanoi Deli', 'Stephanusstraße 4', 'Linden', 4073, 8455),
+  place('weinloft', 'Weinloft', 'Goethestraße 22', 'Mitte', 4946, 7767),
+  place('loewen', 'Zum Löwen', 'Knochenhauerstraße 7', 'Altstadt', 5365, 7810),
+  place('shiso', 'Shiso', 'Königstraße 12', 'Mitte', 6432, 7591),
+  place('marktwirtschaft', 'Marktwirtschaft', 'Am Markte 3', 'Altstadt', 5407, 8075),
+  place('pier', 'Pier 51', 'Rudolf-von-Bennigsen-Ufer 51', 'Maschsee', 6179, 10006),
+  place('bodega', 'Bodega', 'Wedekindplatz 5', 'Oststadt', 6455, 6506),
+  place('bavarium', 'Bavarium', 'Windmühlenstraße 3', 'Mitte', 5732, 7963),
+  place('osteria', 'Osteria Due', 'Podbielskistraße 118', 'List', 7666, 5260),
+  place('krone', 'Gasthaus Krone', 'Fössestraße 60', 'Linden', 3484, 8255),
+  place('hiller', 'Hiller', 'Blumenstraße 3', 'Mitte', 6394, 7893),
+  place('brauhaus', 'Brauhaus Ernst August', 'Schmiedestraße 13', 'Altstadt', 5400, 7889),
+  place('brotzeit', 'Brotzeit', 'Zöllnerstraße 8', 'Altstadt', 1372, 1396, { city: 'Celle' }),
+  place('baron', 'Burger Barón', 'Engelbosteler Damm 41', 'Nordstadt', 4757, 6543),
+  place('pho', 'Pho Sớm', 'Limmerstraße 58', 'Linden', 3489, 7784),
+  place('trattoria', 'Trattoria Linden', 'Limmerstraße 71', 'Linden', 3354, 7749),
+  place('taverne', 'Taverne Elia', 'Deisterstraße 20', 'Linden', 4382, 8626),
+  place('lotte', 'Lotte & Ludwig', 'Weserstraße 14', 'Neukölln', 1336, 1601, { city: 'Berlin', luck: 22 }),
 ];
 
 /** Straße ohne Hausnummer und Stadt */

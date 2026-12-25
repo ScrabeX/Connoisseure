@@ -4,10 +4,10 @@ import { useState } from 'react';
 import { Button } from '@/components/button';
 import { FormRow } from '@/components/form-list';
 import { List } from '@/components/list';
-import { StreetMap } from '@/components/map';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { addRestaurant, save } from '@/demo/store';
+import { MapStill } from '@/map/still';
 
 /** Restaurant, das die Suche nicht kennt. `then` sagt, was danach kommt: merken, bewerten oder, ohne Angabe, vorschlagen. */
 export default function CreateRestaurantScreen() {
@@ -29,7 +29,7 @@ export default function CreateRestaurantScreen() {
   return (
     <Screen gap={20} top={16} footer={<Button label={then === 'save' ? 'Merken' : 'Weiter'} disabled={!name.trim()} onPress={next} />}>
       <Text v="titleL" accessibilityRole="header">Restaurant anlegen</Text>
-      <StreetMap turn={14} pin={40} style={{ height: 168, borderRadius: 20 }} />
+      <MapStill restaurant={{ city: city.trim() }} pin={40} style={{ height: 168, borderRadius: 20 }} />
       <List inset={16}>
         <FormRow label="Name" autoFocus={!typed} value={name} onChangeText={setName} placeholder="Wie heißt es?" />
         <FormRow label="Adresse" value={street} onChangeText={setStreet} placeholder="Straße und Nummer" />
