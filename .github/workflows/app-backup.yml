@@ -1,9 +1,9 @@
 name: App backend backup
 
 # Wöchentliches Backup der neuen App-Datenbank, solange das Projekt auf dem Gratis-Tarif läuft
-# (der hat keine automatischen Backups). Gesichert werden das Schema "public" (alle App-Daten)
-# und die Konten-Tabelle auth.users. Die Datei wird mit einem Passwort verschlüsselt und als
-# Artifact 90 Tage aufbewahrt. Fotos im Speicher (Storage) sind nicht dabei.
+# (der hat keine automatischen Backups). Gesichert werden das Schema "public" (alle App-Daten), private.place_owners
+# (wem ein von Hand angelegtes Restaurant gehört) und die Konten-Tabelle auth.users. Die Datei wird mit einem Passwort
+# verschlüsselt und als Artifact 90 Tage aufbewahrt. Fotos im Speicher (Storage) sind nicht dabei.
 # Das Repo ist öffentlich, deshalb nie unverschlüsselt hochladen.
 #
 # Nötig (Repo > Settings > Secrets and variables > Actions):
@@ -40,7 +40,7 @@ jobs:
         run: |
           stamp=$(date -u +%Y-%m-%d)
           /usr/lib/postgresql/17/bin/pg_dump "$SUPABASE_DB_URL" -Fc --no-owner --no-privileges \
-            --table='public.*' --table=auth.users -f "app-$stamp.dump"
+            --table='public.*' --table=private.place_owners --table=auth.users -f "app-$stamp.dump"
           test "$(stat -c %s "app-$stamp.dump")" -gt 10000
           gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" \
             --symmetric --cipher-algo AES256 -o "app-$stamp.dump.gpg" "app-$stamp.dump"

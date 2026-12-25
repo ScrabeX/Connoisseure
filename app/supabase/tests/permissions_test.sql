@@ -67,4 +67,17 @@ begin
    where pg_get_expr(d.adbin, d.adrelid) like '%Europe/Berlin%';
   assert v = 'groups.timezone', 'feste Zeitzone: ' || v;
 end $$;
+
+-- random() lässt sich vorhersagen. Für die Auslosung reicht das, für Codes und Links nicht.
+do $$
+declare
+  v text := (select string_agg(name, ', ') from (
+    select proname::text as name from pg_proc
+     where pronamespace in ('public'::regnamespace, 'private'::regnamespace) and prosrc ~ '\mrandom\(' and proname <> 'draw_rotation'
+    union all select format('%s.%s', d.adrelid::regclass, a.attname)
+      from pg_attrdef d join pg_attribute a on a.attrelid = d.adrelid and a.attnum = d.adnum
+     where pg_get_expr(d.adbin, d.adrelid) ~ '\mrandom\(') x);
+begin
+  assert v is null, 'vorhersagbar: ' || v;
+end $$;
 \echo 'ALLE TESTS OK'

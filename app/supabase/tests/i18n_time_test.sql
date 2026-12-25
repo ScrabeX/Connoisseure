@@ -148,7 +148,7 @@ select pg_temp.expect_sent(E'drawn an 3 (meal_id m3): Du bist ausgelost / Dein V
   || 'drawn an 124 (meal_id m3): U3 ist ausgelost / U3 organisiert das nächste Festmahl: Cala.');
 select pg_temp.as_user(3); insert into t values ('zu', public.report_entry(pg_temp.v('e'), 'closed'));
 select pg_temp.expect_sent('meal_cancelled an 124 (report_id zu): Cala fällt aus / Das Restaurant gibt es nicht mehr. Es wird neu ausgelost.');
-insert into t select 'code', friend_code from public.profiles where id = pg_temp.u(3);
+insert into t select 'code', friend_code from public.profile_private where user_id = pg_temp.u(3);
 select pg_temp.as_user(5); select public.add_friend_by_code(pg_temp.s('code'));
 select pg_temp.expect_sent('friend_request an 3 (user_id U5): U5 möchte mit dir befreundet sein / ');
 select pg_temp.as_user(3); select public.answer_friend(pg_temp.u(5), true);
@@ -171,7 +171,7 @@ end $$;
 
 -- Jede Person bekommt ihre Sprache samt Datum. Fehlt der Text dort, gilt Deutsch. Fehlt er ganz, steht der Schlüssel da.
 insert into private.texts (key, locale, title, body) values ('date_set', 'en', 'Date is set', '{time}. Are you in?');
-update public.profiles set locale = 'en' where id = pg_temp.u(3);
+update public.profile_private set locale = 'en' where user_id = pg_temp.u(3);
 update public.group_members set display_name = '{time}' where id = pg_temp.mem(4);
 select private.notify(pg_temp.v('g'), 'date_set', jsonb_build_object('time', '2027-12-18 18:30+00'::timestamptz));
 select pg_temp.expect_sent(E'date_set an 3: Date is set / Sat, 18 Dec, 19:30. Are you in?\n'

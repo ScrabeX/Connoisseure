@@ -16,7 +16,7 @@ select pg_temp.as_user(4); select public.join_group((select v from t where k='in
 select public.set_notification_pref('round_started', false);           -- U4 will das nicht
 select public.set_notification_pref('all', false, pg_temp.v('g'));     -- U4 schaltet die Gruppe stumm ...
 select public.set_notification_pref('deadline_reminder', true, pg_temp.v('g')); -- ... außer Erinnerungen
-insert into t select 'p' || i, public.upsert_place('Ort ' || i, null, 'Hannover', null, null, 'manual', null)
+insert into t select 'p' || i, public.upsert_place('Ort ' || i, null, 'Hannover', null, null, 'osm', 'node/' || i)
   from generate_series(1, 4) i;
 
 select pg_temp.as_user(1);
@@ -102,7 +102,7 @@ end $$;
 
 -- Freunde
 reset role;
-insert into t select 'code', friend_code from public.profiles where id = pg_temp.u(1);
+insert into t select 'code', friend_code from public.profile_private where user_id = pg_temp.u(1);
 set role authenticated;
 select pg_temp.as_user(5);
 select public.add_friend_by_code((select v from t where k = 'code'));

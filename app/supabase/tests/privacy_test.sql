@@ -1,0 +1,254 @@
+-- Wer sieht was: sieben Personen, jede Tabelle, jede Lese-Funktion. Basis: stub_supabase.sql + alle Migrationen.
+--   U1 Admin · U2 Mitglied · U3 ausgelost · U4 mit U3 befreundet · U5 hat U3 angefragt · U6 fremd · U7 ist gegangen
+\ir helpers.sql
+insert into auth.users (id, raw_user_meta_data) values (pg_temp.u(7), '{"display_name": "U7"}');
+insert into public.friendships (user_a, user_b, requested_by, status, accepted_at)
+values (pg_temp.u(3), pg_temp.u(4), pg_temp.u(3), 'accepted', now()), (pg_temp.u(3), pg_temp.u(5), pg_temp.u(5), 'pending', null);
+
+set role authenticated;
+select pg_temp.as_user(1);
+insert into t values ('g', public.create_group('Runde Sache'));
+update public.groups set min_participants = 2;
+insert into t values ('inv', public.create_invite(pg_temp.v('g')));
+select pg_temp.as_user(2); select public.join_group(pg_temp.s('inv'));
+select pg_temp.as_user(3); select public.join_group(pg_temp.s('inv'));
+select pg_temp.as_user(7); select public.join_group(pg_temp.s('inv'));
+
+-- Runde 1: U3 ist ausgelost, alle essen in der Eckkneipe, eine Oma ist zu Gast. Danach geht U7, und das Los geht mit.
+select pg_temp.as_user(1); insert into t values ('r1', public.start_rotation(pg_temp.v('g')));
+select pg_temp.as_user(7); insert into t values ('Imbiss', public.upsert_place('Imbiss'));
+select public.submit_entry(pg_temp.v('r1'), pg_temp.v('Imbiss'), 'scharf');
+select pg_temp.as_user(3); insert into t values ('Eckkneipe', public.upsert_place('Eckkneipe', 'Nebenstraße 1'));
+select public.submit_entry(pg_temp.v('r1'), pg_temp.v('Eckkneipe'), 'urig');
+select pg_temp.as_user(1); select public.close_pot(pg_temp.v('r1'));
+insert into t values ('d1', public.set_meal_date(pg_temp.v('r1'), '2099-12-18 18:30+00'));
+select pg_temp.as_user(3); select public.answer_meal_date(pg_temp.v('d1'), true);
+select pg_temp.as_user(1); insert into t values ('m1', public.draw_rotation(pg_temp.v('r1')));
+select pg_temp.as_user(3); select public.start_meal(pg_temp.v('m1'), array[pg_temp.mem(1), pg_temp.mem(2), pg_temp.mem(7)]);
+insert into t values ('gast', public.add_meal_guest(pg_temp.v('m1'), 'Oma'));
+insert into t values ('note3', public.rate_meal(pg_temp.v('m1'), 4, 4, 4, 4, 'von U3'));
+select public.add_rating_photo(pg_temp.v('note3'), pg_temp.u(3) || '/' || pg_temp.s('note3') || '/1.jpg');
+select public.set_rating_shared(pg_temp.v('note3'), true);
+select pg_temp.as_user(1); select public.rate_meal(pg_temp.v('m1'), 4, 4, 4, 4, 'von U1');
+select pg_temp.as_user(2); select public.rate_meal(pg_temp.v('m1'), 4, 4, 4, 4, 'von U2');
+select pg_temp.as_user(7); select public.rate_meal(pg_temp.v('m1'), 4, 4, 4, 4, 'von U7');
+select pg_temp.as_user(4);
+do $$ begin assert (select count(*) from public.places) = 0, 'Freunde sehen das Restaurant erst nach dem Festmahl'; end $$;
+select pg_temp.as_user(3); select public.finish_meal(pg_temp.v('m1'));
+select pg_temp.as_user(7); select public.leave_group(pg_temp.v('g'));
+
+-- Runde 2: U3 ist wieder ausgelost. Die Lose von U1 und U2 sind noch zu, U2 war zu spät und hat ein Goldenes Ticket eingesetzt.
+select pg_temp.as_user(1); insert into t values ('r2', public.start_rotation(pg_temp.v('g')));
+insert into t values ('Geheimtipp', public.upsert_place('Geheimtipp', p_provider => 'osm', p_provider_ref => 'node/2'));
+select public.submit_entry(pg_temp.v('r2'), pg_temp.v('Geheimtipp'), 'psst');
+select public.poke_member(pg_temp.v('r2'), pg_temp.mem(2));
+select pg_temp.as_user(3); insert into t values ('Pizzeria', public.upsert_place('Pizzeria', p_provider => 'osm', p_provider_ref => 'node/1'));
+insert into t values ('los3', public.submit_entry(pg_temp.v('r2'), pg_temp.v('Pizzeria'), 'Holzofen'));
+select pg_temp.as_user(1); select public.close_pot(pg_temp.v('r2'));
+insert into t values ('d2', public.set_meal_date(pg_temp.v('r2'), '2099-12-20 18:30+00'));
+select pg_temp.as_user(3); select public.answer_meal_date(pg_temp.v('d2'), true);
+select pg_temp.as_user(1); insert into t values ('m2', public.draw_rotation(pg_temp.v('r2')));
+select pg_temp.as_user(2); insert into t values ('Hinterhof', public.upsert_place('Hinterhof', 'Hof 3'));
+select public.submit_entry(pg_temp.v('r2'), pg_temp.v('Hinterhof'), 'leise');
+insert into t values ('veto', public.report_entry(pg_temp.v('los3'), 'veto'));
+
+-- Und was es außerhalb der Gruppe gibt
+insert into t values ('Merkort', public.upsert_place('Merkort', p_provider => 'osm', p_provider_ref => 'node/4'));
+insert into public.saved_places (place_id, note) values (pg_temp.v('Merkort'), 'mal hin');
+select pg_temp.as_user(3); select public.set_notification_pref('nudged', false);
+select public.register_push_device('ExponentPushToken[u3]', 'ios');
+select pg_temp.as_user(4);
+insert into t values ('Strandbar', public.upsert_place('Strandbar', p_provider => 'osm', p_provider_ref => 'node/3')), ('Stammlokal', public.upsert_place('Stammlokal'));
+select public.save_solo_rating(pg_temp.v('Strandbar'), 5, 5, 5, 5, 'geteilt von U4', p_visited_on => '2026-12-20');
+select public.save_solo_rating(pg_temp.v('Stammlokal'), 5, 5, 5, 5, 'privat von U4', 'private', p_visited_on => '2026-12-20');
+select pg_temp.as_user(6); insert into t values ('Fremdlokal', public.upsert_place('Fremdlokal'));
+reset role;
+
+-- Was U<i> auf eine Abfrage mit einem Wert bekommt, „-“ ohne Leserecht
+create function pg_temp.sees(i int, query text) returns text language plpgsql as $$
+declare
+  v text;
+begin
+  perform pg_temp.as_user(i);
+  set local role authenticated;
+  begin execute query into v; exception when insufficient_privilege then v := '-'; end;
+  reset role;
+  return coalesce(v, '');
+end $$;
+
+-- Jede Person sieht genau ihre Zeilen (everyone_sees_exactly_their_rows). Ohne eigene Abfrage steht hier die Zahl der Zeilen.
+-- Jede neue Tabelle und jede neue Lese-Funktion braucht hier eine Zeile, sonst ist der Test rot.
+create temp table sight (name text primary key, fremd text, angefragt text, befreundet text, gegangen text, mitglied text, ausgelost text, admin text, query text);
+insert into sight values
+  ('groups',             0, 0, 0, 0, 1, 1, 1),
+  ('group_members',      0, 0, 0, 0, 5, 5, 5),  -- mit U7 als „Gelöschter User“ und der Oma
+  ('group_invites',      0, 0, 0, 0, 0, 0, 1),
+  ('rotations',          0, 0, 0, 0, 2, 2, 2),
+  ('draws',              0, 0, 0, 0, 2, 2, 2),
+  ('ticket_uses',        0, 0, 0, 0, 1, 0, 0),  -- nur das eigene
+  ('entry_reports',      0, 0, 0, 0, 1, 1, 1),
+  ('entry_report_votes', 0, 0, 0, 0, 1, 1, 1),
+  ('meal_dates',         0, 0, 0, 0, 2, 2, 2),
+  ('meal_date_answers',  0, 0, 0, 0, 2, 2, 2),
+  ('meals',              0, 0, 0, 0, 2, 2, 2),
+  ('meal_participants',  0, 0, 0, 0, 5, 5, 5),
+  ('rating_photos',      0, 0, 1, 0, 1, 1, 1),
+  ('friendships',        0, 1, 1, 0, 0, 2, 0),
+  ('saved_places',       0, 0, 0, 0, 1, 0, 0),
+  ('profile_private',    1, 1, 1, 1, 1, 1, 1),
+  ('push_devices',       0, 0, 0, 0, 0, 1, 0),
+  ('notification_prefs', 0, 0, 0, 0, 0, 1, 0),
+  ('guest_links',        '-', '-', '-', '-', '-', '-', '-'),
+  ('pokes',              '-', '-', '-', '-', '-', '-', '-');
+insert into sight values
+  ('notifications',    0, 0, 0, 1, 2, 2, 0, 'select count(*) from public.notifications where event = ''round_started'''),
+  ('rotation_entries', '', '', '', '', 'done drawn pot', 'done drawn', 'done drawn pot',
+     'select string_agg(state, '' '' order by state) from public.rotation_entries'),
+  ('ratings', '', '', 'geteilt von U4, privat von U4, von U3', 'von U7', 'von U1, von U2, von U3, von U7',
+     'geteilt von U4, von U1, von U2, von U3, von U7', 'von U1, von U2, von U3, von U7',
+     'select string_agg(comment, '', '' order by comment) from public.ratings'),
+  ('places', 'Fremdlokal', '', 'Eckkneipe, Stammlokal, Strandbar', 'Eckkneipe, Imbiss', 'Eckkneipe, Hinterhof, Merkort, Pizzeria',
+     'Eckkneipe, Pizzeria, Strandbar', 'Eckkneipe, Geheimtipp, Pizzeria',
+     'select string_agg(name, '', '' order by name) from public.places'),
+  ('profiles', 'U6', 'U3 U5', 'U3 U4', 'U7', 'U1 U2 U3', 'U1 U2 U3 U4 U5', 'U1 U2 U3',
+     'select string_agg(display_name, '' '' order by display_name) from public.profiles'),
+  -- Lese-Funktionen
+  ('rotation_submitters', 0, 0, 0, 0, 3, 3, 3, 'select count(*) from public.rotation_submitters(pg_temp.v(''r2''))'),
+  ('group_member_stats',  0, 0, 0, 0, 4, 4, 4, 'select count(*) from public.group_member_stats(pg_temp.v(''g''))'),
+  ('group_place_scores',  0, 0, 0, 0, 1, 1, 1, 'select count(*) from public.group_place_scores(pg_temp.v(''g''))'),
+  ('my_stats',            0, 0, 0, 0, 1, 1, 1, 'select visits from public.my_stats()');
+do $$
+declare
+  v text;
+begin
+  select string_agg(format('%s (%s): erwartet „%s“, sieht „%s“', s.name, p.who, p.expected, x.seen), E'\n') into v
+    from sight s,
+         lateral (values (6, 'fremd', fremd), (5, 'angefragt', angefragt), (4, 'befreundet', befreundet), (7, 'gegangen', gegangen),
+                         (2, 'Mitglied', mitglied), (3, 'ausgelost', ausgelost), (1, 'Admin', admin)) p (i, who, expected),
+         lateral pg_temp.sees(p.i, coalesce(s.query, format('select count(*) from public.%I', s.name))) x (seen)
+   where x.seen <> p.expected;
+  assert v is null, E'\n' || v;
+  select string_agg(name, ', ') into v from (
+    select relname as name from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'p', 'v', 'm')
+    union select proname from pg_proc where pronamespace = 'public'::regnamespace and provolatile <> 'v'
+       and has_function_privilege('authenticated', oid, 'execute') and not has_function_privilege('anon', oid, 'execute')) x
+   where name not in (select name from sight);
+  assert v is null, 'hier fehlt eine Zeile für: ' || v;
+end $$;
+
+-- Wer eine Zeile sieht, die auf ein Restaurant zeigt, sieht auch das Restaurant. Sonst fehlt der App der Name.
+create function pg_temp.places_missing() returns text language sql as $$
+  select string_agg(format('%s.%s bei U%s', c.conrelid::regclass, a.attname, i), ', ')
+    from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1], generate_series(1, 7) i
+   where c.confrelid = 'public.places'::regclass and c.connamespace = 'public'::regnamespace
+     and pg_temp.sees(i, format('select count(*) from %s x where %I is not null and not exists (select 1 from public.places p where p.id = x.%2$I)',
+                                c.conrelid::regclass, a.attname)) <> '0' $$;
+do $$ begin assert pg_temp.places_missing() is null, 'Restaurant unsichtbar: ' || pg_temp.places_missing(); end $$;
+
+-- Ein Los ist zu, bis es ausgelost ist, auch für Admins (admin_cannot_read_sealed_lot). Das Goldene Ticket verrät es auch nicht,
+-- das steht oben in der Zeile ticket_uses (ticket_does_not_reveal_place).
+set role authenticated;
+select pg_temp.as_user(1);
+do $$ begin
+  assert (select array_agg(member_id order by member_id) from public.rotation_entries where rotation_id = pg_temp.v('r2'))
+    = (select array_agg(id order by id) from public.group_members where id in (pg_temp.mem(1), pg_temp.mem(3))), 'nur das eigene und das ausgeloste';
+end $$;
+
+-- An einem Restaurant steht weder wer noch wann. Sonst zeigt der Vergleich mit rotation_submitters, wem es gehört
+-- (new_place_does_not_betray_lot).
+reset role;
+do $$
+declare
+  v text := (select string_agg(column_name, ', ') from information_schema.columns
+              where table_schema = 'public' and table_name = 'places' and column_name <> 'id' and data_type ~ 'uuid|time|date');
+begin
+  assert v is null, 'verrät ein Los: places.' || v;
+end $$;
+
+-- Ob ein Restaurant im Topf liegt, erfährt nur, wer gerade einwerfen darf (taken_is_no_oracle).
+-- Die Nummer eines OSM-Orts bekommt man auch ohne Los.
+set role authenticated;
+select pg_temp.as_user(2);
+do $$ begin assert public.upsert_place('egal', p_provider => 'osm', p_provider_ref => 'node/2') = pg_temp.v('Geheimtipp'), 'derselbe Ort'; end $$;
+select pg_temp.expect_error($$select public.submit_entry(pg_temp.v('r2'), pg_temp.v('Geheimtipp'), 'x')$$, 'no_ticket_left');
+select pg_temp.expect_error($$select public.replace_entry(pg_temp.v('los3'), pg_temp.v('Geheimtipp'), 'x')$$, 'nothing_to_replace');
+select pg_temp.as_user(1); update public.groups set tickets_per_rotation = 2;
+select pg_temp.as_user(2);
+select pg_temp.expect_error($$select public.submit_entry(pg_temp.v('r2'), pg_temp.v('Geheimtipp'), 'x')$$, 'place_taken');
+-- U1 nimmt für ein Ticket ein anderes Restaurant. Das alte steht noch im Ticket, also sieht U1 es weiter.
+select pg_temp.as_user(1); insert into t values ('Zweite Wahl', public.upsert_place('Zweite Wahl', p_provider => 'osm', p_provider_ref => 'node/5'));
+select public.submit_entry(pg_temp.v('r2'), pg_temp.v('Zweite Wahl'), 'doch lieber das');
+do $$ begin assert (select string_agg(p.name, ' statt ' order by p.id = u.old_place_id) from public.ticket_uses u join public.places p on p.id in (u.old_place_id, u.new_place_id))
+  = 'Zweite Wahl statt Geheimtipp', 'beide stehen im Ticket'; end $$;
+
+-- Von Hand angelegte Orte kann nur benutzen, wer sie sehen darf, auch wenn jemand die Nummer kennt (stranger_cannot_read_manual_place)
+select pg_temp.as_user(1);
+select pg_temp.expect_error($$select public.submit_entry(pg_temp.v('r2'), pg_temp.v('Hinterhof'), 'x')$$, 'place_not_found');
+select pg_temp.as_user(6);
+select pg_temp.expect_error($$insert into public.saved_places (place_id) values (pg_temp.v('Hinterhof'))$$, 'row-level security');
+select pg_temp.expect_error($$select public.save_solo_rating(pg_temp.v('Hinterhof'), 1, 1, 1, 1, 'x', p_visited_on => '2026-12-20')$$, 'place_not_found');
+select pg_temp.expect_error($$select public.set_place_contact(pg_temp.v('Hinterhof'), '0511 1234')$$, 'place_not_found');
+do $$ begin assert public.upsert_place('Hinterhof', 'Hof 3') <> pg_temp.v('Hinterhof'), 'ein eigener Ort, nicht der von U2'; end $$;
+-- Nach der Auslosung gehört er der Gruppe (group_reads_manual_place_after_draw): U2 schlägt die Eckkneipe von U3 selbst vor
+select pg_temp.as_user(2);
+insert into public.saved_places (place_id) values (pg_temp.v('Eckkneipe'));
+select public.set_place_contact(pg_temp.v('Eckkneipe'), '0511 1234');
+select public.submit_entry(pg_temp.v('r2'), pg_temp.v('Eckkneipe'), 'nochmal');
+-- Freunde können merken, was geteilt wurde
+select pg_temp.as_user(4); insert into public.saved_places (place_id) values (pg_temp.v('Eckkneipe'));
+
+-- Heimatstadt, Freundescode und Sprache liest nur die Person selbst (groupmate_cannot_read_city_or_code)
+select pg_temp.as_user(3); update public.profile_private set home_city = 'Hannover';
+select pg_temp.expect_error($$update public.profile_private set friend_code = 'AAAAAAAA'$$, 'permission denied');
+select pg_temp.expect_error($$delete from public.profile_private$$, 'permission denied');
+reset role;
+do $$
+declare
+  v text := (select string_agg(format('%s.%s', table_name, column_name), ', ') from information_schema.columns
+              where table_schema = 'public' and column_name in ('home_city', 'friend_code', 'locale') and table_name <> 'profile_private');
+begin
+  assert v is null, 'gehört in profile_private: ' || v;
+  assert (select string_agg(home_city, ', ') from public.profile_private) = 'Hannover', 'U3 ändert nur die eigene Stadt';
+  assert (select count(distinct friend_code) from public.profile_private) = 7, 'alle haben einen Code';
+end $$;
+
+-- Den Gast-Link kennt nur, wer eingeladen hat (member_cannot_read_guest_code). Die Oma kommt mit ihm trotzdem rein.
+do $$ begin
+  assert (select token from public.guest_links) = pg_temp.s('gast'), 'add_meal_guest nennt ihn einmal';
+  assert (select guest_name from public.guest_meal(pg_temp.s('gast'))) = 'Oma', 'der Link geht';
+end $$;
+
+-- „Gibt es nicht mehr“: Bis U3 Ersatz hat, sieht die Gruppe das Los noch. Mit dem neuen Restaurant liegt es wieder verdeckt im
+-- Topf. Meldungen, Stimmen und das alte Restaurant hat die Gruppe schon gesehen, sie bleiben sichtbar.
+set role authenticated;
+select pg_temp.as_user(1); select public.vote_report(pg_temp.v('veto'), false);
+select pg_temp.as_user(3); select public.vote_report(pg_temp.v('veto'), false);
+select public.report_entry(pg_temp.v('los3'), 'closed');
+select pg_temp.as_user(2);
+do $$ begin assert (select state from public.rotation_entries where id = pg_temp.v('los3')) = 'replace', 'noch offen'; end $$;
+select pg_temp.as_user(3); select public.replace_entry(pg_temp.v('los3'), public.upsert_place('Ersatz'), 'neu');
+select pg_temp.as_user(2);
+do $$ begin
+  assert not exists (select 1 from public.rotation_entries where id = pg_temp.v('los3')), 'wieder zu';
+  assert not exists (select 1 from public.places where name = 'Ersatz'), 'und niemand kennt den Ersatz';
+  assert (select count(*) from public.entry_reports) = 2 and (select count(*) from public.entry_report_votes) = 4, 'Meldungen bleiben';
+end $$;
+-- Der Admin nimmt ein Los heraus, ohne es zu sehen (admin_removes_lot_unseen). Danach sieht es nur noch U3.
+select pg_temp.as_user(1);
+select public.remove_entry((select entry_id from public.rotation_submitters(pg_temp.v('r2')) where member_id = pg_temp.mem(3)));
+do $$ begin assert (select string_agg(state, ' ' order by state) from public.rotation_entries) = 'done pot', 'U1 sieht es auch danach nicht'; end $$;
+select pg_temp.as_user(3);
+do $$ begin assert (select string_agg(state, ' ' order by state) from public.rotation_entries) = 'done dropped', 'U3 schon'; end $$;
+reset role;
+do $$ begin assert pg_temp.places_missing() is null, 'Restaurant unsichtbar: ' || pg_temp.places_missing(); end $$;
+
+-- Konto weg: Alles Private geht mit, das Restaurant bleibt für die Gruppe
+set role authenticated;
+select pg_temp.as_user(3); select public.delete_my_account();
+reset role;
+do $$ begin
+  assert not exists (select 1 from public.profile_private where user_id = pg_temp.u(3)), 'nichts Privates bleibt';
+  assert not exists (select 1 from private.place_owners where user_id = pg_temp.u(3)), 'nichts gehört U3 mehr';
+  assert pg_temp.sees(2, 'select count(*) from public.places where name = ''Eckkneipe''') = '1', 'U2 war dort';
+end $$;
+\echo 'ALLE TESTS OK'

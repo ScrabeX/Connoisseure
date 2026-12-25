@@ -9,28 +9,27 @@ CREATE OR REPLACE FUNCTION private.befriend(p_other uuid)
 AS $function$
 declare
   v_me uuid := auth.uid();
-  v_f public.friendships;
+  v_a uuid := least(v_me, p_other);
+  v_b uuid := greatest(v_me, p_other);
 begin
   if v_me is null then
     perform private.fail('not_signed_in', 'Bitte melde dich zuerst an.');
   end if;
-  if p_other is null or p_other = v_me then
-    perform private.fail('cannot_befriend', 'Diese Person kannst du nicht hinzufügen.');
+  if p_other = v_me then
+    return 'self';
   end if;
-  select * into v_f from public.friendships
-   where user_a = least(v_me, p_other) and user_b = greatest(v_me, p_other) for update;
-  if v_f.user_a is null then
-    insert into public.friendships (user_a, user_b, requested_by)
-    values (least(v_me, p_other), greatest(v_me, p_other), v_me);
-    return 'pending';
+  insert into public.friendships (user_a, user_b, requested_by) values (v_a, v_b, v_me) on conflict do nothing;
+  if found then
+    return 'sent';
   end if;
-  -- Die andere Person hat schon angefragt: dann seid ihr jetzt Freunde
-  if v_f.status = 'pending' and v_f.requested_by <> v_me then
-    update public.friendships set status = 'accepted', accepted_at = now()
-     where user_a = v_f.user_a and user_b = v_f.user_b;
+  -- Die andere Person hat schon angefragt: dann seid ihr jetzt befreundet
+  update public.friendships set status = 'accepted', accepted_at = now()
+   where user_a = v_a and user_b = v_b and status = 'pending' and requested_by <> v_me;
+  if found then
     return 'accepted';
   end if;
-  return v_f.status;
+  return (select case status when 'accepted' then 'already_friends' else 'already_sent' end
+            from public.friendships where user_a = v_a and user_b = v_b);
 end;
 $function$;
 
@@ -41,11 +40,9 @@ CREATE OR REPLACE FUNCTION private.can_see_entry(p_entry uuid)
  SET search_path TO ''
 AS $function$
   select exists (
-    select 1 from public.rotation_entries e
-      join public.rotations r on r.id = e.rotation_id
+    select 1 from public.rotation_entries e join public.group_members m on m.id = e.member_id
      where e.id = p_entry
-       and private.is_member(r.group_id)
-       and (r.status <> 'collecting' or e.member_id = private.member_id(r.group_id))
+       and (m.user_id = (select auth.uid()) or (e.state in ('drawn', 'replace', 'done') and private.is_member(m.group_id)))
   )
 $function$;
 
@@ -64,6 +61,16 @@ AS $function$
   )
 $function$;
 
+CREATE OR REPLACE FUNCTION private.can_use_place(p_place uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select exists (select 1 from public.places
+                  where id = p_place and (provider = 'osm' or id in (select private.my_places())))
+$function$;
+
 CREATE OR REPLACE FUNCTION private.can_write_avatar(p_name text)
  RETURNS boolean
  LANGUAGE sql
@@ -78,6 +85,39 @@ AS $function$
     else false end
 $function$;
 
+CREATE OR REPLACE FUNCTION private.check_invite(p_code text, OUT state text, OUT invite_id uuid)
+ RETURNS record
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_inv public.group_invites;
+  v_place public.group_members;
+begin
+  if private.too_many('invite', 20, '1 hour') then
+    state := 'slow_down';
+    return;
+  end if;
+  select * into v_inv from public.group_invites where code = private.clean_code(p_code) for update;
+  if v_inv.id is null then
+    insert into private.attempts (user_id, kind) values (auth.uid(), 'invite');
+    state := 'unknown';
+    return;
+  end if;
+  select * into v_place from public.group_members where id = v_inv.claims_member_id for update;
+  state := case
+    when private.is_member(v_inv.group_id) then 'already_member'
+    when v_inv.revoked_at is not null or v_place.status = 'left' then 'revoked'
+    when v_inv.use_count >= v_inv.max_uses or v_place.user_id is not null then 'used_up'
+    when v_inv.expires_at <= now() then 'expired'
+    else 'ok' end;
+  if state <> 'revoked' then
+    invite_id := v_inv.id;
+  end if;
+end;
+$function$;
+
 CREATE OR REPLACE FUNCTION private.check_timezone()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -90,6 +130,15 @@ begin
   end if;
   return new;
 end;
+$function$;
+
+CREATE OR REPLACE FUNCTION private.clean_code(p_code text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO ''
+AS $function$
+  select upper(regexp_replace(p_code, '[^a-zA-Z0-9]', '', 'g'))
 $function$;
 
 CREATE OR REPLACE FUNCTION private.complete_meal(p_meal uuid)
@@ -161,6 +210,16 @@ CREATE OR REPLACE FUNCTION private.daily_cleanup()
 AS $function$
   delete from cron.job_run_details where start_time < now() - interval '7 days';
   delete from public.notifications where created_at < now() - interval '90 days';
+  delete from private.attempts where tried_at < now() - interval '1 day';
+$function$;
+
+CREATE OR REPLACE FUNCTION private.entry_group(p_entry uuid)
+ RETURNS uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select r.group_id from public.rotation_entries e join public.rotations r on r.id = e.rotation_id where e.id = p_entry
 $function$;
 
 CREATE OR REPLACE FUNCTION private.expire_reports()
@@ -224,6 +283,7 @@ begin
     coalesce(nullif(left(btrim(new.raw_user_meta_data ->> 'display_name'), 40), ''), 'Neu')
   )
   on conflict (id) do nothing;
+  insert into public.profile_private (user_id) values (new.id) on conflict (user_id) do nothing;
   return new;
 end;
 $function$;
@@ -362,6 +422,27 @@ begin
 end;
 $function$;
 
+CREATE OR REPLACE FUNCTION private.my_places()
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  with mine as (select id, group_id from public.group_members where user_id = auth.uid() and status <> 'left')
+  select place_id from private.place_owners where user_id = auth.uid()
+  union all select place_id from public.saved_places where user_id = auth.uid()
+  union all select place_id from public.ratings where user_id = auth.uid()
+  union all select e.place_id from public.rotation_entries e join mine on mine.id = e.member_id
+  union all select p.id from public.ticket_uses u join mine on mine.id = u.member_id
+      cross join lateral (values (u.old_place_id), (u.new_place_id)) p (id) where p.id is not null
+  union all select m.place_id from public.meals m join mine on mine.group_id = m.group_id
+  union all select r.place_id from public.friendships f
+      join public.ratings r on r.user_id = case when f.user_a = auth.uid() then f.user_b else f.user_a end
+      left join public.meals m on m.id = r.meal_id
+     where (f.user_a = auth.uid() or f.user_b = auth.uid()) and f.status = 'accepted'
+       and r.visibility in ('friends', 'public') and (r.meal_id is null or m.status = 'completed')
+$function$;
+
 CREATE OR REPLACE FUNCTION private.notify(p_group uuid, p_event text, p_params jsonb DEFAULT '{}'::jsonb, p_data jsonb DEFAULT '{}'::jsonb, p_members uuid[] DEFAULT NULL::uuid[], p_exclude uuid DEFAULT NULL::uuid, p_text text DEFAULT NULL::text)
  RETURNS void
  LANGUAGE plpgsql
@@ -384,13 +465,13 @@ CREATE OR REPLACE FUNCTION private.notify_user(p_user uuid, p_group uuid, p_even
  SET search_path TO ''
 AS $function$
   insert into public.notifications (user_id, group_id, event, title, body, data)
-  select u.id, g.id, p_event, coalesce(t.title, p_text, p_event), coalesce(t.body, ''),
+  select u.user_id, g.id, p_event, coalesce(t.title, p_text, p_event), coalesce(t.body, ''),
          p_data || jsonb_strip_nulls(jsonb_build_object('event', p_event, 'group_id', g.id))
-    from public.profiles u
+    from public.profile_private u
     left join public.groups g on g.id = p_group
     left join lateral private.render(coalesce(p_text, p_event), u.locale,
                 p_params || jsonb_build_object('group', g.name, 'tz', g.timezone)) t on true
-   where u.id = p_user and private.wants(u.id, p_group, p_event)
+   where u.user_id = p_user and private.wants(u.user_id, p_group, p_event)
 $function$;
 
 CREATE OR REPLACE FUNCTION private.on_friendship()
@@ -532,8 +613,8 @@ CREATE OR REPLACE FUNCTION private.random_code()
  LANGUAGE sql
  SET search_path TO ''
 AS $function$
-  select string_agg(substr('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', 1 + floor(random() * 32)::integer, 1), '')
-    from generate_series(1, 8)
+  select string_agg(substr('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', 1 + (get_byte(x.bytes, i) & 31), 1), '')
+    from (select extensions.gen_random_bytes(8) as bytes) x, generate_series(0, 7) i
 $function$;
 
 CREATE OR REPLACE FUNCTION private.refresh_rotation(p_rotation uuid)
@@ -784,17 +865,14 @@ begin
 end;
 $function$;
 
-CREATE OR REPLACE FUNCTION private.valid_invite(p_code text)
- RETURNS group_invites
+CREATE OR REPLACE FUNCTION private.too_many(p_kind text, p_max integer, p_window interval)
+ RETURNS boolean
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  select i.* from public.group_invites i
-   where i.code = upper(btrim(p_code))
-     and i.revoked_at is null
-     and i.expires_at > now()
-     and (i.max_uses is null or i.use_count < i.max_uses)
+  select count(*) >= p_max from private.attempts
+   where user_id = auth.uid() and kind = p_kind and tried_at > now() - p_window
 $function$;
 
 CREATE OR REPLACE FUNCTION private.wants(p_user uuid, p_group uuid, p_event text)
@@ -828,19 +906,26 @@ AS $function$
 $function$;
 
 CREATE OR REPLACE FUNCTION public.add_friend_by_code(p_code text)
- RETURNS text
+ RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
 declare
-  v_other uuid;
+  v_other uuid := (select user_id from public.profile_private where friend_code = private.clean_code(p_code));
 begin
-  select id into v_other from public.profiles where friend_code = upper(btrim(p_code)) and deleted_at is null;
-  if v_other is null then
-    perform private.fail('friend_code_unknown', 'Diesen Freundescode gibt es nicht.');
+  if auth.uid() is null then
+    perform private.fail('not_signed_in', 'Bitte melde dich zuerst an.');
   end if;
-  return private.befriend(v_other);
+  if private.too_many('friend', 20, '1 hour') then
+    return '{"state": "slow_down"}';
+  end if;
+  if v_other is null then
+    insert into private.attempts (user_id, kind) values (auth.uid(), 'friend');
+    return '{"state": "unknown"}';
+  end if;
+  return jsonb_build_object('state', private.befriend(v_other),
+                            'name', (select display_name from public.profiles where id = v_other));
 end;
 $function$;
 
@@ -1121,8 +1206,6 @@ CREATE OR REPLACE FUNCTION public.create_invite(p_group uuid, p_max_uses integer
 AS $function$
 declare
   v_code text;
-  v_alphabet constant text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  i integer;
 begin
   if not private.is_admin(p_group) then
     perform private.fail('admins_only', 'Das können nur Admins.');
@@ -1139,18 +1222,9 @@ begin
     end if;
     p_max_uses := 1;
   end if;
-
-  loop
-    v_code := '';
-    for i in 1..8 loop
-      v_code := v_code || substr(v_alphabet, 1 + floor(random() * length(v_alphabet))::integer, 1);
-    end loop;
-    exit when not exists (select 1 from public.group_invites where code = v_code);
-  end loop;
-
-  insert into public.group_invites (group_id, code, created_by, expires_at, max_uses, claims_member_id)
-  values (p_group, v_code, private.member_id(p_group), now() + make_interval(days => p_valid_days),
-          p_max_uses, p_claims_member);
+  insert into public.group_invites (group_id, created_by, expires_at, max_uses, claims_member_id)
+  values (p_group, private.member_id(p_group), now() + make_interval(days => p_valid_days), p_max_uses, p_claims_member)
+  returning code into v_code;
   return v_code;
 end;
 $function$;
@@ -1392,56 +1466,37 @@ CREATE OR REPLACE FUNCTION public.health()
 AS $function$ select 'ok'::text $function$;
 
 CREATE OR REPLACE FUNCTION public.join_group(p_code text)
- RETURNS uuid
+ RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
 declare
-  v_user uuid := auth.uid();
+  v_state text;
+  v_id uuid;
   v_inv public.group_invites;
-  v_existing public.group_members;
 begin
-  if v_user is null then
+  if auth.uid() is null then
     perform private.fail('not_signed_in', 'Bitte melde dich zuerst an.');
   end if;
-
-  select * into v_inv from public.group_invites
-   where code = upper(btrim(p_code)) for update;
-  if v_inv.id is null or v_inv.revoked_at is not null or v_inv.expires_at <= now()
-     or (v_inv.max_uses is not null and v_inv.use_count >= v_inv.max_uses) then
-    perform private.fail('invite_invalid', 'Diese Einladung gibt es nicht oder sie gilt nicht mehr.');
+  select c.state, c.invite_id into v_state, v_id from private.check_invite(p_code) c;
+  select * into v_inv from public.group_invites where id = v_id;
+  if v_state = 'already_member' then
+    return jsonb_build_object('state', v_state, 'group_id', v_inv.group_id);
+  elsif v_state <> 'ok' then
+    return jsonb_build_object('state', v_state);
   end if;
 
-  select * into v_existing from public.group_members
-   where group_id = v_inv.group_id and user_id = v_user;
-  if v_existing.id is not null and v_existing.status <> 'left' then
-    perform private.fail('already_member', 'Du bist schon in dieser Gruppe.');
-  end if;
-
-  if v_inv.claims_member_id is not null then
-    -- "Das bin ich": Konto übernimmt ein Mitglied ohne Konto samt Historie.
-    if v_existing.id is not null then
-      perform private.fail('was_member', 'Du warst schon einmal in dieser Gruppe. Bitte einen Admin um Hilfe.');
-    end if;
-    update public.group_members
-       set user_id = v_user, status = 'active', left_at = null,
-           role = case when role = 'guest' then 'member' else role end
-     where id = v_inv.claims_member_id and user_id is null;
-    if not found then
-      perform private.fail('member_already_claimed', 'Dieses Mitglied wurde schon übernommen.');
-    end if;
-  elsif v_existing.id is not null then
-    -- Wer früher gegangen ist, kommt mit seiner alten Mitgliedschaft zurück.
-    update public.group_members
-       set status = 'active', left_at = null, role = 'member', joined_at = now()
-     where id = v_existing.id;
+  if v_inv.claims_member_id is null then
+    insert into public.group_members (group_id, user_id) values (v_inv.group_id, auth.uid());
   else
-    insert into public.group_members (group_id, user_id) values (v_inv.group_id, v_user);
+    -- „Das bin ich“: Das Konto übernimmt ein Mitglied ohne Konto samt Historie
+    update public.group_members
+       set user_id = auth.uid(), role = case when role = 'guest' then 'member' else role end
+     where id = v_inv.claims_member_id;
   end if;
-
   update public.group_invites set use_count = use_count + 1 where id = v_inv.id;
-  return v_inv.group_id;
+  return jsonb_build_object('state', v_state, 'group_id', v_inv.group_id);
 end;
 $function$;
 
@@ -1530,29 +1585,35 @@ end;
 $function$;
 
 CREATE OR REPLACE FUNCTION public.preview_invite(p_code text)
- RETURNS TABLE(group_name text, member_count integer, claims_name text, group_avatar text, invited_by text)
+ RETURNS jsonb
  LANGUAGE plpgsql
- STABLE SECURITY DEFINER
+ SECURITY DEFINER
  SET search_path TO ''
 AS $function$
 declare
-  v_inv public.group_invites;
+  v_state text;
+  v_id uuid;
+  v_details jsonb;
 begin
   if auth.uid() is null then
     perform private.fail('not_signed_in', 'Bitte melde dich zuerst an.');
   end if;
-  v_inv := private.valid_invite(p_code);
-  if v_inv.id is null then
-    perform private.fail('invite_invalid', 'Diese Einladung gibt es nicht oder sie gilt nicht mehr.');
-  end if;
-  return query
-    select g.name,
-           (select count(*)::integer from public.group_members m
-             where m.group_id = g.id and m.status = 'active' and m.role <> 'guest'),
-           (select m.display_name from public.group_members m where m.id = v_inv.claims_member_id),
-           g.avatar_path,
-           private.member_name(v_inv.created_by)
-      from public.groups g where g.id = v_inv.group_id;
+  select c.state, c.invite_id into v_state, v_id from private.check_invite(p_code) c;
+  select jsonb_build_object('group_name', g.name, 'valid_until', i.expires_at, 'max_uses', i.max_uses)
+         || case v_state
+              when 'already_member' then jsonb_build_object('group_id', g.id)
+              when 'ok' then jsonb_build_object(
+                'group_avatar', g.avatar_path,
+                'member_count', (select count(*) from public.group_members m
+                                  where m.group_id = g.id and m.status = 'active' and m.role <> 'guest'),
+                'invited_by', (select private.member_name(m.id) from public.group_members m
+                                where m.id = i.created_by and m.status <> 'left'),
+                'claims_name', private.member_name(i.claims_member_id))
+              else '{}' end
+    into v_details
+    from public.group_invites i join public.groups g on g.id = i.group_id
+   where i.id = v_id;
+  return jsonb_build_object('state', v_state) || coalesce(v_details, '{}');
 end;
 $function$;
 
@@ -1644,6 +1705,11 @@ begin
     perform private.fail('leave_instead', 'Zum Gehen nimm bitte „Gruppe verlassen“.');
   end if;
   perform private.retire_member(v_m.id);
+  -- Sonst käme die Person gleich zurück: mit dem Link der Gruppe, als Admin auch mit einem persönlichen Code
+  if v_m.user_id is not null then
+    update public.group_invites set revoked_at = now()
+     where group_id = v_m.group_id and revoked_at is null and (claims_member_id is null or v_m.role = 'admin');
+  end if;
 end;
 $function$;
 
@@ -1654,25 +1720,22 @@ CREATE OR REPLACE FUNCTION public.replace_entry(p_entry uuid, p_place uuid, p_no
  SET search_path TO ''
 AS $function$
 declare
-  v_rotation uuid;
+  v_rotation uuid := (select e.rotation_id from public.rotation_entries e join public.group_members m on m.id = e.member_id
+                       where e.id = p_entry and m.user_id = auth.uid());
 begin
-  select rotation_id into v_rotation from public.rotation_entries where id = p_entry;
   perform 1 from public.rotations where id = v_rotation for update;
-  if exists (select 1 from public.rotation_entries
-              where rotation_id = v_rotation and place_id = p_place and id is distinct from p_entry
-                and state <> 'dropped') then
-    perform private.fail('place_taken', 'Dieses Restaurant hat in dieser Runde schon jemand vorgeschlagen.');
-  end if;
-  if not exists (select 1 from public.places where id = p_place) then
-    perform private.fail('place_not_found', 'Dieses Restaurant gibt es nicht.');
-  end if;
-  update public.rotation_entries e
-     set place_id = p_place, note = btrim(p_note), state = 'pot', updated_at = now()
-    from public.group_members m
-   where e.id = p_entry and m.id = e.member_id and m.user_id = auth.uid() and e.state = 'replace';
-  if not found then
+  if v_rotation is null or (select state from public.rotation_entries where id = p_entry) <> 'replace' then
     perform private.fail('nothing_to_replace', 'Ersetzen geht nur bei deinem eigenen Los, wenn es ein neues Restaurant braucht.');
   end if;
+  if not private.can_use_place(p_place) then
+    perform private.fail('place_not_found', 'Dieses Restaurant gibt es nicht.');
+  end if;
+  if exists (select 1 from public.rotation_entries
+              where rotation_id = v_rotation and place_id = p_place and id <> p_entry and state <> 'dropped') then
+    perform private.fail('place_taken', 'Dieses Restaurant hat in dieser Runde schon jemand vorgeschlagen.');
+  end if;
+  update public.rotation_entries set place_id = p_place, note = btrim(p_note), state = 'pot', updated_at = now()
+   where id = p_entry;
 end;
 $function$;
 
@@ -1736,12 +1799,12 @@ end;
 $function$;
 
 CREATE OR REPLACE FUNCTION public.rotation_submitters(p_rotation uuid)
- RETURNS TABLE(member_id uuid, submitted_at timestamp with time zone)
+ RETURNS TABLE(member_id uuid, submitted_at timestamp with time zone, entry_id uuid)
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  select e.member_id, e.submitted_at from public.rotation_entries e
+  select e.member_id, e.submitted_at, e.id from public.rotation_entries e
    where e.rotation_id = p_rotation and private.is_member(private.rotation_group(p_rotation))
 $function$;
 
@@ -1766,7 +1829,7 @@ begin
   if p_visited_on > (now() at time zone 'Pacific/Kiritimati')::date then
     perform private.fail('date_in_future', 'Das Datum liegt in der Zukunft.');
   end if;
-  if not exists (select 1 from public.places where id = p_place) then
+  if not private.can_use_place(p_place) then
     perform private.fail('place_not_found', 'Dieses Restaurant gibt es nicht.');
   end if;
   if p_rating is null then
@@ -1874,7 +1937,7 @@ begin
   if p_locale not in ('de', 'en') then
     perform private.fail('invalid_value', 'Dieser Wert geht nicht.', '{"field": "locale"}');
   end if;
-  update public.profiles set locale = p_locale where id = auth.uid();
+  update public.profile_private set locale = p_locale where user_id = auth.uid();
 end;
 $function$;
 
@@ -1910,9 +1973,8 @@ begin
   update public.places set
     phone = coalesce(phone, nullif(left(btrim(p_phone), 40), '')),
     website = coalesce(website, nullif(left(btrim(p_website), 300), '')),
-    opening_hours = coalesce(opening_hours, nullif(left(btrim(p_opening_hours), 300), '')),
-    updated_at = now()
-   where id = p_place;
+    opening_hours = coalesce(opening_hours, nullif(left(btrim(p_opening_hours), 300), ''))
+   where id = p_place and private.can_use_place(id);
   if not found then
     perform private.fail('place_not_found', 'Dieses Restaurant gibt es nicht.');
   end if;
@@ -2104,8 +2166,7 @@ declare
   v_r public.rotations := private.refresh_rotation(p_rotation);
   v_m public.group_members := private.my_active_member(v_r.group_id);
   v_e public.rotation_entries;
-  v_tickets_left integer;
-  v_id uuid;
+  v_ticket text;
 begin
   if v_m.role = 'guest' then
     perform private.fail('guests_cannot', 'Gäste können das nicht.');
@@ -2113,50 +2174,42 @@ begin
   if v_r.status = 'finished' then
     perform private.fail('round_over', 'Diese Runde ist schon vorbei.');
   end if;
-  if not exists (select 1 from public.places where id = p_place) then
-    perform private.fail('place_not_found', 'Dieses Restaurant gibt es nicht.');
-  end if;
-
   select * into v_e from public.rotation_entries
    where rotation_id = v_r.id and member_id = v_m.id for update;
+  if v_e.state <> 'pot' then
+    perform private.fail('lot_not_in_pot', 'Dieses Los ist nicht mehr im Topf.');
+  end if;
+  -- Topf zu: Ein neues Los und ein anderes Restaurant kosten ein Goldenes Ticket
+  if v_r.status = 'running' and v_e.place_id is distinct from p_place then
+    if (select count(*) from public.ticket_uses where rotation_id = v_r.id and member_id = v_m.id)
+       >= (select tickets_per_rotation from public.groups where id = v_r.group_id) then
+      perform private.fail('no_ticket_left', 'Der Topf ist zu, und du hast kein Goldenes Ticket.');
+    end if;
+    v_ticket := case when v_e.id is null then 'late' else 'change' end;
+  end if;
 
+  if not private.can_use_place(p_place) then
+    perform private.fail('place_not_found', 'Dieses Restaurant gibt es nicht.');
+  end if;
   if exists (select 1 from public.rotation_entries
               where rotation_id = v_r.id and place_id = p_place and id is distinct from v_e.id
                 and state <> 'dropped') then
     perform private.fail('place_taken', 'Dieses Restaurant hat in dieser Runde schon jemand vorgeschlagen.');
   end if;
 
-  select (select tickets_per_rotation from public.groups where id = v_r.group_id)
-         - count(*) into v_tickets_left
-    from public.ticket_uses where rotation_id = v_r.id and member_id = v_m.id;
-
+  if v_ticket is not null then
+    insert into public.ticket_uses (rotation_id, member_id, reason, old_place_id, new_place_id)
+    values (v_r.id, v_m.id, v_ticket, v_e.place_id, p_place);
+  end if;
   if v_e.id is null then
-    if v_r.status = 'running' then
-      if v_tickets_left <= 0 then
-        perform private.fail('no_ticket_left', 'Der Topf ist zu, und du hast kein Goldenes Ticket.');
-      end if;
-      insert into public.ticket_uses (rotation_id, member_id, reason, new_place_id)
-      values (v_r.id, v_m.id, 'late', p_place);
-    end if;
     insert into public.rotation_entries (rotation_id, member_id, place_id, note, sits_out_next)
     values (v_r.id, v_m.id, p_place, btrim(p_note), v_r.status = 'running')
-    returning id into v_id;
-    return v_id;
+    returning * into v_e;
+  else
+    update public.rotation_entries
+       set place_id = p_place, note = btrim(p_note), updated_at = now()
+     where id = v_e.id;
   end if;
-
-  if v_e.state <> 'pot' then
-    perform private.fail('lot_not_in_pot', 'Dieses Los ist nicht mehr im Topf.');
-  end if;
-  if v_r.status = 'running' and v_e.place_id <> p_place then
-    if v_tickets_left <= 0 then
-      perform private.fail('no_ticket_left', 'Der Topf ist zu, und du hast kein Goldenes Ticket.');
-    end if;
-    insert into public.ticket_uses (rotation_id, member_id, reason, old_place_id, new_place_id)
-    values (v_r.id, v_m.id, 'change', v_e.place_id, p_place);
-  end if;
-  update public.rotation_entries
-     set place_id = p_place, note = btrim(p_note), updated_at = now()
-   where id = v_e.id;
   return v_e.id;
 end;
 $function$;
@@ -2209,16 +2262,20 @@ begin
   if auth.uid() is null then
     perform private.fail('not_signed_in', 'Bitte melde dich zuerst an.');
   end if;
-  if p_provider_ref is not null then
-    select id into v_id from public.places where provider = p_provider and provider_ref = p_provider_ref;
+  -- Karten-Orte gibt es einmal für alle, von Hand angelegte gehören der Person
+  if p_provider = 'osm' then
+    select id into v_id from public.places where provider = 'osm' and provider_ref = p_provider_ref;
     if v_id is not null then
       return v_id;
     end if;
   end if;
-  insert into public.places (name, address, city, lat, lng, provider, provider_ref, created_by)
+  insert into public.places (name, address, city, lat, lng, provider, provider_ref)
   values (btrim(p_name), nullif(btrim(p_address), ''), nullif(btrim(p_city), ''), p_lat, p_lng,
-          p_provider, p_provider_ref, null)
+          p_provider, case when p_provider = 'osm' then p_provider_ref end)
   returning id into v_id;
+  if p_provider is distinct from 'osm' then
+    insert into private.place_owners (place_id, user_id) values (v_id, auth.uid());
+  end if;
   return v_id;
 end;
 $function$;

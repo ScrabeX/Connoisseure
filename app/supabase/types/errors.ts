@@ -5,7 +5,6 @@
 export const errors = {
   admins_only: "Das können nur Admins.",
   already_drawn: "Es ist schon ausgelost. Schließt erst dieses Festmahl ab.",
-  already_member: "Du bist schon in dieser Gruppe.",
   already_nudged: "Du hast diese Person schon angestupst.",
   cannot_befriend: "Diese Person kannst du nicht hinzufügen.",
   cannot_nudge: "Diese Person kannst du nicht anstupsen.",
@@ -21,7 +20,6 @@ export const errors = {
   feast_not_found: "Dieses Festmahl gibt es nicht.",
   feast_not_running: "Das geht nur, solange das Festmahl läuft.",
   feast_over: "Das Festmahl ist schon vorbei.",
-  friend_code_unknown: "Diesen Freundescode gibt es nicht.",
   guest_name_invalid: "Gib dem Gast einen Namen mit höchstens {max} Zeichen.",
   guests_cannot: "Gäste können das nicht.",
   has_lot: "Diese Person hat schon ein Los im Topf.",
@@ -30,13 +28,11 @@ export const errors = {
   host_or_admin_only: "Das können nur die ausgeloste Person und Admins.",
   invalid_value: "Dieser Wert geht nicht.",
   invite_days_invalid: "Eine Einladung gilt 1 bis 90 Tage.",
-  invite_invalid: "Diese Einladung gibt es nicht oder sie gilt nicht mehr.",
   last_admin: "Eine Gruppe braucht mindestens einen Admin.",
   leave_instead: "Zum Gehen nimm bitte „Gruppe verlassen“.",
   link_expired: "Dieser Link gilt nicht mehr.",
   lot_not_found: "Dieses Los gibt es nicht.",
   lot_not_in_pot: "Dieses Los ist nicht mehr im Topf.",
-  member_already_claimed: "Dieses Mitglied wurde schon übernommen.",
   member_not_claimable: "Dieses Mitglied hat schon ein Konto oder gehört nicht zur Gruppe.",
   member_without_account: "Nur Mitglieder mit Konto können eine Rolle bekommen.",
   no_friend_request: "Von dieser Person gibt es keine offene Anfrage.",
@@ -71,7 +67,6 @@ export const errors = {
   veto_instead: "Das meldet nur die ausgeloste Person. Du kannst ein Veto einlegen.",
   vote_over: "Diese Abstimmung ist schon vorbei.",
   vote_running: "Dazu läuft schon eine Abstimmung.",
-  was_member: "Du warst schon einmal in dieser Gruppe. Bitte einen Admin um Hilfe.",
 } as const
 
 export type ErrorKey = keyof typeof errors

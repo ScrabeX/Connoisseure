@@ -7,9 +7,9 @@ select pg_temp.as_user(1);
 insert into t values ('g', public.create_group('Design'));
 update public.groups set scheduling = 'spontaneous', avatar_path = 'groups/x/a.jpg';
 insert into t values ('inv', public.create_invite(pg_temp.v('g')));
-do $$ begin assert (select group_avatar from public.preview_invite(pg_temp.s('inv'))) = 'groups/x/a.jpg', 'Vorschau mit Bild'; end $$;
-do $$ begin assert (select invited_by from public.preview_invite(pg_temp.s('inv'))) = 'U1', 'Vorschau zeigt, wer einlädt'; end $$;
-select pg_temp.as_user(2); select public.join_group(pg_temp.s('inv'));
+select pg_temp.as_user(2);
+do $$ begin assert public.preview_invite(pg_temp.s('inv')) ->> 'group_avatar' = 'groups/x/a.jpg', 'Vorschau mit Bild'; end $$;
+select public.join_group(pg_temp.s('inv'));
 select pg_temp.as_user(3); select public.join_group(pg_temp.s('inv'));
 select pg_temp.as_user(4); select public.join_group(pg_temp.s('inv'));
 select pg_temp.as_user(1);
@@ -82,7 +82,7 @@ select pg_temp.as_user(1); insert into t values ('rt1', public.rate_meal(pg_temp
 select pg_temp.as_user(2); select public.rate_meal(pg_temp.v('m2'), 4, 4, 4, 4, 'gut');
 select pg_temp.as_user(3); select public.rate_meal(pg_temp.v('m2'), 4, 4, 4, 4, 'gut');
 -- Teilen vor Abschluss: Freund U5 sieht es noch nicht
-select pg_temp.as_user(5); insert into t select 'code5', friend_code from public.profiles where id = pg_temp.u(5);
+select pg_temp.as_user(5); insert into t select 'code5', friend_code from public.profile_private;
 select pg_temp.as_user(1); select public.add_friend_by_code(pg_temp.s('code5'));
 select pg_temp.as_user(5); select public.answer_friend(pg_temp.u(1), true);
 select pg_temp.as_user(1); select public.set_rating_shared(pg_temp.v('rt1'), true);

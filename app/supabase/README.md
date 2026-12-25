@@ -31,6 +31,7 @@ Eigenes Supabase-Projekt **Connoisseure-app** (`mdkgrmtobdjxtvatuirw`, eu-west-1
 | `20261223110000_no_member_pause` | Entscheidung 23.12.: „Mitglied pausieren“ (set_member_paused, Status paused) und „setzt aus“ für andere (set_entry_sits_out) entfernt, wie im Design | ja, 23.12.2026 |
 | `20261225100000_housekeeping` | Schritt 14, Sicherheitsnetz: 29 fehlende Indizes auf Fremdschlüsseln, nächtliches Aufräumen (daily_cleanup, Cron `daily-cleanup`: Zeitplaner-Protokolle nach 7, Mitteilungen nach 90 Tagen), Projektadresse aus dem Vault (function_url), rls_auto_enable nicht mehr offen, is_real_admin weg | ja, 25.12.2026 |
 | `20261225110000_i18n_time` | Schritt 15, Sprache und Zeit: Fehler mit Schlüssel (`private.fail`), Texte für Push und Postfach je Sprache in `private.texts`, Zeitzone je Gruppe (`groups.timezone`), Ereignisse mit ihren endgültigen Namen, neue Wörter (Runde, Festmahl, ausgelost, Los) in allen Funktionen | nein |
+| `20261225120000_privacy` | Schritt 16, Rechte: Lose sind zu, bis sie ausgelost sind, auch für Admins; Stadt, Freundescode und Sprache in `profile_private`; Restaurants sieht nur, wer damit zu tun hat; Gast-Link nur für die Person, die einlädt; Codes aus sicherem Zufall, Bremse gegen Durchprobieren (`too_many`); preview_invite, join_group und add_friend_by_code antworten mit einem Zustand; wer entfernt wird, kommt mit altem Link nicht zurück | nein |
 
 Entscheidungen (15.12.): nur die 4 festen Kategorien; wer geht oder sein Konto löscht, bleibt in Bewertungen als "Gelöschter User"; Zieh-Raum kommt später.
 
@@ -57,6 +58,22 @@ Entscheidungen (15.12.): nur die 4 festen Kategorien; wer geht oder sein Konto l
 - **Die Uhr** (`private.tick`, jede Minute) nimmt jede Gruppe für sich. Geht bei einer etwas schief, steht der Grund als
   Warnung im Protokoll der Datenbank, und alle anderen bekommen trotzdem, was fällig ist.
 
+## Wer sieht was
+
+`tests/privacy_test.sql` spielt sieben Personen (fremd, angefragt, befreundet, gegangen, Mitglied, ausgelost, Admin) und sagt
+für jede Tabelle und jede Lese-Funktion, was sie sehen. Neue Tabellen und Lese-Funktionen brauchen dort eine Zeile, sonst ist
+der Test rot. Die Grundsätze:
+
+- **Lose** sind zu, bis sie ausgelost sind, auch für Admins. Wer schon eingeworfen hat, sagt `rotation_submitters`, mit
+  `entry_id`: So nimmt ein Admin ein Los heraus, ohne es zu sehen.
+- **Restaurants** sieht nur, wer damit zu tun hat (`private.my_places`). An `places` steht nie, wer etwas wann angelegt hat,
+  das würde Lose verraten, die noch zu sind. Vorschlagen, merken und bewerten geht mit allem, was man sieht, und mit Orten
+  aus OSM (`private.can_use_place`).
+- **Stadt, Freundescode und Sprache** stehen in `profile_private`, denn `profiles` liest die ganze Gruppe.
+- **Codes** kommen aus `private.random_code`. Geht einer nicht, ist das kein Fehler, sondern eine Antwort mit `state`, denn ein
+  Fehler würde auch den gezählten Versuch zurückrollen. Nach 20 falschen in einer Stunde kommt `slow_down`
+  (`private.too_many`). Wer entfernt wurde, kommt mit keinem Code zurück, den die Person kannte.
+
 ## Testen
 
 Die Tests brauchen nur ein normales Postgres 17 und kein Supabase:
@@ -75,7 +92,8 @@ hören mit `\echo 'ALLE TESTS OK'` auf. Fehlt die Zeile, gilt der Test als kaput
 
 `permissions_test.sql` prüft Grundregeln für alles, was es gibt und noch dazukommt: RLS auf jeder Tabelle, fester
 `search_path` in jeder Funktion, ohne Anmeldung nur `guest_meal`, `submit_guest_rating` und `health`, kein
-Fremdschlüssel ohne Index, Fehler nur mit Schlüssel, keine alten Wörter und keine feste Zeitzone.
+Fremdschlüssel ohne Index, Fehler nur mit Schlüssel, keine alten Wörter, keine feste Zeitzone und keine Codes aus
+`random()`.
 
 `errors_test.sql` geht einmal von der Gründung bis zum Ende einer Runde und versucht überall, was dort gerade nicht geht:
 Jeder Fehler muss den wahren Grund nennen.
@@ -104,7 +122,7 @@ select vault.create_secret('https://<projekt>.supabase.co', 'project_url');
 - `types/errors.ts`: alle Schlüssel für Fehler mit ihrem deutschen Satz, erzeugt.
 - `types/functions.sql`: Quelltext aller Funktionen, wie er heute ist, erzeugt. Zum Nachlesen und damit ein Pull Request
   zeigt, was sich an einer Funktion wirklich ändert.
-- `types/values.ts`: erlaubte Werte der Textspalten (status, role, ...), von Hand gepflegt.
+- `types/values.ts`: erlaubte Werte der Textspalten (status, role, ...) und der Antworten mit `state`, von Hand gepflegt.
 - `seed/testgruppe.sql`: "Testgruppe" mit 7 Personen ohne Konto, 10 ausgedachten Restaurants in Hannover,
   11 Fressungen, 57 Bewertungen; Rotation 2 läuft gerade. Live eingespielt am 15.12.2026; erneut ausführen
   setzt sie zurück. Mit eigenem Konto anmelden und per Code eine Person samt Verlauf übernehmen:
@@ -113,8 +131,8 @@ select vault.create_secret('https://<projekt>.supabase.co', 'project_url');
 ## Überwachung und Backup (GitHub Actions)
 
 - `.github/workflows/app-health.yml`: zweimal täglich Login-Dienst und Datenbank anfragen. Bei Fehler Mail von GitHub.
-- `.github/workflows/app-backup.yml`: sonntags `pg_dump` von `public` und `auth.users`, mit `BACKUP_PASSPHRASE`
-  verschlüsselt, als Artifact 90 Tage. Gratis-Tarif hat keine eigenen Backups; ab Pro übernimmt Supabase das
+- `.github/workflows/app-backup.yml`: sonntags `pg_dump` von `public`, `private.place_owners` und `auth.users`, mit
+  `BACKUP_PASSPHRASE` verschlüsselt, als Artifact 90 Tage. Neue Tabellen in `private` mit Daten von Personen dort ergänzen. Gratis-Tarif hat keine eigenen Backups; ab Pro übernimmt Supabase das
   (7 Tage), dann kann der Workflow weg. Fotos (Storage) sind nicht enthalten.
 - Beide laufen erst, wenn sie auf `main` sind (Zeitpläne starten nur dort). Danach auch von Hand startbar.
 - Wiederherstellen in ein leeres Projekt (alle Migrationen zuerst einspielen, dann):
