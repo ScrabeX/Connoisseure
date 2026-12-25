@@ -1,7 +1,8 @@
 name: Backend-Tests
 
 # Prüft das Backend der nativen App (app/supabase) bei jedem Pull Request, der daran etwas ändert:
-# alle Migrationen in eine leere Datenbank, dann jede Testdatei. Lokal dasselbe mit app/supabase/tests/run.sh.
+# alle Migrationen in eine leere Datenbank, dann jede Testdatei. Lokal dasselbe mit app/supabase/tests/run.sh. Dann alle
+# Aufrufe der App einmal über PostgREST (tests/api_test.mjs).
 # Danach, ob die erzeugten Dateien in app/supabase/types dazu passen. Rührt das echte Backend nicht an.
 on:
   pull_request:
@@ -46,6 +47,13 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: app/supabase/types/package-lock.json
+      # Dieselbe Version wie live, mit fester Prüfsumme
+      - name: Die echte Schnittstelle
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/postgrest.tar.xz" https://github.com/PostgREST/postgrest/releases/download/v14.5/postgrest-v14.5-linux-static-x86-64.tar.xz
+          echo "ab5cc7e974d4940447991804588cfb8b3f7b2c57b691f0905df04d51ede69470  $RUNNER_TEMP/postgrest.tar.xz" | sha256sum -c
+          tar -xJf "$RUNNER_TEMP/postgrest.tar.xz" -C "$RUNNER_TEMP"
+          POSTGREST="$RUNNER_TEMP/postgrest" node app/supabase/tests/api_test.mjs
       - name: Edge Functions ohne Tippfehler
         run: npx --yes deno@2 check app/supabase/functions/*/index.ts
       - name: Edge Functions gegen nachgebaute Server

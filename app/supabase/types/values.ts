@@ -15,6 +15,9 @@ export const values = {
   postContent: ["rating", "detail", "plea"],
   postLook: ["green", "dark", "copper", "gingham", "photo"],
   feedOccasion: ["meal", "solo"], // feed
+  homePhase: ["new", "collecting", "paused", "date_needed", "date_vote", "ready", "drawn", "replace", "table", "feast_day", "running", "round_done"], // group_home, my_groups
+  myPart: ["lot_in", "lot_missing", "answer_date", "my_turn", "rate", "rated"], // group_home, my_groups
+  cancelReason: ["cant", "no_table", "no_replacement", "admin", "host_left"], // group_home.last_cancel
   photoCourse: ["starter", "main", "dessert", "drink", "other"],
   friendshipStatus: ["pending", "accepted"],
   pushPlatform: ["ios", "android"],
