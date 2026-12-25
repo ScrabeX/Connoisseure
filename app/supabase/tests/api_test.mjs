@@ -3,6 +3,7 @@
 // Aufruf: POSTGREST=/pfad/zu/postgrest node tests/api_test.mjs    Verbindung über PGHOST, PGPORT und PGUSER wie bei run.sh
 import { execFileSync, spawn } from "node:child_process"
 import { createHmac } from "node:crypto"
+import { readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 
 const here = fileURLToPath(new URL(".", import.meta.url))
@@ -60,6 +61,11 @@ try {
   const [me, , other] = users
   const place = sql(`select place_id from public.meals where id = '${meal}'`)
 
+  // answers_match_the_types: Echte Antworten landen in ANSWERS, `deno check` vergleicht sie mit types/answers.ts
+  const typed = new Set(readFileSync(here + "../types/answers.ts", "utf8").split("export type Answers = {")[1].match(/^  \w+(?=:)/gm).map((name) => name.trim()))
+  const answers = []
+  const keep = async (user, name, args) => answers.push([name, [(await call(user, `rpc/${name}`, args)).body]])
+
   // every_screen_loads_with_one_call
   const screens = {
     my_groups: {}, group_home: { p_group: group }, rounds: { p_group: group }, round_page: { p_rotation: round }, meal_page: { p_meal: meal },
@@ -70,6 +76,7 @@ try {
   for (const [name, args] of Object.entries(screens)) {
     const { status, body } = await call(me, `rpc/${name}`, args)
     check(status === 200 && body !== null, `${name} lädt nicht`, body)
+    if (typed.has(name)) answers.push([name, name === "rounds" ? body.map(({ hosts, best }) => ({ hosts, best })) : name === "group_photos" ? body.map(({ photos }) => ({ photos })) : [body]])
   }
   for (const path of ["groups?select=*", "group_members?select=*,profiles(display_name,avatar_path)", "saved_places?select=id,note,place:places(name,city)", "notifications?select=*&order=created_at.desc",
     "profile_private?select=*", "notification_prefs?select=*", "group_invites?select=*", "ratings?select=*,place:places(name)&meal_id=is.null"]) {
@@ -113,6 +120,29 @@ try {
     check(status === 401 || status === 403, `${path} geht ohne Anmeldung`, body)
   }
 
+  const stranger = users[8]
+  check((await call(stranger, "rpc/leave_group", { p_group: group })).status < 300, "Verlassen")
+  sql("update public.profile_private set setup_done_at = now()")
+  const { status: invited, body: code } = await call(sql(`select user_id from public.group_members where group_id = '${group}' and role = 'admin' limit 1`), "rpc/create_invite", { p_group: group })
+  check(invited === 200, "Einladung", code)
+  await keep(stranger, "preview_invite", { p_code: "AAAAAAAA" })
+  await keep(stranger, "preview_invite", { p_code: code })
+  await keep(stranger, "join_group", { p_code: code })
+  await keep(stranger, "preview_invite", { p_code: code })
+  await keep(stranger, "add_friend_by_code", { p_code: sql(`select friend_code from public.profile_private where user_id = '${me}'`) })
+  await keep(null, "app_config", {})
+  sql(`update public.rotations set status = 'running' where id = '${running}'`)
+  const table = row(`select id, entry_id from public.meals where rotation_id = '${running}' and status in ('planned', 'confirmed')`)
+  check((await call(other, "rpc/report_entry", { p_entry: table.entry_id, p_kind: "veto" })).status === 200, "Veto")
+  await keep(me, "group_home", { p_group: group })
+  check((await call(me, "rpc/cancel_meal", { p_meal: table.id })).status < 300, "Absagen")
+  await keep(me, "group_home", { p_group: group })
+  if (process.env.ANSWERS) {
+    for (const name of typed) check(answers.some(([seen, values]) => seen === name && values.length), `keine Antwort für ${name}`)
+    writeFileSync(process.env.ANSWERS, `import type { Answers } from "${here}../types/answers.ts"\n` + answers.flatMap(([name, values], i) =>
+      values.map((value, j) => `export const ${name}_${i}_${j}: Answers["${name}"] = ${JSON.stringify(value)}\n`)).join(""))
+  }
+
   // every_function_is_reachable: Jede Funktion der App lässt sich mit ihren Namen aufrufen. Leere Angaben lehnt sie selbst ab.
   const functions = JSON.parse(sql(`select json_agg(json_build_object('name', proname, 'args', (select coalesce(json_agg(a.name order by a.i), '[]') from unnest(p.proargnames) with ordinality a (name, i)
       where a.i <= p.pronargs - p.pronargdefaults)) order by proname = 'delete_my_account', proname)
@@ -121,6 +151,17 @@ try {
     const { status, body } = await call(users[9], `rpc/${name}`, Object.fromEntries(args.map((arg) => [arg, null])))
     check(status < 500 && !/^PGRST|^42/.test(body?.code ?? ""), `${name} kommt nicht an (${status})`, body)
   }
+
+  // handover_is_complete: In API.md steht jede Funktion, und keine, die es nicht gibt
+  const guide = readFileSync(here + "../API.md", "utf8")
+  const names = (text) => [...text.matchAll(/`([a-z]+(?:[_-][a-z]+)*)`/g)].map(([, name]) => name)
+  const missing = functions.filter(({ name }) => !names(guide).includes(name)).map(({ name }) => name)
+  check(!missing.length, "fehlt in API.md", missing)
+  const known = [...functions.map(({ name }) => name), ...readdirSync(here + "../functions"), ...sql("select relname from pg_class where relnamespace = 'public'::regnamespace").split("\n"),
+    "avatars", "city", "search", "pick", "locate", "timezone"]
+  const unknown = names(guide.split("## Welcher Screen")[1].split("\n## ")[0]).filter((name) => !known.includes(name))
+  check(!unknown.length, "gibt es nicht, steht aber in API.md", unknown)
+
   console.log(`${functions.length} Funktionen, ${Object.keys(screens).length} Bildschirm-Aufrufe, ${failed} Fehler`)
   if (!failed) console.log("ALLE TESTS OK")
 } finally {

@@ -392,6 +392,9 @@ begin
     end if;
     perform private.push_now();
   end if;
+  update private.clock set ticked_at = now();
+  update private.clock c set attempts_at = now(), attempts_id = s.n, guessing_at = case when s.n - c.attempts_id > 1000 then now() else c.guessing_at end
+    from (select coalesce(pg_sequence_last_value('private.attempts_id_seq'), 0) as n) s where c.attempts_at < now() - interval '1 hour';
 end;
 $function$;
 
@@ -500,6 +503,39 @@ begin
   end loop;
 end;
 $function$;
+
+CREATE OR REPLACE FUNCTION private.export_user(p_user uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_members uuid[] := array(select id from public.group_members where user_id = p_user);
+  v_link record;
+  v_rows jsonb;
+  v jsonb := '{}';
+begin
+  for v_link in
+    select c.conrelid::regclass as tab, format('%s.%s.%s', n.nspname, t.relname, a.attname) as name, a.attname as col, c.confrelid = 'public.group_members'::regclass as by_member
+      from pg_catalog.pg_constraint c join pg_catalog.pg_class t on t.oid = c.conrelid join pg_catalog.pg_namespace n on n.oid = t.relnamespace
+      join pg_catalog.pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
+     where c.contype = 'f' and cardinality(c.conkey) = 1 and n.nspname in ('public', 'private')
+       and c.confrelid in ('public.group_members'::regclass, 'public.profiles'::regclass, 'auth.users'::regclass)
+       and a.attname <> 'actor_id'  -- wer etwas ausgelöst hat, steht im Postfach der anderen
+     order by name
+  loop
+    execute format('select jsonb_agg(to_jsonb(x)) from %s x where %I = any ($1)', v_link.tab, v_link.col)
+      into v_rows using case when v_link.by_member then v_members else array[p_user] end;
+    if v_rows is not null then
+      v := v || jsonb_build_object(v_link.name, v_rows);
+    end if;
+  end loop;
+  v := v || coalesce((select jsonb_build_object('auth.users', jsonb_build_array(jsonb_object_agg(key, value))) from auth.users u, jsonb_each(to_jsonb(u))
+    where u.id = p_user and key in ('id', 'email', 'phone', 'created_at', 'last_sign_in_at', 'raw_user_meta_data') having count(*) > 0), '{}');
+  return v || coalesce((select jsonb_build_object('storage.objects', jsonb_agg(o.bucket_id || '/' || o.name order by o.name))
+    from storage.objects o where o.owner_id = p_user::text having count(*) > 0), '{}');
+end $function$;
 
 CREATE OR REPLACE FUNCTION private.fail(p_key text, p_text text, p_data jsonb DEFAULT '{}'::jsonb)
  RETURNS void
@@ -1986,6 +2022,14 @@ begin
 end;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.app_config()
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select to_jsonb(c) - 'one' from private.app_config c $function$;
+
 CREATE OR REPLACE FUNCTION public.cancel_meal(p_meal uuid)
  RETURNS void
  LANGUAGE plpgsql
@@ -2671,9 +2715,21 @@ $function$;
 CREATE OR REPLACE FUNCTION public.health()
  RETURNS text
  LANGUAGE sql
- STABLE
+ STABLE SECURITY DEFINER
  SET search_path TO ''
-AS $function$ select 'ok'::text $function$;
+AS $function$
+  select coalesce(nullif(concat_ws(', ',
+    case when c.ticked_at < now() - interval '3 minutes' then 'clock_stopped' end,
+    case when exists (select 1 from public.rotations r where r.status = 'collecting' and r.paused_at is null and r.submit_until < now() - interval '3 minutes')
+           or exists (select 1 from public.rotations r where r.status <> 'finished' and r.paused_until < now() - interval '3 minutes')
+           or exists (select 1 from public.rotations r where r.status = 'running'
+                and not exists (select 1 from public.rotation_entries e where e.rotation_id = r.id and e.state in ('pot', 'drawn', 'replace'))
+                and not exists (select 1 from public.meals m where m.rotation_id = r.id and m.status in ('planned', 'confirmed', 'running'))) then 'round_stuck' end,
+    case when exists (select 1 from private.push_queue where due_at < now() - interval '5 minutes') then 'push_stuck' end,
+    case when c.push_failed_at > now() - interval '1 day' then 'push_failed' end,
+    case when exists (select 1 from private.file_trash where tries >= 3) then 'files_stuck' end,
+    case when c.guessing_at > now() - interval '1 day' then 'guessing' end), ''), 'ok')
+    from private.clock c $function$;
 
 CREATE OR REPLACE FUNCTION public.join_group(p_code text)
  RETURNS jsonb
@@ -3019,6 +3075,7 @@ CREATE OR REPLACE FUNCTION public.push_result(p_ids uuid[], p_ok boolean, p_tick
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
+  update private.clock set push_failed_at = now() where not p_ok and exists (select 1 from private.push_queue where notification_id = any (p_ids) and tries > 3);
   delete from private.push_queue where notification_id = any (p_ids) and (p_ok or tries > 3);
   update private.push_queue set due_at = now() + case tries when 1 then interval '1 minute' when 2 then interval '5 minutes' else interval '30 minutes' end
    where notification_id = any (p_ids);

@@ -5,6 +5,7 @@ export const values = {
   memberStatus: ["active", "left"],
   groupScheduling: ["planned", "spontaneous"],
   rotationStatus: ["collecting", "running", "finished"],
+  pauseReason: ["admin", "empty_pot"], // rotations.pause_reason
   entryState: ["pot", "drawn", "replace", "done", "dropped"],
   ticketReason: ["change", "late"],
   reportKind: ["no_table", "closed", "veto"],

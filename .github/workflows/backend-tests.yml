@@ -1,8 +1,8 @@
 name: Backend-Tests
 
 # Prüft das Backend der nativen App (app/supabase) bei jedem Pull Request, der daran etwas ändert:
-# alle Migrationen in eine leere Datenbank, dann jede Testdatei. Lokal dasselbe mit app/supabase/tests/run.sh. Dann alle
-# Aufrufe der App einmal über PostgREST (tests/api_test.mjs).
+# alle Migrationen in eine leere Datenbank, dann jede Testdatei. Lokal dasselbe mit app/supabase/tests/run.sh. Dann einmal sichern und
+# zurückspielen (tests/restore_test.sh) und alle Aufrufe der App einmal über PostgREST (tests/api_test.mjs).
 # Danach, ob die erzeugten Dateien in app/supabase/types dazu passen. Rührt das echte Backend nicht an.
 on:
   pull_request:
@@ -42,6 +42,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Alle Backend-Tests
         run: app/supabase/tests/run.sh
+      - name: Sichern und zurückspielen
+        run: |
+          sudo apt-get install -y -qq postgresql-common > /dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y > /dev/null
+          sudo apt-get install -y -qq postgresql-client-17 > /dev/null
+          PATH="/usr/lib/postgresql/17/bin:$PATH" app/supabase/tests/restore_test.sh
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -53,7 +59,8 @@ jobs:
           curl -fsSL -o "$RUNNER_TEMP/postgrest.tar.xz" https://github.com/PostgREST/postgrest/releases/download/v14.5/postgrest-v14.5-linux-static-x86-64.tar.xz
           echo "ab5cc7e974d4940447991804588cfb8b3f7b2c57b691f0905df04d51ede69470  $RUNNER_TEMP/postgrest.tar.xz" | sha256sum -c
           tar -xJf "$RUNNER_TEMP/postgrest.tar.xz" -C "$RUNNER_TEMP"
-          POSTGREST="$RUNNER_TEMP/postgrest" node app/supabase/tests/api_test.mjs
+          POSTGREST="$RUNNER_TEMP/postgrest" ANSWERS="$RUNNER_TEMP/answers.ts" node app/supabase/tests/api_test.mjs
+          npx --yes deno@2 check "$RUNNER_TEMP/answers.ts" # passen zu types/answers.ts
       - name: Edge Functions ohne Tippfehler
         run: npx --yes deno@2 check app/supabase/functions/*/index.ts
       - name: Edge Functions gegen nachgebaute Server
