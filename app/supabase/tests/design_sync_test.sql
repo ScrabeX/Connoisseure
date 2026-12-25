@@ -21,7 +21,7 @@ do $$ begin assert (select count(*) from public.notifications where event = 'rul
 set role authenticated;
 select pg_temp.as_user(1);
 insert into t values ('r', public.start_rotation(pg_temp.v('g')));
-select pg_temp.expect_error($$select public.close_pot(pg_temp.v('r'))$$, 'noch nichts');
+select pg_temp.expect_error($$select public.close_pot(pg_temp.v('r'))$$, 'pot_empty');
 select pg_temp.as_user(1); select public.submit_entry(pg_temp.v('r'), public.upsert_place('A'), 'a');
 select pg_temp.as_user(2); select public.submit_entry(pg_temp.v('r'), public.upsert_place('B'), 'b');
 select pg_temp.as_user(3); select public.submit_entry(pg_temp.v('r'), public.upsert_place('C'), 'c');
@@ -41,12 +41,12 @@ set role authenticated;
 -- Andere melden kein "kein Tisch", sie legen ein Veto ein: Abstimmung, höchstens 24 Std.
 insert into t select 'host', host_member_id from public.meals where id = pg_temp.v('m');
 select set_config('request.jwt.claim.sub', (select case when pg_temp.v('host') = pg_temp.mem(1) then pg_temp.u(3) else pg_temp.u(1) end)::text, false);
-select pg_temp.expect_error($$select public.report_entry((select entry_id from public.meals where id = pg_temp.v('m')), 'no_table')$$, 'Ausgeloste');
+select pg_temp.expect_error($$select public.report_entry((select entry_id from public.meals where id = pg_temp.v('m')), 'no_table')$$, 'veto_instead');
 insert into t values ('rep', public.report_entry((select entry_id from public.meals where id = pg_temp.v('m')), 'veto'));
 do $$ begin assert (select status from public.entry_reports where id = pg_temp.v('rep')) = 'open', 'Veto: Abstimmung'; end $$;
 reset role; update public.entry_reports set created_at = now() - interval '25 hours' where id = pg_temp.v('rep'); set role authenticated;
 select set_config('request.jwt.claim.sub', (select user_id::text from public.group_members where id = pg_temp.v('host')), false);
-select pg_temp.expect_error($$select public.vote_report(pg_temp.v('rep'), true)$$, 'schon entschieden');
+select pg_temp.expect_error($$select public.vote_report(pg_temp.v('rep'), true)$$, 'vote_over');
 reset role;
 select private.expire_reports();
 do $$ begin
@@ -67,7 +67,7 @@ end $$;
 reset role;
 do $$ begin
   assert (select count(*) from public.notifications where title like '%fällt aus') = 3, 'die anderen 3 erfahren es';
-  assert not exists (select 1 from public.notifications where body like '%Stimm ab!' and data->>'report_id' = (
+  assert not exists (select 1 from public.notifications where event = 'veto_started' and data->>'report_id' = (
     select id::text from public.entry_reports where kind = 'no_table' and entry_id = (select entry_id from public.meals where id = pg_temp.v('mx')) limit 1)), 'kein Abstimmen';
 end $$;
 set role authenticated;
@@ -87,7 +87,7 @@ select pg_temp.as_user(1); select public.add_friend_by_code(pg_temp.s('code5'));
 select pg_temp.as_user(5); select public.answer_friend(pg_temp.u(1), true);
 select pg_temp.as_user(1); select public.set_rating_shared(pg_temp.v('rt1'), true);
 select pg_temp.as_user(2);
-select pg_temp.expect_error($$select public.set_rating_shared(pg_temp.v('rt1'), true)$$, 'Nur eigene');
+select pg_temp.expect_error($$select public.set_rating_shared(pg_temp.v('rt1'), true)$$, 'not_your_rating');
 select pg_temp.as_user(5);
 do $$ begin assert (select count(*) from public.ratings) = 0, 'vor Abschluss nicht im Feed'; end $$;
 select pg_temp.as_user(4); select public.rate_meal(pg_temp.v('m2'), 4, 4, 4, 4, 'gut');
@@ -116,12 +116,9 @@ insert into t values ('m3', public.draw_rotation(pg_temp.v('r')));
 -- Solo mit Datum
 select public.save_solo_rating(public.upsert_place('Solo'), 4, 4, 4, 4, 'x', 'friends', null, current_date - 3);
 do $$ begin assert (select visited_on from public.ratings where meal_id is null) = current_date - 3; end $$;
-select pg_temp.expect_error($$select public.save_solo_rating(public.upsert_place('Solo'), 4, 4, 4, 4, 'x', 'friends', null, (now() at time zone 'Europe/Berlin')::date + 1)$$, 'Zukunft');
+select pg_temp.expect_error($$select public.save_solo_rating(public.upsert_place('Solo'), 4, 4, 4, 4, 'x', 'friends', null, (now() at time zone 'Pacific/Kiritimati')::date + 1)$$, 'date_in_future');
 
 -- Gast-Link bis morgen 12 Uhr
-reset role;
-do $$ begin assert (select pg_get_expr(adbin, adrelid) from pg_attrdef d join pg_attribute a on a.attrelid = d.adrelid and a.attnum = d.adnum where d.adrelid = 'public.guest_links'::regclass and a.attname = 'expires_at') like '%Europe/Berlin%'; end $$;
-set role authenticated;
 select set_config('request.jwt.claim.sub', (select gm.user_id::text from public.meals m join public.group_members gm on gm.id = m.host_member_id where m.id = pg_temp.v('m3')), false);
 select public.start_meal(pg_temp.v('m3'), array[pg_temp.mem(1), pg_temp.mem(2), pg_temp.mem(3), pg_temp.mem(4)]);
 select public.add_meal_guest(pg_temp.v('m3'), 'Oma');

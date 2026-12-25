@@ -12,10 +12,10 @@ declare
   v_f public.friendships;
 begin
   if v_me is null then
-    raise exception 'Bitte zuerst anmelden.';
+    perform private.fail('not_signed_in', 'Bitte melde dich zuerst an.');
   end if;
   if p_other is null or p_other = v_me then
-    raise exception 'Diesen Freund gibt es nicht.';
+    perform private.fail('person_not_found', 'Diese Person gibt es nicht.');
   end if;
   select * into v_f from public.friendships
    where user_a = least(v_me, p_other) and user_b = greatest(v_me, p_other) for update;
@@ -76,6 +76,20 @@ AS $function$
          and (storage.foldername(p_name))[2] ~ '^[0-9a-f-]{36}$'
       then private.is_admin(((storage.foldername(p_name))[2])::uuid)
     else false end
+$function$;
+
+CREATE OR REPLACE FUNCTION private.check_timezone()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  if not exists (select 1 from pg_catalog.pg_timezone_names where name = new.timezone) then
+    perform private.fail('invalid_value', 'Dieser Wert geht nicht.', '{"field": "timezone"}');
+  end if;
+  return new;
+end;
 $function$;
 
 CREATE OR REPLACE FUNCTION private.complete_meal(p_meal uuid)
@@ -159,6 +173,26 @@ AS $function$
    where status = 'open' and created_at <= now() - interval '24 hours'
 $function$;
 
+CREATE OR REPLACE FUNCTION private.fail(p_key text, p_text text, p_data jsonb DEFAULT '{}'::jsonb)
+ RETURNS void
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+begin
+  raise exception using errcode = 'P0001', message = private.fill(p_text, p_data), hint = p_key, detail = p_data::text;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION private.fill(p_text text, p_params jsonb)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO ''
+AS $function$
+  select coalesce(string_agg(coalesce(x.found[1], p_params ->> x.found[2], '{' || x.found[2] || '}'), '' order by x.n), '')
+    from regexp_matches(p_text, '([^{]+)|\{(\w+)\}', 'g') with ordinality as x (found, n)
+$function$;
+
 CREATE OR REPLACE FUNCTION private.function_url(p_name text)
  RETURNS text
  LANGUAGE sql
@@ -209,7 +243,7 @@ begin
   -- Auch frühere (schon verlassene) Mitgliedschaften verlieren den Bezug zum Konto
   update public.group_members set user_id = null, display_name = 'Gelöschter User'
    where user_id = old.id;
-  -- Sonderfressungen gehören nur dem Konto und gehen mit.
+  -- Sonderfestmahle gehören nur dem Konto und gehen mit.
   delete from public.ratings where user_id = old.id and meal_id is null;
   return old;
 end;
@@ -251,6 +285,24 @@ AS $function$
     select 1 from public.group_members m
      where m.group_id = p_group and m.user_id = (select auth.uid()) and m.status <> 'left'
   )
+$function$;
+
+CREATE OR REPLACE FUNCTION private.local_day(p_group uuid, p_at timestamp with time zone DEFAULT now())
+ RETURNS date
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select (p_at at time zone timezone)::date from public.groups where id = p_group
+$function$;
+
+CREATE OR REPLACE FUNCTION private.local_time(p_group uuid, p_day date, p_time time without time zone)
+ RETURNS timestamp with time zone
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select (p_day + p_time) at time zone timezone from public.groups where id = p_group
 $function$;
 
 CREATE OR REPLACE FUNCTION private.meal_completed(p_meal uuid)
@@ -304,25 +356,41 @@ begin
   select * into v_m from public.group_members
    where group_id = p_group and user_id = auth.uid() and status = 'active';
   if v_m.id is null then
-    raise exception 'Du bist nicht (aktiv) in dieser Gruppe.';
+    perform private.fail('not_in_group', 'Du bist nicht in dieser Gruppe.');
   end if;
   return v_m;
 end;
 $function$;
 
-CREATE OR REPLACE FUNCTION private.notify(p_group uuid, p_event text, p_title text, p_body text, p_data jsonb DEFAULT '{}'::jsonb, p_members uuid[] DEFAULT NULL::uuid[], p_exclude uuid DEFAULT NULL::uuid)
+CREATE OR REPLACE FUNCTION private.notify(p_group uuid, p_event text, p_params jsonb DEFAULT '{}'::jsonb, p_data jsonb DEFAULT '{}'::jsonb, p_members uuid[] DEFAULT NULL::uuid[], p_exclude uuid DEFAULT NULL::uuid, p_text text DEFAULT NULL::text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  perform private.notify_user(m.user_id, p_group, p_event, p_params, p_data, p_text)
+     from public.group_members m
+    where m.group_id = p_group and m.status = 'active' and m.user_id is not null
+      and (p_members is null or m.id = any (p_members))
+      and m.id is distinct from p_exclude;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION private.notify_user(p_user uuid, p_group uuid, p_event text, p_params jsonb DEFAULT '{}'::jsonb, p_data jsonb DEFAULT '{}'::jsonb, p_text text DEFAULT NULL::text)
  RETURNS void
  LANGUAGE sql
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
   insert into public.notifications (user_id, group_id, event, title, body, data)
-  select m.user_id, p_group, p_event, p_title, p_body, p_data || jsonb_build_object('group_id', p_group, 'event', p_event)
-    from public.group_members m
-   where m.group_id = p_group and m.status = 'active' and m.user_id is not null
-     and (p_members is null or m.id = any (p_members))
-     and m.id is distinct from p_exclude
-     and private.wants(m.user_id, p_group, p_event)
+  select u.id, g.id, p_event, coalesce(t.title, p_text, p_event), coalesce(t.body, ''),
+         p_data || jsonb_strip_nulls(jsonb_build_object('event', p_event, 'group_id', g.id))
+    from public.profiles u
+    left join public.groups g on g.id = p_group
+    left join lateral private.render(coalesce(p_text, p_event), u.locale,
+                p_params || jsonb_build_object('group', g.name, 'tz', g.timezone)) t on true
+   where u.id = p_user and private.wants(u.id, p_group, p_event)
 $function$;
 
 CREATE OR REPLACE FUNCTION private.on_friendship()
@@ -332,25 +400,16 @@ CREATE OR REPLACE FUNCTION private.on_friendship()
  SET search_path TO ''
 AS $function$
 declare
-  v_to uuid;
-  v_from uuid;
+  v_asked uuid := case when new.user_a = new.requested_by then new.user_b else new.user_a end;
 begin
   if tg_op = 'INSERT' then
-    v_from := new.requested_by;
-    v_to := case when new.user_a = new.requested_by then new.user_b else new.user_a end;
+    perform private.notify_user(v_asked, null, 'friend_request',
+      jsonb_build_object('name', (select display_name from public.profiles where id = new.requested_by)),
+      jsonb_build_object('user_id', new.requested_by));
   elsif old.status = 'pending' and new.status = 'accepted' then
-    v_to := new.requested_by;
-    v_from := case when new.user_a = new.requested_by then new.user_b else new.user_a end;
-  else
-    return new;
-  end if;
-  if private.wants(v_to, null, 'friend') then
-    insert into public.notifications (user_id, event, title, body, data)
-    values (v_to, 'friend',
-      case when tg_op = 'INSERT' then '👋 Freundschaftsanfrage' else '🤝 Ihr seid jetzt Freunde' end,
-      (select display_name from public.profiles where id = v_from)
-        || case when tg_op = 'INSERT' then ' möchte dich als Freund.' else ' hat angenommen.' end,
-      jsonb_build_object('event', 'friend', 'user_id', v_from));
+    perform private.notify_user(new.requested_by, null, 'friend_accepted',
+      jsonb_build_object('name', (select display_name from public.profiles where id = v_asked)),
+      jsonb_build_object('user_id', v_asked));
   end if;
   return new;
 end;
@@ -363,29 +422,25 @@ CREATE OR REPLACE FUNCTION private.on_meal_change()
  SET search_path TO ''
 AS $function$
 declare
-  v_place text := (select name from public.places where id = new.place_id);
+  v_params jsonb := jsonb_build_object('name', private.member_name(new.host_member_id), 'time', new.reserved_for,
+                                       'place', (select name from public.places where id = new.place_id));
   v_data jsonb := jsonb_build_object('meal_id', new.id);
-  v_parts uuid[];
 begin
   if tg_op = 'INSERT' then
     if new.entry_id is null then
       return new;
     end if;
-    perform private.notify(new.group_id, 'drawn', '🎉 Dein Vorschlag wurde gezogen!',
-      'Kümmerst du dich um den Tisch bei ' || v_place || '?', v_data, array[new.host_member_id]);
-    perform private.notify(new.group_id, 'drawn', '🎲 Gezogen: ' || v_place,
-      private.member_name(new.host_member_id) || ' hat den Treffer. Tisch kommt bald.', v_data, null, new.host_member_id);
+    perform private.notify(new.group_id, 'drawn', v_params, v_data, p_members => array[new.host_member_id], p_text => 'drawn_you');
+    perform private.notify(new.group_id, 'drawn', v_params, v_data, p_exclude => new.host_member_id);
   elsif new.status is distinct from old.status then
-    select array_agg(member_id) into v_parts from public.meal_participants where meal_id = new.id;
     if new.status = 'confirmed' then
-      perform private.notify(new.group_id, 'meal_confirmed', '✅ Tisch steht: ' || v_place,
-        coalesce(private.when_text(new.reserved_for), 'Bis bald!'), v_data, null, new.host_member_id);
+      perform private.notify(new.group_id, 'table_confirmed', v_params, v_data, p_exclude => new.host_member_id,
+        p_text => case when new.reserved_for is null then 'table_confirmed_open' end);
     elsif new.status = 'running' then
-      perform private.notify(new.group_id, 'meal_started', '🍴 Guten Appetit!',
-        'Vergiss nicht zu bewerten: ' || v_place, v_data, v_parts);
+      perform private.notify(new.group_id, 'feast_started', v_params, v_data,
+        p_members => array(select member_id from public.meal_participants where meal_id = new.id));
     elsif new.status = 'completed' then
-      perform private.notify(new.group_id, 'meal_completed', '🏁 ' || v_place || ' ist bewertet',
-        'Schau dir an, wie es abgeschnitten hat 👀', v_data);
+      perform private.notify(new.group_id, 'feast_closed', v_params, v_data);
     end if;
   end if;
   return new;
@@ -399,9 +454,8 @@ CREATE OR REPLACE FUNCTION private.on_meal_date()
  SET search_path TO ''
 AS $function$
 begin
-  perform private.notify(private.rotation_group(new.rotation_id), 'meal_date', '📅 Termin: ' || private.when_text(new.starts_at),
-    'Bist du dabei? Sag kurz zu oder ab, sonst landest du nicht im Topf.',
-    jsonb_build_object('date_id', new.id, 'rotation_id', new.rotation_id), null, new.created_by);
+  perform private.notify(private.rotation_group(new.rotation_id), 'date_set', jsonb_build_object('time', new.starts_at),
+    jsonb_build_object('date_id', new.id, 'rotation_id', new.rotation_id), p_exclude => new.created_by);
   return new;
 end;
 $function$;
@@ -415,18 +469,11 @@ AS $function$
 declare
   v_e public.rotation_entries := (select e from public.rotation_entries e where e.id = new.entry_id);
 begin
-  if new.kind <> 'veto' and exists (select 1 from public.meals where entry_id = v_e.id
-       and host_member_id = new.reported_by and status in ('planned', 'confirmed')) then
-    perform private.notify(private.rotation_group(v_e.rotation_id), 'report',
-      '🚨 ' || (select name from public.places where id = v_e.place_id) || ' fällt aus',
-      case new.kind when 'no_table' then 'Kein Tisch frei' else 'Gibt es nicht mehr' end
-        || '. Es wird neu gezogen.', jsonb_build_object('report_id', new.id), null, new.reported_by);
-    return new;
-  end if;
-  perform private.notify(private.rotation_group(v_e.rotation_id), 'report',
-    '🚨 Meldung zu ' || (select name from public.places where id = v_e.place_id),
-    case new.kind when 'no_table' then 'Kein Tisch frei' when 'closed' then 'Gibt es nicht mehr' else 'Veto' end
-      || '. Stimm ab!', jsonb_build_object('report_id', new.id), null, new.reported_by);
+  perform private.notify(private.rotation_group(v_e.rotation_id),
+    case when new.kind = 'veto' then 'veto_started' else 'meal_cancelled' end,
+    jsonb_build_object('name', private.member_name(new.reported_by), 'place', (select name from public.places where id = v_e.place_id)),
+    jsonb_build_object('report_id', new.id), p_exclude => new.reported_by,
+    p_text => case when new.kind <> 'veto' then 'meal_cancelled_' || new.kind end);
   return new;
 end;
 $function$;
@@ -437,14 +484,14 @@ CREATE OR REPLACE FUNCTION private.on_rotation_change()
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
+declare
+  v_data jsonb := jsonb_build_object('rotation_id', new.id);
 begin
   if tg_op = 'INSERT' then
-    perform private.notify(new.group_id, 'rotation_started', '🍽️ Neue Rotation!',
-      'Wirf deinen Vorschlag in den Topf, bis ' || private.when_text(new.submit_until) || '.',
-      jsonb_build_object('rotation_id', new.id), null, new.created_by);
+    perform private.notify(new.group_id, 'round_started', jsonb_build_object('number', new.number, 'time', new.submit_until),
+      v_data, p_exclude => new.created_by);
   elsif old.status = 'collecting' and new.status = 'running' then
-    perform private.notify(new.group_id, 'rotation_closed', '🔒 Der Topf ist zu',
-      'Alle Vorschläge sind drin. Bald wird gezogen 🎲', jsonb_build_object('rotation_id', new.id));
+    perform private.notify(new.group_id, 'pot_closed', '{}', v_data);
   end if;
   return new;
 end;
@@ -464,9 +511,8 @@ begin
      is distinct from
      (old.min_participants, old.tickets_per_rotation, old.default_deadline_days, old.default_deadline_time,
       old.reminder_offsets, old.weight_food, old.weight_service, old.weight_ambience, old.weight_value, old.scheduling) then
-    perform private.notify(new.id, 'rules', '📜 Neue Spielregeln',
-      coalesce(private.member_name(v_by), 'Ein Admin') || ' hat die Regeln von ' || new.name || ' geändert. Gilt ab sofort.',
-      '{}', null, v_by);
+    perform private.notify(new.id, 'rules', jsonb_build_object('name', coalesce(private.member_name(v_by), 'Admin')),
+      p_exclude => v_by);
   end if;
   return null;
 end;
@@ -501,7 +547,7 @@ declare
 begin
   select * into v_r from public.rotations where id = p_rotation for update;
   if v_r.id is null then
-    raise exception 'Diese Rotation gibt es nicht.';
+    perform private.fail('round_not_found', 'Diese Runde gibt es nicht.');
   end if;
 
   if v_r.status = 'collecting' and not v_r.paused and v_r.submit_until <= now() then
@@ -520,6 +566,18 @@ begin
   end if;
   return v_r;
 end;
+$function$;
+
+CREATE OR REPLACE FUNCTION private.render(p_key text, p_locale text, p_params jsonb DEFAULT '{}'::jsonb)
+ RETURNS TABLE(title text, body text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select private.fill(t.title, p.params), private.fill(t.body, p.params)
+    from (select * from private.texts where key = p_key and locale in (p_locale, 'de') order by locale = 'de' limit 1) t,
+         lateral (select p_params || jsonb_build_object('time',
+                    private.when_text((p_params ->> 'time')::timestamptz, p_params ->> 'tz', t.locale)) as params) p
 $function$;
 
 CREATE OR REPLACE FUNCTION private.resolve_report(p_report uuid)
@@ -603,10 +661,7 @@ begin
                   order by (status = 'active') desc, joined_at limit 1)
     returning id into v_new;
     if v_new is not null then
-      perform private.notify(v_m.group_id, 'role', 'Du bist jetzt Admin 👑',
-        'Der letzte Admin ist gegangen. Du warst am längsten dabei und führst jetzt '
-          || (select name from public.groups where id = v_m.group_id) || '.',
-        '{}', array[v_new]);
+      perform private.notify(v_m.group_id, 'role', p_members => array[v_new]);
     end if;
   end if;
   -- Allein in der Gruppe: Gruppe geht mit (Mitglieder ohne Konto aus dem Import zählen mit)
@@ -652,7 +707,7 @@ declare
   v_due interval[];
   v_meal public.meals;
 begin
-  -- Frist vorbei (oder alle haben abgegeben): Rotation startet
+  -- Frist vorbei: Der Topf schließt
   for v_r in select * from public.rotations where status = 'collecting' and not paused and submit_until <= now() loop
     perform private.refresh_rotation(v_r.id);
   end loop;
@@ -667,26 +722,29 @@ begin
       update public.rotations set reminders_sent = reminders_sent || v_due where id = v_r.id;
       v_off := v_due[array_length(v_due, 1)];
       if v_r.submit_until - v_off > now() - interval '15 minutes' then
-        perform private.notify(v_r.group_id, 'deadline_reminder', '⏰ Noch ' ||
-            case when v_off >= interval '1 day' then extract(day from v_off)::int || case when v_off >= interval '2 days' then ' Tage' else ' Tag' end
-                 when v_off >= interval '1 hour' then extract(hour from v_off)::int || case when v_off >= interval '2 hours' then ' Stunden' else ' Stunde' end
-                 else extract(minute from v_off)::int || ' Minuten' end,
-          'Dein Vorschlag fehlt noch im Topf 👀', jsonb_build_object('rotation_id', v_r.id),
-          array(select m.id from public.group_members m
+        perform private.notify(v_r.group_id, 'deadline_reminder',
+          jsonb_build_object('time', v_r.submit_until, 'n', trunc(extract(epoch from v_off) / case
+            when v_off >= interval '2 days' then 86400 when v_off >= interval '2 hours' then 3600 else 60 end)),
+          jsonb_build_object('rotation_id', v_r.id),
+          p_members => array(select m.id from public.group_members m
                  where m.group_id = v_r.group_id and m.role <> 'guest'
-                   and not exists (select 1 from public.rotation_entries e where e.rotation_id = v_r.id and e.member_id = m.id)));
+                   and not exists (select 1 from public.rotation_entries e where e.rotation_id = v_r.id and e.member_id = m.id)),
+          p_text => 'deadline_reminder_' || case
+            when v_off >= interval '2 days' then 'days' when v_off >= interval '1 day' then 'day'
+            when v_off >= interval '2 hours' then 'hours' when v_off >= interval '1 hour' then 'hour' else 'minutes' end);
       end if;
     end if;
   end loop;
 
-  -- Am Tag der Fressung (3 Stunden vorher)
+  -- Am Tag des Festmahls (3 Stunden vorher)
   for v_meal in select * from public.meals
                  where status in ('planned', 'confirmed') and not day_reminder_sent
                    and reserved_for is not null and reserved_for - interval '3 hours' <= now() loop
     update public.meals set day_reminder_sent = true where id = v_meal.id;
     if v_meal.reserved_for > now() then
-      perform private.notify(v_meal.group_id, 'meal_day', '🍽️ Heute: ' || (select name from public.places where id = v_meal.place_id),
-        'Um ' || to_char(v_meal.reserved_for at time zone 'Europe/Berlin', 'HH24:MI') || ' Uhr. Hunger? 😋',
+      perform private.notify(v_meal.group_id, 'feast_day',
+        jsonb_build_object('place', (select name from public.places where id = v_meal.place_id),
+          'clock', (select to_char(v_meal.reserved_for at time zone timezone, 'HH24:MI') from public.groups where id = v_meal.group_id)),
         jsonb_build_object('meal_id', v_meal.id));
     end if;
   end loop;
@@ -695,10 +753,10 @@ begin
   for v_meal in select * from public.meals
                  where status = 'running' and not rating_reminder_sent and started_at <= now() - interval '12 hours' loop
     update public.meals set rating_reminder_sent = true where id = v_meal.id;
-    perform private.notify(v_meal.group_id, 'rating_reminder', '⭐ Deine Bewertung fehlt noch',
-      'Wie war es bei ' || (select name from public.places where id = v_meal.place_id) || '?',
+    perform private.notify(v_meal.group_id, 'rating_missing',
+      jsonb_build_object('place', (select name from public.places where id = v_meal.place_id)),
       jsonb_build_object('meal_id', v_meal.id),
-      array(select p.member_id from public.meal_participants p
+      p_members => array(select p.member_id from public.meal_participants p
              where p.meal_id = v_meal.id
                and not exists (select 1 from public.ratings r where r.meal_id = v_meal.id and r.member_id = p.member_id)));
   end loop;
@@ -734,13 +792,20 @@ AS $function$
     true)
 $function$;
 
-CREATE OR REPLACE FUNCTION private.when_text(p_at timestamp with time zone)
+CREATE OR REPLACE FUNCTION private.when_text(p_at timestamp with time zone, p_tz text, p_locale text)
  RETURNS text
  LANGUAGE sql
- IMMUTABLE
+ STABLE
  SET search_path TO ''
 AS $function$
-  select to_char(p_at at time zone 'Europe/Berlin', 'DD.MM. "um" HH24:MI "Uhr"')
+  select case p_locale
+           when 'en' then to_char(x.local, 'Dy, FMDD Mon, HH24:MI')
+           else (array['Mo.', 'Di.', 'Mi.', 'Do.', 'Fr.', 'Sa.', 'So.'])[extract(isodow from x.local)::int]
+             || to_char(x.local, ', FMDD. ')
+             || (array['Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sept.', 'Okt.', 'Nov.', 'Dez.'])[extract(month from x.local)::int]
+             || to_char(x.local, ', HH24:MI')
+         end
+    from (select p_at at time zone p_tz as local) x
 $function$;
 
 CREATE OR REPLACE FUNCTION public.add_friend_by_code(p_code text)
@@ -754,7 +819,7 @@ declare
 begin
   select id into v_other from public.profiles where friend_code = upper(btrim(p_code)) and deleted_at is null;
   if v_other is null then
-    raise exception 'Diesen Freundescode gibt es nicht.';
+    perform private.fail('friend_code_unknown', 'Diesen Freundescode gibt es nicht.');
   end if;
   return private.befriend(v_other);
 end;
@@ -771,7 +836,7 @@ declare
 begin
   select * into v_m from public.group_members where id = p_member;
   if v_m.id is null or v_m.user_id is null or v_m.status = 'left' or not private.is_member(v_m.group_id) then
-    raise exception 'Diese Person kannst du nicht hinzufügen.';
+    perform private.fail('cannot_befriend', 'Diese Person kannst du nicht hinzufügen.');
   end if;
   return private.befriend(v_m.user_id);
 end;
@@ -791,24 +856,24 @@ declare
 begin
   select * into v_meal from public.meals where id = p_meal for update;
   if v_meal.id is null then
-    raise exception 'Diese Fressung gibt es nicht.';
+    perform private.fail('feast_not_found', 'Dieses Festmahl gibt es nicht.');
   end if;
   v_m := private.my_active_member(v_meal.group_id);
   if v_meal.status <> 'running' then
-    raise exception 'Gäste kommen dazu, wenn die Fressung läuft.';
+    perform private.fail('feast_not_running', 'Das geht nur, solange das Festmahl läuft.');
   end if;
   if not exists (select 1 from public.meal_participants where meal_id = p_meal and member_id = v_m.id) then
-    raise exception 'Nur wer dabei ist, bringt Gäste mit.';
+    perform private.fail('not_at_feast', 'Das geht nur, wenn du beim Festmahl dabei bist.');
   end if;
   if nullif(btrim(p_name), '') is null or char_length(btrim(p_name)) > 40 then
-    raise exception 'Der Gast braucht einen Namen (bis 40 Zeichen).';
+    perform private.fail('guest_name_invalid', 'Gib dem Gast einen Namen mit höchstens {max} Zeichen.', '{"max": 40}');
   end if;
   insert into public.group_members (group_id, display_name, role)
   values (v_meal.group_id, btrim(p_name), 'guest')
   returning id into v_guest;
   insert into public.meal_participants (meal_id, member_id) values (p_meal, v_guest);
-  insert into public.guest_links (meal_id, guest_member_id, created_by)
-  values (p_meal, v_guest, v_m.id)
+  insert into public.guest_links (meal_id, guest_member_id, created_by, expires_at)
+  values (p_meal, v_guest, v_m.id, private.local_time(v_meal.group_id, private.local_day(v_meal.group_id) + 1, '12:00'))
   returning token into v_token;
   return v_token;
 end;
@@ -829,12 +894,12 @@ declare
 begin
   select * into v_r from public.ratings where id = p_rating for update;
   if v_r.id is null or v_r.user_id is distinct from auth.uid() then
-    raise exception 'Fotos nur zur eigenen Bewertung.';
+    perform private.fail('not_your_rating', 'Das geht nur bei deiner eigenen Bewertung.');
   end if;
   v_prefix := auth.uid()::text || '/' || p_rating::text || '/';
   if left(p_path, length(v_prefix)) <> v_prefix
      or (p_thumb_path is not null and left(p_thumb_path, length(v_prefix)) <> v_prefix) then
-    raise exception 'Falscher Speicherort für das Foto.';
+    perform private.fail('photo_path_invalid', 'Das Foto liegt am falschen Speicherort.');
   end if;
   if exists (select 1 from public.meals m join public.groups g on g.id = m.group_id
               where m.id = v_r.meal_id and g.premium_until > now()) then
@@ -842,7 +907,7 @@ begin
   end if;
   select count(*) into v_count from public.rating_photos where rating_id = p_rating;
   if v_count >= v_limit then
-    raise exception 'Mehr als % Fotos gehen nicht.', v_limit;
+    perform private.fail('too_many_photos', 'Mehr als {max} Fotos gehen nicht.', jsonb_build_object('max', v_limit));
   end if;
   insert into public.rating_photos (rating_id, path, thumb_path, course, position)
   values (p_rating, p_path, p_thumb_path, p_course, v_count)
@@ -865,7 +930,7 @@ begin
      where user_a = least(v_me, p_user) and user_b = greatest(v_me, p_user)
        and status = 'pending' and requested_by <> v_me;
     if not found then
-      raise exception 'Keine offene Anfrage von dieser Person.';
+      perform private.fail('no_friend_request', 'Von dieser Person gibt es keine offene Anfrage.');
     end if;
   else
     delete from public.friendships where user_a = least(v_me, p_user) and user_b = greatest(v_me, p_user);
@@ -885,11 +950,11 @@ declare
 begin
   select * into v_d from public.meal_dates where id = p_date;
   if v_d.id is null then
-    raise exception 'Diesen Termin gibt es nicht.';
+    perform private.fail('date_not_found', 'Diesen Termin gibt es nicht.');
   end if;
   v_m := private.my_active_member(private.rotation_group(v_d.rotation_id));
   if v_d.status <> 'open' then
-    raise exception 'Für diesen Termin wurde schon gezogen.';
+    perform private.fail('date_closed', 'Dieser Termin steht nicht mehr zur Abstimmung.');
   end if;
   insert into public.meal_date_answers (date_id, member_id, available)
   values (p_date, v_m.id, coalesce(p_available, false))
@@ -909,17 +974,17 @@ declare
 begin
   select * into v_meal from public.meals where id = p_meal for update;
   if v_meal.id is null then
-    raise exception 'Diese Fressung gibt es nicht.';
+    perform private.fail('feast_not_found', 'Dieses Festmahl gibt es nicht.');
   end if;
   v_m := private.my_active_member(v_meal.group_id);
   if v_meal.host_member_id is distinct from v_m.id and not private.is_admin(v_meal.group_id) then
-    raise exception 'Nur der Ausgeloste oder Admins.';
+    perform private.fail('host_or_admin_only', 'Das können nur die ausgeloste Person und Admins.');
   end if;
   if v_meal.status not in ('planned', 'confirmed', 'running') then
-    raise exception 'Die Fressung ist schon vorbei.';
+    perform private.fail('feast_over', 'Das Festmahl ist schon vorbei.');
   end if;
   if exists (select 1 from public.ratings where meal_id = p_meal) then
-    raise exception 'Es gibt schon Bewertungen. Schließt die Fressung lieber ab.';
+    perform private.fail('has_ratings', 'Es gibt schon Bewertungen. Schließt das Festmahl lieber ab.');
   end if;
   update public.meals set status = 'cancelled', entry_id = null where id = p_meal;
   if v_meal.entry_id is not null then
@@ -960,13 +1025,13 @@ declare
   v_r public.rotations := private.refresh_rotation(p_rotation);
 begin
   if not private.is_admin(v_r.group_id) then
-    raise exception 'Nur Admins schließen den Topf.';
+    perform private.fail('admins_only', 'Das können nur Admins.');
   end if;
   if v_r.status <> 'collecting' then
-    raise exception 'Der Topf ist schon zu.';
+    perform private.fail('pot_closed', 'Der Topf ist schon zu.');
   end if;
   if not exists (select 1 from public.rotation_entries where rotation_id = v_r.id and state = 'pot') then
-    raise exception 'Im Topf ist noch nichts.';
+    perform private.fail('pot_empty', 'Im Topf ist noch nichts.');
   end if;
   update public.rotations set status = 'running', started_at = now(), paused = false where id = v_r.id;
 end;
@@ -984,14 +1049,14 @@ declare
 begin
   select * into v_meal from public.meals where id = p_meal for update;
   if v_meal.id is null then
-    raise exception 'Diese Fressung gibt es nicht.';
+    perform private.fail('feast_not_found', 'Dieses Festmahl gibt es nicht.');
   end if;
   v_m := private.my_active_member(v_meal.group_id);
   if v_meal.host_member_id <> v_m.id and not private.is_admin(v_m.group_id) then
-    raise exception 'Nur wer gezogen wurde, bestätigt den Tisch.';
+    perform private.fail('host_or_admin_only', 'Das können nur die ausgeloste Person und Admins.');
   end if;
   if v_meal.status <> 'planned' then
-    raise exception 'Der Tisch ist schon bestätigt oder die Fressung läuft.';
+    perform private.fail('table_already_confirmed', 'Der Tisch ist schon bestätigt oder das Festmahl läuft schon.');
   end if;
   update public.meals set status = 'confirmed', confirmed_at = now(), reserved_for = p_reserved_for
    where id = p_meal;
@@ -1009,10 +1074,10 @@ declare
   v_group uuid;
 begin
   if v_user is null then
-    raise exception 'Bitte zuerst anmelden.';
+    perform private.fail('not_signed_in', 'Bitte melde dich zuerst an.');
   end if;
   if not exists (select 1 from public.profiles where id = v_user and deleted_at is null) then
-    raise exception 'Profil nicht gefunden.';
+    perform private.fail('profile_not_found', 'Dein Profil wurde nicht gefunden.');
   end if;
 
   insert into public.groups (name, created_by) values (btrim(p_name), v_user) returning id into v_group;
@@ -1035,17 +1100,17 @@ declare
   i integer;
 begin
   if not private.is_admin(p_group) then
-    raise exception 'Nur Admins dürfen einladen.';
+    perform private.fail('admins_only', 'Das können nur Admins.');
   end if;
   if p_valid_days is null or p_valid_days not between 1 and 90 then
-    raise exception 'Eine Einladung gilt 1 bis 90 Tage.';
+    perform private.fail('invite_days_invalid', 'Eine Einladung gilt 1 bis 90 Tage.');
   end if;
   if p_claims_member is not null then
     if not exists (
       select 1 from public.group_members
        where id = p_claims_member and group_id = p_group and user_id is null and status <> 'left'
     ) then
-      raise exception 'Dieses Mitglied hat schon ein Konto oder gehört nicht zur Gruppe.';
+      perform private.fail('member_not_claimable', 'Dieses Mitglied hat schon ein Konto oder gehört nicht zur Gruppe.');
     end if;
     p_max_uses := 1;
   end if;
@@ -1073,7 +1138,7 @@ CREATE OR REPLACE FUNCTION public.delete_my_account()
 AS $function$
 begin
   if auth.uid() is null then
-    raise exception 'Bitte zuerst anmelden.';
+    perform private.fail('not_signed_in', 'Bitte melde dich zuerst an.');
   end if;
   delete from auth.users where id = auth.uid();
 end;
@@ -1090,7 +1155,7 @@ begin
    using public.ratings r
    where p.id = p_photo and r.id = p.rating_id and r.user_id = auth.uid();
   if not found then
-    raise exception 'Nur eigene Fotos.';
+    perform private.fail('not_your_photo', 'Das geht nur bei deinen eigenen Fotos.');
   end if;
 end;
 $function$;
@@ -1104,7 +1169,7 @@ AS $function$
 begin
   delete from public.ratings where id = p_rating and user_id = auth.uid() and meal_id is null;
   if not found then
-    raise exception 'Nur eigene Sonderfressungen.';
+    perform private.fail('not_your_rating', 'Das geht nur bei deiner eigenen Bewertung.');
   end if;
 end;
 $function$;
@@ -1125,14 +1190,14 @@ declare
   v_date public.meal_dates;
 begin
   if not private.is_admin(v_m.group_id) then
-    raise exception 'Nur Admins ziehen.';
+    perform private.fail('admins_only', 'Das können nur Admins.');
   end if;
   if v_r.status <> 'running' then
-    raise exception 'Es wird noch gesammelt oder die Rotation ist vorbei.';
+    perform private.fail('round_not_running', 'Der Topf ist noch offen oder die Runde ist vorbei.');
   end if;
   if exists (select 1 from public.rotation_entries
               where rotation_id = v_r.id and state in ('drawn', 'replace')) then
-    raise exception 'Erst die laufende Fressung abschließen.';
+    perform private.fail('already_drawn', 'Es ist schon ausgelost. Schließt erst dieses Festmahl ab.');
   end if;
 
   select scheduling into v_mode from public.groups where id = v_r.group_id;
@@ -1140,7 +1205,7 @@ begin
     select * into v_date from public.meal_dates
      where rotation_id = v_r.id and status = 'open' order by starts_at limit 1 for update;
     if v_date.id is null then
-      raise exception 'Erst einen Termin festlegen und abstimmen lassen.';
+      perform private.fail('date_missing', 'Legt zuerst einen Termin fest und stimmt darüber ab.');
     end if;
   end if;
 
@@ -1163,7 +1228,7 @@ begin
      order by random() limit 1;
   end if;
   if v_e.id is null then
-    raise exception 'Im Topf ist nichts, was gezogen werden kann (oder niemand mit Vorschlag hat Zeit).';
+    perform private.fail('nothing_to_draw', 'Gerade kann kein Los ausgelost werden. Entweder ist der Topf leer, oder niemand mit Los kann am Termin.');
   end if;
 
   update public.rotation_entries set state = 'drawn', updated_at = now() where id = v_e.id;
@@ -1193,14 +1258,14 @@ declare
 begin
   select * into v_meal from public.meals where id = p_meal for update;
   if v_meal.id is null then
-    raise exception 'Diese Fressung gibt es nicht.';
+    perform private.fail('feast_not_found', 'Dieses Festmahl gibt es nicht.');
   end if;
   v_m := private.my_active_member(v_meal.group_id);
   if v_meal.host_member_id <> v_m.id and not private.is_admin(v_m.group_id) then
-    raise exception 'Nur der Ausgeloste oder Admins schließen ab.';
+    perform private.fail('host_or_admin_only', 'Das können nur die ausgeloste Person und Admins.');
   end if;
   if v_meal.status <> 'running' then
-    raise exception 'Diese Fressung läuft gerade nicht.';
+    perform private.fail('feast_not_running', 'Das geht nur, solange das Festmahl läuft.');
   end if;
   perform private.complete_meal(p_meal);
 end;
@@ -1279,7 +1344,7 @@ declare
   v_l public.guest_links := private.guest_link(p_token);
 begin
   if v_l.id is null then
-    raise exception 'Dieser Link gilt nicht mehr.';
+    perform private.fail('link_expired', 'Dieser Link gilt nicht mehr.');
   end if;
   return query
     select p.name, p.city, g.name, gm.display_name, m.status, r.food, r.service, r.ambience, r.value, r.comment
@@ -1311,33 +1376,33 @@ declare
   v_existing public.group_members;
 begin
   if v_user is null then
-    raise exception 'Bitte zuerst anmelden.';
+    perform private.fail('not_signed_in', 'Bitte melde dich zuerst an.');
   end if;
 
   select * into v_inv from public.group_invites
    where code = upper(btrim(p_code)) for update;
   if v_inv.id is null or v_inv.revoked_at is not null or v_inv.expires_at <= now()
      or (v_inv.max_uses is not null and v_inv.use_count >= v_inv.max_uses) then
-    raise exception 'Diese Einladung gibt es nicht oder sie ist abgelaufen.';
+    perform private.fail('invite_invalid', 'Diese Einladung gibt es nicht oder sie gilt nicht mehr.');
   end if;
 
   select * into v_existing from public.group_members
    where group_id = v_inv.group_id and user_id = v_user;
   if v_existing.id is not null and v_existing.status <> 'left' then
-    raise exception 'Du bist schon in dieser Gruppe.';
+    perform private.fail('already_member', 'Du bist schon in dieser Gruppe.');
   end if;
 
   if v_inv.claims_member_id is not null then
     -- "Das bin ich": Konto übernimmt ein Mitglied ohne Konto samt Historie.
     if v_existing.id is not null then
-      raise exception 'Du warst schon einmal in dieser Gruppe. Bitte einen Admin um Hilfe.';
+      perform private.fail('was_member', 'Du warst schon einmal in dieser Gruppe. Bitte einen Admin um Hilfe.');
     end if;
     update public.group_members
        set user_id = v_user, status = 'active', left_at = null,
            role = case when role = 'guest' then 'member' else role end
      where id = v_inv.claims_member_id and user_id is null;
     if not found then
-      raise exception 'Dieses Mitglied wurde schon übernommen.';
+      perform private.fail('member_already_claimed', 'Dieses Mitglied wurde schon übernommen.');
     end if;
   elsif v_existing.id is not null then
     -- Wer früher gegangen ist, kommt mit seiner alten Mitgliedschaft zurück.
@@ -1363,7 +1428,7 @@ declare
   v_member uuid := private.member_id(p_group);
 begin
   if v_member is null then
-    raise exception 'Du bist nicht in dieser Gruppe.';
+    perform private.fail('not_in_group', 'Du bist nicht in dieser Gruppe.');
   end if;
   perform private.retire_member(v_member);
 end;
@@ -1412,26 +1477,26 @@ declare
   v_me public.group_members;
 begin
   if v_r.id is null then
-    raise exception 'Diese Rotation gibt es nicht.';
+    perform private.fail('round_not_found', 'Diese Runde gibt es nicht.');
   end if;
   v_me := private.my_active_member(v_r.group_id);
   if v_r.status <> 'collecting' then
-    raise exception 'Anstupsen geht nur beim Sammeln.';
+    perform private.fail('pot_closed', 'Der Topf ist schon zu.');
   end if;
   if p_member = v_me.id or not exists (select 1 from public.group_members
       where id = p_member and group_id = v_r.group_id and status = 'active' and role <> 'guest') then
-    raise exception 'Diese Person kannst du nicht anstupsen.';
+    perform private.fail('cannot_nudge', 'Diese Person kannst du nicht anstupsen.');
   end if;
   if exists (select 1 from public.rotation_entries where rotation_id = p_rotation and member_id = p_member) then
-    raise exception 'Hat schon abgegeben.';
+    perform private.fail('has_lot', 'Diese Person hat schon ein Los im Topf.');
   end if;
   insert into public.pokes (rotation_id, from_member, to_member) values (p_rotation, v_me.id, p_member)
   on conflict do nothing;
   if not found then
-    raise exception 'Du hast schon angestupst.';
+    perform private.fail('already_nudged', 'Du hast diese Person schon angestupst.');
   end if;
-  perform private.notify(v_r.group_id, 'poke', '👉 Stups von ' || private.member_name(v_me.id),
-    'Dein Vorschlag fehlt noch im Topf!', jsonb_build_object('rotation_id', p_rotation), array[p_member]);
+  perform private.notify(v_r.group_id, 'nudged', jsonb_build_object('name', private.member_name(v_me.id)),
+    jsonb_build_object('rotation_id', p_rotation), p_members => array[p_member]);
 end;
 $function$;
 
@@ -1445,11 +1510,11 @@ declare
   v_inv public.group_invites;
 begin
   if auth.uid() is null then
-    raise exception 'Bitte zuerst anmelden.';
+    perform private.fail('not_signed_in', 'Bitte melde dich zuerst an.');
   end if;
   v_inv := private.valid_invite(p_code);
   if v_inv.id is null then
-    raise exception 'Diese Einladung gibt es nicht oder sie ist abgelaufen.';
+    perform private.fail('invite_invalid', 'Diese Einladung gibt es nicht oder sie gilt nicht mehr.');
   end if;
   return query
     select g.name,
@@ -1475,15 +1540,15 @@ declare
 begin
   select * into v_meal from public.meals where id = p_meal for update;
   if v_meal.id is null then
-    raise exception 'Diese Fressung gibt es nicht.';
+    perform private.fail('feast_not_found', 'Dieses Festmahl gibt es nicht.');
   end if;
   v_member := private.member_id(v_meal.group_id);
   if v_member is null or not exists (
     select 1 from public.meal_participants where meal_id = p_meal and member_id = v_member) then
-    raise exception 'Nur wer dabei war, bewertet.';
+    perform private.fail('not_at_feast', 'Das geht nur, wenn du beim Festmahl dabei bist.');
   end if;
   if v_meal.status <> 'running' then
-    raise exception 'Bewerten geht nur, solange die Fressung läuft.';
+    perform private.fail('feast_not_running', 'Das geht nur, solange das Festmahl läuft.');
   end if;
 
   insert into public.ratings (meal_id, member_id, user_id, place_id, food, service, ambience, value, comment)
@@ -1506,7 +1571,7 @@ CREATE OR REPLACE FUNCTION public.register_push_device(p_token text, p_platform 
 AS $function$
 begin
   if auth.uid() is null then
-    raise exception 'Bitte zuerst anmelden.';
+    perform private.fail('not_signed_in', 'Bitte melde dich zuerst an.');
   end if;
   insert into public.push_devices (user_id, expo_token, platform) values (auth.uid(), p_token, p_platform)
   on conflict (expo_token) do update set user_id = excluded.user_id, platform = excluded.platform, last_seen_at = now();
@@ -1523,10 +1588,10 @@ declare
   v_e public.rotation_entries := (select e from public.rotation_entries e where e.id = p_entry);
 begin
   if v_e.id is null or not private.is_admin(private.rotation_group(v_e.rotation_id)) then
-    raise exception 'Nur Admins nehmen Vorschläge aus dem Topf.';
+    perform private.fail('admins_only', 'Das können nur Admins.');
   end if;
   if v_e.state not in ('pot', 'replace') then
-    raise exception 'Der Vorschlag ist nicht mehr im Topf.';
+    perform private.fail('lot_not_in_pot', 'Dieses Los ist nicht mehr im Topf.');
   end if;
   update public.rotation_entries set state = 'dropped', updated_at = now() where id = p_entry;
   perform private.refresh_rotation(v_e.rotation_id);
@@ -1544,10 +1609,10 @@ declare
 begin
   select * into v_m from public.group_members where id = p_member;
   if v_m.id is null or not private.is_admin(v_m.group_id) then
-    raise exception 'Nur Admins dürfen Mitglieder entfernen.';
+    perform private.fail('admins_only', 'Das können nur Admins.');
   end if;
   if v_m.user_id = auth.uid() then
-    raise exception 'Zum Gehen bitte "Gruppe verlassen" nutzen.';
+    perform private.fail('leave_instead', 'Zum Gehen nimm bitte „Gruppe verlassen“.');
   end if;
   perform private.retire_member(v_m.id);
 end;
@@ -1567,17 +1632,17 @@ begin
   if exists (select 1 from public.rotation_entries
               where rotation_id = v_rotation and place_id = p_place and id is distinct from p_entry
                 and state <> 'dropped') then
-    raise exception 'Dieses Restaurant ist schon im Topf.';
+    perform private.fail('place_taken', 'Dieses Restaurant ist schon im Topf.');
   end if;
   if not exists (select 1 from public.places where id = p_place) then
-    raise exception 'Unbekanntes Restaurant.';
+    perform private.fail('place_not_found', 'Dieses Restaurant gibt es nicht.');
   end if;
   update public.rotation_entries e
      set place_id = p_place, note = btrim(p_note), state = 'pot', updated_at = now()
     from public.group_members m
    where e.id = p_entry and m.id = e.member_id and m.user_id = auth.uid() and e.state = 'replace';
   if not found then
-    raise exception 'Nur eigene Vorschläge, die ersetzt werden müssen.';
+    perform private.fail('nothing_to_replace', 'Ersetzen geht nur bei deinem eigenen Los, wenn es ein neues Restaurant braucht.');
   end if;
 end;
 $function$;
@@ -1595,26 +1660,26 @@ declare
 begin
   select * into v_e from public.rotation_entries where id = p_entry;
   if v_e.id is null then
-    raise exception 'Diesen Vorschlag gibt es nicht.';
+    perform private.fail('lot_not_found', 'Dieses Los gibt es nicht.');
   end if;
   v_m := private.my_active_member(private.rotation_group(v_e.rotation_id));
   if v_m.role = 'guest' then
-    raise exception 'Gäste können nichts melden.';
+    perform private.fail('guests_cannot', 'Gäste können das nicht.');
   end if;
   if v_e.state <> 'drawn' or not exists (
     select 1 from public.meals where entry_id = v_e.id and status in ('planned', 'confirmed')) then
-    raise exception 'Melden geht nur, solange die gezogene Fressung noch nicht läuft.';
+    perform private.fail('report_not_possible', 'Melden geht nur nach der Auslosung und bevor das Festmahl beginnt.');
   end if;
   if p_kind not in ('no_table', 'closed', 'veto') then
-    raise exception 'Unbekannte Meldung.';
+    perform private.fail('invalid_value', 'Dieser Wert geht nicht.', '{"field": "kind"}');
   end if;
   if p_kind <> 'veto' and not exists (
     select 1 from public.meals where entry_id = v_e.id and status in ('planned', 'confirmed')
        and host_member_id = v_m.id) then
-    raise exception 'Kein Tisch oder geschlossen meldet die/der Ausgeloste. Du kannst ein Veto einlegen.';
+    perform private.fail('veto_instead', 'Das meldet nur die ausgeloste Person. Du kannst ein Veto einlegen.');
   end if;
   if exists (select 1 from public.entry_reports where entry_id = p_entry and status = 'open') then
-    raise exception 'Dazu läuft schon eine Abstimmung.';
+    perform private.fail('vote_running', 'Dazu läuft schon eine Abstimmung.');
   end if;
   insert into public.entry_reports (entry_id, kind, reported_by) values (p_entry, p_kind, v_m.id)
   returning id into v_id;
@@ -1635,7 +1700,7 @@ declare
 begin
   select group_id into v_group from public.group_invites where id = p_invite;
   if v_group is null or not private.is_admin(v_group) then
-    raise exception 'Nur Admins dürfen Einladungen zurückziehen.';
+    perform private.fail('admins_only', 'Das können nur Admins.');
   end if;
   update public.group_invites set revoked_at = coalesce(revoked_at, now()) where id = p_invite;
 end;
@@ -1661,21 +1726,21 @@ declare
   v_id uuid;
 begin
   if auth.uid() is null then
-    raise exception 'Bitte zuerst anmelden.';
+    perform private.fail('not_signed_in', 'Bitte melde dich zuerst an.');
   end if;
   if coalesce(p_visibility, 'friends') not in ('friends', 'private') then
-    raise exception 'Sichtbar für Freunde oder nur für dich.';
+    perform private.fail('invalid_value', 'Dieser Wert geht nicht.', '{"field": "visibility"}');
   end if;
-  if p_visited_on > (now() at time zone 'Europe/Berlin')::date then
-    raise exception 'Das Datum liegt in der Zukunft.';
+  if p_visited_on > (now() at time zone 'Pacific/Kiritimati')::date then
+    perform private.fail('date_in_future', 'Das Datum liegt in der Zukunft.');
   end if;
   if not exists (select 1 from public.places where id = p_place) then
-    raise exception 'Unbekanntes Restaurant.';
+    perform private.fail('place_not_found', 'Dieses Restaurant gibt es nicht.');
   end if;
   if p_rating is null then
     insert into public.ratings (user_id, place_id, food, service, ambience, value, comment, visibility, visited_on)
     values (auth.uid(), p_place, p_food, p_service, p_ambience, p_value, btrim(p_comment),
-            case when p_visibility = 'private' then 'private' else 'friends' end, coalesce(p_visited_on, (now() at time zone 'Europe/Berlin')::date))
+            case when p_visibility = 'private' then 'private' else 'friends' end, coalesce(p_visited_on, (now() at time zone 'UTC')::date))
     returning id into v_id;
   else
     update public.ratings
@@ -1685,7 +1750,7 @@ begin
      where id = p_rating and user_id = auth.uid() and meal_id is null
     returning id into v_id;
     if v_id is null then
-      raise exception 'Nur eigene Sonderfressungen.';
+      perform private.fail('not_your_rating', 'Das geht nur bei deiner eigenen Bewertung.');
     end if;
   end if;
   return v_id;
@@ -1704,13 +1769,13 @@ declare
   v_id uuid;
 begin
   if not private.is_admin(v_r.group_id) then
-    raise exception 'Nur Admins legen den Termin fest.';
+    perform private.fail('admins_only', 'Das können nur Admins.');
   end if;
   if v_r.status = 'finished' then
-    raise exception 'Diese Rotation ist schon vorbei.';
+    perform private.fail('round_over', 'Diese Runde ist schon vorbei.');
   end if;
   if p_starts_at is null or p_starts_at <= now() then
-    raise exception 'Der Termin muss in der Zukunft liegen.';
+    perform private.fail('date_in_past', 'Der Termin muss in der Zukunft liegen.');
   end if;
   update public.meal_dates set status = 'cancelled' where rotation_id = v_r.id and status = 'open';
   insert into public.meal_dates (rotation_id, starts_at, created_by) values (v_r.id, p_starts_at, v_m.id)
@@ -1730,19 +1795,19 @@ declare
 begin
   select * into v_m from public.group_members where id = p_member for update;
   if v_m.id is null or not private.is_admin(v_m.group_id) then
-    raise exception 'Nur Admins dürfen Rollen vergeben.';
+    perform private.fail('admins_only', 'Das können nur Admins.');
   end if;
   if p_role not in ('admin', 'member') then
-    raise exception 'Unbekannte Rolle.';
+    perform private.fail('invalid_value', 'Dieser Wert geht nicht.', '{"field": "role"}');
   end if;
   if v_m.role = 'guest' or v_m.user_id is null then
-    raise exception 'Gäste und Mitglieder ohne Konto bekommen keine Rolle.';
+    perform private.fail('member_without_account', 'Nur Mitglieder mit Konto können eine Rolle bekommen.');
   end if;
   if v_m.role = 'admin' and p_role <> 'admin' and not exists (
     select 1 from public.group_members
      where group_id = v_m.group_id and role = 'admin' and status <> 'left' and id <> v_m.id
   ) then
-    raise exception 'Eine Gruppe braucht mindestens einen Admin.';
+    perform private.fail('last_admin', 'Eine Gruppe braucht mindestens einen Admin.');
   end if;
   update public.group_members set role = p_role where id = p_member;
 end;
@@ -1759,7 +1824,7 @@ begin
      set display_name = nullif(btrim(p_name), '')
    where id = private.member_id(p_group) and user_id = auth.uid();
   if not found then
-    raise exception 'Du bist nicht in dieser Gruppe.';
+    perform private.fail('not_in_group', 'Du bist nicht in dieser Gruppe.');
   end if;
 end;
 $function$;
@@ -1772,10 +1837,10 @@ CREATE OR REPLACE FUNCTION public.set_my_locale(p_locale text)
 AS $function$
 begin
   if auth.uid() is null then
-    raise exception 'Bitte zuerst anmelden.';
+    perform private.fail('not_signed_in', 'Bitte melde dich zuerst an.');
   end if;
   if p_locale not in ('de', 'en') then
-    raise exception 'Unbekannte Sprache.';
+    perform private.fail('invalid_value', 'Dieser Wert geht nicht.', '{"field": "locale"}');
   end if;
   update public.profiles set locale = p_locale where id = auth.uid();
 end;
@@ -1789,10 +1854,10 @@ CREATE OR REPLACE FUNCTION public.set_notification_pref(p_event text, p_enabled 
 AS $function$
 begin
   if auth.uid() is null then
-    raise exception 'Bitte zuerst anmelden.';
+    perform private.fail('not_signed_in', 'Bitte melde dich zuerst an.');
   end if;
   if p_group is not null and not private.is_member(p_group) then
-    raise exception 'Du bist nicht in dieser Gruppe.';
+    perform private.fail('not_in_group', 'Du bist nicht in dieser Gruppe.');
   end if;
   insert into public.notification_prefs (user_id, group_id, event, enabled)
   values (auth.uid(), p_group, p_event, coalesce(p_enabled, true))
@@ -1808,7 +1873,7 @@ CREATE OR REPLACE FUNCTION public.set_place_contact(p_place uuid, p_phone text D
 AS $function$
 begin
   if auth.uid() is null then
-    raise exception 'Bitte zuerst anmelden.';
+    perform private.fail('not_signed_in', 'Bitte melde dich zuerst an.');
   end if;
   update public.places set
     phone = coalesce(phone, nullif(left(btrim(p_phone), 40), '')),
@@ -1817,7 +1882,7 @@ begin
     updated_at = now()
    where id = p_place;
   if not found then
-    raise exception 'Unbekanntes Restaurant.';
+    perform private.fail('place_not_found', 'Dieses Restaurant gibt es nicht.');
   end if;
 end;
 $function$;
@@ -1832,7 +1897,7 @@ begin
   update public.ratings set visibility = case when p_shared then 'friends' else 'group' end, updated_at = now()
    where id = p_rating and user_id = auth.uid() and meal_id is not null;
   if not found then
-    raise exception 'Nur eigene Bewertungen aus einem Festmahl.';
+    perform private.fail('not_your_rating', 'Das geht nur bei deiner eigenen Bewertung.');
   end if;
 end;
 $function$;
@@ -1847,13 +1912,13 @@ declare
   v_r public.rotations := (select r from public.rotations r where r.id = p_rotation);
 begin
   if v_r.id is null or not private.is_admin(v_r.group_id) then
-    raise exception 'Nur Admins steuern die Rotation.';
+    perform private.fail('admins_only', 'Das können nur Admins.');
   end if;
   if v_r.status <> 'collecting' then
-    raise exception 'Die Frist lässt sich nur beim Sammeln ändern.';
+    perform private.fail('pot_closed', 'Der Topf ist schon zu.');
   end if;
   if p_submit_until is null or p_submit_until <= now() + interval '10 minutes' then
-    raise exception 'Die Frist muss in der Zukunft liegen.';
+    perform private.fail('deadline_in_past', 'Die Frist muss in der Zukunft liegen.');
   end if;
   -- Erinnerungen, die noch vor der neuen Frist liegen, kommen wieder
   update public.rotations set submit_until = p_submit_until,
@@ -1872,10 +1937,10 @@ declare
   v_r public.rotations := (select r from public.rotations r where r.id = p_rotation);
 begin
   if v_r.id is null or not private.is_admin(v_r.group_id) then
-    raise exception 'Nur Admins steuern die Rotation.';
+    perform private.fail('admins_only', 'Das können nur Admins.');
   end if;
   if v_r.status = 'finished' then
-    raise exception 'Die Rotation ist schon fertig.';
+    perform private.fail('round_over', 'Diese Runde ist schon vorbei.');
   end if;
   update public.rotations set paused = coalesce(p_paused, false) where id = p_rotation;
   if not coalesce(p_paused, false) then
@@ -1896,19 +1961,19 @@ declare
 begin
   select * into v_meal from public.meals where id = p_meal for update;
   if v_meal.id is null or v_meal.entry_id is null then
-    raise exception 'Diese Fressung gibt es nicht.';
+    perform private.fail('feast_not_found', 'Dieses Festmahl gibt es nicht.');
   end if;
   v_m := private.my_active_member(v_meal.group_id);
   if v_meal.host_member_id <> v_m.id and not private.is_admin(v_meal.group_id) then
-    raise exception 'Nur der Ausgeloste oder Admins.';
+    perform private.fail('host_or_admin_only', 'Das können nur die ausgeloste Person und Admins.');
   end if;
   if v_meal.status not in ('planned', 'confirmed') then
-    raise exception 'Die Fressung läuft schon oder ist vorbei.';
+    perform private.fail('feast_already_started', 'Das Festmahl läuft schon oder ist vorbei.');
   end if;
   update public.meals set status = 'cancelled', entry_id = null where id = p_meal;
   update public.rotation_entries set state = 'pot', sits_out_next = true, updated_at = now()
    where id = v_meal.entry_id;
-  -- Bei Terminen: der Termin gilt weiter, der Ausgeloste hat abgesagt
+  -- Bei Terminen: der Termin gilt weiter, die ausgeloste Person hat abgesagt
   update public.meal_dates d set status = 'open', meal_id = null
    where d.meal_id = p_meal
      and not exists (select 1 from public.meal_dates o where o.rotation_id = d.rotation_id and o.status = 'open');
@@ -1933,25 +1998,25 @@ declare
 begin
   select * into v_meal from public.meals where id = p_meal for update;
   if v_meal.id is null then
-    raise exception 'Diese Fressung gibt es nicht.';
+    perform private.fail('feast_not_found', 'Dieses Festmahl gibt es nicht.');
   end if;
   v_m := private.my_active_member(v_meal.group_id);
   if v_meal.host_member_id <> v_m.id then
-    raise exception 'Nur wer gezogen wurde, startet die Fressung.';
+    perform private.fail('host_only', 'Das kann nur die ausgeloste Person.');
   end if;
   if v_meal.status not in ('planned', 'confirmed') then
-    raise exception 'Diese Fressung läuft schon oder ist vorbei.';
+    perform private.fail('feast_already_started', 'Das Festmahl läuft schon oder ist vorbei.');
   end if;
 
   select array_agg(distinct id) into v_ids from public.group_members
    where group_id = v_meal.group_id and status <> 'left'
      and (id = any (coalesce(p_participants, '{}')) or id = v_m.id);
   if cardinality(v_ids) < cardinality(array(select distinct unnest(coalesce(p_participants, '{}') || v_m.id))) then
-    raise exception 'Mindestens eine Person ist nicht in der Gruppe.';
+    perform private.fail('person_not_in_group', 'Mindestens eine Person ist nicht in der Gruppe.');
   end if;
   select min_participants into v_min from public.groups where id = v_meal.group_id;
   if cardinality(v_ids) < v_min then
-    raise exception 'Ihr müsst mindestens % sein.', v_min;
+    perform private.fail('too_few', 'Ihr müsst mindestens {need} sein.', jsonb_build_object('need', v_min, 'have', cardinality(v_ids)));
   end if;
 
   insert into public.meal_participants (meal_id, member_id) select p_meal, unnest(v_ids);
@@ -1972,18 +2037,17 @@ declare
   v_id uuid;
 begin
   if not private.is_admin(v_m.group_id) then
-    raise exception 'Nur Admins starten eine Rotation.';
+    perform private.fail('admins_only', 'Das können nur Admins.');
   end if;
   select * into v_g from public.groups where id = p_group;
   if exists (select 1 from public.rotations where group_id = p_group and status <> 'finished') then
-    raise exception 'Es läuft schon eine Rotation.';
+    perform private.fail('round_running', 'Es läuft schon eine Runde.');
   end if;
   if v_until is null then
-    v_until := ((current_date + v_g.default_deadline_days) + v_g.default_deadline_time)
-               at time zone 'Europe/Berlin';
+    v_until := private.local_time(p_group, private.local_day(p_group) + v_g.default_deadline_days, v_g.default_deadline_time);
   end if;
   if v_until <= now() then
-    raise exception 'Die Frist muss in der Zukunft liegen.';
+    perform private.fail('deadline_in_past', 'Die Frist muss in der Zukunft liegen.');
   end if;
   insert into public.rotations (group_id, number, submit_until, created_by)
   values (p_group,
@@ -2008,13 +2072,13 @@ declare
   v_id uuid;
 begin
   if v_m.role = 'guest' then
-    raise exception 'Gäste geben keine Vorschläge ab.';
+    perform private.fail('guests_cannot', 'Gäste können das nicht.');
   end if;
   if v_r.status = 'finished' then
-    raise exception 'Diese Rotation ist schon vorbei.';
+    perform private.fail('round_over', 'Diese Runde ist schon vorbei.');
   end if;
   if not exists (select 1 from public.places where id = p_place) then
-    raise exception 'Unbekanntes Restaurant.';
+    perform private.fail('place_not_found', 'Dieses Restaurant gibt es nicht.');
   end if;
 
   select * into v_e from public.rotation_entries
@@ -2023,7 +2087,7 @@ begin
   if exists (select 1 from public.rotation_entries
               where rotation_id = v_r.id and place_id = p_place and id is distinct from v_e.id
                 and state <> 'dropped') then
-    raise exception 'Dieses Restaurant ist schon im Topf.';
+    perform private.fail('place_taken', 'Dieses Restaurant ist schon im Topf.');
   end if;
 
   select (select tickets_per_rotation from public.groups where id = v_r.group_id)
@@ -2033,7 +2097,7 @@ begin
   if v_e.id is null then
     if v_r.status = 'running' then
       if v_tickets_left <= 0 then
-        raise exception 'Abgabe ist vorbei und dein Goldenes Ticket ist schon weg.';
+        perform private.fail('no_ticket_left', 'Der Topf ist zu, und du hast kein Goldenes Ticket mehr.');
       end if;
       insert into public.ticket_uses (rotation_id, member_id, reason, new_place_id)
       values (v_r.id, v_m.id, 'late', p_place);
@@ -2045,11 +2109,11 @@ begin
   end if;
 
   if v_e.state <> 'pot' then
-    raise exception 'Dein Vorschlag ist schon gezogen oder raus.';
+    perform private.fail('lot_not_in_pot', 'Dieses Los ist nicht mehr im Topf.');
   end if;
   if v_r.status = 'running' and v_e.place_id <> p_place then
     if v_tickets_left <= 0 then
-      raise exception 'Dein Goldenes Ticket ist schon weg.';
+      perform private.fail('no_ticket_left', 'Der Topf ist zu, und du hast kein Goldenes Ticket mehr.');
     end if;
     insert into public.ticket_uses (rotation_id, member_id, reason, old_place_id, new_place_id)
     values (v_r.id, v_m.id, 'change', v_e.place_id, p_place);
@@ -2072,11 +2136,11 @@ declare
   v_meal public.meals;
 begin
   if v_l.id is null then
-    raise exception 'Dieser Link gilt nicht mehr.';
+    perform private.fail('link_expired', 'Dieser Link gilt nicht mehr.');
   end if;
   select * into v_meal from public.meals where id = v_l.meal_id for update;
   if v_meal.status <> 'running' then
-    raise exception 'Bewerten geht nur, solange die Fressung läuft.';
+    perform private.fail('feast_not_running', 'Das geht nur, solange das Festmahl läuft.');
   end if;
   insert into public.ratings (meal_id, member_id, place_id, food, service, ambience, value, comment)
   values (v_meal.id, v_l.guest_member_id, v_meal.place_id, p_food, p_service, p_ambience, p_value, btrim(p_comment))
@@ -2107,7 +2171,7 @@ declare
   v_id uuid;
 begin
   if auth.uid() is null then
-    raise exception 'Bitte zuerst anmelden.';
+    perform private.fail('not_signed_in', 'Bitte melde dich zuerst an.');
   end if;
   if p_provider_ref is not null then
     select id into v_id from public.places where provider = p_provider and provider_ref = p_provider_ref;
@@ -2135,15 +2199,15 @@ declare
 begin
   select * into v_rep from public.entry_reports where id = p_report;
   if v_rep.id is null then
-    raise exception 'Diese Meldung gibt es nicht.';
+    perform private.fail('report_not_found', 'Diese Meldung gibt es nicht.');
   end if;
   v_m := private.my_active_member(
     private.rotation_group((select rotation_id from public.rotation_entries where id = v_rep.entry_id)));
   if v_m.role = 'guest' then
-    raise exception 'Gäste stimmen nicht ab.';
+    perform private.fail('guests_cannot', 'Gäste können das nicht.');
   end if;
   if v_rep.status <> 'open' or v_rep.created_at <= now() - interval '24 hours' then
-    raise exception 'Die Abstimmung ist schon entschieden.';
+    perform private.fail('vote_over', 'Die Abstimmung ist schon entschieden.');
   end if;
   insert into public.entry_report_votes (report_id, member_id, approve)
   values (p_report, v_m.id, coalesce(p_approve, false))
@@ -2164,14 +2228,14 @@ declare
   v_m public.group_members;
 begin
   if v_rep.id is null then
-    raise exception 'Diese Meldung gibt es nicht.';
+    perform private.fail('report_not_found', 'Diese Meldung gibt es nicht.');
   end if;
   v_m := private.my_active_member(private.rotation_group((select rotation_id from public.rotation_entries where id = v_rep.entry_id)));
   if v_rep.reported_by is distinct from v_m.id then
-    raise exception 'Nur wer gemeldet hat, kann zurückziehen.';
+    perform private.fail('not_your_report', 'Zurückziehen kann nur, wer gemeldet hat.');
   end if;
   if v_rep.status <> 'open' then
-    raise exception 'Die Abstimmung ist schon entschieden.';
+    perform private.fail('vote_over', 'Die Abstimmung ist schon entschieden.');
   end if;
   update public.entry_reports set status = 'rejected', resolved_at = now() where id = p_report;
 end;

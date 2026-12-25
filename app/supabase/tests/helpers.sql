@@ -16,11 +16,18 @@ create function pg_temp.as_user(i int) returns void language sql as $$ select se
 create function pg_temp.mem(i int) returns uuid language sql as $$
   select id from public.group_members where user_id = pg_temp.u(i) and group_id = pg_temp.v('g') $$;
 
-create function pg_temp.expect_error(sql text, needle text) returns void language plpgsql as $$
+-- Erwartet einen Fehler. Unsere eigenen haben einen Schlüssel (private.fail), der muss genau stimmen.
+-- Bei Fehlern von Postgres selbst (Rechte, check) reicht ein Stück der Meldung.
+create function pg_temp.expect_error(sql text, expected text) returns void language plpgsql as $$
+declare
+  v_state text;
+  v_text text;
+  v_key text;
 begin
   begin execute sql; exception when others then
-    if position(needle in sqlerrm) = 0 then raise exception 'falscher Fehler: % (erwartet %)', sqlerrm, needle; end if;
-    return;
+    get stacked diagnostics v_state = returned_sqlstate, v_text = message_text, v_key = pg_exception_hint;
+    if v_key = expected or (v_state <> 'P0001' and position(expected in v_text) > 0) then return; end if;
+    raise exception 'falscher Fehler: % (%), erwartet %', v_text, v_key, expected;
   end;
   raise exception 'kein Fehler bei: %', sql;
 end $$;

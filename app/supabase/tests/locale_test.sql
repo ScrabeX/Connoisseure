@@ -9,7 +9,7 @@ do $$ begin assert (select locale from public.profiles where id = pg_temp.u(1)) 
 set role authenticated;
 select pg_temp.as_user(2);
 do $$ begin assert (select locale from public.profiles where id = pg_temp.u(2)) = 'de', 'Standard Deutsch'; end $$;
-select pg_temp.expect_error($$select public.set_my_locale('fr')$$, 'Unbekannte Sprache');
+select pg_temp.expect_error($$select public.set_my_locale('fr')$$, 'invalid_value');
 set role anon;
 do $$ begin assert public.health() = 'ok', 'health ohne Anmeldung'; end $$;
 \echo 'ALLE TESTS OK'

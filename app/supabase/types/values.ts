@@ -16,8 +16,9 @@ export const values = {
   friendshipStatus: ["pending", "accepted"],
   pushPlatform: ["ios", "android"],
   notificationEvent: [
-    "rotation_started", "deadline_reminder", "rotation_closed", "meal_date", "drawn", "meal_confirmed",
-    "meal_started", "meal_completed", "report", "meal_day", "friend", "poke", "rating_reminder", "role", "rules", "all",
+    "round_started", "deadline_reminder", "nudged", "pot_closed", "date_set", "drawn", "meal_cancelled", "veto_started",
+    "table_confirmed", "feast_day", "feast_started", "rating_missing", "feast_closed", "friend_request", "friend_accepted",
+    "role", "rules", "all",
   ],
 } as const
 

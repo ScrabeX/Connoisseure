@@ -16,9 +16,9 @@ insert into t values ('r', public.start_rotation(pg_temp.v('g')));
 
 -- Frist ändern und pausieren: nur Admins
 select pg_temp.as_user(2);
-select pg_temp.expect_error($$select public.set_rotation_deadline(pg_temp.v('r'), now() + interval '3 days')$$, 'Nur Admins');
+select pg_temp.expect_error($$select public.set_rotation_deadline(pg_temp.v('r'), now() + interval '3 days')$$, 'admins_only');
 select pg_temp.as_user(1);
-select pg_temp.expect_error($$select public.set_rotation_deadline(pg_temp.v('r'), now() - interval '1 day')$$, 'Zukunft');
+select pg_temp.expect_error($$select public.set_rotation_deadline(pg_temp.v('r'), now() - interval '1 day')$$, 'deadline_in_past');
 select public.set_rotation_deadline(pg_temp.v('r'), now() + interval '3 days');
 select public.set_rotation_paused(pg_temp.v('r'), true);
 
@@ -30,10 +30,10 @@ do $$ begin
   assert (select count(*) from public.rotation_entries) = 1, 'Inhalt bleibt geheim';
 end $$;
 select public.poke_member(pg_temp.v('r'), pg_temp.mem(3));
-select pg_temp.expect_error($$select public.poke_member(pg_temp.v('r'), pg_temp.mem(3))$$, 'schon angestupst');
-select pg_temp.expect_error($$select public.poke_member(pg_temp.v('r'), pg_temp.mem(1))$$, 'schon abgegeben');
+select pg_temp.expect_error($$select public.poke_member(pg_temp.v('r'), pg_temp.mem(3))$$, 'already_nudged');
+select pg_temp.expect_error($$select public.poke_member(pg_temp.v('r'), pg_temp.mem(1))$$, 'has_lot');
 reset role;
-do $$ begin assert (select count(*) from public.notifications where event = 'poke' and user_id = pg_temp.u(3)) = 1, 'Stups kommt an'; end $$;
+do $$ begin assert (select count(*) from public.notifications where event = 'nudged' and user_id = pg_temp.u(3)) = 1, 'Stups kommt an'; end $$;
 set role authenticated;
 
 -- U3 und U4 geben ab -> wegen Pause der Rotation startet nichts
@@ -47,7 +47,7 @@ do $$ begin assert (select status from public.rotations) = 'running', 'Admin hat
 
 -- Vorschlag aus dem Topf nehmen
 select pg_temp.as_user(2);
-select pg_temp.expect_error($$select public.remove_entry((select id from public.rotation_entries where member_id = pg_temp.mem(4)))$$, 'Nur Admins');
+select pg_temp.expect_error($$select public.remove_entry((select id from public.rotation_entries where member_id = pg_temp.mem(4)))$$, 'admins_only');
 select pg_temp.as_user(1);
 select public.remove_entry((select id from public.rotation_entries where member_id = pg_temp.mem(4)));
 do $$ begin assert (select state from public.rotation_entries where member_id = pg_temp.mem(4)) = 'dropped', 'raus'; end $$;
@@ -57,7 +57,7 @@ insert into t values ('m', public.draw_rotation(pg_temp.v('r')));
 select pg_temp.as_user(3);
 insert into t values ('rep', public.report_entry((select entry_id from public.meals where id = pg_temp.v('m')), 'veto'));
 select pg_temp.as_user(2);
-select pg_temp.expect_error($$select public.withdraw_report(pg_temp.v('rep'))$$, 'Nur wer gemeldet hat');
+select pg_temp.expect_error($$select public.withdraw_report(pg_temp.v('rep'))$$, 'not_your_report');
 select pg_temp.as_user(3); select public.withdraw_report(pg_temp.v('rep'));
 do $$ begin assert (select status from public.entry_reports) = 'rejected', 'zurückgezogen'; end $$;
 select pg_temp.as_user(1);
@@ -78,7 +78,7 @@ reset role;
 update public.meals set started_at = now() - interval '13 hours' where id = pg_temp.v('m2');
 select private.tick(); select private.tick();
 do $$ begin
-  assert (select count(*) from public.notifications where event = 'rating_reminder') = 3, 'drei fehlen (Gast ohne Konto bekommt nichts)';
+  assert (select count(*) from public.notifications where event = 'rating_missing') = 3, 'drei fehlen (Gast ohne Konto bekommt nichts)';
 end $$;
 set role authenticated;
 select pg_temp.as_user(2); select public.rate_meal(pg_temp.v('m2'), 2, 2, 2, 2, 'naja');

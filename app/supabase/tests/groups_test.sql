@@ -19,7 +19,7 @@ do $$ begin
   assert (select count(*) from public.profiles) = 1, 'U3 sieht nur sich selbst';
   assert (select count(*) from public.group_invites) = 0, 'U3 sieht keine fremden Einladungen';
 end $$;
-select pg_temp.expect_error($$select public.create_invite(pg_temp.v('ga'))$$, 'Nur Admins');
+select pg_temp.expect_error($$select public.create_invite(pg_temp.v('ga'))$$, 'admins_only');
 update public.groups set name='gehackt' where id=pg_temp.v('ga');  -- RLS: trifft 0 Zeilen
 do $$ begin assert (select count(*) from public.groups where name='gehackt') = 0; end $$;
 
@@ -28,20 +28,20 @@ select pg_temp.as_user(2);
 do $$ begin assert (select count(*) from public.groups) = 0, 'U2 sieht vor Beitritt nichts'; end $$;
 select * from public.preview_invite(pg_temp.s('inv'));
 select public.join_group(lower(pg_temp.s('inv')));
-select pg_temp.expect_error($$select public.join_group(pg_temp.s('inv'))$$, 'schon in dieser Gruppe');
+select pg_temp.expect_error($$select public.join_group(pg_temp.s('inv'))$$, 'already_member');
 do $$ begin
   assert (select count(*) from public.group_members) = 2, 'U2 sieht beide Mitglieder';
   assert (select count(*) from public.profiles) = 2, 'U2 sieht U1';
   assert (select count(*) from public.group_invites) = 0, 'Mitglied sieht keine Einladungen';
 end $$;
-select pg_temp.expect_error($$select public.set_member_role((select id from public.group_members where role='admin'), 'member')$$, 'Nur Admins');
+select pg_temp.expect_error($$select public.set_member_role((select id from public.group_members where role='admin'), 'member')$$, 'admins_only');
 select pg_temp.expect_error($$insert into public.group_members (group_id, user_id, role) values (pg_temp.v('ga'), auth.uid(), 'admin')$$, 'permission denied');
 select pg_temp.expect_error($$update public.group_members set role='admin'$$, 'permission denied');
 select public.set_my_group_name(pg_temp.v('ga'), 'Zwei');
 
 -- Admin: letzter Admin bleibt, Rolle vergeben
 select pg_temp.as_user(1);
-select pg_temp.expect_error($$select public.set_member_role((select id from public.group_members where user_id=auth.uid()), 'member')$$, 'mindestens einen Admin');
+select pg_temp.expect_error($$select public.set_member_role((select id from public.group_members where user_id=auth.uid()), 'member')$$, 'last_admin');
 select public.set_member_role((select id from public.group_members where user_id=pg_temp.u(2)), 'admin');
 do $$ begin assert (select role from public.group_members where display_name='Zwei') = 'admin'; end $$;
 update public.groups set min_participants = 5 where id=pg_temp.v('ga');
@@ -67,7 +67,7 @@ select pg_temp.as_user(3);
 select * from public.preview_invite(pg_temp.s('claim'));
 select public.join_group(pg_temp.s('claim'));
 do $$ begin assert (select user_id from public.group_members where display_name='Früher') = auth.uid(), 'übernommen'; end $$;
-select pg_temp.expect_error($$select public.join_group(pg_temp.s('claim'))$$, 'abgelaufen');
+select pg_temp.expect_error($$select public.join_group(pg_temp.s('claim'))$$, 'invite_invalid');
 
 -- Ohne Anmeldung geht nichts
 reset role; set role anon;
