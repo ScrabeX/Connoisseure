@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Grab, Panel, PanelHead, PanelScroll, Stage, useStage } from './bottom-sheet';
+import { Grab, GRIP, Panel, PanelGrip, PanelScroll, Stage, useStage } from './bottom-sheet';
 import { Col } from './layout';
 import { OverlayHost } from './overlay';
 import { useBack } from './screen';
@@ -29,15 +29,14 @@ function Content({ title, subtitle, children, footer }: TallSheetProps) {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} pointerEvents="box-none" style={{ flex: 1, paddingTop: insets.top + 8 }}>
       <Panel tall look={{ overflow: 'hidden' }}>
-        <PanelHead>
-          <Col gap={2} flex={1}>
+        <PanelScroll showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 24, paddingHorizontal: 16, paddingTop: GRIP, paddingBottom: 24 }}>
+          <Col gap={2}>
             <Name v="titleM" room={(screen) => screen - 32} accessibilityRole="header">{title}</Name>
             <Text v="bodyS" color="muted">{subtitle}</Text>
           </Col>
-        </PanelHead>
-        <PanelScroll showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 24, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 24 }}>
           {children}
         </PanelScroll>
+        <PanelGrip />
         <Grab>
           <Col gap={8} style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: Math.max(insets.bottom, 16), borderTopWidth: 1, borderColor: colors.line }}>{footer(close)}</Col>
         </Grab>

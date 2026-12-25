@@ -182,9 +182,9 @@ export function Segments<T extends string>({ options, value, onChange, small = f
               haptic('select');
               onChange(option.value);
             }}
-            style={{ flex: 1, minHeight: 36, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' }}
+            style={{ flex: 1, minHeight: 36, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' }}
           >
-            <Text v={small ? 'labelS' : 'label'} color={active ? 'text' : 'muted'} center>{option.label}</Text>
+            <Text v={small ? 'labelS' : 'label'} color={active ? 'text' : 'muted'} center maxFontSizeMultiplier={small ? 1.2 : 2}>{option.label}</Text>
           </Pressable>
         );
       })}

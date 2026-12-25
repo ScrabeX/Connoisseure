@@ -128,7 +128,7 @@ export function Waiting({ group }: { group: Group }) {
     const { moved } = group;
     const mine = moved?.by === ME;
     return (
-      <HeroCard look="light" pill={`Runde ${group.round} · ${moved ? 'Neuer Termin' : 'Topf zu'}`} back={<LotBack group={group} />}>
+      <HeroCard look="light" pill={`Runde ${group.round} · ${moved ? 'Neuer Termin' : 'Topf zu'}`} back={<LotBack group={group} low />}>
         {moved ? (
           <Plain title={mine ? 'Alle sind noch mal gefragt.' : 'Klappt es da auch?'} text={`${mine ? 'Du hast' : `${moved.by} hat`} den Termin geändert. Die Zusagen von vorher zählen nicht mehr.`} />
         ) : (

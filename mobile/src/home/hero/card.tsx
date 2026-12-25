@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
 
 import { haptic, RoundButton } from '@/components/button';
 import { Row } from '@/components/layout';
@@ -16,6 +15,8 @@ const looks = {
   copper: { bg: 'accent', pill: 'dark', pillText: 'accentOnDark' },
 } satisfies Record<string, { bg: Color; pill: Color; pillText: Color }>;
 
+const card: ViewStyle = { gap: 20, padding: 24, borderRadius: 28, boxShadow: shadows.hero };
+
 type HeroCardProps = {
   look: keyof typeof looks;
   pill: string;
@@ -26,9 +27,13 @@ type HeroCardProps = {
   children: ReactNode;
 };
 
-const HALF_TURN = 190;
+/** Unterwegs weicht die Karte etwas zurück, sonst käme ihre vordere Kante über das, was daneben steht. */
+const turned = (angle: number, side: number) => {
+  'worklet';
+  return [{ perspective: 1400 }, { scale: 1 - 0.1 * Math.sin((angle * Math.PI) / 180) }, { rotateY: `${angle - side}deg` }];
+};
 
-/** Hauptkarte der Gruppe. Farbe und Pille zeigen die Phase, hinten steht, was man seltener braucht. */
+/** Hauptkarte der Gruppe. Farbe und Pille zeigen die Phase, hinten steht, was man seltener braucht. Die Vorderseite gibt die Größe vor. */
 export function HeroCard({ look, pill, live = false, back, children }: HeroCardProps) {
   const [flipped, setFlipped] = useState(false);
   const still = useReducedMotion();
@@ -38,40 +43,35 @@ export function HeroCard({ look, pill, live = false, back, children }: HeroCardP
 
   const turn = () => {
     haptic('light');
-    if (still) return setFlipped(!flipped);
-    // Bis zur Kante drehen, Inhalt tauschen, auf der anderen Seite weiterdrehen.
-    angle.value = withTiming(90, { duration: HALF_TURN, easing: Easing.in(Easing.quad) }, () => {
-      scheduleOnRN(setFlipped, !flipped);
-      angle.value = -90;
-      angle.value = withTiming(0, { duration: HALF_TURN + 90, easing: Easing.out(Easing.back(1.4)) });
-    });
+    setFlipped(!flipped);
+    const to = flipped ? 0 : 180;
+    angle.set(still ? to : withTiming(to, { duration: 600, easing: Easing.bezier(0.45, 0, 0.2, 1) }));
   };
-  const turning = useAnimatedStyle(() => ({ transform: [{ perspective: 1400 }, { rotateY: `${angle.value}deg` }] }));
+  // Beide Seiten sind immer da und drehen sich zusammen. An der Kante wechselt, welche man sieht.
+  const front = useAnimatedStyle(() => ({ opacity: angle.value < 90 ? 1 : 0, transform: turned(angle.value, 0) }));
+  const rear = useAnimatedStyle(() => ({ opacity: angle.value < 90 ? 0 : 1, transform: turned(angle.value, 180) }));
+  const side = (shown: boolean) => ({ 'aria-hidden': !shown, pointerEvents: shown ? 'auto' : 'none' }) as const;
 
   return (
-    <Animated.View style={[{ borderRadius: 28, boxShadow: shadows.hero, backgroundColor: flipped ? colors.paper : colors[bg] }, turning]}>
-      {flipped && <View style={{ position: 'absolute', top: 8, bottom: 8, left: 8, right: 8, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(31,77,58,0.22)' }} />}
-      <View style={{ gap: 20, padding: 24 }}>
+    <View>
+      <Animated.View {...side(!flipped)} style={[card, { backgroundColor: colors[bg] }, front]}>
         <Row justify="space-between" gap={6} style={{ minHeight: 44 }}>
-          {flipped ? (
-            <OverPill label="Rückseite" bg="primarySoft" color="onPrimarySoft" />
-          ) : (
-            <OverPill label={pill} bg={pillColor} color={pillText} leading={live && <LiveDot />} />
-          )}
-          {back && (
-            <RoundButton
-              icon="flip"
-              iconSize={20}
-              label={flipped ? 'Zurück zur Vorderseite' : 'Karte umdrehen'}
-              look={onDark && !flipped ? 'dark' : 'glass'}
-              color={onDark && !flipped ? 'onDark' : 'text'}
-              onPress={turn}
-            />
-          )}
+          <OverPill label={pill} bg={pillColor} color={pillText} leading={live && <LiveDot />} />
+          {back && <RoundButton icon="flip" iconSize={20} label="Karte umdrehen" look={onDark ? 'dark' : 'glass'} color={onDark ? 'onDark' : 'text'} onPress={turn} />}
         </Row>
-        {flipped ? back : children}
-      </View>
-    </Animated.View>
+        {children}
+      </Animated.View>
+      {back && (
+        <Animated.View {...side(flipped)} style={[card, StyleSheet.absoluteFill, { gap: 16, backgroundColor: colors.paper }, rear]}>
+          <View style={{ position: 'absolute', top: 8, bottom: 8, left: 8, right: 8, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(31,77,58,0.22)' }} />
+          <Row justify="space-between" gap={6} style={{ minHeight: 44 }}>
+            <OverPill label="Rückseite" bg="primarySoft" color="onPrimarySoft" />
+            <RoundButton icon="flip" iconSize={20} label="Zurück zur Vorderseite" look="glass" color="text" onPress={turn} />
+          </Row>
+          {back}
+        </Animated.View>
+      )}
+    </View>
   );
 }
 

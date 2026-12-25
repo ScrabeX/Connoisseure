@@ -40,7 +40,7 @@ export const feastArea: Area = {
     at('B4.06d', 'Alle haben bewertet', '/feast/reveal?feast=dc-4-3', over),
     at('B4.07', 'Teilen', '/feast/share', running(shared)),
     at('B4.07b', 'Teilen ohne Foto', '/feast/share', running({ ...shared, photos: [] })),
-    at('B4.07c', 'Als Story teilen (auf „Als Story teilen“ tippen)', '/feast/share', running(shared)),
+    at('B4.07c', 'Menü des Handys (auf „Mehr“ tippen)', '/feast/share', running(shared)),
     at('B4.07d', 'Im Feed geteilt (auf „Im Feed teilen“ tippen)', '/feast/share', running(shared)),
     at('B4.08', 'Festmahl im Detail', '/feast/dc-4-3', over),
     at('B4.09', 'Foto groß', '/feast/photos?feast=saigon-4&start=1', () => stage('ready')),

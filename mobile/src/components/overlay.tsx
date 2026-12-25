@@ -54,7 +54,7 @@ export function OverlayHost() {
             backgroundColor: colors.dark, boxShadow: shadows.raised,
           }}
         >
-          <Row gap={12} style={{ minHeight: 52, paddingVertical: 8, paddingLeft: 16, paddingRight: toast.action ? 6 : 16 }}>
+          <Row gap={12} style={{ minHeight: 52, paddingVertical: 4, paddingLeft: 16, paddingRight: toast.action ? 6 : 16 }}>
             {toast.icon && <Icon name={toast.icon} size={20} color="accentOnDark" />}
             <Text v="body" color="onDark" style={{ flexShrink: 1 }}>{toast.text}</Text>
             {toast.action && (

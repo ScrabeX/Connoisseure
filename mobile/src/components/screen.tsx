@@ -8,7 +8,7 @@ import { Button, RoundButton } from './button';
 import { Row } from './layout';
 import { Text } from './text';
 import { colors, TAB_BAR_SPACE } from './theme';
-import { goesUnder, TopEdge } from './top-edge';
+import { ScrollUnderClock, TopEdge } from './top-edge';
 
 /** Zurück, und falls es kein Zurück gibt (Direktlink), nach Hause. */
 export function useBack() {
@@ -72,7 +72,7 @@ export function Screen({ children, header, footer, floating, gap = 24, top = 8, 
     <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={{ flex: 1, backgroundColor: colors.bg }}>
       <View style={{ flex: 1, paddingTop: insets.top }}>
         <View style={{ zIndex: 1 }}>{fixed}</View>
-        <Animated.ScrollView ref={scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} style={goesUnder} contentContainerStyle={{ flexGrow: 1 }}>
+        <ScrollUnderClock ref={scroll} keyboardShouldPersistTaps="handled">
           {tabs && bar}
           <View
             style={[
@@ -84,7 +84,7 @@ export function Screen({ children, header, footer, floating, gap = 24, top = 8, 
             {/* Was beim Öffnen schon da ist, steht einfach da. Erst was danach dazukommt, blendet ein. */}
             <LayoutAnimationConfig skipEntering>{children}</LayoutAnimationConfig>
           </View>
-        </Animated.ScrollView>
+        </ScrollUnderClock>
         <TopEdge header={fixed ? HEADER : 0} />
         {floating}
         {footer && <Footer>{footer}</Footer>}

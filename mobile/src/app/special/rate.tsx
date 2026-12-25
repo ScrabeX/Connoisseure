@@ -2,11 +2,8 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 
 import { haptic } from '@/components/button';
-import { Segments } from '@/components/field';
-import { Col } from '@/components/layout';
 import { showToast } from '@/components/overlay';
 import { TallSheet } from '@/components/tall-sheet';
-import { Text } from '@/components/text';
 import { useWhen } from '@/components/when';
 import { whereIs } from '@/demo/data';
 import { daysUntil } from '@/demo/dates';
@@ -20,7 +17,7 @@ export default function RateSpecialScreen() {
   const { id, restaurant: picked = '' } = useLocalSearchParams<{ id?: string; restaurant?: string }>();
   const specials = useDemo((state) => state.specials);
   const old = specials.find((special) => special.id === id);
-  const [facts, setFacts] = useState(() => old ?? { id: `special-${Date.now()}`, restaurantId: picked, date: new Date(), forFriends: true });
+  const [facts, setFacts] = useState(() => old ?? { id: `special-${Date.now()}`, restaurantId: picked, date: new Date(), forFriends: false });
   const { rating, change, forget } = useDraft(id ?? picked, old?.rating);
   const when = useWhen([{ label: 'Wann', kind: 'day', value: facts.date, days: daysUntil(new Date()), onChange: (date) => setFacts({ ...facts, date }) }]);
   const restaurant = findRestaurant(facts.restaurantId);
@@ -36,7 +33,8 @@ export default function RateSpecialScreen() {
     router.dismissTo('/friends');
     router.push(`/special/${facts.id}`);
     router.push(`/feast/share?feast=${facts.id}`);
-    showToast('Sonderfestmahl gesichert.', { bottom: 200 });
+    // Liegt auf dem unteren Ende der Karte, damit Kreise und Knöpfe frei bleiben.
+    showToast('Sonderfestmahl gesichert.', { bottom: 222 });
   };
 
   return (
@@ -67,15 +65,6 @@ export default function RateSpecialScreen() {
       <CategoryStars scores={rating.scores} onChange={(scores) => change({ ...rating, scores })} />
       <CommentField value={rating.comment} onChange={(comment) => change({ ...rating, comment })} />
       <PhotoPicker photos={rating.photos} onChange={(photos) => change({ ...rating, photos })} />
-      <Col gap={8}>
-        <Text v="over" color="muted">Wer sieht das?</Text>
-        <Segments
-          small
-          options={[{ value: 'friends', label: 'Meine Freunde' }, { value: 'me', label: 'Nur ich' }]}
-          value={facts.forFriends ? 'friends' : 'me'}
-          onChange={(value) => setFacts({ ...facts, forFriends: value === 'friends' })}
-        />
-      </Col>
     </TallSheet>
   );
 }

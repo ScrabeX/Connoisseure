@@ -1,5 +1,6 @@
 import { BlurView } from 'expo-blur';
-import { Platform, StyleSheet, View } from 'react-native';
+import type { ComponentProps } from 'react';
+import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated, { clamp, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,8 +9,15 @@ const layers = [[100, 3], [75, 5], [50, 8], [25, 12]] as const;
 /** Hintergrund und dunkler Kopf als RGB. Ein Verlauf nach `transparent` würde unterwegs grau. */
 const washes = { light: '245,242,238', dark: '35,26,29' };
 
-/** Lässt den Inhalt einer Liste über ihren Anfang hinaus bis unter die Uhr scrollen. Im Browser geht das nicht, dort hört er an der Kopfzeile auf. */
-export const goesUnder = Platform.OS === 'web' ? undefined : ({ overflow: 'visible' } as const);
+const WEB = Platform.OS === 'web';
+const list: ViewStyle | undefined = WEB ? undefined : { overflow: 'visible' };
+/** Mit `visible` misst React Native den Inhalt nur noch so hoch wie die Liste und staucht ihn, das Ende wäre nicht zu erreichen. Absolut gelegt wird er so hoch, wie er ist. */
+const content: ViewStyle = WEB ? { flexGrow: 1 } : { position: 'absolute', top: 0, left: 0, right: 0, minHeight: '100%' };
+
+/** Liste, deren Inhalt über ihren Anfang hinaus bis unter die Uhr scrollt. Im Browser geht das nicht, dort hört er an der Kopfzeile auf. */
+export function ScrollUnderClock({ style, contentContainerStyle, ...props }: ComponentProps<typeof Animated.ScrollView>) {
+  return <Animated.ScrollView showsVerticalScrollIndicator={false} style={[list, style]} contentContainerStyle={[content, contentContainerStyle]} {...props} />;
+}
 
 type TopEdgeProps = {
   /** So hoch ist eine Kopfzeile unter der Uhr. Hinter ihrem Titel ist der Rand kräftiger, damit er lesbar bleibt. */

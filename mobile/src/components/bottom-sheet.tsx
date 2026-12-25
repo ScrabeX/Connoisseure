@@ -125,19 +125,38 @@ export function Grab({ mouse = false, children }: { mouse?: boolean; children: R
   );
 }
 
-/** Kopf mit Griff. Ein Tipp auf den Griff schließt auch, denn wischen können Tastatur und Screenreader nicht. */
-export function PanelHead({ style, children }: { style?: ViewStyle; children: ReactNode }) {
+/** Der Griff. Ein Tipp darauf schließt auch, denn wischen können Tastatur und Screenreader nicht. */
+function Grip() {
   const { y, close } = useStage();
-  // Wer den Griff mit der Maus zieht und loslässt, hat ihn nicht angetippt.
+  // Wer ihn mit der Maus zieht und loslässt, hat ihn nicht angetippt.
   const tap = () => y.get() === 0 && close();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="Schließen" onPress={tap} style={{ alignSelf: 'center', paddingTop: 8, paddingBottom: 16, paddingHorizontal: 40 }}>
+      <View style={{ width: 36, height: 5, borderRadius: 3, backgroundColor: colors.lineStrong }} />
+    </Pressable>
+  );
+}
+
+/** Fester Kopf mit Griff. */
+export function PanelHead({ style, children }: { style?: ViewStyle; children: ReactNode }) {
   return (
     <Grab mouse>
       <View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Schließen" onPress={tap} style={{ alignSelf: 'center', paddingTop: 8, paddingBottom: 16, paddingHorizontal: 40 }}>
-          <View style={{ width: 36, height: 5, borderRadius: 3, backgroundColor: colors.lineStrong }} />
-        </Pressable>
+        <Grip />
         <Row gap={12} style={[{ paddingHorizontal: 16, paddingBottom: 16 }, style]}>{children}</Row>
       </View>
+    </Grab>
+  );
+}
+
+/** So viel Platz braucht der Griff über dem Inhalt. */
+export const GRIP = 29;
+
+/** Nur der Griff: Alles andere scrollt darunter weg und läuft weich aus. */
+export function PanelGrip() {
+  return (
+    <Grab mouse>
+      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, backgroundImage: `linear-gradient(${colors.surface} 50%, rgba(255,255,255,0))` }}><Grip /></View>
     </Grab>
   );
 }

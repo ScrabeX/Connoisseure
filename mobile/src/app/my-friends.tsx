@@ -41,8 +41,8 @@ function Request({ name }: { name: string }) {
         </Col>
       </Row>
       <Row gap={8}>
-        <Button size={48} variant="fill" label="Ablehnen" onPress={decline} style={{ flex: 1 }} />
         <Button size={48} label="Annehmen" onPress={accept} style={{ flex: 1 }} />
+        <Button size={48} variant="fill" label="Ablehnen" onPress={decline} style={{ flex: 1 }} />
       </Row>
     </Card>
   );

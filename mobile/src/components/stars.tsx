@@ -1,12 +1,11 @@
-import { useState } from 'react';
 import { View, type AccessibilityActionEvent, type GestureResponderEvent } from 'react-native';
-import Animated, { useReducedMotion } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import Svg, { G, Path } from 'react-native-svg';
 
 import { haptic } from './button';
 import { Icon } from './icon';
 import { Row } from './layout';
-import { curve, once } from './motion';
+import { useGlide } from './motion';
 import { Text } from './text';
 import { colors, type Color } from './theme';
 import { formatScore } from '@/lib/format';
@@ -43,53 +42,43 @@ export function Stars({ value, size = 16, gap = 0.7, color = 'star', line = 'sta
 
 const BIG = 44;
 const GAP = 6;
+const ease = Easing.out(Easing.quad);
 
-/** Wie voll dieser Stern ist: leer, halb oder ganz. */
-const filled = (value: number, star: number) => Math.min(1, Math.max(0, value - star));
-
-/** Aus dem leeren Stern wächst er ganz heraus, aus dem halben nur noch ein Stück. */
-const jump = (wasHalf: boolean, delay: number) => once({
-  '0%': { opacity: wasHalf ? 1 : 0, transform: [{ scale: wasHalf ? 0.8 : 0.4 }, { rotate: wasHalf ? '0deg' : '-24deg' }], animationTimingFunction: curve(0.2, 0.8, 0.3, 1) },
-  '55%': { opacity: 1, transform: [{ scale: 1.3 }, { rotate: '6deg' }], animationTimingFunction: 'ease-in-out' },
-  '100%': { opacity: 1, transform: [{ scale: 1 }, { rotate: '0deg' }] },
-}, '0.36s', `${delay}s`);
-const shrink = once({ from: { opacity: 1, transform: [{ scale: 1 }] }, to: { opacity: 0, transform: [{ scale: 0.5 }] } }, '0.16s');
-
-/** Füllung eines großen Sterns, über seinem leeren Umriss. Springt auf, wenn sie dazukommt, und schrumpft weg, wenn sie geht. */
-function Filling({ part, left, delay }: { part: number; left: number; delay: number }) {
-  const still = useReducedMotion();
-  const [shown, setShown] = useState<{ part: number; shape: number; motion?: ReturnType<typeof once> }>({ part, shape: part });
-  if (shown.part !== part) setShown({ part, shape: part || shown.part, motion: part > shown.part ? jump(shown.part > 0, delay) : part ? undefined : shrink });
-  if (!shown.shape || (still && !part)) return null;
+/** Ein großer Stern. Die Füllung läuft von links hinein und wieder heraus. */
+function BigStar({ index, value, tapped, scale }: { index: number; value: number; tapped: SharedValue<number>; scale: SharedValue<number> }) {
+  const glide = useGlide('width', 200);
+  const pop = useAnimatedStyle(() => ({ transform: [{ scale: tapped.value === index ? scale.value : 1 }] }));
+  const fill = Math.min(1, Math.max(0, value - index));
+  const box = { width: BIG, height: BIG, viewBox: '0 0 24 24' };
   return (
-    <Animated.View key={part} style={[{ position: 'absolute', left }, !still && shown.motion]}>
-      <Svg width={BIG} height={BIG} viewBox="0 0 24 24"><Path d={shown.shape === 1 ? STAR : HALF} fill={colors.star} stroke={colors.starLine} {...outline} /></Svg>
+    <Animated.View style={pop}>
+      <Svg {...box}><Path d={STAR} fill="none" stroke={colors.starEmpty} {...outline} /></Svg>
+      <Animated.View style={[{ position: 'absolute', width: fill * BIG, overflow: 'hidden' }, glide]}>
+        <Svg {...box}><Path d={STAR} fill={colors.star} stroke={colors.starLine} {...outline} /></Svg>
+      </Animated.View>
     </Animated.View>
   );
 }
 
-/** Funke, der zwischen zwei Zacken des letzten Sterns herausfliegt. */
-const spark = (angle: number) => once({
-  '0%': { opacity: 0, transform: [{ rotate: `${angle}deg` }, { translateY: -14 }, { scale: 1 }], animationTimingFunction: curve(0.1, 0.8, 0.3, 1) },
-  '20%': { opacity: 1, transform: [{ rotate: `${angle}deg` }, { translateY: -18 }, { scale: 1 }], animationTimingFunction: curve(0.1, 0.8, 0.3, 1) },
-  '100%': { opacity: 0, transform: [{ rotate: `${angle}deg` }, { translateY: -34 }, { scale: 0.4 }] },
-}, '0.6s', '0.18s');
-
-/** Fünf große Sterne in halben Schritten, zum Tippen und Wischen. Neue springen der Reihe nach auf, beim fünften sprühen Funken. */
+/** Fünf große Sterne in halben Schritten, zum Tippen und Wischen. Der angetippte federt kurz, sonst bewegt sich nur die Füllung. */
 export function StarInput({ value, onChange, label }: { value: number; onChange: (value: number) => void; label: string }) {
   const still = useReducedMotion();
-  /** Wert vor der letzten Änderung. */
-  const [before, setBefore] = useState(value);
+  const tapped = useSharedValue(-1);
+  const scale = useSharedValue(1);
   const set = (next: number) => {
     const stars = Math.min(5, Math.max(0.5, next));
     if (stars === value) return;
     haptic('select');
-    setBefore(value);
     onChange(stars);
   };
   const pick = ({ nativeEvent }: GestureResponderEvent) => {
     const star = Math.floor(nativeEvent.locationX / (BIG + GAP));
     set(star + (nativeEvent.locationX - star * (BIG + GAP) < BIG / 2 ? 0.5 : 1));
+    return star;
+  };
+  const tap = (event: GestureResponderEvent) => {
+    tapped.set(pick(event));
+    if (!still) scale.set(withSequence(withTiming(1.25, { duration: 100, easing: ease }), withTiming(1, { duration: 150, easing: ease })));
   };
   const step = ({ nativeEvent }: AccessibilityActionEvent) => set(value + (nativeEvent.actionName === 'increment' ? 0.5 : -0.5));
   return (
@@ -97,7 +86,7 @@ export function StarInput({ value, onChange, label }: { value: number; onChange:
       onStartShouldSetResponder={() => true}
       onMoveShouldSetResponder={() => true}
       onResponderTerminationRequest={() => false}
-      onResponderGrant={pick}
+      onResponderGrant={tap}
       onResponderMove={pick}
       accessible
       accessibilityRole="adjustable"
@@ -107,13 +96,9 @@ export function StarInput({ value, onChange, label }: { value: number; onChange:
       onAccessibilityAction={step}
       style={{ alignSelf: 'flex-start', marginLeft: -4 }}
     >
-      <View pointerEvents="none">
-        <Stars value={0} size={BIG} gap={GAP} />
-        {STARS.map((i) => <Filling key={i} part={filled(value, i)} left={i * (BIG + GAP)} delay={Math.max(0, i - Math.ceil(before)) * 0.05} />)}
-        {value === 5 && before < 5 && !still && STARS.map((i) => (
-          <Animated.View key={i} style={[{ position: 'absolute', left: 4 * (BIG + GAP) + BIG / 2 - 2, top: BIG / 2 - 5, width: 4, height: 10, borderRadius: 2, backgroundColor: colors.star }, spark(36 + i * 72)]} />
-        ))}
-      </View>
+      <Row gap={GAP} pointerEvents="none">
+        {STARS.map((i) => <BigStar key={i} index={i} value={value} tapped={tapped} scale={scale} />)}
+      </Row>
     </View>
   );
 }

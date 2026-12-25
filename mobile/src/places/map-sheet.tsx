@@ -9,7 +9,7 @@ import { StreetMap } from '@/components/map';
 import { useBack } from '@/components/screen';
 import { Text } from '@/components/text';
 import { colors, shadows } from '@/components/theme';
-import { goesUnder, TopEdge } from '@/components/top-edge';
+import { ScrollUnderClock, TopEdge } from '@/components/top-edge';
 import { landing } from './landing';
 
 /** Hier liegt das Blatt in Ruhe, die Nadel steht mittig darüber. */
@@ -83,10 +83,9 @@ export function MapSheet({ title, turn, street, children }: { title: string; tur
       <Animated.View style={[{ position: 'absolute', left: 0, right: 0, top: open / 2 - height, height: 2 * height }, centered]}>
         <StreetMap turn={turn} street={street.replace(/ \d+\w?$/, '')} style={{ flex: 1 }} />
       </Animated.View>
-      <Animated.ScrollView
+      <ScrollUnderClock
         ref={scroll}
-        showsVerticalScrollIndicator={false}
-        style={[goesUnder, { marginTop: insets.top }]}
+        style={{ marginTop: insets.top }}
         contentOffset={{ x: 0, y: rest }}
         snapToOffsets={[rest]}
         snapToStart={false}
@@ -116,7 +115,7 @@ export function MapSheet({ title, turn, street, children }: { title: string; tur
           <LayoutAnimationConfig skipEntering>{children}</LayoutAnimationConfig>
           {full && <Pressable accessibilityRole="button" accessibilityLabel="Karte wieder klein" onPress={() => go(rest)} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: peek }} />}
         </View>
-      </Animated.ScrollView>
+      </ScrollUnderClock>
       <TopEdge header={HEADER} cut={edge} />
       <Animated.View aria-hidden pointerEvents="none" style={[{ position: 'absolute', top: insets.top, left: 68, right: 68, height: HEADER - 4, justifyContent: 'center' }, name]}>
         <Text v="labelL" center numberOfLines={1}>{title}</Text>

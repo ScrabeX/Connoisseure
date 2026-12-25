@@ -13,7 +13,7 @@ import { BigScore, CategoryBars } from '@/components/score-board';
 import { Footer, useBack } from '@/components/screen';
 import { Name, Text } from '@/components/text';
 import { colors } from '@/components/theme';
-import { goesUnder, TopEdge } from '@/components/top-edge';
+import { ScrollUnderClock, TopEdge } from '@/components/top-edge';
 import type { Restaurant, Scores } from '@/demo/data';
 
 type DetailScreenProps = {
@@ -65,7 +65,7 @@ export function DetailScreen({ over, restaurant, line, scoreLabel, score, scores
   return (
     <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: colors.bg }}>
       {inFront && <StatusBar animated style={clockOnDark ? 'light' : 'dark'} />}
-      <Animated.ScrollView ref={scroll} showsVerticalScrollIndicator={false} style={goesUnder} contentContainerStyle={{ paddingBottom: onShare ? 24 : Math.max(insets.bottom, 24) }}>
+      <ScrollUnderClock ref={scroll} contentContainerStyle={{ paddingBottom: onShare ? 24 : Math.max(insets.bottom, 24) }}>
         {/* Beim Ziehen über den Rand hinaus bleibt es oben dunkel. */}
         <View style={{ position: 'absolute', top: -600, left: 0, right: 0, height: 601, backgroundColor: colors.dark }} />
         <View
@@ -84,7 +84,7 @@ export function DetailScreen({ over, restaurant, line, scoreLabel, score, scores
           <CategoryBars scores={scores} weights={weights} onDark />
         </View>
         <Col gap={24} style={{ paddingTop: 20, paddingHorizontal: 16 }}>{children}</Col>
-      </Animated.ScrollView>
+      </ScrollUnderClock>
       <TopEdge tint="dark" cut={end} />
       <TopEdge cut={end} />
       <View style={{ position: 'absolute', left: 16, top: insets.top }}>

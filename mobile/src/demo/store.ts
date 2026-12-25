@@ -347,7 +347,7 @@ export const sharePost = (post: Post) =>
   setDemo(({ shared }) => ({ shared: shared.some(({ id }) => id === post.id) ? shared.map((other) => (other.id === post.id ? post : other)) : [post, ...shared] }));
 export const unsharePost = (id: string) => setDemo((state) => ({ shared: state.shared.filter((post) => post.id !== id) }));
 
-/** Sichert ein Sonderfestmahl. Es steht gleich im Feed, ohne `design` im zuletzt benutzten. */
+/** Sichert ein Sonderfestmahl. Im eigenen Feed steht es gleich, für Freunde erst mit `forFriends`. Ohne `design` im zuletzt benutzten. */
 export function saveSpecial(special: SpecialFeast, design?: Pick<Story, 'content' | 'look'>) {
   const { shared } = useDemo.getState();
   const last = shared.find((post) => post.story.content === 'rating')?.story.look ?? 'green';

@@ -6,9 +6,9 @@ import { at, type Area } from './board';
 
 const withDemo = (demo: Partial<Demo>) => () => stage('collecting', {}, demo);
 const rating: Rating = { scores: [4.5, 4.5, 4, 5], comment: 'Bea hatte recht: Mittagsmenü top, der Espresso eher nicht.', photos: [3] };
-const withSpecial = () => {
+const withSpecial = (forFriends: boolean) => () => {
   stage('collecting');
-  saveSpecial({ id: 'special-1', restaurantId: 'titus', date: new Date(2026, 11, 16), forFriends: true, rating });
+  saveSpecial({ id: 'special-1', restaurantId: 'titus', date: new Date(2026, 11, 16), forFriends, rating });
 };
 
 export const friendsArea: Area = {
@@ -27,9 +27,9 @@ export const friendsArea: Area = {
     at('B5.07b', 'Freundschaft beenden', '/friend/Bea', () => stage('collecting'), <EndFriendshipDialog name="Bea" />),
     at('B5.08', 'Sonderfestmahl: Wo warst du?', '/special/new?q=Titus'),
     at('B5.09', 'Sonderfestmahl bewerten', '/special/rate?restaurant=titus', withDemo({ drafts: { titus: rating } })),
-    at('B5.09b', 'Sonderfestmahl bearbeiten', '/special/rate?id=special-1', withSpecial),
-    at('B5.09c', 'Sonderfestmahl gesichert, gleich teilen', '/feast/share?feast=special-1', withSpecial),
-    at('B5.10', 'Sonderfestmahl im Detail', '/special/special-1', withSpecial),
-    at('B5.10b', 'Sonderfestmahl löschen', '/special/special-1', withSpecial, <DeleteSpecialDialog id="special-1" />),
+    at('B5.09b', 'Sonderfestmahl bearbeiten', '/special/rate?id=special-1', withSpecial(true)),
+    at('B5.09c', 'Sonderfestmahl gesichert, gleich teilen', '/feast/share?feast=special-1', withSpecial(false)),
+    at('B5.10', 'Sonderfestmahl im Detail', '/special/special-1', withSpecial(true)),
+    at('B5.10b', 'Sonderfestmahl löschen', '/special/special-1', withSpecial(true), <DeleteSpecialDialog id="special-1" />),
   ],
 };

@@ -15,7 +15,7 @@ import { leavesApp } from '@/demo/only';
 import { answerDate, findRestaurant, isAdmin, type Group } from '@/demo/store';
 import { NotPossibleSheet, VetoSheet } from '@/sheets/not-possible';
 import { TableSheet } from '@/sheets/table';
-import { ContactBack } from './back';
+import { ContactBack, LotBack } from './back';
 import { HeroCard } from './card';
 
 function DateBox({ title, text, date }: { title: string; text: string; date: Date }) {
@@ -41,7 +41,7 @@ export function Drawn({ group }: { group: Group }) {
 
   if (veto?.state === 'accepted') {
     return (
-      <HeroCard look="green" pill="Ausgelost · Ersatz nötig" back={<ContactBack group={group} />}>
+      <HeroCard look="green" pill="Ausgelost · Ersatz nötig" back={<LotBack group={group} />}>
         <View style={{ alignSelf: 'center', width: 128, height: 128, borderRadius: 64, boxShadow: '0 0 0 10px rgba(255,255,255,0.10)', backgroundColor: '#DCEBDD', alignItems: 'center', justifyContent: 'center' }}>
           <Pott mood="skeptical" size={100} />
         </View>

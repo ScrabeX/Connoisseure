@@ -15,6 +15,8 @@ import { moodFor } from '@/rating/fields';
 // Bild zum Teilen: als Story (9:16) und im Feed der Freunde (3:4). Kein Datum, keine Gruppennote, keine Namen anderer.
 const STORY_WIDTH = 270;
 const storyHeight = { story: 480, feed: 360 };
+/** Breite zu Höhe der Story. */
+export const STORY_RATIO = STORY_WIDTH / storyHeight.story;
 
 /** Note und Kommentar, Note und Kategorien oder nur das eigene Plädoyer. */
 export type StoryContent = 'rating' | 'detail' | 'plea';
