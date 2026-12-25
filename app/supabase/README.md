@@ -44,6 +44,7 @@ Eigenes Supabase-Projekt **Connoisseure-app** (`mdkgrmtobdjxtvatuirw`, eu-west-1
 | `20261225220000_live` | Schritt 26, Live-Signale: private Kanäle `group:<id>` und `user:<id>` über Realtime Broadcast, Signal ohne Inhalt (`changed`, bei einer Auslosung `drawn` mit `meal_id`), höchstens eins je Kanal und Transaktion; hören darf nur, wer dazugehört, senden niemand | nein |
 | `20261225230000_accounts` | Schritt 27, Konto: Name auch aus Google (`full_name`), Sprache aus der Anmeldung; `finish_setup` mit Zustimmung zu den Bedingungen, vorher kein Gründen, Beitreten, Befreunden und kein Sonderfestmahl (`setup_missing`); Dateien, die niemand mehr braucht, kommen in `private.file_trash`, Cron `file-cleanup` weckt alle 5 Minuten die Edge Function `cleanup`; `deleted_at` ist weg | nein |
 | `20261226100000_texts_en` | Schritt 29, Englisch: alle 53 Texte für Push und Postfach auch auf Englisch | nein |
+| `20261226110000_legacy_saved` | Schritt 30, Umzug der alten Historie: Merklisten warten in `private.legacy_saved` auf ihre Person; wer seinen Platz einlöst, bekommt auch Bewertungen, Fotos und Merkliste; längere alte Kommentare (bis 1.000 Zeichen) und Notizen (bis 280) bleiben ganz | nein |
 
 Entscheidungen (15.12.): nur die 4 festen Kategorien; wer geht oder sein Konto löscht, bleibt in Bewertungen als "Gelöschter User"; Zieh-Raum kommt später.
 
@@ -227,6 +228,22 @@ App den Namen zum Bestätigen und die Bedingungen und ruft `finish_setup(p_name,
   alles, was seit 24 Stunden ohne Eintrag herumliegt. Was nicht klappt, kommt später wieder dran.
 - `templates/code.html` ist die Mail mit dem Code, in beiden Sprachen. Sie braucht einen eigenen Mail-Dienst. Im Dashboard: 6 Ziffern,
   600 Sekunden gültig, 30 Sekunden Abstand.
+
+## Umzug der alten Historie
+
+Einmal von Hand, am Stichtag, mit Zugriff auf beide Datenbanken. Kein Festmahl darf offen sein.
+
+1. Im alten Projekt `import/export.sql` ausführen, das Ergebnis ist ein JSON. Fehlt einem Restaurant die OpenStreetMap-Nummer, kann man sie
+   unter `restaurant_contacts` dazuschreiben (`place_key`, `osm_ref`), dann findet die Suche später denselben Ort.
+2. Im neuen Projekt `import/import.sql` und danach `select pg_temp.import_legacy('<json>', '<Name der Gruppe>');`, beides in einem Aufruf.
+   Erst zur Probe mit `begin; … rollback;`. Das Skript zählt am Ende nach und vergleicht jede Bewertung. Stimmt etwas nicht, bleibt alles,
+   wie es war. Antwort: `codes` (je Person ein Code für ihren Platz, 90 Tage), `scores` (alte und neue Note), `photos`.
+3. Fotos innerhalb eines Tages: `import/sign-photos` im alten und `import/copy-photos` im neuen Projekt als Edge Function anlegen
+   (Verify JWT aus), `photos` an die erste, deren Antwort an die zweite schicken, beide danach löschen.
+4. Jede Person löst ihren Code ein, bevor sie über einen normalen Link beitritt. Dann gehören ihr die alten Bewertungen, Fotos und Merkliste.
+
+Früher zählte die Note der Person nicht mit, die das Restaurant vorgeschlagen hatte. Jetzt zählen alle, dadurch ändern sich alte Noten
+um höchstens ein Zehntel.
 
 ## Typen und Testdaten
 

@@ -183,11 +183,11 @@ select pg_temp.refused(3, format('add_meal_photo(%L, ''x'', ''x'')', pg_temp.uui
 -- 5. Grenzwerte
 select pg_temp.as_user(3); set role authenticated;
 select pg_temp.expect_error(format('select public.save_solo_rating(pg_temp.v(''p3''), %s, 4, 4, 4, %L, p_visited_on => ''2026-12-20'')', a, b), 'check')
-  from (values ('0', 'x'), ('5.5', 'x'), ('4', repeat('x', 501)), ('4', ' ')) x (a, b);
+  from (values ('0', 'x'), ('5.5', 'x'), ('4', repeat('x', 1001)), ('4', ' ')) x (a, b);
 select public.save_solo_rating(pg_temp.v('p3'), 0.5, 5, 5, 5, repeat('x', 500), p_visited_on => '2026-12-20');
 select pg_temp.expect_error($$update public.profiles set display_name = repeat('x', 31) where id = auth.uid()$$, 'check');
 insert into public.saved_places (user_id, place_id, note) values (auth.uid(), pg_temp.v('p3'), repeat('x', 140));
-select pg_temp.expect_error($$update public.saved_places set note = repeat('x', 141)$$, 'check');
+select pg_temp.expect_error($$update public.saved_places set note = repeat('x', 281)$$, 'check');
 reset role;
 insert into t values ('inv', pg_temp.act(1, $$create_invite(pg_temp.v('g'))$$));
 do $$ begin perform pg_temp.near((select max(expires_at) from public.group_invites), now() + interval '7 days', 'Einladung gilt 7 Tage'); end $$;
