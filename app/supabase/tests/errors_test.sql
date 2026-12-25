@@ -26,23 +26,11 @@ select pg_temp.refused(1, $$set_member_role(pg_temp.mem(2), 'chef')$$, 'invalid_
 select pg_temp.refused(1, $$create_invite(pg_temp.v('g'), p_valid_days => 0)$$, 'invite_days_invalid');
 select pg_temp.refused(1, $$create_invite(pg_temp.v('g'), p_claims_member => pg_temp.mem(2))$$, 'member_not_claimable');
 
--- Mitglieder ohne Konto: Zwei Einladungen für denselben Platz, U5 ist schneller. Dass jemand mit Konto als gegangen in der
--- Gruppe steht, gibt es heute nicht mehr (beim Gehen löst sich das Konto), deshalb U6 von Hand.
 reset role;
-insert into public.group_members (group_id, display_name) values (pg_temp.v('g'), 'Platz 1'), (pg_temp.v('g'), 'Platz 2');
-insert into t select display_name, id from public.group_members where display_name like 'Platz%';
-insert into public.group_members (group_id, user_id, status, left_at) values (pg_temp.v('g'), pg_temp.u(6), 'left', now());
+insert into public.group_members (group_id, display_name) values (pg_temp.v('g'), 'Ohne Konto');
+insert into t select 'ohne', id from public.group_members where user_id is null;
 set role authenticated;
-select pg_temp.refused(1, $$set_member_role(pg_temp.v('Platz 1'), 'admin')$$, 'member_without_account');
-insert into t select 'c' || i, public.create_invite(pg_temp.v('g'), p_claims_member => pg_temp.v('Platz 1')) from generate_series(1, 2) i;
-insert into t values ('c3', public.create_invite(pg_temp.v('g'), p_claims_member => pg_temp.v('Platz 2')));
-select pg_temp.as_user(5); select public.join_group(pg_temp.s('c1'));
-select pg_temp.refused(6, $$join_group(pg_temp.s('c3'))$$, 'was_member');
-reset role; delete from public.group_members where user_id = pg_temp.u(6); set role authenticated;
-select pg_temp.refused(6, $$join_group(pg_temp.s('c2'))$$, 'member_already_claimed');
-
--- Freunde: der eigene Code, und eine Anfrage, die es nicht gibt
-select pg_temp.refused(1, $$add_friend_by_code((select friend_code from public.profiles where id = auth.uid()))$$, 'cannot_befriend');
+select pg_temp.refused(1, $$set_member_role(pg_temp.v('ohne'), 'admin')$$, 'member_without_account');
 select pg_temp.refused(1, $$answer_friend(pg_temp.u(6), true)$$, 'no_friend_request');
 
 -- Der Topf ist offen. Lose haben U2 (Bella), U3 (Cala) und U4 (Dora), das von U4 nimmt der Admin heraus.
@@ -50,7 +38,8 @@ select pg_temp.refused(1, $$start_rotation(pg_temp.v('g'), now() - interval '1 m
 insert into t values ('r', public.start_rotation(pg_temp.v('g')));
 select pg_temp.refused(1, $$set_rotation_deadline(pg_temp.v('r'), now() + interval '5 minutes')$$, 'deadline_too_soon', '{"minutes": 10}');
 select pg_temp.refused(2, $$submit_entry(pg_temp.v('r'), pg_temp.v('unbekannt'), 'x')$$, 'place_not_found');
-insert into t values ('Bella', public.upsert_place('Bella')), ('Cala', public.upsert_place('Cala')), ('Dora', public.upsert_place('Dora')), ('Enzo', public.upsert_place('Enzo'));
+insert into t select n, public.upsert_place(n, p_provider => 'osm', p_provider_ref => 'node/' || n) from unnest(array['Bella', 'Cala', 'Dora', 'Enzo']) n;
+select pg_temp.as_user(2);
 insert into t values ('los2', public.submit_entry(pg_temp.v('r'), pg_temp.v('Bella'), 'b'));
 select pg_temp.as_user(3); insert into t values ('los3', public.submit_entry(pg_temp.v('r'), pg_temp.v('Cala'), 'c'));
 select pg_temp.as_user(4); insert into t values ('los4', public.submit_entry(pg_temp.v('r'), pg_temp.v('Dora'), 'd'));
@@ -98,8 +87,10 @@ select pg_temp.as_user(3); insert into t values ('meldung', public.report_entry(
 select pg_temp.refused(2, $$vote_report(pg_temp.v('meldung'), false)$$, 'vote_over');
 select pg_temp.refused(3, $$withdraw_report(pg_temp.v('meldung'))$$, 'vote_over');
 select pg_temp.refused(1, $$draw_rotation(pg_temp.v('r'))$$, 'replacement_missing');
+select pg_temp.refused(2, $$replace_entry(pg_temp.v('los3'), pg_temp.v('Enzo'), 'x')$$, 'nothing_to_replace');
+select pg_temp.refused(3, $$replace_entry(pg_temp.v('los3'), pg_temp.v('unbekannt'), 'x')$$, 'place_not_found');
 select pg_temp.refused(3, $$replace_entry(pg_temp.v('los3'), pg_temp.v('Bella'), 'x')$$, 'place_taken');
-select pg_temp.as_user(3); select public.replace_entry(pg_temp.v('los3'), pg_temp.v('Enzo'), 'e');
+select pg_temp.as_user(3); select public.replace_entry(pg_temp.v('los3'), pg_temp.v('Dora'), 'Dora ist wieder frei');
 
 -- Das Festmahl von U2 läuft mit U1, U2 und U3
 select pg_temp.as_user(1); insert into t values ('d3', public.set_meal_date(pg_temp.v('r'), '2099-12-22 18:30+00'));

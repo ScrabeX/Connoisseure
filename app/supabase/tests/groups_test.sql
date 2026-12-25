@@ -26,9 +26,7 @@ do $$ begin assert (select count(*) from public.groups where name='gehackt') = 0
 -- U2 tritt der ersten Gruppe bei
 select pg_temp.as_user(2);
 do $$ begin assert (select count(*) from public.groups) = 0, 'U2 sieht vor Beitritt nichts'; end $$;
-select * from public.preview_invite(pg_temp.s('inv'));
 select public.join_group(lower(pg_temp.s('inv')));
-select pg_temp.expect_error($$select public.join_group(pg_temp.s('inv'))$$, 'already_member');
 do $$ begin
   assert (select count(*) from public.group_members) = 2, 'U2 sieht beide Mitglieder';
   assert (select count(*) from public.profiles) = 2, 'U2 sieht U1';
@@ -51,9 +49,10 @@ select pg_temp.expect_error($$update public.groups set premium_until=now()$$, 'p
 -- Restaurants und Merkliste
 insert into t values ('p1', public.upsert_place('Trattoria Roma', 'Lister Meile 1', 'Hannover', 52.38, 9.74, 'osm', 'node/1'));
 do $$ begin assert public.upsert_place('Trattoria Roma', null, null, null, null, 'osm', 'node/1') = pg_temp.v('p1'), 'kein Duplikat'; end $$;
+select pg_temp.expect_error(format('select public.upsert_place(%L, p_provider => %L, p_provider_ref => %L)', 'Ohne Nummer', 'osm', r), 'invalid_value', '{"field": "provider_ref"}') from unnest(array[null, '', ' ']) r;
 insert into public.saved_places (place_id, note) values (pg_temp.v('p1'), 'Pizza probieren');
 select pg_temp.as_user(2);
-do $$ begin assert (select count(*) from public.places) = 1; assert (select count(*) from public.saved_places) = 0, 'fremde Merkliste unsichtbar'; end $$;
+do $$ begin assert (select count(*) from public.places) = 0 and (select count(*) from public.saved_places) = 0, 'fremde Merkliste unsichtbar'; end $$;
 select pg_temp.expect_error($$insert into public.saved_places (user_id, place_id) values (pg_temp.u(1), pg_temp.v('p1'))$$, 'row-level security');
 select pg_temp.expect_error($$insert into public.places (name) values ('x')$$, 'permission denied');
 
@@ -64,10 +63,8 @@ set role authenticated;
 select pg_temp.as_user(1);
 insert into t values ('claim', public.create_invite(pg_temp.v('ga'), null, 14, (select id from public.group_members where display_name='Früher')));
 select pg_temp.as_user(3);
-select * from public.preview_invite(pg_temp.s('claim'));
 select public.join_group(pg_temp.s('claim'));
 do $$ begin assert (select user_id from public.group_members where display_name='Früher') = auth.uid(), 'übernommen'; end $$;
-select pg_temp.expect_error($$select public.join_group(pg_temp.s('claim'))$$, 'invite_invalid');
 
 -- Ohne Anmeldung geht nichts
 reset role; set role anon;

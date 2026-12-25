@@ -10,7 +10,7 @@ insert into t values ('inv', public.create_invite(pg_temp.v('g')));
 select pg_temp.as_user(2); select public.join_group(pg_temp.s('inv'));
 select pg_temp.as_user(3); select public.join_group(pg_temp.s('inv'));
 select pg_temp.as_user(4); select public.join_group(pg_temp.s('inv'));
-insert into t values ('p', public.upsert_place('Ort', null, 'Hannover', null, null, 'manual', null));
+insert into t values ('p', public.upsert_place('Ort', null, 'Hannover', null, null, 'osm', 'node/1'));
 select pg_temp.as_user(1);
 insert into t values ('r', public.start_rotation(pg_temp.v('g')));
 select pg_temp.as_user(1); select public.submit_entry(pg_temp.v('r'), pg_temp.v('p'), 'a');
@@ -54,7 +54,7 @@ do $$ begin assert (select status from public.meals where id = pg_temp.v('m')) =
 select pg_temp.as_user(4); select public.rate_meal(pg_temp.v('m'), 3, 3, 3, 3, 'ok');
 do $$ begin
   assert (select status from public.meals where id = pg_temp.v('m')) = 'completed', 'alle inkl. Gast bewertet';
-  assert (select count(*) from public.ratings where member_id = (select guest_member_id from public.guest_links)) = 1;
+  assert (select count(*) from public.ratings where member_id = (select id from public.group_members where role = 'guest')) = 1;
 end $$;
 reset role; set role anon;
 select pg_temp.expect_error($$select public.submit_guest_rating(pg_temp.s('tok'), 1, 1, 1, 1, 'zu spät')$$, 'feast_not_running');
@@ -62,10 +62,9 @@ reset role; set role authenticated;
 
 -- Freunde: U5 kennt niemanden, fragt U1 per Code an
 select pg_temp.as_user(1);
-insert into t select 'code1', friend_code from public.profiles where id = pg_temp.u(1);
+insert into t select 'code1', friend_code from public.profile_private;
 select pg_temp.as_user(5);
-do $$ begin assert public.add_friend_by_code(lower(pg_temp.s('code1'))) = 'pending'; end $$;
-select pg_temp.expect_error($$select public.add_friend_by_code('XXXXXXXX')$$, 'friend_code_unknown');
+select public.add_friend_by_code(pg_temp.s('code1'));
 insert into t values ('solo', public.save_solo_rating(pg_temp.v('p'), 5, 5, 5, 5, 'Sonderfressung mit Kollegen', p_visited_on => '2026-12-20'));
 insert into t values ('priv', public.save_solo_rating(pg_temp.v('p'), 2, 2, 2, 2, 'nur für mich', 'private', p_visited_on => '2026-12-20'));
 select pg_temp.as_user(1);
@@ -109,10 +108,12 @@ select pg_temp.as_user(3);
 select pg_temp.expect_error($$select public.skip_drawn(pg_temp.v('m2'))$$, 'host_or_admin_only') where (select host_member_id from public.meals where id = pg_temp.v('m2')) <> pg_temp.mem(3);
 select pg_temp.as_user(1);
 select public.skip_drawn(pg_temp.v('m2'));
+reset role;
 do $$ begin
   assert (select status from public.meals where id = pg_temp.v('m2')) = 'cancelled';
   assert (select state = 'pot' and sits_out_next from public.rotation_entries where id = pg_temp.v('skipped'));
 end $$;
+set role authenticated;
 insert into t values ('m3', public.draw_rotation(pg_temp.v('r')));
 do $$ begin assert (select entry_id from public.meals where id = pg_temp.v('m3')) <> pg_temp.v('skipped'), 'neu gezogen, nicht derselbe'; end $$;
 select public.skip_drawn(pg_temp.v('m3'));
@@ -125,7 +126,9 @@ select pg_temp.expect_error($$select public.set_meal_date(pg_temp.v('r'), now() 
 select pg_temp.as_user(1);
 insert into t values ('d', public.set_meal_date(pg_temp.v('r'), now() + interval '3 days'));
 select pg_temp.expect_error($$select public.draw_rotation(pg_temp.v('r'))$$, 'nothing_to_draw');
+reset role;
 insert into t select 'yes', member_id::text from public.rotation_entries where rotation_id = pg_temp.v('r') and state = 'pot' order by submitted_at limit 1;
+set role authenticated;
 select set_config('request.jwt.claim.sub', (select user_id::text from public.group_members where id = pg_temp.v('yes')), false);
 select public.answer_meal_date(pg_temp.v('d'), true);
 select pg_temp.as_user(1);

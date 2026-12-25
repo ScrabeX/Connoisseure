@@ -11,7 +11,7 @@ select pg_temp.as_user(2); select public.join_group((select v from t where k='in
 select pg_temp.as_user(3); select public.join_group((select v from t where k='inv'));
 select pg_temp.as_user(4); select public.join_group((select v from t where k='inv'));
 select pg_temp.as_user(5); select public.join_group((select v from t where k='inv'));
-insert into t select 'p' || i, public.upsert_place('Ort ' || i, null, 'Hannover', null, null, 'manual', null)
+insert into t select 'p' || i, public.upsert_place('Ort ' || i, null, 'Hannover', null, null, 'osm', 'node/' || i)
   from generate_series(1, 8) i;
 
 -- Rotation starten: nur Admins
@@ -46,7 +46,7 @@ select pg_temp.as_user(1); select public.close_pot(pg_temp.v('r'));
 select pg_temp.expect_error($$select public.close_pot(pg_temp.v('r'))$$, 'pot_closed');
 do $$ begin
   assert (select status from public.rotations) = 'running', 'Admin schließt -> läuft';
-  assert (select count(*) from public.rotation_entries) = 5, 'jetzt sieht man alle';
+  assert (select count(*) from public.rotation_entries) = 1, 'fremde bleiben verdeckt, bis sie ausgelost sind';
 end $$;
 
 -- Goldenes Ticket: Ändern kostet jetzt eins, zweites Mal nicht mehr möglich
@@ -82,9 +82,8 @@ select set_config('request.jwt.claim.sub', (select v from t where k = 'hostuser'
 insert into t values ('rep', public.report_entry((select entry_id from public.meals where id = pg_temp.v('m1')), 'no_table'));
 do $$ begin
   assert (select status from public.meals where id = pg_temp.v('m1')) = 'cancelled';
-  assert (select count(*) from public.rotation_entries where state = 'pot') = 5, 'zurück im Topf';
-  assert (select e.sits_out_next from public.rotation_entries e join public.entry_reports r on r.entry_id = e.id
-           where r.id = pg_temp.v('rep')), 'kein Tisch setzt eine Ziehung aus';
+  assert (select e.state = 'pot' and e.sits_out_next from public.rotation_entries e join public.entry_reports r on r.entry_id = e.id
+           where r.id = pg_temp.v('rep')), 'zurück im Topf, kein Tisch setzt eine Ziehung aus';
 end $$;
 
 -- Neu ziehen, Gastgeber startet mit zu wenigen, dann mit genug Leuten
@@ -161,8 +160,7 @@ select pg_temp.as_user(2);
 do $$
 declare v_meal uuid; v_host uuid; v_parts uuid[];
 begin
-  while (select status from public.rotations) = 'running'
-        and exists (select 1 from public.rotation_entries where state = 'pot') loop
+  while (select status from public.rotations) = 'running' loop
     v_meal := public.draw_rotation(pg_temp.v('r'));
     select user_id into v_host from public.group_members
      where id = (select host_member_id from public.meals where id = v_meal);

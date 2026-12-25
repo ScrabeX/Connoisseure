@@ -9,7 +9,7 @@ select pg_temp.as_user(2); select public.join_group((select v from t where k='in
 select pg_temp.as_user(3); select public.join_group((select v from t where k='inv'));
 select pg_temp.as_user(4); select public.join_group((select v from t where k='inv'));
 select pg_temp.as_user(5); select public.join_group((select v from t where k='inv'));
-insert into t select 'p' || i, public.upsert_place('Ort ' || i, null, 'Hannover', null, null, 'manual', null)
+insert into t select 'p' || i, public.upsert_place('Ort ' || i, null, 'Hannover', null, null, 'osm', 'node/' || i)
   from generate_series(1, 6) i;
 select pg_temp.as_user(1);
 insert into t values ('r', public.start_rotation(pg_temp.v('g')));
@@ -47,10 +47,13 @@ do $$ begin assert (select status from public.rotations) = 'running', 'Admin hat
 
 -- Vorschlag aus dem Topf nehmen
 select pg_temp.as_user(2);
-select pg_temp.expect_error($$select public.remove_entry((select id from public.rotation_entries where member_id = pg_temp.mem(4)))$$, 'admins_only');
+select pg_temp.expect_error($$select public.remove_entry((select entry_id from public.rotation_submitters(pg_temp.v('r')) where member_id = pg_temp.mem(4)))$$, 'admins_only');
 select pg_temp.as_user(1);
-select public.remove_entry((select id from public.rotation_entries where member_id = pg_temp.mem(4)));
-do $$ begin assert (select state from public.rotation_entries where member_id = pg_temp.mem(4)) = 'dropped', 'raus'; end $$;
+select public.remove_entry((select entry_id from public.rotation_submitters(pg_temp.v('r')) where member_id = pg_temp.mem(4)));
+select pg_temp.as_user(4);
+do $$ begin assert (select state from public.rotation_entries) = 'dropped', 'raus'; end $$;
+select pg_temp.as_user(5); insert into t values ('los5', public.submit_entry(pg_temp.v('r'), pg_temp.v('p4'), 'dann ich'));  -- das Restaurant ist wieder frei
+select pg_temp.as_user(1); select public.remove_entry(pg_temp.v('los5'));
 
 -- Ziehen, Meldung zurückziehen, Fressung abbrechen
 insert into t values ('m', public.draw_rotation(pg_temp.v('r')));
@@ -62,12 +65,14 @@ select pg_temp.as_user(3); select public.withdraw_report(pg_temp.v('rep'));
 do $$ begin assert (select status from public.entry_reports) = 'rejected', 'zurückgezogen'; end $$;
 select pg_temp.as_user(1);
 select public.cancel_meal(pg_temp.v('m'));
+reset role;
 do $$ begin
   assert (select status from public.meals where id = pg_temp.v('m')) = 'cancelled', 'abgebrochen';
   assert (select count(*) from public.rotation_entries where state = 'pot') = 3, 'Vorschlag zurück im Topf';
 end $$;
 
 -- Neu ziehen, essen, Bewertungs-Erinnerung, Restaurantnote mit Gast
+set role authenticated;
 insert into t values ('m2', public.draw_rotation(pg_temp.v('r')));
 -- Die Ziehung ist zufällig: der Ausgeloste wird hier auf U1 gesetzt, damit der Ablauf feststeht
 reset role; update public.meals set host_member_id = pg_temp.mem(1) where id = pg_temp.v('m2'); set role authenticated; select pg_temp.as_user(1);
@@ -101,7 +106,7 @@ do $$ begin assert (select count(*) from public.group_place_scores(pg_temp.v('g'
 -- Restaurant-Kontakt
 select pg_temp.as_user(1);
 select public.set_place_contact(pg_temp.v('p1'), '0511 123', null, 'Mo-Fr 12-22');
-select public.set_place_contact(pg_temp.v('p1'), '', 'https://x.de', null);
+select public.set_place_contact(pg_temp.v('p1'), '0900 666', 'https://x.de', null);  -- ergänzt nur, was fehlt
 reset role;
 do $$ begin assert (select phone || '|' || website || '|' || opening_hours from public.places where id = pg_temp.v('p1')) = '0511 123|https://x.de|Mo-Fr 12-22'; end $$;
 do $$ begin assert (select count(*) from storage.buckets where id = 'avatars') = 1, 'Bilder-Bucket'; end $$;

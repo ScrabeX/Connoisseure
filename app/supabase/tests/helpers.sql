@@ -25,7 +25,8 @@ declare
   v_key text;
   v_data text;
 begin
-  begin execute sql; exception when others then
+  -- „immediate“: was erst beim Speichern geprüft wird, gleich prüfen
+  begin execute sql; set constraints all immediate; exception when others then
     get stacked diagnostics v_state = returned_sqlstate, v_text = message_text, v_key = pg_exception_hint, v_data = pg_exception_detail;
     if v_state = 'P0001' and v_key = expected and (data is null or v_data::jsonb = data) then return; end if;
     if v_state <> 'P0001' and position(expected in v_text) > 0 then return; end if;

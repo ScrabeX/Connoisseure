@@ -216,7 +216,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           claims_member_id?: string | null
-          code: string
+          code?: string
           created_at?: string
           created_by?: string | null
           expires_at?: string
@@ -733,66 +733,6 @@ export type Database = {
           },
         ]
       }
-      places: {
-        Row: {
-          address: string | null
-          city: string | null
-          created_at: string
-          created_by: string | null
-          id: string
-          lat: number | null
-          lng: number | null
-          name: string
-          opening_hours: string | null
-          phone: string | null
-          provider: string | null
-          provider_ref: string | null
-          updated_at: string
-          website: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          address?: string | null
-          city?: string | null
-          created_at?: string
-          created_by?: string | null
-          id?: string
-          lat?: number | null
-          lng?: number | null
-          name: string
-          opening_hours?: string | null
-          phone?: string | null
-          provider?: string | null
-          provider_ref?: string | null
-          updated_at?: string
-          website?: string | null
-        }
-        Update: {
-          address?: string | null
-          city?: string | null
-          created_at?: string
-          created_by?: string | null
-          id?: string
-          lat?: number | null
-          lng?: number | null
-          name?: string
-          opening_hours?: string | null
-          phone?: string | null
-          provider?: string | null
-          provider_ref?: string | null
-          updated_at?: string
-          website?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "places_created_by_fkey"
-            columns: ["created_by"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       pokes: {
         Row: {
           from_member: string
@@ -837,16 +777,43 @@ export type Database = {
           },
         ]
       }
+      profile_private: {
+        Row: {
+          friend_code: string
+          home_city: string | null
+          locale: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          friend_code?: string
+          home_city?: string | null
+          locale?: string
+          user_id: string
+        }
+        Update: {
+          friend_code?: string
+          home_city?: string | null
+          locale?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profile_private_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_path: string | null
           created_at: string
           deleted_at: string | null
           display_name: string
-          friend_code: string
-          home_city: string | null
           id: string
-          locale: string
         }
         ComputedFields: never
         Insert: {
@@ -854,20 +821,14 @@ export type Database = {
           created_at?: string
           deleted_at?: string | null
           display_name?: string
-          friend_code?: string
-          home_city?: string | null
           id: string
-          locale?: string
         }
         Update: {
           avatar_path?: string | null
           created_at?: string
           deleted_at?: string | null
           display_name?: string
-          friend_code?: string
-          home_city?: string | null
           id?: string
-          locale?: string
         }
         Relationships: []
       }
@@ -1246,10 +1207,52 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      places: {
+        Row: {
+          address: string | null
+          city: string | null
+          id: string
+          lat: number | null
+          lng: number | null
+          name: string
+          opening_hours: string | null
+          phone: string | null
+          provider: string | null
+          provider_ref: string | null
+          website: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          city?: string | null
+          id?: string | null
+          lat?: number | null
+          lng?: number | null
+          name?: string | null
+          opening_hours?: string | null
+          phone?: string | null
+          provider?: string | null
+          provider_ref?: string | null
+          website?: string | null
+        }
+        Update: {
+          address?: string | null
+          city?: string | null
+          id?: string | null
+          lat?: number | null
+          lng?: number | null
+          name?: string | null
+          opening_hours?: string | null
+          phone?: string | null
+          provider?: string | null
+          provider_ref?: string | null
+          website?: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
-      add_friend_by_code: { Args: { p_code: string }; Returns: string }
+      add_friend_by_code: { Args: { p_code: string }; Returns: Json }
       add_friend_from_group: { Args: { p_member: string }; Returns: string }
       add_meal_guest: {
         Args: { p_meal: string; p_name: string }
@@ -1358,7 +1361,7 @@ export type Database = {
         }[]
       }
       health: { Args: Record<PropertyKey, never>; Returns: string }
-      join_group: { Args: { p_code: string }; Returns: string }
+      join_group: { Args: { p_code: string }; Returns: Json }
       leave_group: { Args: { p_group: string }; Returns: undefined }
       mark_notifications_read: {
         Args: { p_ids?: string[] }
@@ -1377,16 +1380,7 @@ export type Database = {
         Args: { p_member: string; p_rotation: string }
         Returns: undefined
       }
-      preview_invite: {
-        Args: { p_code: string }
-        Returns: {
-          claims_name: string
-          group_avatar: string
-          group_name: string
-          invited_by: string
-          member_count: number
-        }[]
-      }
+      preview_invite: { Args: { p_code: string }; Returns: Json }
       rate_meal: {
         Args: {
           p_ambience: number
@@ -1416,6 +1410,7 @@ export type Database = {
       rotation_submitters: {
         Args: { p_rotation: string }
         Returns: {
+          entry_id: string
           member_id: string
           submitted_at: string
         }[]
