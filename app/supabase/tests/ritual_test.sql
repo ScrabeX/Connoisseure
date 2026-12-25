@@ -178,6 +178,7 @@ begin
       perform set_config('request.jwt.claim.sub', v_host::text, false);
       perform public.start_meal(v_meal, v_parts);
     end;
+    perform public.rate_meal(v_meal, 4, 4, 4, 4, 'gut');
     perform public.finish_meal(v_meal);
     perform set_config('request.jwt.claim.sub', pg_temp.u(2)::text, false);
   end loop;

@@ -20,7 +20,7 @@ select pg_temp.expect_error($$select public.set_rotation_deadline(pg_temp.v('r')
 select pg_temp.as_user(1);
 select pg_temp.expect_error($$select public.set_rotation_deadline(pg_temp.v('r'), now() - interval '1 day')$$, 'deadline_too_soon');
 select public.set_rotation_deadline(pg_temp.v('r'), now() + interval '3 days');
-select public.set_rotation_paused(pg_temp.v('r'), true);
+select public.pause_rotation(pg_temp.v('r'));
 
 -- Abgeben, Abgabe-Stand, Anstupsen
 select public.submit_entry(pg_temp.v('r'), pg_temp.v('p1'), 'Pizza');
@@ -40,7 +40,7 @@ set role authenticated;
 select pg_temp.as_user(3); select public.submit_entry(pg_temp.v('r'), pg_temp.v('p3'), 'Burger');
 select pg_temp.as_user(4); select public.submit_entry(pg_temp.v('r'), pg_temp.v('p4'), 'Thai');
 do $$ begin assert (select status from public.rotations) = 'collecting', 'pausierte Rotation startet nicht'; end $$;
-select pg_temp.as_user(1); select public.set_rotation_paused(pg_temp.v('r'), false);
+select pg_temp.as_user(1); select public.resume_rotation(pg_temp.v('r'));
 do $$ begin assert (select status from public.rotations) = 'collecting', 'nach Pause: offen bis Frist oder Admin'; end $$;
 select public.close_pot(pg_temp.v('r'));
 do $$ begin assert (select status from public.rotations) = 'running', 'Admin hat geschlossen'; end $$;

@@ -93,12 +93,14 @@ begin
     ) x (local, rest, title) loop
     update public.groups set timezone = pg_temp.zone_at(v.local);
     update public.rotations set submit_until = now() + v.rest::interval, reminders_sent = '{}' returning submit_until into v_until;
+    delete from public.notifications;  -- „Neue Frist“, siehe never_stuck_test.sql
     perform private.tick();
     perform pg_temp.expect_sent(format('deadline_reminder an 14 (rotation_id r): Topf schließt %s / Dein Vorschlag fehlt noch. Frist: %s.',
       v.title, private.when_text(v_until, pg_temp.zone_at(v.local), 'de')));
   end loop;
 end $$;
 update public.groups set timezone = 'Europe/Berlin';
+delete from public.notifications;
 alter table public.groups enable trigger check_timezone;
 set role authenticated;
 select pg_temp.as_user(1);
@@ -129,7 +131,7 @@ update public.meals set started_at = now() - interval '13 hours';
 select private.tick();
 select pg_temp.expect_sent('rating_missing an 234 (meal_id m): Deine Bewertung fehlt noch / Wie war es bei Bella?');
 set role authenticated;
-select public.finish_meal(pg_temp.v('m'));
+select public.rate_meal(pg_temp.v('m'), 4, 4, 4, 4, 'gut'); select public.finish_meal(pg_temp.v('m'));
 select pg_temp.expect_sent('feast_closed an 1234 (meal_id m): Festmahl abgeschlossen / Bella: Die Noten sind aufgedeckt.');
 select pg_temp.as_user(1);
 update public.groups set scheduling = 'spontaneous';
@@ -141,13 +143,13 @@ insert into t select 'e', entry_id from public.meals where id = pg_temp.v('m2');
 select pg_temp.as_user(4); insert into t values ('veto', public.report_entry(pg_temp.v('e'), 'veto')); select public.withdraw_report(pg_temp.v('veto'));
 select pg_temp.expect_sent('veto_started an 123 (report_id veto): U4 legt ein Veto ein / Es geht um Cala. Stimm in den nächsten 24 Stunden ab.');
 select pg_temp.as_user(3); insert into t values ('kein Tisch', public.report_entry(pg_temp.v('e'), 'no_table'));
-select pg_temp.expect_sent('meal_cancelled an 124 (report_id kein Tisch): Cala fällt aus / Dort ist kein Tisch frei. Es wird neu ausgelost.');
+select pg_temp.expect_sent('meal_cancelled an 124 (meal_id m2): Cala fällt aus / Dort ist kein Tisch frei. Es wird neu ausgelost.');
 select pg_temp.as_user(1);
 insert into t values ('m3', public.draw_rotation(pg_temp.v('r')));
 select pg_temp.expect_sent(E'drawn an 3 (meal_id m3): Du bist ausgelost / Dein Vorschlag Cala ist dran. Kümmer dich um den Tisch.\n'
   || 'drawn an 124 (meal_id m3): U3 ist ausgelost / U3 organisiert das nächste Festmahl: Cala.');
 select pg_temp.as_user(3); insert into t values ('zu', public.report_entry(pg_temp.v('e'), 'closed'));
-select pg_temp.expect_sent('meal_cancelled an 124 (report_id zu): Cala fällt aus / Das Restaurant gibt es nicht mehr. Es wird neu ausgelost.');
+select pg_temp.expect_sent('meal_cancelled an 124 (meal_id m3): Cala fällt aus / Das Restaurant gibt es nicht mehr. Es wird neu ausgelost.');
 insert into t select 'code', friend_code from public.profile_private where user_id = pg_temp.u(3);
 select pg_temp.as_user(5); select public.add_friend_by_code(pg_temp.s('code'));
 select pg_temp.expect_sent('friend_request an 3 (user_id U5): U5 möchte mit dir befreundet sein / ');
@@ -271,10 +273,10 @@ do $$ begin
   update t set v = 'ja' where k = 'kaputt?';
   update public.rotations set submit_until = now() where group_id in (select id from public.groups where name in ('heil', 'kaputt'));
   perform private.tick();
-  assert pg_temp.sent_to_u6() = 'heil pot_closed', 'Topf der heilen Gruppe';
+  assert pg_temp.sent_to_u6() = 'heil pot_empty', 'Topf der heilen Gruppe';
   update t set v = 'nein' where k = 'kaputt?';
   perform private.tick();
-  assert pg_temp.sent_to_u6() = 'kaputt pot_closed', 'Topf nachgeholt';
+  assert pg_temp.sent_to_u6() = 'kaputt pot_empty', 'Topf nachgeholt';
 end $$;
 reset client_min_messages;
 
