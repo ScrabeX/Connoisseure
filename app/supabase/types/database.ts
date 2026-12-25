@@ -328,6 +328,7 @@ export type Database = {
           reminder_offsets: string[]
           scheduling: string
           tickets_per_rotation: number
+          timezone: string
           weight_ambience: number
           weight_food: number
           weight_service: number
@@ -347,6 +348,7 @@ export type Database = {
           reminder_offsets?: string[]
           scheduling?: string
           tickets_per_rotation?: number
+          timezone?: string
           weight_ambience?: number
           weight_food?: number
           weight_service?: number
@@ -365,6 +367,7 @@ export type Database = {
           reminder_offsets?: string[]
           scheduling?: string
           tickets_per_rotation?: number
+          timezone?: string
           weight_ambience?: number
           weight_food?: number
           weight_service?: number
@@ -395,7 +398,7 @@ export type Database = {
         Insert: {
           created_at?: string
           created_by?: string | null
-          expires_at?: string
+          expires_at: string
           guest_member_id: string
           id?: string
           meal_id: string

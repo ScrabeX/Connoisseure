@@ -30,8 +30,32 @@ Eigenes Supabase-Projekt **Connoisseure-app** (`mdkgrmtobdjxtvatuirw`, eu-west-1
 | `20261223100000_decisions_2312` | Entscheidungen vom 23.12.: „länger weg“ gestrichen (away/away_until, set_entry_away weg); „Kein Tisch“/„Gibt es nicht mehr“ meldet nur die/der Ausgeloste (gilt sofort), andere nur Veto; Veto läuft höchstens 24 Std. (Cron `report-expiry`); Einladungsvorschau mit `invited_by`; Regeländerung gilt sofort, alle bekommen Bescheid (Nachricht `rules`) | ja, 23.12.2026 |
 | `20261223110000_no_member_pause` | Entscheidung 23.12.: „Mitglied pausieren“ (set_member_paused, Status paused) und „setzt aus“ für andere (set_entry_sits_out) entfernt, wie im Design | ja, 23.12.2026 |
 | `20261225100000_housekeeping` | Schritt 14, Sicherheitsnetz: 29 fehlende Indizes auf Fremdschlüsseln, nächtliches Aufräumen (daily_cleanup, Cron `daily-cleanup`: Zeitplaner-Protokolle nach 7, Mitteilungen nach 90 Tagen), Projektadresse aus dem Vault (function_url), rls_auto_enable nicht mehr offen, is_real_admin weg | ja, 25.12.2026 |
+| `20261225110000_i18n_time` | Schritt 15, Sprache und Zeit: Fehler mit Schlüssel (`private.fail`), Texte für Push und Postfach je Sprache in `private.texts`, Zeitzone je Gruppe (`groups.timezone`), Ereignisse mit ihren endgültigen Namen, neue Wörter (Runde, Festmahl, ausgelost, Los) in allen Funktionen | nein |
 
 Entscheidungen (15.12.): nur die 4 festen Kategorien; wer geht oder sein Konto löscht, bleibt in Bewertungen als "Gelöschter User"; Zieh-Raum kommt später.
+
+## Fehler, Texte und Zeit
+
+- **Fehler** gehen nur über `private.fail`, nie über `raise exception`:
+
+  ```sql
+  perform private.fail('too_many_photos', 'Mehr als {max} Fotos gehen nicht.', jsonb_build_object('max', v_limit));
+  ```
+
+  Ein Schlüssel steht für eine Ursache und hat überall denselben Satz. In der App kommt der Schlüssel als `error.hint` an,
+  der deutsche Satz als `error.message`, die Werte als JSON-Text in `error.details`. Die Liste aller Schlüssel ist
+  `types/errors.ts`, und jeder muss in einem Test vorkommen, sonst wird `run.sh` rot. Eigene Regeln der Tabellen
+  (`check`, Rechte) melden sich ohne Schlüssel: Die App prüft Längen und Bereiche deshalb selbst und zeigt sonst einen
+  allgemeinen Satz.
+- **Mitteilungen** gehen nur über `private.notify` (Gruppe) oder `private.notify_user` (eine Person). Der Text steht in
+  `private.texts`, eine Zeile je Sprache. Der Schlüssel heißt wie das Ereignis, eigene Fassungen heißen
+  `<ereignis>_<fassung>` und kommen als `p_text`. In Gruppen kommt `{group}` von allein dazu, `{time}` wird passend zu
+  Sprache und Zeitzone geschrieben. Fehlt eine Sprache, gilt Deutsch.
+- **Zeit**: „Heute“ ist `private.local_day(gruppe)`, „20 Uhr dort“ ist `private.local_time(gruppe, tag, '20:00')`. Nie
+  Berlin fest hinschreiben. Neue Gruppen beginnen damit; die App trägt gleich nach `create_group` die Zeitzone des
+  Handys ein (`update groups set timezone`). Ein Sonderfestmahl hat keine Gruppe: Da schickt die App den Tag des Handys.
+- **Die Uhr** (`private.tick`, jede Minute) nimmt jede Gruppe für sich. Geht bei einer etwas schief, steht der Grund als
+  Warnung im Protokoll der Datenbank, und alle anderen bekommen trotzdem, was fällig ist.
 
 ## Testen
 
@@ -46,11 +70,15 @@ tests/run.sh push groups   # nur diese
 jeder Testdatei eine eigene Kopie davon. GitHub macht dasselbe bei jedem Pull Request, der hier etwas ändert
 (`.github/workflows/backend-tests.yml`).
 
-Neue Tests heißen `tests/<name>_test.sql` und hören mit `\echo 'ALLE TESTS OK'` auf. Fehlt die Zeile, gilt der Test als kaputt.
+Neue Tests heißen `tests/<name>_test.sql`, beginnen mit `\ir helpers.sql` (Personen U1 bis U6, `as_user`, `expect_error`) und
+hören mit `\echo 'ALLE TESTS OK'` auf. Fehlt die Zeile, gilt der Test als kaputt.
 
 `permissions_test.sql` prüft Grundregeln für alles, was es gibt und noch dazukommt: RLS auf jeder Tabelle, fester
 `search_path` in jeder Funktion, ohne Anmeldung nur `guest_meal`, `submit_guest_rating` und `health`, kein
-Fremdschlüssel ohne Index.
+Fremdschlüssel ohne Index, Fehler nur mit Schlüssel, keine alten Wörter und keine feste Zeitzone.
+
+`errors_test.sql` geht einmal von der Gründung bis zum Ende einer Runde und versucht überall, was dort gerade nicht geht:
+Jeder Fehler muss den wahren Grund nennen.
 
 `groups_test.sql` prüft unter anderem, dass Gruppe A nichts von Gruppe B sieht, dass nur Admins einladen und Rollen vergeben, dass die Merkliste privat ist und dass ein importiertes Mitglied per persönlicher Einladung übernommen werden kann.
 
@@ -71,8 +99,11 @@ select vault.create_secret('https://<projekt>.supabase.co', 'project_url');
 ## Typen und Testdaten
 
 - `types/database.ts`: erzeugte TypeScript-Typen (Tabellen, Funktionen) für `createClient<Database>()` in der Expo-App.
-  Nach jeder Migration neu erzeugen, das geht lokal und bevor sie live ist:
+  Nach jeder Migration alles Erzeugte neu schreiben, das geht lokal und bevor sie live ist:
   `npm ci --prefix types && node types/generate.mjs`. Vergisst man es, wird der Pull Request rot.
+- `types/errors.ts`: alle Schlüssel für Fehler mit ihrem deutschen Satz, erzeugt.
+- `types/functions.sql`: Quelltext aller Funktionen, wie er heute ist, erzeugt. Zum Nachlesen und damit ein Pull Request
+  zeigt, was sich an einer Funktion wirklich ändert.
 - `types/values.ts`: erlaubte Werte der Textspalten (status, role, ...), von Hand gepflegt.
 - `seed/testgruppe.sql`: "Testgruppe" mit 7 Personen ohne Konto, 10 ausgedachten Restaurants in Hannover,
   11 Fressungen, 57 Bewertungen; Rotation 2 läuft gerade. Live eingespielt am 15.12.2026; erneut ausführen

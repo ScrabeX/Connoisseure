@@ -2,7 +2,7 @@ name: Backend-Tests
 
 # Prüft das Backend der nativen App (app/supabase) bei jedem Pull Request, der daran etwas ändert:
 # alle Migrationen in eine leere Datenbank, dann jede Testdatei. Lokal dasselbe mit app/supabase/tests/run.sh.
-# Danach, ob die TypeScript-Typen für die App dazu passen. Rührt das echte Backend nicht an.
+# Danach, ob die erzeugten Dateien in app/supabase/types dazu passen. Rührt das echte Backend nicht an.
 on:
   pull_request:
     paths:
@@ -48,8 +48,8 @@ jobs:
           cache-dependency-path: app/supabase/types/package-lock.json
       - name: Edge Functions ohne Tippfehler
         run: npx --yes deno@2 check app/supabase/functions/*/index.ts
-      - name: Typen passen zu den Migrationen
+      - name: Erzeugte Dateien passen zu den Migrationen
         run: |
           npm ci --prefix app/supabase/types
           node app/supabase/types/generate.mjs
-          git diff --exit-code app/supabase/types/database.ts || { echo "::error::types/database.ts ist alt: neu erzeugen wie in types/generate.mjs beschrieben"; exit 1; }
+          git diff --exit-code app/supabase/types || { echo "::error::Dateien in app/supabase/types sind alt: neu erzeugen wie in types/generate.mjs beschrieben"; exit 1; }

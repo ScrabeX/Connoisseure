@@ -1,27 +1,5 @@
--- Läuft nach groups_test.sql nicht nötig: eigene Daten. Basis: stub_supabase.sql + alle Migrationen.
-\set ON_ERROR_STOP 1
-insert into auth.users (id, email, raw_user_meta_data)
-select ('00000000-0000-0000-0000-00000000000' || i)::uuid, 'u' || i || '@test',
-       jsonb_build_object('display_name', 'U' || i)
-  from generate_series(1, 6) i;
-create temp table t (k text primary key, v text);
-grant all on t to authenticated;
-create function pg_temp.u(i int) returns uuid language sql as $$
-  select ('00000000-0000-0000-0000-00000000000' || i)::uuid $$;
-create function pg_temp.as_user(i int) returns void language sql as $$
-  select set_config('request.jwt.claim.sub', pg_temp.u(i)::text, false) $$;
-create function pg_temp.v(key text) returns uuid language sql as $$ select v::uuid from t where k = key $$;
-create function pg_temp.mem(i int) returns uuid language sql as $$
-  select id from public.group_members where user_id = pg_temp.u(i) and group_id = pg_temp.v('g') $$;
-create function pg_temp.expect_error(sql text, needle text) returns void language plpgsql as $$
-begin
-  begin execute sql; exception when others then
-    if position(needle in sqlerrm) = 0 then raise exception 'falscher Fehler: % (erwartet %)', sqlerrm, needle; end if;
-    return;
-  end;
-  raise exception 'kein Fehler bei: %', sql;
-end $$;
-grant execute on all functions in schema pg_temp to authenticated;
+-- Eine ganze Runde vom Sammeln bis zur Bewertung. Basis: stub_supabase.sql + alle Migrationen.
+\ir helpers.sql
 
 set role authenticated;
 -- Gruppe mit 5 Mitgliedern, U1 ist Admin und zieht
@@ -38,34 +16,34 @@ insert into t select 'p' || i, public.upsert_place('Ort ' || i, null, 'Hannover'
 
 -- Rotation starten: nur Admins
 select pg_temp.as_user(2);
-select pg_temp.expect_error($$select public.start_rotation(pg_temp.v('g'))$$, 'Nur Admins');
+select pg_temp.expect_error($$select public.start_rotation(pg_temp.v('g'))$$, 'admins_only');
 select pg_temp.as_user(1);
 insert into t values ('r', public.start_rotation(pg_temp.v('g')));
-select pg_temp.expect_error($$select public.start_rotation(pg_temp.v('g'))$$, 'schon eine Rotation');
+select pg_temp.expect_error($$select public.start_rotation(pg_temp.v('g'))$$, 'round_running');
 do $$ begin assert (select submit_until > now() + interval '6 days' from public.rotations), 'Frist Standard 7 Tage'; end $$;
 
 -- Sammeln: geheim, frei änderbar
 select public.submit_entry(pg_temp.v('r'), pg_temp.v('p1'), 'Pizza');
 select public.submit_entry(pg_temp.v('r'), pg_temp.v('p6'), 'doch lieber das');  -- beim Sammeln kostenlos
 select pg_temp.as_user(2);
-select pg_temp.expect_error($$select public.submit_entry(pg_temp.v('r'), pg_temp.v('p6'), 'auch')$$, 'schon im Topf');
+select pg_temp.expect_error($$select public.submit_entry(pg_temp.v('r'), pg_temp.v('p6'), 'auch')$$, 'place_taken');
 select pg_temp.as_user(2); select public.submit_entry(pg_temp.v('r'), pg_temp.v('p2'), 'Sushi');
 do $$ begin
   assert (select count(*) from public.rotation_entries) = 1, 'fremde Vorschläge beim Sammeln verdeckt';
   assert (select count(*) from public.ticket_uses) = 0, 'Ändern beim Sammeln kostet nichts';
 end $$;
-select pg_temp.expect_error($$select public.draw_rotation(pg_temp.v('r'))$$, 'Nur Admins ziehen');
+select pg_temp.expect_error($$select public.draw_rotation(pg_temp.v('r'))$$, 'admins_only');
 select pg_temp.as_user(3); select public.submit_entry(pg_temp.v('r'), pg_temp.v('p3'), 'Burger');
 select pg_temp.as_user(4); select public.submit_entry(pg_temp.v('r'), pg_temp.v('p4'), 'Thai');
 select pg_temp.as_user(1);
-select pg_temp.expect_error($$select public.draw_rotation(pg_temp.v('r'))$$, 'noch gesammelt');
+select pg_temp.expect_error($$select public.draw_rotation(pg_temp.v('r'))$$, 'round_not_running');
 -- U5 gibt als Letzter ab: Topf bleibt offen bis zur Frist oder bis ein Admin schließt
 select pg_temp.as_user(5); select public.submit_entry(pg_temp.v('r'), pg_temp.v('p5'), 'Grieche');
 do $$ begin assert (select status from public.rotations) = 'collecting', 'alle abgegeben -> noch offen'; end $$;
-select pg_temp.expect_error($$select public.close_pot(pg_temp.v('r'))$$, 'Nur Admins');
+select pg_temp.expect_error($$select public.close_pot(pg_temp.v('r'))$$, 'admins_only');
 select pg_temp.expect_error($$select public.submit_entry(pg_temp.v('r'), pg_temp.v('p5'), repeat('x', 281))$$, 'check');
 select pg_temp.as_user(1); select public.close_pot(pg_temp.v('r'));
-select pg_temp.expect_error($$select public.close_pot(pg_temp.v('r'))$$, 'schon zu');
+select pg_temp.expect_error($$select public.close_pot(pg_temp.v('r'))$$, 'pot_closed');
 do $$ begin
   assert (select status from public.rotations) = 'running', 'Admin schließt -> läuft';
   assert (select count(*) from public.rotation_entries) = 5, 'jetzt sieht man alle';
@@ -74,14 +52,14 @@ end $$;
 -- Goldenes Ticket: Ändern kostet jetzt eins, zweites Mal nicht mehr möglich
 select pg_temp.as_user(4);
 select public.submit_entry(pg_temp.v('r'), pg_temp.v('p7'), 'umentschieden');
-select pg_temp.expect_error($$select public.submit_entry(pg_temp.v('r'), pg_temp.v('p8'), 'nochmal')$$, 'Ticket ist schon weg');
+select pg_temp.expect_error($$select public.submit_entry(pg_temp.v('r'), pg_temp.v('p8'), 'nochmal')$$, 'no_ticket_left');
 select public.submit_entry(pg_temp.v('r'), pg_temp.v('p7'), 'nur Notiz ändern');  -- gleicher Ort: kostenlos
 do $$ begin assert (select count(*) from public.ticket_uses) = 1; end $$;
 
 -- Ziehen
 select pg_temp.as_user(1);
 insert into t values ('m1', public.draw_rotation(pg_temp.v('r')));
-select pg_temp.expect_error($$select public.draw_rotation(pg_temp.v('r'))$$, 'laufende Fressung');
+select pg_temp.expect_error($$select public.draw_rotation(pg_temp.v('r'))$$, 'already_drawn');
 insert into t select 'host', host_member_id from public.meals where id = pg_temp.v('m1');
 insert into t select 'hostuser', (select user_id from public.group_members where id = pg_temp.v('host'));
 do $$ begin
@@ -91,10 +69,10 @@ end $$;
 
 -- Andere melden kein "kein Tisch", sie legen ein Veto ein: abgelehnt, wenn die Mehrheit dagegen ist (3 von 5)
 select set_config('request.jwt.claim.sub', (case when pg_temp.v('hostuser') = pg_temp.u(2) then pg_temp.u(5) else pg_temp.u(2) end)::text, false);
-select pg_temp.expect_error($$select public.report_entry((select entry_id from public.meals where id = pg_temp.v('m1')), 'no_table')$$, 'Ausgeloste');
+select pg_temp.expect_error($$select public.report_entry((select entry_id from public.meals where id = pg_temp.v('m1')), 'no_table')$$, 'veto_instead');
 insert into t values ('veto', public.report_entry((select entry_id from public.meals where id = pg_temp.v('m1')), 'veto'));
 select set_config('request.jwt.claim.sub', (select v from t where k = 'hostuser'), false);
-select pg_temp.expect_error($$select public.report_entry((select entry_id from public.meals where id = pg_temp.v('m1')), 'no_table')$$, 'schon eine Abstimmung');
+select pg_temp.expect_error($$select public.report_entry((select entry_id from public.meals where id = pg_temp.v('m1')), 'no_table')$$, 'vote_running');
 select pg_temp.as_user(1); do $$ begin assert public.vote_report(pg_temp.v('veto'), false) = 'open'; end $$;
 select pg_temp.as_user(3); do $$ begin assert public.vote_report(pg_temp.v('veto'), false) = 'open'; end $$;
 select pg_temp.as_user(4); do $$ begin assert public.vote_report(pg_temp.v('veto'), false) = 'rejected'; end $$;
@@ -116,7 +94,7 @@ update t set v = (select host_member_id from public.meals where id = pg_temp.v('
 update t set v = (select user_id from public.group_members where id = pg_temp.v('host')) where k = 'hostuser';
 select set_config('request.jwt.claim.sub', (select v from t where k = 'hostuser'), false);
 select public.confirm_meal(pg_temp.v('m2'));
-select pg_temp.expect_error($$select public.start_meal(pg_temp.v('m2'), array[pg_temp.mem(1)])$$, 'mindestens 4');
+select pg_temp.expect_error($$select public.start_meal(pg_temp.v('m2'), array[pg_temp.v('host')])$$, 'too_few', '{"need": 4, "have": 1}');
 select public.start_meal(pg_temp.v('m2'), array[pg_temp.mem(1), pg_temp.mem(2), pg_temp.mem(3), pg_temp.mem(4), pg_temp.mem(5)]);
 do $$ begin assert (select count(*) from public.meal_participants) = 5; end $$;
 
@@ -131,7 +109,7 @@ do $$ begin assert (select count(*) from public.ratings) = 2, 'B sieht nach eige
 select public.rate_meal(pg_temp.v('m2'), 3.5, 3, 3, 3, 'Doch besser');  -- ändern geht
 select pg_temp.as_user(6);
 do $$ begin assert (select count(*) from public.ratings) = 0 and (select count(*) from public.meals) = 0, 'Fremde sehen nichts'; end $$;
-select pg_temp.expect_error($$select public.rate_meal(pg_temp.v('m2'), 3, 3, 3, 3, 'x')$$, 'Nur wer dabei war');
+select pg_temp.expect_error($$select public.rate_meal(pg_temp.v('m2'), 3, 3, 3, 3, 'x')$$, 'not_at_feast');
 
 -- U5 verlässt die Gruppe: Bewertung bleibt als "Gelöschter User"
 select pg_temp.as_user(5);
@@ -156,7 +134,7 @@ end $$;
 
 -- Remove + Konto löschen
 select pg_temp.as_user(2);
-select pg_temp.expect_error($$select public.remove_member(pg_temp.mem(3))$$, 'Nur Admins');
+select pg_temp.expect_error($$select public.remove_member(pg_temp.mem(3))$$, 'admins_only');
 select pg_temp.as_user(1);
 insert into t select 'mem3', pg_temp.mem(3);
 select public.remove_member(pg_temp.mem(3));

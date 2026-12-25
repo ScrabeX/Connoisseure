@@ -6,8 +6,8 @@ insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000001
 insert into cron.job_run_details (command, start_time) values
   ('alt', now() - interval '7 days 1 minute'), ('neu', now() - interval '6 days');
 insert into public.notifications (user_id, event, title, body, created_at) values
-  ('00000000-0000-0000-0000-000000000001', 'friend', 'alt', '', now() - interval '90 days 1 minute'),
-  ('00000000-0000-0000-0000-000000000001', 'friend', 'neu', '', now() - interval '89 days');
+  ('00000000-0000-0000-0000-000000000001', 'friend_request', 'alt', '', now() - interval '90 days 1 minute'),
+  ('00000000-0000-0000-0000-000000000001', 'friend_request', 'neu', '', now() - interval '89 days');
 do $$ begin
   execute (select command from cron.job where jobname = 'daily-cleanup' and schedule = '17 3 * * *');
   assert (select string_agg(command, ',') from cron.job_run_details) = 'neu', 'Protokolle nach 7 Tagen weg';

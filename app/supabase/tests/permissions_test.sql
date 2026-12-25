@@ -51,4 +51,20 @@ declare
 begin
   assert v is null, 'Index fehlt: ' || v;
 end $$;
+
+-- Fehler gehen nur über private.fail, sonst fehlt der App der Schlüssel. Keine alten Wörter, keine feste Zeitzone:
+-- Die Zeitzone kommt aus groups.timezone, nur deren Standardwert nennt eine.
+do $$
+declare
+  v text;
+begin
+  select string_agg(format('%s (%s)', p.oid::regprocedure, m.found[1]), ', ') into v
+    from pg_proc p, regexp_matches(p.prosrc, 'raise exception ''|Rotation|[Ff]ressung|[Gg]ezogen|Europe/Berlin') as m (found)
+   where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace);
+  assert v is null, 'gehört nicht in Funktionen: ' || v;
+  select string_agg(format('%s.%s', d.adrelid::regclass, a.attname), ', ') into v
+    from pg_attrdef d join pg_attribute a on a.attrelid = d.adrelid and a.attnum = d.adnum
+   where pg_get_expr(d.adbin, d.adrelid) like '%Europe/Berlin%';
+  assert v = 'groups.timezone', 'feste Zeitzone: ' || v;
+end $$;
 \echo 'ALLE TESTS OK'
