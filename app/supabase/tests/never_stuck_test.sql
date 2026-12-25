@@ -1,73 +1,6 @@
 -- Schritt 17: Keine Runde bleibt hängen. Vierzehn Lagen, jede mit ihrem Ausweg, dazu zwei Leute im selben Augenblick.
-\ir helpers.sql
+\ir round_helpers.sql
 create extension if not exists dblink;
-
--- act(2, 'leave_group(…)'): U2 ruft die Funktion auf, mit den Rechten der App. refused: und bekommt genau diesen Schlüssel.
-create function pg_temp.act(i int, call text) returns text language plpgsql as $$
-declare v text;
-begin
-  perform pg_temp.as_user(i); set local role authenticated;
-  execute 'select public.' || call into v;
-  reset role; return v;
-end $$;
-create function pg_temp.refused(i int, call text, key text, data jsonb default null) returns void language plpgsql as $$
-begin
-  perform pg_temp.as_user(i); set local role authenticated;
-  perform pg_temp.expect_error('select public.' || call, key, data);
-  reset role;
-end $$;
--- Neue Gruppe mit U1 (Admin) bis U<n> und einer offenen Runde: v('g'), v('r')
-create function pg_temp.new_round(n int, without_account int default 0, mode text default 'spontaneous') returns void language plpgsql as $$
-begin
-  delete from public.notifications; delete from private.attempts; delete from t where k in ('g', 'r', 'm');
-  with g as (insert into public.groups (name, created_by, scheduling, min_participants) values ('Hängt nie', pg_temp.u(1), mode, 2) returning id)
-  insert into t select 'g', id from g;
-  insert into public.group_members (group_id, user_id, role, joined_at)
-  select pg_temp.v('g'), pg_temp.u(i), case i when 1 then 'admin' else 'member' end, now() - make_interval(days => 9 - i) from generate_series(1, n) i;
-  insert into public.group_members (group_id, display_name) select pg_temp.v('g'), 'Ohne ' || i from generate_series(1, without_account) i;
-  insert into t values ('r', pg_temp.act(1, $c$start_rotation(pg_temp.v('g'))$c$));
-end $$;
-create function pg_temp.lots(variadic who int[]) returns void language sql as $$
-  select pg_temp.act(i, format('submit_entry(pg_temp.v(''r''), pg_temp.v(''p%s''), ''Los'')', i)) from unnest(who) i $$;
-create function pg_temp.lot(i int) returns uuid language sql security definer as $$
-  select id from public.rotation_entries where rotation_id = pg_temp.v('r') and member_id = pg_temp.mem(i) $$;
--- U<i> wird ausgelost: Alle anderen setzen einmal aus. v('m') ist das Festmahl.
-create function pg_temp.draw(i int) returns void language plpgsql as $$
-begin
-  update public.rotation_entries set sits_out_next = id <> pg_temp.lot(i) where rotation_id = pg_temp.v('r') and state = 'pot';
-  delete from t where k = 'm'; insert into t values ('m', pg_temp.act(1, $c$draw_rotation(pg_temp.v('r'))$c$));
-  delete from public.notifications;
-end $$;
--- Die Zeit vergeht: Alles in dieser Runde liegt um p_by weiter zurück
-create function pg_temp.later(p_by interval) returns void language plpgsql as $$
-begin
-  set local session_replication_role = replica;
-  update public.rotations set submit_until = submit_until - p_by, paused_at = paused_at - p_by, paused_until = paused_until - p_by where id = pg_temp.v('r');
-  update public.meal_dates set starts_at = starts_at - p_by where rotation_id = pg_temp.v('r');
-  update public.meals set reserved_for = reserved_for - p_by, started_at = started_at - p_by where group_id = pg_temp.v('g');
-  set local session_replication_role = origin;
-end $$;
--- Eine Minute der Uhr. Sie ist niemand, also bekommen auch wirklich alle Bescheid.
-create function pg_temp.tick() returns void language sql as $$
-  select set_config('request.jwt.claim.sub', '', false); select private.tick() $$;
--- sent('drawn') = '123: Titel / Text' heißt: U1, U2 und U3 haben das seit dem letzten Nachsehen bekommen
-create function pg_temp.sent(p_event text) returns text language sql as $$
-  with n as (delete from public.notifications where event = p_event returning *)
-  select string_agg(x.who || ': ' || x.title || ' / ' || x.body, E'\n' order by x.who)
-    from (select string_agg(right(user_id::text, 1), '' order by user_id) as who, title, body from n group by title, body) x $$;
-create function pg_temp.equal(got anyelement, want anyelement, what text) returns void language plpgsql as $$
-begin
-  if got is distinct from want then raise exception '%: % statt %', what, got, want; end if;
-end $$;
-create function pg_temp.r() returns public.rotations language sql as $$ select r from public.rotations r where id = pg_temp.v('r') $$;
-create function pg_temp.m() returns public.meals language sql as $$ select m from public.meals m where id = pg_temp.v('m') $$;
-create function pg_temp.near(a timestamptz, b timestamptz, what text) returns void language plpgsql as $$
-begin
-  if a is null or abs(extract(epoch from a - b)) > 5 then raise exception '%: % statt %', what, a, b; end if;
-end $$;
-
-select pg_temp.as_user(1);
-insert into t select 'p' || i, public.upsert_place('Ort ' || i, null, null, null, null, 'osm', 'node/' || i) from generate_series(1, 6) i;
 
 -- 1. Frist vorbei, Topf leer: Die Runde pausiert, statt zu enden. Weiter geht es mit einer neuen Frist.
 select pg_temp.new_round(3);
@@ -226,8 +159,7 @@ select pg_temp.new_round(3); select pg_temp.lots(1, 2); select pg_temp.act(1, $$
 insert into t values ('veto7', pg_temp.act(3, $$report_entry(pg_temp.lot(2), 'veto')$$));
 select pg_temp.act(1, $$vote_report(pg_temp.v('veto7'), true)$$);
 do $$ begin
-  perform pg_temp.equal((pg_temp.m()).status || ' ' || (pg_temp.m()).cancel_reason, 'cancelled veto', 'Veto hat die Mehrheit');
-  perform pg_temp.equal(pg_temp.sent('meal_cancelled'), '123: Ort 2 fällt aus / Das Veto hat eine Mehrheit. U2 sucht ein neues Restaurant aus.', 'alle');
+  perform pg_temp.equal((select state from public.rotation_entries where id = pg_temp.lot(2)), 'replace', 'Veto hat die Mehrheit');
 end $$;
 select pg_temp.refused(1, $$draw_rotation(pg_temp.v('r'))$$, 'replacement_missing');
 select pg_temp.act(1, $$remove_entry(pg_temp.lot(2))$$);
@@ -377,6 +309,7 @@ create function pg_temp.send(c text, i int, call text) returns void language plp
 begin
   call := replace(replace(call, '{r}', quote_literal(pg_temp.v('r')) || '::uuid'), '{g}', quote_literal(pg_temp.v('g')) || '::uuid');
   call := replace(replace(call, '{m}', coalesce(quote_literal(pg_temp.s('m')), 'null') || '::uuid'), '{report}', coalesce(quote_literal(pg_temp.s('report')), 'null') || '::uuid');
+  call := replace(call, '{date}', coalesce(quote_literal(pg_temp.s('date')), 'null') || '::uuid');
   for k in 1..4 loop
     call := replace(replace(call, format('{los%s}', k), coalesce(quote_literal(pg_temp.lot(k)), 'null') || '::uuid'), format('{%s}', k), coalesce(quote_literal(pg_temp.mem(k)), 'null') || '::uuid');
   end loop;
@@ -416,13 +349,15 @@ begin
   perform dblink_exec('a', 'rollback'); perform pg_temp.answer('b'); perform dblink_exec('b', 'rollback');
 end $$;
 select pg_temp.new_round(4); select pg_temp.lots(1, 2, 3);
-select pg_temp.waits_for_round(i, c) from (values (2, 'submit_entry({r}, gen_random_uuid(), ''x'')'), (1, 'remove_entry({los3})'), (1, 'pause_rotation({r})'),
+select pg_temp.waits_for_round(i, c) from (values (2, 'submit_entry({r}, gen_random_uuid(), ''x'')'), (1, 'remove_entry({los3})'), (1, 'pause_rotation({r})'), (1, 'set_meal_date({r}, now() + interval ''1 day'')'),
   (1, 'set_rotation_deadline({r}, now() + interval ''1 day'')'), (3, 'leave_group({g})')) x (i, c);
 select pg_temp.act(1, $$close_pot(pg_temp.v('r'))$$); select pg_temp.draw(2);
 select pg_temp.waits_for_round(i, c) from (values (3, 'report_entry({los2}, ''veto'')'), (2, 'skip_drawn({m})'), (1, 'cancel_meal({m})'), (2, 'confirm_meal({m})'),
   (2, 'start_meal({m}, array[{1}])'), (2, 'leave_group({g})'), (1, 'remove_member({2})'), (2, 'delete_my_account()')) x (i, c);
 insert into t values ('report', pg_temp.act(3, $$report_entry(pg_temp.lot(2), 'veto')$$));
-select pg_temp.waits_for_round(i, c) from (values (1, 'vote_report({report}, true)'), (3, 'withdraw_report({report})')) x (i, c);
+select pg_temp.act(2, $$confirm_meal(pg_temp.v('m'), now() + interval '1 day')$$);
+insert into t select 'date', id from public.meal_dates where meal_id = pg_temp.v('m');
+select pg_temp.waits_for_round(i, c) from (values (1, 'vote_report({report}, true)'), (3, 'withdraw_report({report})'), (3, 'answer_meal_date({date}, true)')) x (i, c);
 
 -- Zwei Stimmen zugleich: beide zählen (two_votes_at_once)
 create function pg_temp.at_once(i int, call_i text, j int, call_j text) returns text language plpgsql as $$

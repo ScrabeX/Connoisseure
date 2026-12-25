@@ -115,9 +115,6 @@ select pg_temp.expect_sent(E'drawn an 2 (meal_id m): Du bist ausgelost / Dein Vo
 select pg_temp.as_user(2); select public.confirm_meal(pg_temp.v('m'), '2099-12-18 18:30+00');
 select pg_temp.expect_sent('table_confirmed an 134 (meal_id m): Der Tisch steht / Bella, Fr., 18. Dez., 19:30.');
 reset role;
-update public.meals set status = 'planned';
-select public.confirm_meal(pg_temp.v('m'));
-select pg_temp.expect_sent('table_confirmed an 134 (meal_id m): Der Tisch steht / Bella. Bis bald!');
 update public.meals set reserved_for = now() + interval '2 hours';
 select private.tick();
 select pg_temp.expect_sent(format('feast_day an 1234 (meal_id m): Heute ist Festmahl / Bella, %s Uhr.', to_char(reserved_for at time zone 'Europe/Berlin', 'HH24:MI')))
@@ -149,7 +146,7 @@ insert into t values ('m3', public.draw_rotation(pg_temp.v('r')));
 select pg_temp.expect_sent(E'drawn an 3 (meal_id m3): Du bist ausgelost / Dein Vorschlag Cala ist dran. Kümmer dich um den Tisch.\n'
   || 'drawn an 124 (meal_id m3): U3 ist ausgelost / U3 organisiert das nächste Festmahl: Cala.');
 select pg_temp.as_user(3); insert into t values ('zu', public.report_entry(pg_temp.v('e'), 'closed'));
-select pg_temp.expect_sent('meal_cancelled an 124 (meal_id m3): Cala fällt aus / Das Restaurant gibt es nicht mehr. Es wird neu ausgelost.');
+select pg_temp.expect_sent('place_closed an 124 (meal_id m3): Cala gibt es nicht mehr / U3 sucht ein neues Restaurant aus.');
 insert into t select 'code', friend_code from public.profile_private where user_id = pg_temp.u(3);
 select pg_temp.as_user(5); select public.add_friend_by_code(pg_temp.s('code'));
 select pg_temp.expect_sent('friend_request an 3 (user_id U5): U5 möchte mit dir befreundet sein / ');
@@ -203,6 +200,7 @@ select pg_temp.expect_error('select * from private.texts', 'permission denied');
 reset role;
 select private.notify(pg_temp.v('g'), 'date_set', jsonb_build_object('time', '2027-12-18 18:30+00'::timestamptz), p_members => array[pg_temp.mem(2)]);
 select pg_temp.expect_sent('date_set an 2: Termin steht fest / Sa., 18. Dez., 18:30. Bist du dabei?');
+update public.rotation_entries set state = 'drawn' where state = 'replace';
 update public.meals set status = 'planned', reserved_for = now() + interval '2 hours', day_reminder_sent = false where id = pg_temp.v('m3');
 select private.tick();
 select pg_temp.expect_sent(format('feast_day an 234 (meal_id m3): Heute ist Festmahl / Cala, %s Uhr.', to_char(reserved_for at time zone 'Europe/London', 'HH24:MI')))

@@ -26,7 +26,7 @@ select public.pause_rotation(pg_temp.v('r'));
 select public.submit_entry(pg_temp.v('r'), pg_temp.v('p1'), 'Pizza');
 select pg_temp.as_user(2); select public.submit_entry(pg_temp.v('r'), pg_temp.v('p2'), 'Sushi');
 do $$ begin
-  assert (select count(*) from public.rotation_submitters(pg_temp.v('r'))) = 2, 'zwei haben abgegeben';
+  assert (select count(entry_id) from public.pot_status(pg_temp.v('r'))) = 2, 'zwei haben abgegeben';
   assert (select count(*) from public.rotation_entries) = 1, 'Inhalt bleibt geheim';
 end $$;
 select public.poke_member(pg_temp.v('r'), pg_temp.mem(3));
@@ -47,9 +47,9 @@ do $$ begin assert (select status from public.rotations) = 'running', 'Admin hat
 
 -- Vorschlag aus dem Topf nehmen
 select pg_temp.as_user(2);
-select pg_temp.expect_error($$select public.remove_entry((select entry_id from public.rotation_submitters(pg_temp.v('r')) where member_id = pg_temp.mem(4)))$$, 'admins_only');
+select pg_temp.expect_error($$select public.remove_entry((select entry_id from public.pot_status(pg_temp.v('r')) where member_id = pg_temp.mem(4)))$$, 'admins_only');
 select pg_temp.as_user(1);
-select public.remove_entry((select entry_id from public.rotation_submitters(pg_temp.v('r')) where member_id = pg_temp.mem(4)));
+select public.remove_entry((select entry_id from public.pot_status(pg_temp.v('r')) where member_id = pg_temp.mem(4)));
 select pg_temp.as_user(4);
 do $$ begin assert (select state from public.rotation_entries) = 'dropped', 'raus'; end $$;
 select pg_temp.as_user(5); insert into t values ('los5', public.submit_entry(pg_temp.v('r'), pg_temp.v('p4'), 'dann ich'));  -- das Restaurant ist wieder frei
