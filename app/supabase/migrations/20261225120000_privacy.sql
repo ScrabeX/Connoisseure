@@ -1,6 +1,7 @@
 -- Schritt 16: Rechte dichtmachen. Jede Person sieht genau das, was sie angeht:
 -- Lose sind zu, bis sie ausgelost sind, auch für Admins. Stadt, Freundescode und Sprache gehören nur der Person selbst.
 -- Restaurants sieht, wer damit zu tun hat. Codes lassen sich nicht vorhersagen, und Durchprobieren wird gebremst.
+-- Auch Umwege sind zu: Systemspalten, Reihenfolge, Probeläufe, alte Abstimmungen und alte Einladungen.
 -- Wer was sieht, steht als Tabelle in tests/privacy_test.sql.
 
 -- 1. Codes: sicherer Zufall, eine Schreibweise, eine Bremse
@@ -33,6 +34,11 @@ language sql stable security definer set search_path = '' as $$
   select count(*) >= p_max from private.attempts
    where user_id = auth.uid() and kind = p_kind and tried_at > now() - p_window
 $$;
+
+-- Die Schnittstelle kann Aufrufe zur Probe ausführen (Prefer: tx=rollback): Die Antwort kommt, gespeichert wird nichts, also
+-- auch kein Versuch und kein Goldenes Ticket. Das ist hiermit aus.
+alter role authenticator set pgrst.db_tx_end = 'commit';
+notify pgrst, 'reload config';
 
 create or replace function private.daily_cleanup() returns void
 language sql security definer set search_path = '' as $$
@@ -128,6 +134,55 @@ drop policy entry_report_votes_read on public.entry_report_votes;
 create policy entry_report_votes_read on public.entry_report_votes for select to authenticated
   using (exists (select 1 from public.entry_reports r where r.id = report_id));
 
+-- Eine Abstimmung zählt nur, solange das Los ausgelost ist und das Festmahl nicht begonnen hat. Sonst deckt ein altes Veto ein
+-- Los auf, das längst wieder im Topf liegt.
+create or replace function private.resolve_report(p_report uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_rep public.entry_reports;
+  v_e public.rotation_entries;
+  v_group uuid;
+  v_active integer;
+  v_yes integer;
+  v_no integer;
+begin
+  select * into v_rep from public.entry_reports where id = p_report for update;
+  -- Erst das Festmahl sperren, dann das Los, wie skip_drawn: Andersherum blockieren sich beide
+  perform 1 from public.meals where entry_id = v_rep.entry_id and status in ('planned', 'confirmed') for update;
+  if not found then
+    update public.entry_reports set status = 'rejected', resolved_at = now() where id = p_report;
+    return;
+  end if;
+  select * into v_e from public.rotation_entries where id = v_rep.entry_id for update;
+  v_group := private.rotation_group(v_e.rotation_id);
+  select count(*) into v_active from public.group_members
+   where group_id = v_group and status = 'active' and role <> 'guest';
+  select count(*) filter (where approve), count(*) filter (where not approve)
+    into v_yes, v_no from public.entry_report_votes where report_id = p_report;
+
+  if v_yes * 2 > v_active
+     or (v_rep.kind <> 'veto' and exists (
+           select 1 from public.meals ml join public.entry_report_votes v
+               on v.report_id = p_report and v.member_id = ml.host_member_id and v.approve
+            where ml.entry_id = v_e.id and ml.status in ('planned', 'confirmed'))) then
+    update public.entry_reports set status = 'accepted', resolved_at = now() where id = p_report;
+    -- Der Termin gilt weiter (wie bei skip_drawn)
+    update public.meal_dates d set status = 'open', meal_id = null
+     where d.meal_id in (select id from public.meals where entry_id = v_e.id and status in ('planned', 'confirmed'))
+       and not exists (select 1 from public.meal_dates o where o.rotation_id = d.rotation_id and o.status = 'open');
+    update public.meals set status = 'cancelled'
+     where entry_id = v_e.id and status in ('planned', 'confirmed');
+    update public.meals set entry_id = null where entry_id = v_e.id and status = 'cancelled';
+    update public.rotation_entries
+       set state = case when v_rep.kind = 'no_table' then 'pot' else 'replace' end,
+           sits_out_next = (v_rep.kind = 'no_table'), updated_at = now()
+     where id = v_e.id;
+  elsif v_no * 2 >= v_active then
+    update public.entry_reports set status = 'rejected', resolved_at = now() where id = p_report;
+  end if;
+end;
+$$;
+
 drop policy ticket_uses_read on public.ticket_uses;
 create policy ticket_uses_own on public.ticket_uses for select to authenticated
   using (member_id = private.member_id(private.rotation_group(rotation_id)));
@@ -142,6 +197,7 @@ create function public.rotation_submitters(p_rotation uuid) returns table (membe
 language sql stable security definer set search_path = '' as $$
   select e.member_id, e.submitted_at, e.id from public.rotation_entries e
    where e.rotation_id = p_rotation and private.is_member(private.rotation_group(p_rotation))
+   order by e.submitted_at, e.id
 $$;
 revoke all on function public.rotation_submitters(uuid) from public, anon;
 grant execute on function public.rotation_submitters(uuid) to authenticated, service_role;
@@ -149,12 +205,29 @@ grant execute on function public.rotation_submitters(uuid) to authenticated, ser
 -- 4. Restaurants. Wer oder wann verrät ein Los, das noch zu ist: Man vergleicht nur, wer gerade etwas eingeworfen hat.
 --    Deshalb steht beides nicht mehr an places, und die Liste zeigt jeder Person nur, womit sie zu tun hat.
 
+alter table public.places drop column created_by, drop column created_at, drop column updated_at;
+alter table public.places set schema private;
 create table private.place_owners (
-  place_id uuid primary key references public.places (id) on delete cascade,
+  place_id uuid primary key references private.places (id) on delete cascade,
   user_id uuid not null references public.profiles (id) on delete cascade
 );
 create index place_owners_user_idx on private.place_owners (user_id);
-alter table public.places drop column created_by, drop column created_at, drop column updated_at;
+
+-- Die App liest eine Sicht, sortiert nach id. Aus der Tabelle käme ohne Sortierung zuerst, was zuerst angelegt wurde.
+create view public.places with (security_invoker = true) as
+  select id, name, address, city, lat, lng, provider, provider_ref, phone, website, opening_hours from private.places order by id;
+revoke all on public.places from anon, authenticated;
+grant select on public.places to authenticated, service_role;
+-- Die Funktionen lesen weiter die Tabelle, denn mit der Sicht verbinden heißt jedes Mal alles sortieren
+do $$
+declare
+  v_f regprocedure;
+begin
+  for v_f in select oid from pg_proc
+              where pronamespace in ('public'::regnamespace, 'private'::regnamespace) and prosrc like '%public.places%' loop
+    execute replace(pg_get_functiondef(v_f), 'public.places', 'private.places');
+  end loop;
+end $$;
 
 -- Angelegt, gemerkt, bewertet, vorgeschlagen, in einer meiner Gruppen ausgelost oder von Freunden geteilt.
 -- Läuft einmal je Abfrage und hängt nur an der eigenen Datenmenge, nicht an der Zahl aller Restaurants.
@@ -176,13 +249,13 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function private.my_places() from public, anon;
 grant execute on function private.my_places() to authenticated, service_role;
-drop policy places_read on public.places;
-create policy places_read on public.places for select to authenticated using (id in (select private.my_places()));
+drop policy places_read on private.places;
+create policy places_read on private.places for select to authenticated using (id = any (array(select private.my_places())));
 
 -- Karten-Orte kann jede Person benutzen, von Hand angelegte nur, wer sie sieht
 create function private.can_use_place(p_place uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.places
+  select exists (select 1 from private.places
                   where id = p_place and (provider = 'osm' or id in (select private.my_places())))
 $$;
 revoke all on function private.can_use_place(uuid) from public, anon;
@@ -201,14 +274,17 @@ begin
   if auth.uid() is null then
     perform private.fail('not_signed_in', 'Bitte melde dich zuerst an.');
   end if;
+  if p_provider = 'osm' and nullif(btrim(p_provider_ref), '') is null then
+    perform private.fail('invalid_value', 'Dieser Wert geht nicht.', '{"field": "provider_ref"}');
+  end if;
   -- Karten-Orte gibt es einmal für alle, von Hand angelegte gehören der Person
   if p_provider = 'osm' then
-    select id into v_id from public.places where provider = 'osm' and provider_ref = p_provider_ref;
+    select id into v_id from private.places where provider = 'osm' and provider_ref = p_provider_ref;
     if v_id is not null then
       return v_id;
     end if;
   end if;
-  insert into public.places (name, address, city, lat, lng, provider, provider_ref)
+  insert into private.places (name, address, city, lat, lng, provider, provider_ref)
   values (btrim(p_name), nullif(btrim(p_address), ''), nullif(btrim(p_city), ''), p_lat, p_lng,
           p_provider, case when p_provider = 'osm' then p_provider_ref end)
   returning id into v_id;
@@ -226,7 +302,7 @@ begin
   if auth.uid() is null then
     perform private.fail('not_signed_in', 'Bitte melde dich zuerst an.');
   end if;
-  update public.places set
+  update private.places set
     phone = coalesce(phone, nullif(left(btrim(p_phone), 40), '')),
     website = coalesce(website, nullif(left(btrim(p_website), 300), '')),
     opening_hours = coalesce(opening_hours, nullif(left(btrim(p_opening_hours), 300), ''))
@@ -279,7 +355,22 @@ begin
 end;
 $$;
 
--- Erst prüfen, ob die Person gerade einwerfen darf, dann das Restaurant: „hat schon jemand vorgeschlagen“ verrät ein Los
+-- „Hat schon jemand vorgeschlagen“ verrät ein Los. Das erfährt nur, wer gerade einwerfen darf, und erst beim Speichern: Wer
+-- daneben rät, hat sein Los dann wirklich geändert. Früher geprüft wäre Raten umsonst, denn eine Anfrage kann nach dem Aufruf
+-- noch scheitern (leeres Plädoyer oder ein Filter auf dem Ergebnis), und alles ist zurückgerollt.
+create function private.refuse_taken() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if exists (select 1 from public.rotation_entries
+              where rotation_id = new.rotation_id and place_id = new.place_id and id <> new.id and state <> 'dropped') then
+    perform private.fail('place_taken', 'Dieses Restaurant hat in dieser Runde schon jemand vorgeschlagen.');
+  end if;
+  return null;
+end;
+$$;
+create constraint trigger refuse_taken after insert or update of place_id on public.rotation_entries
+  deferrable initially deferred for each row execute function private.refuse_taken();
+
 create or replace function public.submit_entry(p_rotation uuid, p_place uuid, p_note text) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -306,15 +397,16 @@ begin
       perform private.fail('no_ticket_left', 'Der Topf ist zu, und du hast kein Goldenes Ticket.');
     end if;
     v_ticket := case when v_e.id is null then 'late' else 'change' end;
+  -- Vorher kostet es nichts, aber gebremst wird auch hier. Sonst probiert jemand alle Restaurants der Stadt durch.
+  elsif v_e.place_id <> p_place then
+    if private.too_many('lot', 20, '1 day') then
+      perform private.fail('too_many_changes', 'Du hast dein Los in den letzten 24 Stunden zu oft geändert. Probier es später nochmal.');
+    end if;
+    insert into private.attempts (user_id, kind) values (auth.uid(), 'lot');
   end if;
 
   if not private.can_use_place(p_place) then
     perform private.fail('place_not_found', 'Dieses Restaurant gibt es nicht.');
-  end if;
-  if exists (select 1 from public.rotation_entries
-              where rotation_id = v_r.id and place_id = p_place and id is distinct from v_e.id
-                and state <> 'dropped') then
-    perform private.fail('place_taken', 'Dieses Restaurant hat in dieser Runde schon jemand vorgeschlagen.');
   end if;
 
   if v_ticket is not null then
@@ -346,10 +438,6 @@ begin
   end if;
   if not private.can_use_place(p_place) then
     perform private.fail('place_not_found', 'Dieses Restaurant gibt es nicht.');
-  end if;
-  if exists (select 1 from public.rotation_entries
-              where rotation_id = v_rotation and place_id = p_place and id <> p_entry and state <> 'dropped') then
-    perform private.fail('place_taken', 'Dieses Restaurant hat in dieser Runde schon jemand vorgeschlagen.');
   end if;
   update public.rotation_entries set place_id = p_place, note = btrim(p_note), state = 'pot', updated_at = now()
    where id = p_entry;
@@ -486,6 +574,43 @@ revoke all on function public.join_group(text) from public, anon;
 grant execute on function public.join_group(text) to authenticated, service_role;
 drop function private.valid_invite(text);
 
+-- Offene Einladungen zurückziehen: die persönlichen oder den Link der Gruppe. Was abgelaufen oder aufgebraucht ist, bleibt es.
+create function private.revoke_invites(p_group uuid, p_personal boolean) returns void
+language sql security definer set search_path = '' as $$
+  update public.group_invites set revoked_at = now()
+   where group_id = p_group and (claims_member_id is not null) = p_personal
+     and revoked_at is null and expires_at > now() and (max_uses is null or use_count < max_uses)
+$$;
+
+create or replace function public.set_member_role(p_member uuid, p_role text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_m public.group_members;
+begin
+  select * into v_m from public.group_members where id = p_member for update;
+  if v_m.id is null or not private.is_admin(v_m.group_id) then
+    perform private.fail('admins_only', 'Das können nur Admins.');
+  end if;
+  if p_role not in ('admin', 'member') then
+    perform private.fail('invalid_value', 'Dieser Wert geht nicht.', '{"field": "role"}');
+  end if;
+  if v_m.role = 'guest' or v_m.user_id is null then
+    perform private.fail('member_without_account', 'Nur Mitglieder mit Konto können eine Rolle bekommen.');
+  end if;
+  if v_m.role = 'admin' and p_role <> 'admin' and not exists (
+    select 1 from public.group_members
+     where group_id = v_m.group_id and role = 'admin' and status <> 'left' and id <> v_m.id
+  ) then
+    perform private.fail('last_admin', 'Eine Gruppe braucht mindestens einen Admin.');
+  end if;
+  update public.group_members set role = p_role where id = p_member;
+  -- Admins sehen alle Codes. Ohne die Rolle soll die Person mit den persönlichen nichts mehr anfangen können.
+  if v_m.role = 'admin' and p_role = 'member' then
+    perform private.revoke_invites(v_m.group_id, p_personal => true);
+  end if;
+end;
+$$;
+
 create or replace function public.remove_member(p_member uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -501,8 +626,10 @@ begin
   perform private.retire_member(v_m.id);
   -- Sonst käme die Person gleich zurück: mit dem Link der Gruppe, als Admin auch mit einem persönlichen Code
   if v_m.user_id is not null then
-    update public.group_invites set revoked_at = now()
-     where group_id = v_m.group_id and revoked_at is null and (claims_member_id is null or v_m.role = 'admin');
+    perform private.revoke_invites(v_m.group_id, p_personal => false);
+  end if;
+  if v_m.role = 'admin' then
+    perform private.revoke_invites(v_m.group_id, p_personal => true);
   end if;
 end;
 $$;
@@ -563,4 +690,21 @@ grant execute on function public.add_friend_by_code(text) to authenticated, serv
 -- Was die App nie selbst aufruft
 revoke all on table private.attempts, private.place_owners from public, anon, authenticated;
 revoke all on function private.random_code(), private.clean_code(text), private.too_many(text, integer, interval),
-  private.check_invite(text) from public, anon, authenticated;
+  private.refuse_taken(), private.check_invite(text), private.revoke_invites(uuid, boolean) from public, anon, authenticated;
+
+-- 7. Die App liest nur benannte Spalten, nie eine ganze Tabelle. Sonst kämen die Systemspalten mit, und an xmax einer Zeile
+--    sieht man, dass gerade etwas Neues auf sie zeigt: wer eben mit wem Freundschaft schließt oder welches Restaurant in den
+--    Topf wandert. Neue Tabellen und neue Spalten gibt eine Migration mit private.let_app_read frei.
+
+create function private.let_app_read(p_table regclass) returns void
+language plpgsql set search_path = '' as $$
+begin
+  execute format('revoke select on %s from authenticated', p_table);
+  execute (select format('grant select (%s) on %s to authenticated', string_agg(quote_ident(attname), ', ' order by attnum), p_table)
+             from pg_catalog.pg_attribute where attrelid = p_table and attnum > 0 and not attisdropped);
+end;
+$$;
+revoke all on function private.let_app_read(regclass) from public, anon, authenticated;
+select private.let_app_read(oid) from pg_class
+ where relnamespace in ('public'::regnamespace, 'private'::regnamespace) and relkind = 'r'
+   and has_table_privilege('authenticated', oid, 'select');

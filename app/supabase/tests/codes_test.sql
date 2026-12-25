@@ -90,9 +90,24 @@ do $$ begin
   assert pg_temp.preview(6, pg_temp.s('platz3')) ->> 'state' = 'ok', 'persönliche Einladungen für andere bleiben';
   assert pg_temp.preview(6, pg_temp.s('nebenan')) ->> 'state' = 'ok', 'andere Gruppen merken nichts';
 end $$;
--- Ein Admin kennt auch die persönlichen Codes
-select pg_temp.as_user(1); select public.set_member_role(pg_temp.mem(2), 'admin'); select public.remove_member(pg_temp.mem(2));
+-- Admins kennen auch die persönlichen Codes. Verliert jemand die Rolle, gelten sie nicht mehr, sonst käme die Person nach dem
+-- Entfernen als Platz 3 zurück (former_admin_cannot_return). Der Link der Gruppe gilt weiter, solange die Person dabei ist.
+select pg_temp.as_user(1); update t set v = public.create_invite(pg_temp.v('g')) where k = 'inv';
+select public.set_member_role(pg_temp.mem(5), 'admin'); select public.set_member_role(pg_temp.mem(5), 'admin');
+do $$ begin assert pg_temp.preview(6, pg_temp.s('platz3')) ->> 'state' = 'ok', 'Admin werden ändert nichts'; end $$;
+select pg_temp.as_user(1); select public.set_member_role(pg_temp.mem(5), 'member');
+do $$ begin
+  assert pg_temp.preview(6, pg_temp.s('platz3')) = '{"state": "revoked"}', 'U5 kannte diesen Code';
+  assert pg_temp.preview(6, pg_temp.s('inv')) ->> 'state' = 'ok', 'den Link der Gruppe kennen alle';
+end $$;
+select pg_temp.as_user(1); update t set v = public.create_invite(pg_temp.v('g'), p_claims_member => pg_temp.v('Platz 3')) where k = 'platz3';
+select public.set_member_role(pg_temp.mem(2), 'admin'); select public.remove_member(pg_temp.mem(2));
 do $$ begin assert pg_temp.enter(2, pg_temp.s('platz3')) = '{"state": "revoked"}', 'auch als Platz 3 kommt U2 nicht zurück'; end $$;
+-- Was schon abgelaufen oder aufgebraucht war, sagt das auch weiterhin
+do $$ begin
+  assert pg_temp.preview(6, pg_temp.s('alt')) ->> 'state' = 'expired' and pg_temp.preview(6, pg_temp.s('einmal')) ->> 'state' = 'used_up'
+     and pg_temp.preview(6, pg_temp.s('platz1')) ->> 'state' = 'used_up', 'der wahre Grund';
+end $$;
 select pg_temp.as_user(1); update t set v = public.create_invite(pg_temp.v('g'), p_claims_member => pg_temp.v('Platz 3')) where k = 'platz3';
 
 -- Freunde: jeder Zustand mit Namen, denn die App sagt „Anfrage an U2 gesendet“

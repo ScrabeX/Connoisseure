@@ -63,6 +63,7 @@ export const errors = {
   round_running: "Es läuft schon eine Runde.",
   table_already_confirmed: "Der Tisch ist schon bestätigt.",
   too_few: "Ihr müsst mindestens {need} sein.",
+  too_many_changes: "Du hast dein Los in den letzten 24 Stunden zu oft geändert. Probier es später nochmal.",
   too_many_photos: "Mehr als {max} Fotos gehen nicht.",
   veto_instead: "Das meldet nur die ausgeloste Person. Du kannst ein Veto einlegen.",
   vote_over: "Diese Abstimmung ist schon vorbei.",

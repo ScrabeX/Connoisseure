@@ -733,49 +733,6 @@ export type Database = {
           },
         ]
       }
-      places: {
-        Row: {
-          address: string | null
-          city: string | null
-          id: string
-          lat: number | null
-          lng: number | null
-          name: string
-          opening_hours: string | null
-          phone: string | null
-          provider: string | null
-          provider_ref: string | null
-          website: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          address?: string | null
-          city?: string | null
-          id?: string
-          lat?: number | null
-          lng?: number | null
-          name: string
-          opening_hours?: string | null
-          phone?: string | null
-          provider?: string | null
-          provider_ref?: string | null
-          website?: string | null
-        }
-        Update: {
-          address?: string | null
-          city?: string | null
-          id?: string
-          lat?: number | null
-          lng?: number | null
-          name?: string
-          opening_hours?: string | null
-          phone?: string | null
-          provider?: string | null
-          provider_ref?: string | null
-          website?: string | null
-        }
-        Relationships: []
-      }
       pokes: {
         Row: {
           from_member: string
@@ -1250,7 +1207,49 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      places: {
+        Row: {
+          address: string | null
+          city: string | null
+          id: string
+          lat: number | null
+          lng: number | null
+          name: string
+          opening_hours: string | null
+          phone: string | null
+          provider: string | null
+          provider_ref: string | null
+          website: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          city?: string | null
+          id?: string | null
+          lat?: number | null
+          lng?: number | null
+          name?: string | null
+          opening_hours?: string | null
+          phone?: string | null
+          provider?: string | null
+          provider_ref?: string | null
+          website?: string | null
+        }
+        Update: {
+          address?: string | null
+          city?: string | null
+          id?: string | null
+          lat?: number | null
+          lng?: number | null
+          name?: string | null
+          opening_hours?: string | null
+          phone?: string | null
+          provider?: string | null
+          provider_ref?: string | null
+          website?: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       add_friend_by_code: { Args: { p_code: string }; Returns: Json }

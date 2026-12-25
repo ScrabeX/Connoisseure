@@ -67,7 +67,7 @@ CREATE OR REPLACE FUNCTION private.can_use_place(p_place uuid)
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  select exists (select 1 from public.places
+  select exists (select 1 from private.places
                   where id = p_place and (provider = 'osm' or id in (select private.my_places())))
 $function$;
 
@@ -347,6 +347,18 @@ AS $function$
   )
 $function$;
 
+CREATE OR REPLACE FUNCTION private.let_app_read(p_table regclass)
+ RETURNS void
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+begin
+  execute format('revoke select on %s from authenticated', p_table);
+  execute (select format('grant select (%s) on %s to authenticated', string_agg(quote_ident(attname), ', ' order by attnum), p_table)
+             from pg_catalog.pg_attribute where attrelid = p_table and attnum > 0 and not attisdropped);
+end;
+$function$;
+
 CREATE OR REPLACE FUNCTION private.local_day(p_group uuid, p_at timestamp with time zone DEFAULT now())
  RETURNS date
  LANGUAGE sql
@@ -504,7 +516,7 @@ CREATE OR REPLACE FUNCTION private.on_meal_change()
 AS $function$
 declare
   v_params jsonb := jsonb_build_object('name', private.member_name(new.host_member_id), 'time', new.reserved_for,
-                                       'place', (select name from public.places where id = new.place_id));
+                                       'place', (select name from private.places where id = new.place_id));
   v_data jsonb := jsonb_build_object('meal_id', new.id);
 begin
   if tg_op = 'INSERT' then
@@ -552,7 +564,7 @@ declare
 begin
   perform private.notify(private.rotation_group(v_e.rotation_id),
     case when new.kind = 'veto' then 'veto_started' else 'meal_cancelled' end,
-    jsonb_build_object('name', private.member_name(new.reported_by), 'place', (select name from public.places where id = v_e.place_id)),
+    jsonb_build_object('name', private.member_name(new.reported_by), 'place', (select name from private.places where id = v_e.place_id)),
     jsonb_build_object('report_id', new.id), p_exclude => new.reported_by,
     p_text => case when new.kind <> 'veto' then 'meal_cancelled_' || new.kind end);
   return new;
@@ -649,6 +661,21 @@ begin
 end;
 $function$;
 
+CREATE OR REPLACE FUNCTION private.refuse_taken()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  if exists (select 1 from public.rotation_entries
+              where rotation_id = new.rotation_id and place_id = new.place_id and id <> new.id and state <> 'dropped') then
+    perform private.fail('place_taken', 'Dieses Restaurant hat in dieser Runde schon jemand vorgeschlagen.');
+  end if;
+  return null;
+end;
+$function$;
+
 CREATE OR REPLACE FUNCTION private.render(p_key text, p_locale text, p_params jsonb DEFAULT '{}'::jsonb)
  RETURNS TABLE(title text, body text)
  LANGUAGE sql
@@ -676,6 +703,12 @@ declare
   v_no integer;
 begin
   select * into v_rep from public.entry_reports where id = p_report for update;
+  -- Erst das Festmahl sperren, dann das Los, wie skip_drawn: Andersherum blockieren sich beide
+  perform 1 from public.meals where entry_id = v_rep.entry_id and status in ('planned', 'confirmed') for update;
+  if not found then
+    update public.entry_reports set status = 'rejected', resolved_at = now() where id = p_report;
+    return;
+  end if;
   select * into v_e from public.rotation_entries where id = v_rep.entry_id for update;
   v_group := private.rotation_group(v_e.rotation_id);
   select count(*) into v_active from public.group_members
@@ -751,6 +784,17 @@ begin
     delete from public.groups where id = v_m.group_id;
   end if;
 end;
+$function$;
+
+CREATE OR REPLACE FUNCTION private.revoke_invites(p_group uuid, p_personal boolean)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  update public.group_invites set revoked_at = now()
+   where group_id = p_group and (claims_member_id is not null) = p_personal
+     and revoked_at is null and expires_at > now() and (max_uses is null or use_count < max_uses)
 $function$;
 
 CREATE OR REPLACE FUNCTION private.rotation_group(p_rotation uuid)
@@ -836,7 +880,7 @@ begin
       update public.meals set day_reminder_sent = true where id = v_meal.id;
       if v_meal.reserved_for > now() then
         perform private.notify(v_meal.group_id, 'feast_day',
-          jsonb_build_object('place', (select name from public.places where id = v_meal.place_id),
+          jsonb_build_object('place', (select name from private.places where id = v_meal.place_id),
             'clock', (select to_char(v_meal.reserved_for at time zone timezone, 'HH24:MI') from public.groups where id = v_meal.group_id)),
           jsonb_build_object('meal_id', v_meal.id));
       end if;
@@ -851,7 +895,7 @@ begin
     begin
       update public.meals set rating_reminder_sent = true where id = v_meal.id;
       perform private.notify(v_meal.group_id, 'rating_missing',
-        jsonb_build_object('place', (select name from public.places where id = v_meal.place_id)),
+        jsonb_build_object('place', (select name from private.places where id = v_meal.place_id)),
         jsonb_build_object('meal_id', v_meal.id),
         p_members => array(select p.member_id from public.meal_participants p
                where p.meal_id = v_meal.id
@@ -1430,7 +1474,7 @@ AS $function$
   )
   select r.place_id, p.name, count(distinct r.meal_id)::integer, count(*)::integer,
          round(avg(r.s), 2), round(avg(r.s) filter (where not r.guest), 2), max(r.completed_at)
-    from r join public.places p on p.id = r.place_id
+    from r join private.places p on p.id = r.place_id
    group by r.place_id, p.name
    order by 6 desc nulls last
 $function$;
@@ -1450,7 +1494,7 @@ begin
   return query
     select p.name, p.city, g.name, gm.display_name, m.status, r.food, r.service, r.ambience, r.value, r.comment
       from public.meals m
-      join public.places p on p.id = m.place_id
+      join private.places p on p.id = m.place_id
       join public.groups g on g.id = m.group_id
       join public.group_members gm on gm.id = v_l.guest_member_id
       left join public.ratings r on r.meal_id = m.id and r.member_id = v_l.guest_member_id
@@ -1707,8 +1751,10 @@ begin
   perform private.retire_member(v_m.id);
   -- Sonst käme die Person gleich zurück: mit dem Link der Gruppe, als Admin auch mit einem persönlichen Code
   if v_m.user_id is not null then
-    update public.group_invites set revoked_at = now()
-     where group_id = v_m.group_id and revoked_at is null and (claims_member_id is null or v_m.role = 'admin');
+    perform private.revoke_invites(v_m.group_id, p_personal => false);
+  end if;
+  if v_m.role = 'admin' then
+    perform private.revoke_invites(v_m.group_id, p_personal => true);
   end if;
 end;
 $function$;
@@ -1729,10 +1775,6 @@ begin
   end if;
   if not private.can_use_place(p_place) then
     perform private.fail('place_not_found', 'Dieses Restaurant gibt es nicht.');
-  end if;
-  if exists (select 1 from public.rotation_entries
-              where rotation_id = v_rotation and place_id = p_place and id <> p_entry and state <> 'dropped') then
-    perform private.fail('place_taken', 'Dieses Restaurant hat in dieser Runde schon jemand vorgeschlagen.');
   end if;
   update public.rotation_entries set place_id = p_place, note = btrim(p_note), state = 'pot', updated_at = now()
    where id = p_entry;
@@ -1806,6 +1848,7 @@ CREATE OR REPLACE FUNCTION public.rotation_submitters(p_rotation uuid)
 AS $function$
   select e.member_id, e.submitted_at, e.id from public.rotation_entries e
    where e.rotation_id = p_rotation and private.is_member(private.rotation_group(p_rotation))
+   order by e.submitted_at, e.id
 $function$;
 
 CREATE OR REPLACE FUNCTION public.save_solo_rating(p_place uuid, p_food numeric, p_service numeric, p_ambience numeric, p_value numeric, p_comment text, p_visibility text DEFAULT 'friends'::text, p_rating uuid DEFAULT NULL::uuid, p_visited_on date DEFAULT NULL::date)
@@ -1905,6 +1948,10 @@ begin
     perform private.fail('last_admin', 'Eine Gruppe braucht mindestens einen Admin.');
   end if;
   update public.group_members set role = p_role where id = p_member;
+  -- Admins sehen alle Codes. Ohne die Rolle soll die Person mit den persönlichen nichts mehr anfangen können.
+  if v_m.role = 'admin' and p_role = 'member' then
+    perform private.revoke_invites(v_m.group_id, p_personal => true);
+  end if;
 end;
 $function$;
 
@@ -1970,7 +2017,7 @@ begin
   if auth.uid() is null then
     perform private.fail('not_signed_in', 'Bitte melde dich zuerst an.');
   end if;
-  update public.places set
+  update private.places set
     phone = coalesce(phone, nullif(left(btrim(p_phone), 40), '')),
     website = coalesce(website, nullif(left(btrim(p_website), 300), '')),
     opening_hours = coalesce(opening_hours, nullif(left(btrim(p_opening_hours), 300), ''))
@@ -2186,15 +2233,16 @@ begin
       perform private.fail('no_ticket_left', 'Der Topf ist zu, und du hast kein Goldenes Ticket.');
     end if;
     v_ticket := case when v_e.id is null then 'late' else 'change' end;
+  -- Vorher kostet es nichts, aber gebremst wird auch hier. Sonst probiert jemand alle Restaurants der Stadt durch.
+  elsif v_e.place_id <> p_place then
+    if private.too_many('lot', 20, '1 day') then
+      perform private.fail('too_many_changes', 'Du hast dein Los in den letzten 24 Stunden zu oft geändert. Probier es später nochmal.');
+    end if;
+    insert into private.attempts (user_id, kind) values (auth.uid(), 'lot');
   end if;
 
   if not private.can_use_place(p_place) then
     perform private.fail('place_not_found', 'Dieses Restaurant gibt es nicht.');
-  end if;
-  if exists (select 1 from public.rotation_entries
-              where rotation_id = v_r.id and place_id = p_place and id is distinct from v_e.id
-                and state <> 'dropped') then
-    perform private.fail('place_taken', 'Dieses Restaurant hat in dieser Runde schon jemand vorgeschlagen.');
   end if;
 
   if v_ticket is not null then
@@ -2262,14 +2310,17 @@ begin
   if auth.uid() is null then
     perform private.fail('not_signed_in', 'Bitte melde dich zuerst an.');
   end if;
+  if p_provider = 'osm' and nullif(btrim(p_provider_ref), '') is null then
+    perform private.fail('invalid_value', 'Dieser Wert geht nicht.', '{"field": "provider_ref"}');
+  end if;
   -- Karten-Orte gibt es einmal für alle, von Hand angelegte gehören der Person
   if p_provider = 'osm' then
-    select id into v_id from public.places where provider = 'osm' and provider_ref = p_provider_ref;
+    select id into v_id from private.places where provider = 'osm' and provider_ref = p_provider_ref;
     if v_id is not null then
       return v_id;
     end if;
   end if;
-  insert into public.places (name, address, city, lat, lng, provider, provider_ref)
+  insert into private.places (name, address, city, lat, lng, provider, provider_ref)
   values (btrim(p_name), nullif(btrim(p_address), ''), nullif(btrim(p_city), ''), p_lat, p_lng,
           p_provider, case when p_provider = 'osm' then p_provider_ref end)
   returning id into v_id;

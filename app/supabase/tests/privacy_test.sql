@@ -116,7 +116,9 @@ insert into sight values
   ('rotation_submitters', 0, 0, 0, 0, 3, 3, 3, 'select count(*) from public.rotation_submitters(pg_temp.v(''r2''))'),
   ('group_member_stats',  0, 0, 0, 0, 4, 4, 4, 'select count(*) from public.group_member_stats(pg_temp.v(''g''))'),
   ('group_place_scores',  0, 0, 0, 0, 1, 1, 1, 'select count(*) from public.group_place_scores(pg_temp.v(''g''))'),
-  ('my_stats',            0, 0, 0, 0, 1, 1, 1, 'select visits from public.my_stats()');
+  ('my_stats',            0, 0, 0, 0, 1, 1, 1, 'select visits from public.my_stats()'),
+  ('preview_invite', 'ok', 'ok', 'ok', 'ok', 'already_member', 'already_member', 'already_member',
+     'select public.preview_invite(pg_temp.s(''inv'')) ->> ''state''');  -- den Rest prüft codes_test
 do $$
 declare
   v text;
@@ -130,7 +132,10 @@ begin
   assert v is null, E'\n' || v;
   select string_agg(name, ', ') into v from (
     select relname as name from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'p', 'v', 'm')
-    union select proname from pg_proc where pronamespace = 'public'::regnamespace and provolatile <> 'v'
+    union select proname from pg_proc where pronamespace = 'public'::regnamespace
+       -- Lesen heißt: nicht volatile, viele Zeilen oder jsonb. Wer stable vergisst, fällt so trotzdem auf.
+       and (provolatile <> 'v' or proretset or prorettype in ('json'::regtype, 'jsonb'::regtype))
+       and proname not in ('join_group', 'add_friend_by_code')  -- die tun etwas und antworten mit einem Zustand: codes_test
        and has_function_privilege('authenticated', oid, 'execute') and not has_function_privilege('anon', oid, 'execute')) x
    where name not in (select name from sight);
   assert v is null, 'hier fehlt eine Zeile für: ' || v;
@@ -140,7 +145,7 @@ end $$;
 create function pg_temp.places_missing() returns text language sql as $$
   select string_agg(format('%s.%s bei U%s', c.conrelid::regclass, a.attname, i), ', ')
     from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1], generate_series(1, 7) i
-   where c.confrelid = 'public.places'::regclass and c.connamespace = 'public'::regnamespace
+   where c.confrelid = 'private.places'::regclass and c.connamespace = 'public'::regnamespace
      and pg_temp.sees(i, format('select count(*) from %s x where %I is not null and not exists (select 1 from public.places p where p.id = x.%2$I)',
                                 c.conrelid::regclass, a.attname)) <> '0' $$;
 do $$ begin assert pg_temp.places_missing() is null, 'Restaurant unsichtbar: ' || pg_temp.places_missing(); end $$;
@@ -155,14 +160,19 @@ do $$ begin
 end $$;
 
 -- An einem Restaurant steht weder wer noch wann. Sonst zeigt der Vergleich mit rotation_submitters, wem es gehört
--- (new_place_does_not_betray_lot).
+-- (new_place_does_not_betray_lot). Auch die Reihenfolge sagt nichts: Ohne Sortierung käme zuerst, was zuerst angelegt wurde.
+select pg_temp.as_user(6);
+select count(public.upsert_place('Reihe ' || i)) from generate_series(1, 12) i;
+do $$ begin
+  assert (select array_agg(id) from (select id from public.places) x) = (select array_agg(id order by id) from public.places), 'Reihenfolge';
+end $$;
 reset role;
 do $$
 declare
-  v text := (select string_agg(column_name, ', ') from information_schema.columns
-              where table_schema = 'public' and table_name = 'places' and column_name <> 'id' and data_type ~ 'uuid|time|date');
+  v text := (select string_agg(format('%s.%s', table_schema, column_name), ', ') from information_schema.columns
+              where table_name = 'places' and column_name <> 'id' and data_type ~ 'uuid|time|date');
 begin
-  assert v is null, 'verrät ein Los: places.' || v;
+  assert v is null, 'verrät ein Los: ' || v;
 end $$;
 
 -- Ob ein Restaurant im Topf liegt, erfährt nur, wer gerade einwerfen darf (taken_is_no_oracle).
@@ -175,11 +185,21 @@ select pg_temp.expect_error($$select public.replace_entry(pg_temp.v('los3'), pg_
 select pg_temp.as_user(1); update public.groups set tickets_per_rotation = 2;
 select pg_temp.as_user(2);
 select pg_temp.expect_error($$select public.submit_entry(pg_temp.v('r2'), pg_temp.v('Geheimtipp'), 'x')$$, 'place_taken');
+-- Raten ist nie umsonst (guess_costs_a_ticket). Mit leerem Plädoyer klingt jedes Restaurant gleich. Und weil eine Anfrage nach dem
+-- Aufruf noch scheitern und alles zurückrollen kann, sagt der Aufruf selbst nichts: Das kommt erst beim Speichern.
+select pg_temp.expect_error(format('select public.submit_entry(pg_temp.v(%L), pg_temp.v(%L), %L)', 'r2', k, ''), 'note_check') from unnest(array['Geheimtipp', 'Merkort']) k;
+begin;
+select public.submit_entry(pg_temp.v('r2'), pg_temp.v('Geheimtipp'), 'x');
+rollback;
 -- U1 nimmt für ein Ticket ein anderes Restaurant. Das alte steht noch im Ticket, also sieht U1 es weiter.
+-- In der Liste, wer abgegeben hat, bleibt U1 vorn: Wer sein Los ändert, sieht man dort nicht.
 select pg_temp.as_user(1); insert into t values ('Zweite Wahl', public.upsert_place('Zweite Wahl', p_provider => 'osm', p_provider_ref => 'node/5'));
 select public.submit_entry(pg_temp.v('r2'), pg_temp.v('Zweite Wahl'), 'doch lieber das');
-do $$ begin assert (select string_agg(p.name, ' statt ' order by p.id = u.old_place_id) from public.ticket_uses u join public.places p on p.id in (u.old_place_id, u.new_place_id))
-  = 'Zweite Wahl statt Geheimtipp', 'beide stehen im Ticket'; end $$;
+do $$ begin
+  assert (select string_agg(p.name, ' statt ' order by p.id = u.old_place_id) from public.ticket_uses u join public.places p on p.id in (u.old_place_id, u.new_place_id))
+    = 'Zweite Wahl statt Geheimtipp', 'beide stehen im Ticket';
+  assert (select array_agg(member_id) from public.rotation_submitters(pg_temp.v('r2'))) = array[pg_temp.mem(1), pg_temp.mem(3), pg_temp.mem(2)], 'Reihenfolge der Abgabe';
+end $$;
 
 -- Von Hand angelegte Orte kann nur benutzen, wer sie sehen darf, auch wenn jemand die Nummer kennt (stranger_cannot_read_manual_place)
 select pg_temp.as_user(1);
@@ -226,7 +246,13 @@ select pg_temp.as_user(3); select public.vote_report(pg_temp.v('veto'), false);
 select public.report_entry(pg_temp.v('los3'), 'closed');
 select pg_temp.as_user(2);
 do $$ begin assert (select state from public.rotation_entries where id = pg_temp.v('los3')) = 'replace', 'noch offen'; end $$;
-select pg_temp.as_user(3); select public.replace_entry(pg_temp.v('los3'), public.upsert_place('Ersatz'), 'neu');
+select pg_temp.as_user(3);
+select pg_temp.expect_error($$select public.replace_entry(pg_temp.v('los3'), pg_temp.v('Eckkneipe'), 'x')$$, 'place_taken');
+select pg_temp.expect_error($$select public.replace_entry(pg_temp.v('los3'), pg_temp.v('Eckkneipe'), '')$$, 'note_check');
+begin;
+select public.replace_entry(pg_temp.v('los3'), pg_temp.v('Eckkneipe'), 'x');
+rollback;
+select public.replace_entry(pg_temp.v('los3'), public.upsert_place('Ersatz'), 'neu');
 select pg_temp.as_user(2);
 do $$ begin
   assert not exists (select 1 from public.rotation_entries where id = pg_temp.v('los3')), 'wieder zu';
@@ -251,4 +277,55 @@ do $$ begin
   assert not exists (select 1 from private.place_owners where user_id = pg_temp.u(3)), 'nichts gehört U3 mehr';
   assert pg_temp.sees(2, 'select count(*) from public.places where name = ''Eckkneipe''') = '1', 'U2 war dort';
 end $$;
+
+-- Ein altes Veto deckt nichts auf (old_veto_opens_nothing). U4, U5 und U6 spielen, nur U6 hat ein Los.
+set role authenticated;
+select pg_temp.as_user(4); update t set v = public.create_group('Neue Runde') where k = 'g';
+update public.groups set scheduling = 'spontaneous', min_participants = 2;
+update t set v = public.create_invite(pg_temp.v('g')) where k = 'inv';
+select pg_temp.as_user(5); select public.join_group(pg_temp.s('inv'));
+select pg_temp.as_user(6); select public.join_group(pg_temp.s('inv'));
+select pg_temp.as_user(4); insert into t values ('r', public.start_rotation(pg_temp.v('g')));
+select pg_temp.as_user(6); insert into t values ('los6', public.submit_entry(pg_temp.v('r'), pg_temp.v('Fremdlokal'), 'alt'));
+select pg_temp.as_user(4); select public.close_pot(pg_temp.v('r')); insert into t values ('m', public.draw_rotation(pg_temp.v('r')));
+-- U5 legt ein Veto ein, U6 kann nicht und nimmt für ein Goldenes Ticket ein neues Restaurant. Dann stimmt U4 dem Veto noch zu.
+select pg_temp.as_user(5); update t set v = public.report_entry(pg_temp.v('los6'), 'veto') where k = 'veto';
+select pg_temp.as_user(6); select public.skip_drawn(pg_temp.v('m'));
+select public.submit_entry(pg_temp.v('r'), public.upsert_place('Neues Geheimnis'), 'psst');
+select pg_temp.as_user(4);
+do $$ begin
+  assert public.vote_report(pg_temp.v('veto'), true) = 'rejected', 'es gibt nichts mehr abzustimmen';
+  assert not exists (select 1 from public.rotation_entries), 'das neue Los bleibt zu';
+end $$;
+-- Nochmal ausgelost. Diesmal beginnt das Festmahl, bevor U4 zustimmt.
+update t set v = public.draw_rotation(pg_temp.v('r')) where k = 'm';
+select pg_temp.as_user(5); update t set v = public.report_entry(pg_temp.v('los6'), 'veto') where k = 'veto';
+select pg_temp.as_user(6); select public.start_meal(pg_temp.v('m'), array[pg_temp.mem(4)]);
+select pg_temp.as_user(4);
+do $$ begin
+  assert public.vote_report(pg_temp.v('veto'), true) = 'rejected', 'sie essen schon';
+  assert (select state from public.rotation_entries) = 'drawn', 'und U6 muss nichts ersetzen';
+end $$;
+select public.cancel_meal(pg_temp.v('m')); select public.remove_entry(pg_temp.v('los6'));
+
+-- Solange der Topf offen ist, kostet ein anderes Restaurant nichts. Durchprobieren geht trotzdem nicht (guessing_lots_is_stopped):
+-- Nach 20 Wechseln an einem Tag ist Schluss. Das Plädoyer lässt sich weiter ändern, und andere merken nichts.
+update t set v = public.start_rotation(pg_temp.v('g')) where k = 'r';
+do $$
+declare
+  a uuid := public.upsert_place('A');
+  b uuid := public.upsert_place('B');
+begin
+  perform public.submit_entry(pg_temp.v('r'), a, 'eins');
+  for i in 1..10 loop perform public.submit_entry(pg_temp.v('r'), b, 'x'); perform public.submit_entry(pg_temp.v('r'), a, 'x'); end loop;
+  perform public.submit_entry(pg_temp.v('r'), a, 'nur das Plädoyer');
+  perform pg_temp.expect_error(format('select public.submit_entry(pg_temp.v(%L), %L, %L)', 'r', b, 'x'), 'too_many_changes');
+  perform pg_temp.as_user(5);
+  perform public.submit_entry(pg_temp.v('r'), public.upsert_place(x), 'x') from unnest(array['C', 'D']) x;
+end $$;
+reset role; update private.attempts set tried_at = now() - interval '23 hours'; set role authenticated;
+select pg_temp.as_user(4);
+select pg_temp.expect_error($$select public.submit_entry(pg_temp.v('r'), public.upsert_place('E'), 'x')$$, 'too_many_changes');
+reset role; update private.attempts set tried_at = now() - interval '25 hours'; set role authenticated;
+select public.submit_entry(pg_temp.v('r'), public.upsert_place('E'), 'am nächsten Tag');
 \echo 'ALLE TESTS OK'

@@ -56,9 +56,10 @@ do $$ begin
 end $$;
 set role authenticated;
 
--- Ausgeloste:r meldet selbst "kein Tisch": gilt sofort, Push sagt das auch
+-- Ausgeloste:r meldet selbst "kein Tisch": gilt sofort, auch wenn der Tisch schon bestätigt war. Push sagt das auch
 insert into t values ('mx', pg_temp.s('m'));
 select set_config('request.jwt.claim.sub', (select user_id::text from public.group_members where id = pg_temp.v('host')), false);
+select public.confirm_meal(pg_temp.v('mx'));
 select public.report_entry((select entry_id from public.meals where id = pg_temp.v('mx')), 'no_table');
 do $$ begin
   assert (select status from public.meals where id = pg_temp.v('mx')) = 'cancelled', 'sofort abgesagt';
