@@ -63,7 +63,7 @@ select cron.schedule('daily-cleanup', '17 3 * * *', 'select private.daily_cleanu
 
 -- ---------------------------------------------------------------- Adresse des Projekts
 -- Liegt je Umgebung im Vault (project_url, siehe README) statt im Code, sonst riefe eine Testumgebung
--- das echte Backend an. Fehlt sie, kommt null zurück.
+-- das echte Backend an. Fehlt sie, kommt null zurück und cron_tick warnt im Protokoll.
 create function private.function_url(p_name text)
 returns text
 language sql
@@ -85,7 +85,9 @@ declare
   v_waiting integer := private.tick();
   v_url text := private.function_url('push');
 begin
-  if v_waiting > 0 and v_url is not null then
+  if v_waiting > 0 and v_url is null then
+    raise warning 'Push wartet, aber im Vault fehlt project_url (siehe README)';
+  elsif v_waiting > 0 then
     perform net.http_post(
       url := v_url,
       body := '{}'::jsonb,

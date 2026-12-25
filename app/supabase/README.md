@@ -71,7 +71,9 @@ select vault.create_secret('https://<projekt>.supabase.co', 'project_url');
 ## Typen und Testdaten
 
 - `types/database.ts`: erzeugte TypeScript-Typen (Tabellen, Funktionen) für `createClient<Database>()` in der Expo-App.
-  Nach jeder Migration neu erzeugen. `types/values.ts`: erlaubte Werte der Textspalten (status, role, ...).
+  Nach jeder Migration neu erzeugen, das geht lokal und bevor sie live ist:
+  `npm ci --prefix types && node types/generate.mjs`. Vergisst man es, wird der Pull Request rot.
+- `types/values.ts`: erlaubte Werte der Textspalten (status, role, ...), von Hand gepflegt.
 - `seed/testgruppe.sql`: "Testgruppe" mit 7 Personen ohne Konto, 10 ausgedachten Restaurants in Hannover,
   11 Fressungen, 57 Bewertungen; Rotation 2 läuft gerade. Live eingespielt am 15.12.2026; erneut ausführen
   setzt sie zurück. Mit eigenem Konto anmelden und per Code eine Person samt Verlauf übernehmen:
@@ -86,3 +88,4 @@ select vault.create_secret('https://<projekt>.supabase.co', 'project_url');
 - Beide laufen erst, wenn sie auf `main` sind (Zeitpläne starten nur dort). Danach auch von Hand startbar.
 - Wiederherstellen in ein leeres Projekt (alle Migrationen zuerst einspielen, dann):
   `gpg -d app-DATUM.dump.gpg > app.dump && pg_restore --data-only --disable-triggers -d "<DB-URL>" app.dump`
+  Der Vault ist nicht im Backup: danach `project_url` eintragen (siehe Edge Function `push`), sonst kommen keine Push an.

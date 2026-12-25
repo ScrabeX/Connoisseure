@@ -62,7 +62,9 @@ do $$ begin assert (select count(*) from public.notifications where event = 'dea
 
 -- Frist vorbei: Rotation startet von selbst. Ohne hinterlegte Adresse (frische Umgebung) geht kein Push raus ...
 update public.rotations set submit_until = now() - interval '1 minute';
+set client_min_messages = error;  -- hier warnt cron_tick zu Recht
 select private.cron_tick();
+reset client_min_messages;
 do $$ begin
   assert (select status from public.rotations) = 'running', 'startet nach Frist';
   assert pg_temp.n(1, 'rotation_closed') = 1 and pg_temp.n(4, 'rotation_closed') = 0, 'Topf zu (U4 stumm)';
