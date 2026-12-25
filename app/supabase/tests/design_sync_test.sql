@@ -22,10 +22,10 @@ set role authenticated;
 select pg_temp.as_user(1);
 insert into t values ('r', public.start_rotation(pg_temp.v('g')));
 select pg_temp.expect_error($$select public.close_pot(pg_temp.v('r'))$$, 'pot_empty');
-select pg_temp.as_user(1); select public.submit_entry(pg_temp.v('r'), public.upsert_place('A'), 'a');
-select pg_temp.as_user(2); select public.submit_entry(pg_temp.v('r'), public.upsert_place('B'), 'b');
-select pg_temp.as_user(3); select public.submit_entry(pg_temp.v('r'), public.upsert_place('C'), 'c');
-select pg_temp.as_user(4); select public.submit_entry(pg_temp.v('r'), public.upsert_place('D'), 'd');
+select pg_temp.as_user(1); select public.submit_entry(pg_temp.v('r'), pg_temp.place('A'), 'a');
+select pg_temp.as_user(2); select public.submit_entry(pg_temp.v('r'), pg_temp.place('B'), 'b');
+select pg_temp.as_user(3); select public.submit_entry(pg_temp.v('r'), pg_temp.place('C'), 'c');
+select pg_temp.as_user(4); select public.submit_entry(pg_temp.v('r'), pg_temp.place('D'), 'd');
 select pg_temp.as_user(1); select public.close_pot(pg_temp.v('r'));
 
 -- Ziehen (länger weg, pausieren und "setzt aus" durch Admins gibt es nicht mehr)
@@ -113,9 +113,9 @@ select pg_temp.as_user(1);
 insert into t values ('m3', public.draw_rotation(pg_temp.v('r')));
 
 -- Solo mit Datum
-select public.save_solo_rating(public.upsert_place('Solo'), 4, 4, 4, 4, 'x', 'friends', null, current_date - 3);
+select public.save_solo_rating(pg_temp.place('Solo'), 4, 4, 4, 4, 'x', 'friends', null, current_date - 3);
 do $$ begin assert (select visited_on from public.ratings where meal_id is null) = current_date - 3; end $$;
-select pg_temp.expect_error($$select public.save_solo_rating(public.upsert_place('Solo'), 4, 4, 4, 4, 'x', 'friends', null, (now() at time zone 'Pacific/Kiritimati')::date + 1)$$, 'date_in_future');
+select pg_temp.expect_error($$select public.save_solo_rating(pg_temp.place('Solo'), 4, 4, 4, 4, 'x', 'friends', null, (now() at time zone 'Pacific/Kiritimati')::date + 1)$$, 'date_in_future');
 
 -- Gast-Link bis morgen 12 Uhr
 select set_config('request.jwt.claim.sub', (select gm.user_id::text from public.meals m join public.group_members gm on gm.id = m.host_member_id where m.id = pg_temp.v('m3')), false);
@@ -132,7 +132,7 @@ insert into t values ('g2', public.create_group('Klein'));
 insert into t values ('inv2', public.create_invite(pg_temp.v('g2')));
 select pg_temp.as_user(2); select public.join_group(pg_temp.s('inv2'));
 select pg_temp.as_user(1); insert into t values ('r2', public.start_rotation(pg_temp.v('g2')));
-select pg_temp.as_user(2); select public.submit_entry(pg_temp.v('r2'), public.upsert_place('Z'), 'z');
+select pg_temp.as_user(2); select public.submit_entry(pg_temp.v('r2'), pg_temp.place('Z'), 'z');
 select pg_temp.as_user(1); select public.close_pot(pg_temp.v('r2'));
 select pg_temp.as_user(2); select public.leave_group(pg_temp.v('g2'));
 reset role;

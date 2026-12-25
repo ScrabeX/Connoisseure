@@ -10,9 +10,7 @@ end $$;
 -- Der Feed von U<i>, ein Beitrag je Zeile: wer, Stadt, Anlass, Leute, Restaurant, Karte, Note, Einzelnoten, Text, Schloss
 create function pg_temp.feed(i int, args text default '') returns text language sql as $$
   select pg_temp.sees(i, format($q$select string_agg(concat_ws('|', author_name, author_city, occasion, people, place_name, content, look, score,
-    array_to_string(scores, ' '), text, case when is_private then 'nur ich' end), E'\n' order by n) from public.feed(%s) with ordinality f
-    (post_id, shared_at, author_id, author_name, author_avatar, author_city, occasion, people, day, place_id, place_name, place_city, content, look, score,
-     scores, text, photo_path, photo_thumb_path, is_mine, is_private, saved, rating_id, n)$q$, args)) $$;
+    array_to_string(scores, ' '), text, case when is_private then 'nur ich' end), E'\n' order by n) from (select f.*, row_number() over () as n from public.feed(%s) f) f$q$, args)) $$;
 create function pg_temp.befriended(a int, b int) returns void language sql as $$
   insert into public.friendships (user_a, user_b, requested_by, status, accepted_at) values (pg_temp.u(least(a, b)), pg_temp.u(greatest(a, b)), pg_temp.u(a), 'accepted', now()) $$;
 

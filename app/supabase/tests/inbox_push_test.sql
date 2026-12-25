@@ -195,7 +195,7 @@ select pg_temp.expect_error('select ' || f, 'permission denied') from unnest(arr
   'public.claim_receipts()', 'public.receipts_result(''{}'', ''{}'')']) f;
 
 -- poke_missing: ein Knopf für alle ohne Los, jede Person einmal je Runde und Absender:in
-select pg_temp.as_user(3); select public.submit_entry(pg_temp.v('r'), public.upsert_place('Cala'), 'c');
+select pg_temp.as_user(3); select public.submit_entry(pg_temp.v('r'), pg_temp.place('Cala'), 'c');
 do $$ begin
   perform pg_temp.as_user(3);
   assert public.poke_missing(pg_temp.v('r')) = 3, 'U1, U2 und U4';
@@ -232,8 +232,8 @@ select pg_temp.clear();
 
 -- Der Hinweis zum Tag des Festmahls geht nicht an die, die abgesagt haben, und er verfällt mit der Uhrzeit des Festmahls
 set role authenticated;
-select pg_temp.as_user(1); select public.submit_entry(pg_temp.v('r'), public.upsert_place('Alba'), 'a');
-select pg_temp.as_user(2); select public.submit_entry(pg_temp.v('r'), public.upsert_place('Bella'), 'b');
+select pg_temp.as_user(1); select public.submit_entry(pg_temp.v('r'), pg_temp.place('Alba'), 'a');
+select pg_temp.as_user(2); select public.submit_entry(pg_temp.v('r'), pg_temp.place('Bella'), 'b');
 select public.register_push_device('ExponentPushToken[zwei]', 'ios');
 select pg_temp.as_user(1);
 select public.close_pot(pg_temp.v('r'));

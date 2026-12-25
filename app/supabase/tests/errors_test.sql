@@ -38,7 +38,7 @@ select pg_temp.refused(1, $$start_rotation(pg_temp.v('g'), now() - interval '1 m
 insert into t values ('r', public.start_rotation(pg_temp.v('g')));
 select pg_temp.refused(1, $$set_rotation_deadline(pg_temp.v('r'), now() + interval '5 minutes')$$, 'deadline_too_soon', '{"minutes": 10}');
 select pg_temp.refused(2, $$submit_entry(pg_temp.v('r'), pg_temp.v('unbekannt'), 'x')$$, 'place_not_found');
-insert into t select n, public.upsert_place(n, p_provider => 'osm', p_provider_ref => 'node/' || n) from unnest(array['Bella', 'Cala', 'Dora', 'Enzo']) n;
+insert into t select n, pg_temp.place(n, p_provider => 'osm', p_provider_ref => 'node/' || i) from unnest(array['Bella', 'Cala', 'Dora', 'Enzo']) with ordinality x (n, i);
 select pg_temp.as_user(2);
 insert into t values ('los2', public.submit_entry(pg_temp.v('r'), pg_temp.v('Bella'), 'b'));
 select pg_temp.as_user(3); insert into t values ('los3', public.submit_entry(pg_temp.v('r'), pg_temp.v('Cala'), 'c'));

@@ -69,8 +69,8 @@ select pg_temp.as_user(4); select public.join_group(pg_temp.s('inv'));
 select pg_temp.as_user(1);
 insert into t values ('r', public.start_rotation(pg_temp.v('g'), '2099-12-11 19:00+00'));
 select pg_temp.expect_sent('round_started an 234 (rotation_id r): Runde 1 startet / Wirf bis Fr., 11. Dez., 20:00 ein Restaurant in den Topf.');
-select pg_temp.as_user(2); select public.submit_entry(pg_temp.v('r'), public.upsert_place('Bella'), 'b');
-select pg_temp.as_user(3); select public.submit_entry(pg_temp.v('r'), public.upsert_place('Cala'), 'c');
+select pg_temp.as_user(2); select public.submit_entry(pg_temp.v('r'), pg_temp.place('Bella'), 'b');
+select pg_temp.as_user(3); select public.submit_entry(pg_temp.v('r'), pg_temp.place('Cala'), 'c');
 select public.poke_missing(pg_temp.v('r'));
 select pg_temp.expect_sent('nudged an 14 (rotation_id r): U3 hat dich angestupst / Du hast noch keinen Vorschlag im Topf.');
 reset role;
@@ -220,7 +220,7 @@ begin
     select submit_until at time zone v_zone into v_until from public.rotations where status = 'collecting';
     assert v_until = (now() at time zone v_zone)::date + 7 + time '20:00', format('Frist in %s: %s', v_zone, v_until);
 
-    insert into public.meals (group_id, place_id, host_member_id, status) values (pg_temp.v('g'), public.upsert_place('Dora'), pg_temp.mem(2), 'running') returning id into v_meal;
+    insert into public.meals (group_id, place_id, host_member_id, status) values (pg_temp.v('g'), pg_temp.place('Dora'), pg_temp.mem(2), 'running') returning id into v_meal;
     insert into public.meal_participants (meal_id, member_id) values (v_meal, pg_temp.mem(2));
     perform public.add_meal_guest(v_meal, 'Gast');
     select expires_at at time zone v_zone into v_guest from private.guest_links where meal_id = v_meal;
@@ -242,8 +242,8 @@ begin
     v_g := public.create_group(v_name);
     v_me := (select id from public.group_members where group_id = v_g);
     insert into public.rotations (group_id, number, submit_until) values (v_g, 1, now() + interval '59 minutes');
-    insert into public.meals (group_id, place_id, host_member_id, reserved_for) values (v_g, public.upsert_place('Heute'), v_me, now() + interval '2 hours');
-    insert into public.meals (group_id, place_id, host_member_id, status, started_at) values (v_g, public.upsert_place('Gestern'), v_me, 'running', now() - interval '13 hours') returning id into v_meal;
+    insert into public.meals (group_id, place_id, host_member_id, reserved_for) values (v_g, pg_temp.place('Heute'), v_me, now() + interval '2 hours');
+    insert into public.meals (group_id, place_id, host_member_id, status, started_at) values (v_g, pg_temp.place('Gestern'), v_me, 'running', now() - interval '13 hours') returning id into v_meal;
     insert into public.meal_participants (meal_id, member_id) values (v_meal, v_me);
   end loop;
 end $$;
@@ -278,7 +278,7 @@ reset client_min_messages;
 
 -- Sonderfestmahl ohne Gruppe: Heute gilt überall auf der Welt, erst ein Tag weiter ist die Zukunft
 set role authenticated;
-select public.save_solo_rating(public.upsert_place('Solo'), 4, 4, 4, 4, 'x', 'private', null, (now() at time zone 'Pacific/Kiritimati')::date);
-select pg_temp.expect_error($$select public.save_solo_rating(public.upsert_place('Solo'), 4, 4, 4, 4, 'x', 'private', null, (now() at time zone 'Pacific/Kiritimati')::date + 1)$$, 'date_in_future');
+select public.save_solo_rating(pg_temp.place('Solo'), 4, 4, 4, 4, 'x', 'private', null, (now() at time zone 'Pacific/Kiritimati')::date);
+select pg_temp.expect_error($$select public.save_solo_rating(pg_temp.place('Solo'), 4, 4, 4, 4, 'x', 'private', null, (now() at time zone 'Pacific/Kiritimati')::date + 1)$$, 'date_in_future');
 reset role;
 \echo 'ALLE TESTS OK'

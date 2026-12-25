@@ -13,7 +13,7 @@ select public.register_push_device('ExponentPushToken[abc]', 'ios');
 select public.register_push_device('ExponentPushToken[abc]', 'ios');  -- doppelt ist ok
 select pg_temp.as_user(3); select public.join_group((select v from t where k='inv'));
 select pg_temp.as_user(4); select public.join_group((select v from t where k='inv'));
-insert into t select 'p' || i, public.upsert_place('Ort ' || i, null, 'Hannover', null, null, 'osm', 'node/' || i)
+insert into t select 'p' || i, pg_temp.place('Ort ' || i, null, 'Hannover', null, null, 'osm', 'node/' || i)
   from generate_series(1, 4) i;
 
 select pg_temp.as_user(1);

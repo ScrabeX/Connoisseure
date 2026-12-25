@@ -1896,6 +1896,33 @@ begin
 end;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.create_place(p_name text, p_address text DEFAULT NULL::text, p_city text DEFAULT NULL::text, p_phone text DEFAULT NULL::text, p_website text DEFAULT NULL::text, p_lat double precision DEFAULT NULL::double precision, p_lng double precision DEFAULT NULL::double precision, p_district text DEFAULT NULL::text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_id uuid;
+begin
+  if auth.uid() is null then
+    perform private.fail('not_signed_in', 'Bitte melde dich zuerst an.');
+  end if;
+  -- Dasselbe nochmal gesendet, weil die Antwort nicht ankam: derselbe Ort
+  select p.id into v_id from private.place_owners o join private.places p on p.id = o.place_id
+   where o.user_id = auth.uid() and (p.name, p.address, p.city) is not distinct from (btrim(p_name), nullif(btrim(p_address), ''), nullif(btrim(p_city), ''))
+   limit 1;
+  if v_id is null then
+    insert into private.places (provider, name, address, district, city, phone, website, lat, lng)
+    values ('manual', btrim(p_name), nullif(btrim(p_address), ''), nullif(btrim(p_district), ''), nullif(btrim(p_city), ''),
+            nullif(btrim(p_phone), ''), nullif(btrim(p_website), ''), p_lat, p_lng)
+    returning id into v_id;
+    insert into private.place_owners (place_id, user_id) values (v_id, auth.uid());
+  end if;
+  return v_id;
+end;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.current_invite(p_group uuid)
  RETURNS TABLE(code text, valid_until timestamp with time zone)
  LANGUAGE sql
@@ -2020,7 +2047,7 @@ end;
 $function$;
 
 CREATE OR REPLACE FUNCTION public.feed(p_before timestamp with time zone DEFAULT NULL::timestamp with time zone, p_before_id uuid DEFAULT NULL::uuid, p_limit integer DEFAULT 20, p_author uuid DEFAULT NULL::uuid)
- RETURNS TABLE(post_id uuid, shared_at timestamp with time zone, author_id uuid, author_name text, author_avatar text, author_city text, occasion text, people integer, day date, place_id uuid, place_name text, place_city text, content text, look text, score numeric, scores numeric[], text text, photo_path text, photo_thumb_path text, is_mine boolean, is_private boolean, saved boolean, rating_id uuid)
+ RETURNS TABLE(post_id uuid, shared_at timestamp with time zone, author_id uuid, author_name text, author_avatar text, author_city text, occasion text, people integer, day date, place_id uuid, place_name text, place_city text, place_district text, content text, look text, score numeric, scores numeric[], text text, photo_path text, photo_thumb_path text, is_mine boolean, is_private boolean, saved boolean, rating_id uuid)
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO ''
@@ -2036,7 +2063,7 @@ AS $function$
          case when s.meal_id is not null then (select count(*)::integer from public.meal_participants mp
            join public.group_members gm on gm.id = mp.member_id where mp.meal_id = s.meal_id and gm.role <> 'guest') end,
          coalesce(r.visited_on, private.local_day(m.group_id, m.started_at)),
-         s.place_id, pl.name, pl.city,
+         s.place_id, pl.name, pl.city, pl.district,
          s.content, case when s.look = 'photo' and ph.id is null then 'green' else s.look end,
          case when s.content <> 'plea' then round(private.score(r.food, r.service, r.ambience, r.value, coalesce(m.weights, '{3,1,1,1}')), 2) end,
          case when s.content = 'detail' then array[r.food, r.service, r.ambience, r.value] end,
@@ -2151,7 +2178,7 @@ AS $function$
 $function$;
 
 CREATE OR REPLACE FUNCTION public.group_place_scores(p_group uuid, p_rotation uuid DEFAULT NULL::uuid)
- RETURNS TABLE(place_id uuid, name text, visits integer, ratings integer, score numeric, ranking_score numeric, last_visit timestamp with time zone)
+ RETURNS TABLE(place_id uuid, name text, visits integer, ratings integer, score numeric, ranking_score numeric, last_visit timestamp with time zone, district text, city text, lat double precision, lng double precision)
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO ''
@@ -2167,9 +2194,9 @@ AS $function$
      where p_rotation is null or m.entry_id in (select id from public.rotation_entries where rotation_id = p_rotation)
   )
   select r.place_id, p.name, count(distinct r.meal_id)::integer, count(*)::integer,
-         round(avg(r.s), 2), round(avg(r.s) filter (where not r.guest), 2), max(r.completed_at)
+         round(avg(r.s), 2), round(avg(r.s) filter (where not r.guest), 2), max(r.completed_at), p.district, p.city, p.lat, p.lng
     from r join private.places p on p.id = r.place_id
-   group by r.place_id, p.name
+   group by r.place_id, p.id
    order by 6 desc nulls last
 $function$;
 
@@ -2348,6 +2375,62 @@ begin
   end if;
   update public.rotations set paused_at = coalesce(paused_at, now()), pause_reason = 'admin', paused_until = p_until
    where id = p_rotation;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.place_page(p_group uuid, p_place uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  with done as (
+    select m.*, r.number as round from public.meals m left join public.rotations r on r.id = m.rotation_id
+     where m.group_id = p_group and private.is_member(p_group) and m.place_id = p_place and m.status = 'completed'
+  ), notes as (
+    select x.*, private.score(x.food, x.service, x.ambience, x.value, d.weights) as score from done d join public.ratings x on x.meal_id = d.id
+  )
+  select jsonb_build_object('id', p.id, 'name', p.name, 'address', p.address, 'district', p.district, 'city', p.city, 'country', p.country,
+           'lat', p.lat, 'lng', p.lng, 'manual', p.provider is distinct from 'osm', 'phone', p.phone, 'website', p.website, 'opening_hours', p.opening_hours,
+           'saved', s.id is not null, 'note', s.note)
+      || (select jsonb_build_object('score', round(avg(score), 2), 'ratings', count(*), 'scores', case when count(*) > 0 then
+            jsonb_build_array(round(avg(food), 2), round(avg(service), 2), round(avg(ambience), 2), round(avg(value), 2)) end) from notes)
+      || jsonb_build_object('visits', (select coalesce(jsonb_agg(jsonb_build_object(
+           'meal_id', d.id, 'number', d.number, 'round', d.round, 'day', private.local_day(d.group_id, d.started_at), 'host', private.member_name(d.host_member_id),
+           'score', (select round(avg(score), 2) from notes where meal_id = d.id),
+           'quote', (select jsonb_build_object('text', comment, 'by', private.member_name(member_id)) from notes where meal_id = d.id order by score desc, rated_at, id limit 1),
+           'photos', (select coalesce(jsonb_agg(f), '[]') from (select path, thumb_path from public.photos where meal_id = d.id order by created_at, id limit 3) f))
+           order by d.started_at desc, d.id), '[]') from done d))
+    from private.places p left join public.saved_places s on s.place_id = p.id and s.user_id = auth.uid()
+   where p.id = p_place and private.can_use_place(p.id)
+$function$;
+
+CREATE OR REPLACE FUNCTION public.place_request(p_action text, p_q text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  if auth.uid() is null then
+    perform private.fail('not_signed_in', 'Bitte melde dich zuerst an.');
+  end if;
+  if (p_action in ('search', 'pick', 'locate', 'city')) is not true then
+    perform private.fail('invalid_value', 'Dieser Wert geht nicht.', '{"field": "action"}');
+  end if;
+  if private.too_many('places', 60, '1 minute') or p_action = 'pick' and private.too_many('place_pick', 100, '1 day') then
+    return '{"state": "slow_down"}';
+  end if;
+  insert into private.attempts (user_id, kind) select auth.uid(), 'places' union all select auth.uid(), 'place_pick' where p_action = 'pick';
+  if p_action <> 'search' then
+    return '{"state": "ok"}';
+  end if;
+  return (select jsonb_build_object('state', 'ok', 'lat', home_lat, 'lng', home_lng, 'places', (
+      select coalesce(jsonb_agg(x), '[]') from (
+        select id as place_id, name, address, district, city, lat, lng, provider is distinct from 'osm' as manual from private.places
+         where id in (select private.my_places()) and strpos(lower(name), lower(btrim(p_q))) > 0
+         order by name, id limit 20) x))
+    from public.profile_private where user_id = auth.uid());
 end;
 $function$;
 
@@ -2691,6 +2774,35 @@ begin
 end;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.save_map_place(p_ref text, p_place jsonb)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v private.places := jsonb_populate_record(null::private.places, p_place);
+  v_id uuid;
+begin
+  if (p_ref ~ '^(node|way|relation)/[0-9]+$') is not true then
+    perform private.fail('invalid_value', 'Dieser Wert geht nicht.', '{"field": "ref"}');
+  end if;
+  insert into private.places as p (provider, provider_ref, name, address, district, city, country, lat, lng, phone, website, opening_hours)
+  values ('osm', p_ref, left(btrim(v.name), 160), nullif(left(btrim(v.address), 300), ''), nullif(left(btrim(v.district), 120), ''),
+          nullif(left(btrim(v.city), 120), ''), case when v.country ~ '^[A-Z]{2}$' then v.country end, v.lat, v.lng,
+          case when char_length(btrim(v.phone)) between 3 and 40 then btrim(v.phone) end,
+          case when btrim(v.website) ~* '^https?://' and char_length(btrim(v.website)) <= 500 then btrim(v.website) end,
+          nullif(left(btrim(v.opening_hours), 500), ''))
+  on conflict (provider, provider_ref) where provider_ref is not null do update
+     set name = excluded.name, address = coalesce(excluded.address, p.address), district = coalesce(excluded.district, p.district),
+         city = coalesce(excluded.city, p.city), country = coalesce(excluded.country, p.country), lat = coalesce(excluded.lat, p.lat),
+         lng = coalesce(excluded.lng, p.lng), phone = coalesce(excluded.phone, p.phone), website = coalesce(excluded.website, p.website),
+         opening_hours = coalesce(excluded.opening_hours, p.opening_hours)
+  returning id into v_id;
+  return v_id;
+end;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.save_solo_rating(p_place uuid, p_food numeric, p_service numeric, p_ambience numeric, p_value numeric, p_comment text, p_visibility text DEFAULT NULL::text, p_rating uuid DEFAULT NULL::uuid, p_visited_on date DEFAULT NULL::date, p_content text DEFAULT NULL::text, p_look text DEFAULT NULL::text)
  RETURNS uuid
  LANGUAGE plpgsql
@@ -2858,27 +2970,6 @@ begin
   insert into public.notification_prefs (user_id, group_id, topic, enabled)
   values (auth.uid(), p_group, p_topic, coalesce(p_enabled, true))
   on conflict (user_id, group_id, topic) do update set enabled = excluded.enabled;
-end;
-$function$;
-
-CREATE OR REPLACE FUNCTION public.set_place_contact(p_place uuid, p_phone text DEFAULT NULL::text, p_website text DEFAULT NULL::text, p_opening_hours text DEFAULT NULL::text)
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
-begin
-  if auth.uid() is null then
-    perform private.fail('not_signed_in', 'Bitte melde dich zuerst an.');
-  end if;
-  update private.places set
-    phone = coalesce(phone, nullif(left(btrim(p_phone), 40), '')),
-    website = coalesce(website, nullif(left(btrim(p_website), 300), '')),
-    opening_hours = coalesce(opening_hours, nullif(left(btrim(p_opening_hours), 300), ''))
-   where id = p_place and private.can_use_place(id);
-  if not found then
-    perform private.fail('place_not_found', 'Dieses Restaurant gibt es nicht.');
-  end if;
 end;
 $function$;
 
@@ -3167,39 +3258,6 @@ begin
   update public.group_invites
      set expires_at = now() + make_interval(days => p_valid_days), max_uses = case when claims_member_id is null then p_max_uses else 1 end
    where id = p_invite;
-end;
-$function$;
-
-CREATE OR REPLACE FUNCTION public.upsert_place(p_name text, p_address text DEFAULT NULL::text, p_city text DEFAULT NULL::text, p_lat double precision DEFAULT NULL::double precision, p_lng double precision DEFAULT NULL::double precision, p_provider text DEFAULT 'manual'::text, p_provider_ref text DEFAULT NULL::text)
- RETURNS uuid
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
-declare
-  v_id uuid;
-begin
-  if auth.uid() is null then
-    perform private.fail('not_signed_in', 'Bitte melde dich zuerst an.');
-  end if;
-  if p_provider = 'osm' and nullif(btrim(p_provider_ref), '') is null then
-    perform private.fail('invalid_value', 'Dieser Wert geht nicht.', '{"field": "provider_ref"}');
-  end if;
-  -- Karten-Orte gibt es einmal für alle, von Hand angelegte gehören der Person
-  if p_provider = 'osm' then
-    select id into v_id from private.places where provider = 'osm' and provider_ref = p_provider_ref;
-    if v_id is not null then
-      return v_id;
-    end if;
-  end if;
-  insert into private.places (name, address, city, lat, lng, provider, provider_ref)
-  values (btrim(p_name), nullif(btrim(p_address), ''), nullif(btrim(p_city), ''), p_lat, p_lng,
-          p_provider, case when p_provider = 'osm' then p_provider_ref end)
-  returning id into v_id;
-  if p_provider is distinct from 'osm' then
-    insert into private.place_owners (place_id, user_id) values (v_id, auth.uid());
-  end if;
-  return v_id;
 end;
 $function$;
 

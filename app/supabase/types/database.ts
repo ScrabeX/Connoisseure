@@ -902,6 +902,8 @@ export type Database = {
         Row: {
           friend_code: string
           home_city: string | null
+          home_lat: number | null
+          home_lng: number | null
           locale: string
           user_id: string
         }
@@ -909,12 +911,16 @@ export type Database = {
         Insert: {
           friend_code?: string
           home_city?: string | null
+          home_lat?: number | null
+          home_lng?: number | null
           locale?: string
           user_id: string
         }
         Update: {
           friend_code?: string
           home_city?: string | null
+          home_lat?: number | null
+          home_lng?: number | null
           locale?: string
           user_id?: string
         }
@@ -1314,6 +1320,8 @@ export type Database = {
         Row: {
           address: string | null
           city: string | null
+          country: string | null
+          district: string | null
           id: string
           lat: number | null
           lng: number | null
@@ -1328,6 +1336,8 @@ export type Database = {
         Insert: {
           address?: string | null
           city?: string | null
+          country?: string | null
+          district?: string | null
           id?: string | null
           lat?: number | null
           lng?: number | null
@@ -1341,6 +1351,8 @@ export type Database = {
         Update: {
           address?: string | null
           city?: string | null
+          country?: string | null
+          district?: string | null
           id?: string | null
           lat?: number | null
           lng?: number | null
@@ -1412,6 +1424,19 @@ export type Database = {
         }
         Returns: string
       }
+      create_place: {
+        Args: {
+          p_address?: string
+          p_city?: string
+          p_district?: string
+          p_lat?: number
+          p_lng?: number
+          p_name: string
+          p_phone?: string
+          p_website?: string
+        }
+        Returns: string
+      }
       current_invite: {
         Args: { p_group: string }
         Returns: {
@@ -1448,6 +1473,7 @@ export type Database = {
           photo_path: string
           photo_thumb_path: string
           place_city: string
+          place_district: string
           place_id: string
           place_name: string
           post_id: string
@@ -1497,7 +1523,11 @@ export type Database = {
       group_place_scores: {
         Args: { p_group: string; p_rotation?: string }
         Returns: {
+          city: string
+          district: string
           last_visit: string
+          lat: number
+          lng: number
           name: string
           place_id: string
           ranking_score: number
@@ -1553,6 +1583,8 @@ export type Database = {
         Args: { p_rotation: string; p_until?: string }
         Returns: undefined
       }
+      place_page: { Args: { p_group: string; p_place: string }; Returns: Json }
+      place_request: { Args: { p_action: string; p_q?: string }; Returns: Json }
       poke_missing: { Args: { p_rotation: string }; Returns: number }
       pot_status: {
         Args: { p_rotation: string }
@@ -1610,6 +1642,10 @@ export type Database = {
         Returns: undefined
       }
       revoke_invite: { Args: { p_invite: string }; Returns: undefined }
+      save_map_place: {
+        Args: { p_place: Json; p_ref: string }
+        Returns: string
+      }
       save_solo_rating: {
         Args: {
           p_ambience: number
@@ -1641,15 +1677,6 @@ export type Database = {
       set_my_locale: { Args: { p_locale: string }; Returns: undefined }
       set_notification_pref: {
         Args: { p_enabled: boolean; p_group?: string; p_topic: string }
-        Returns: undefined
-      }
-      set_place_contact: {
-        Args: {
-          p_opening_hours?: string
-          p_phone?: string
-          p_place: string
-          p_website?: string
-        }
         Returns: undefined
       }
       set_rotation_deadline: {
@@ -1698,18 +1725,6 @@ export type Database = {
       update_invite: {
         Args: { p_invite: string; p_max_uses: number; p_valid_days: number }
         Returns: undefined
-      }
-      upsert_place: {
-        Args: {
-          p_address?: string
-          p_city?: string
-          p_lat?: number
-          p_lng?: number
-          p_name: string
-          p_provider?: string
-          p_provider_ref?: string
-        }
-        Returns: string
       }
       vote_report: {
         Args: { p_approve: boolean; p_report: string }

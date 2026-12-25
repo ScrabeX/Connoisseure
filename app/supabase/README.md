@@ -39,6 +39,7 @@ Eigenes Supabase-Projekt **Connoisseure-app** (`mdkgrmtobdjxtvatuirw`, eu-west-1
 | `20261225170000_inbox_push` | Schritt 21, Postfach und Push: Alles landet im Postfach, die 13 Schalter (`set_notification_pref`) gelten nur für den Push; `private.events` kennt zu jedem Ereignis Schalter, Symbol und Ziel in der App; `private.push_queue` hält, was noch raus muss, `private.push_receipts` die Quittungen; Push sofort über `private.push_now`, Wiederholung nach 1, 5 und 30 Minuten; Einträge mit einem Namen verschwinden mit dessen Konto; `poke_missing` stupst alle ohne Los an und ersetzt `poke_member` | nein |
 | `20261225180000_invites_members` | Schritt 22, Einladungen und Mitglieder: höchstens 50 Mitglieder je Gruppe (ohne Gäste) und 20 Gruppen je Konto (`group_full`, `too_many_groups`); die Vorschau zeigt Namen und Bilder der Mitglieder; `current_invite` gibt allen Mitgliedern den Code zum Teilen, `update_invite` ändert Dauer und Grenze einer gültigen Einladung; wer einen Platz übernimmt, heißt wie im eigenen Profil; eine neue Rolle erfährt die ganze Gruppe | nein |
 | `20261225190000_friends_feed` | Schritt 23, Freunde und Feed: Geteilt wird eine Karte (`posts`: Inhalt, Look, Foto) mit `share_rating` und `unshare_rating`, ein Sonderfestmahl legt sie gleich mit an; `feed`, `friend_profile`, `my_friends`, `friend_requests`; Freunde lesen keine Bewertungen mehr, sondern nur die Karte und genau das Foto darauf; Bescheid `friend_post`, der Push wartet eine Minute; `ratings.visibility` und `set_rating_shared` sind weg | nein |
+| `20261225200000_places` | Schritt 24, Restaurants: Stadtteil und Land; Orte von der Karte schreibt nur der Server (`save_map_place`), Orte von Hand legt `create_place` an, `upsert_place` und `set_place_contact` sind weg; `place_request` ist die Bremse der Suche (60 je Minute) und findet eigene Orte; `place_page` liefert die Seite eines Restaurants, `group_place_scores` auch Stadtteil, Stadt und Punkt; Punkt der Heimatstadt in `profile_private` | nein |
 
 Entscheidungen (15.12.): nur die 4 festen Kategorien; wer geht oder sein Konto löscht, bleibt in Bewertungen als "Gelöschter User"; Zieh-Raum kommt später.
 
@@ -154,7 +155,7 @@ So läuft ein Push: `private.notify` schreibt ins Postfach und, wenn der Schalte
 `private.push_queue`. `private.push_now` ruft gleich danach die Function, höchstens einmal je Transaktion; `ritual-tick` schaut jede
 Minute nach, ob etwas liegen geblieben ist. Was älter als eine Stunde, abgelaufen oder schon gelesen ist, geht nicht mehr raus.
 Alle 15 Minuten fragt `push-receipts` die Quittungen ab und löscht Geräte, auf denen die App nicht mehr ist.
-Tests gegen einen nachgebauten Expo-Server: `npx deno@2 test --allow-net=127.0.0.1 app/supabase/functions`.
+Tests gegen nachgebaute Server: `npx deno@2 test --allow-net=127.0.0.1 app/supabase/functions`.
 
 Ein neues Ereignis braucht eine Zeile in `private.events`, einen deutschen Text in `private.texts` und danach neue Typen.
 Steht darin `{name}`, sagt `p_actor`, wessen Name das ist.
@@ -165,6 +166,25 @@ Fehlt sie, gehen keine Push raus, alles andere läuft:
 ```sql
 select vault.create_secret('https://<projekt>.supabase.co', 'project_url');
 ```
+
+## Edge Function `places`
+
+Quelle: `functions/places/` (`index.ts` nimmt den Aufruf an, `places.ts` antwortet, `geoapify.ts` ist der Kartendienst). Verify JWT ist
+aus: Die Anmeldung prüft die Datenbank beim ersten Aufruf (`place_request`), dort sitzt auch die Bremse. Das Secret `GEOAPIFY_KEY`
+gehört in die Function, nie in die App. Solange es fehlt oder der Dienst nicht antwortet, sucht die Function nur in den eigenen
+Restaurants und sagt `source: 'own'` dazu. Aufruf: `supabase.functions.invoke('places', { body })`.
+
+| `body` | Antwort |
+| --- | --- |
+| `{ action: 'search', q, lat?, lng?, lang }` ab 3 Zeichen | `{ source: 'map' \| 'own', places }`, nach Entfernung zum Standort oder zur Heimatstadt. Ein Ort hat `ref` (von der Karte) oder `place_id` (schon bekannt). |
+| `{ action: 'pick', ref, lang }` | `{ place }` mit `id`, Telefon, Webseite und Öffnungszeiten (OSM-Format). Erst mit der `id` kann man vorschlagen, merken, bewerten. |
+| `{ action: 'locate', address, city }` | `{ point }` mit Stadtteil und Koordinaten für `create_place`, oder `null` |
+| `{ action: 'city', q }` ab 2 Zeichen | `{ cities }` für `home_city`, `home_lat`, `home_lng` |
+
+Fehler: 400 `invalid_value`, 401 `not_signed_in`, 404 `place_not_found`, 429 `slow_down`, 502 `map_unavailable`. Die App sucht erst
+300 Millisekunden nach dem letzten Tippen, denn kostenlos sind 3.000 Anfragen am Tag. Ein Zwischenspeicher fehlt mit Absicht: Wie
+schnell eine Antwort kommt, würde verraten, dass jemand das Restaurant gerade gesucht hat. Wo Ergebnisse stehen, gehört
+„Powered by Geoapify“ und „© OpenStreetMap“ dazu.
 
 ## Typen und Testdaten
 

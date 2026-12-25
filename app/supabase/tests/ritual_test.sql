@@ -11,7 +11,7 @@ select pg_temp.as_user(2); select public.join_group((select v from t where k='in
 select pg_temp.as_user(3); select public.join_group((select v from t where k='inv'));
 select pg_temp.as_user(4); select public.join_group((select v from t where k='inv'));
 select pg_temp.as_user(5); select public.join_group((select v from t where k='inv'));
-insert into t select 'p' || i, public.upsert_place('Ort ' || i, null, 'Hannover', null, null, 'osm', 'node/' || i)
+insert into t select 'p' || i, pg_temp.place('Ort ' || i, null, 'Hannover', null, null, 'osm', 'node/' || i)
   from generate_series(1, 8) i;
 
 -- Rotation starten: nur Admins
