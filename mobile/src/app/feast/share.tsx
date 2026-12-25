@@ -50,13 +50,14 @@ const arrive = once({
 
 /** Ein Tipp teilt sofort: Der alte Text fliegt weg, der neue kommt nach. */
 function FeedButton({ shared, onPress }: { shared: boolean; onPress: () => void }) {
+  const still = useReducedMotion();
   const [shown, setShown] = useState(shared);
   const [touched, setTouched] = useState(false);
   useEffect(() => {
     if (shown === shared) return;
-    const timer = setTimeout(() => setShown(shared), shared ? 220 : 0);
+    const timer = setTimeout(() => setShown(shared), shared && !still ? 220 : 0);
     return () => clearTimeout(timer);
-  }, [shown, shared]);
+  }, [shown, shared, still]);
   return (
     <Press
       accessibilityRole="button"
@@ -66,7 +67,7 @@ function FeedButton({ shared, onPress }: { shared: boolean; onPress: () => void 
       }}
       style={{ minHeight: 56, alignItems: 'center', justifyContent: 'center', borderRadius: 28, overflow: 'hidden', backgroundColor: shared ? colors.primarySoft : colors.primary }}
     >
-      <Animated.View key={String(shown)} style={[{ flexDirection: 'row', alignItems: 'center', gap: 8 }, touched && (shared && !shown ? flyAway : shown && arrive)]}>
+      <Animated.View key={String(shown)} style={[{ flexDirection: 'row', alignItems: 'center', gap: 8 }, touched && !still && (shared && !shown ? flyAway : shown && arrive)]}>
         <Icon name={shown ? 'success' : 'feed'} color={shown ? 'onPrimarySoft' : 'onPrimary'} />
         <Text v="labelL" color={shown ? 'onPrimarySoft' : 'onPrimary'}>{shown ? 'Im Feed geteilt' : 'Im Feed teilen'}</Text>
       </Animated.View>
