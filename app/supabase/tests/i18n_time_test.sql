@@ -225,7 +225,7 @@ begin
     insert into public.meals (group_id, place_id, host_member_id, status) values (pg_temp.v('g'), public.upsert_place('Dora'), pg_temp.mem(2), 'running') returning id into v_meal;
     insert into public.meal_participants (meal_id, member_id) values (v_meal, pg_temp.mem(2));
     perform public.add_meal_guest(v_meal, 'Gast');
-    select expires_at at time zone v_zone into v_guest from public.guest_links where meal_id = v_meal;
+    select expires_at at time zone v_zone into v_guest from private.guest_links where meal_id = v_meal;
     assert v_guest = (now() at time zone v_zone)::date + 1 + time '12:00', format('Gast-Link in %s: %s', v_zone, v_guest);
   end loop;
 end $$;

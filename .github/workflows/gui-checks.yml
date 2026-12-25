@@ -42,6 +42,11 @@ jobs:
           BROWSER_CHANNEL: chromium
           SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
         run: node gui-check.cjs
+      - name: Gäste-Webseite der nativen App
+        env:
+          BROWSER_CHANNEL: chromium
+          SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
+        run: node app/web/test/pages.cjs
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4

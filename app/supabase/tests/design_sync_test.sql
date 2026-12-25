@@ -124,7 +124,7 @@ select set_config('request.jwt.claim.sub', (select gm.user_id::text from public.
 select public.start_meal(pg_temp.v('m3'), array[pg_temp.mem(1), pg_temp.mem(2), pg_temp.mem(3), pg_temp.mem(4)]);
 select public.add_meal_guest(pg_temp.v('m3'), 'Oma');
 reset role;
-do $$ declare v timestamptz := (select expires_at from public.guest_links where meal_id = pg_temp.v('m3'));
+do $$ declare v timestamptz := (select expires_at from private.guest_links where meal_id = pg_temp.v('m3'));
 begin assert extract(hour from v at time zone 'Europe/Berlin') = 12 and v > now() and v < now() + interval '37 hours', 'Gast-Link bis morgen 12 Uhr'; end $$;
 
 -- Letzter Vorschlag fliegt raus, weil jemand geht: Runde endet, neue Runde geht

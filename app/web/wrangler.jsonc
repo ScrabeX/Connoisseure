@@ -1,0 +1,6 @@
+// Cloudflare Workers, nur statische Dateien. Wurzelordner im Cloudflare-Projekt: app/web
+{
+  "name": "connoisseure-web", // steht in der Adresse unter workers.dev, bis es eine Domain gibt
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public", "not_found_handling": "404-page" }
+}
