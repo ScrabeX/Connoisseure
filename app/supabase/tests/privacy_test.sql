@@ -120,6 +120,7 @@ insert into sight values
   ('group_member_stats',  0, 0, 0, 0, 4, 4, 4, 'select count(*) from public.group_member_stats(pg_temp.v(''g''))'),
   ('group_place_scores',  0, 0, 0, 0, 1, 1, 1, 'select count(*) from public.group_place_scores(pg_temp.v(''g''))'),
   ('my_stats',            0, 0, 0, 0, 1, 1, 1, 'select visits from public.my_stats()'),
+  ('current_invite',      0, 0, 0, 0, 1, 1, 1, 'select count(*) from public.current_invite(pg_temp.v(''g''))'),
   ('preview_invite', 'ok', 'ok', 'ok', 'ok', 'already_member', 'already_member', 'already_member',
      'select public.preview_invite(pg_temp.s(''inv'')) ->> ''state''');  -- den Rest prüft codes_test
 do $$

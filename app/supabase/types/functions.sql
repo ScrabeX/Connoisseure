@@ -226,6 +226,9 @@ begin
     when v_inv.revoked_at is not null or v_place.status = 'left' then 'revoked'
     when v_inv.use_count >= v_inv.max_uses or v_place.user_id is not null then 'used_up'
     when v_inv.expires_at <= now() then 'expired'
+    -- Wer einen Platz von früher übernimmt, zählt dort schon mit
+    when v_inv.claims_member_id is null and private.group_is_full(v_inv.group_id) then 'group_full'
+    when private.in_too_many_groups() then 'too_many_groups'
     else 'ok' end;
   if state <> 'revoked' then
     invite_id := v_inv.id;
@@ -423,6 +426,18 @@ AS $function$
   select decrypted_secret || '/functions/v1/' || p_name from vault.decrypted_secrets where name = 'project_url'
 $function$;
 
+CREATE OR REPLACE FUNCTION private.group_is_full(p_group uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  perform pg_advisory_xact_lock(hashtextextended('group:' || p_group, 0));
+  return (select count(*) from public.group_members where group_id = p_group and status = 'active' and role <> 'guest') >= 50;
+end;
+$function$;
+
 CREATE OR REPLACE FUNCTION private.guest_state(p_link private.guest_links)
  RETURNS text
  LANGUAGE sql
@@ -474,6 +489,27 @@ begin
   delete from public.ratings where user_id = old.id and meal_id is null;
   return old;
 end;
+$function$;
+
+CREATE OR REPLACE FUNCTION private.in_too_many_groups()
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  perform pg_advisory_xact_lock(hashtextextended('account:' || auth.uid(), 0));
+  return (select count(*) from public.group_members where user_id = auth.uid()) >= 20;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION private.invite_open(p_invite group_invites)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO ''
+AS $function$
+  select p_invite.revoked_at is null and p_invite.expires_at > now() and (p_invite.max_uses is null or p_invite.use_count < p_invite.max_uses)
 $function$;
 
 CREATE OR REPLACE FUNCTION private.is_admin(p_group uuid)
@@ -1131,6 +1167,7 @@ begin
     returning id into v_new;
     if v_new is not null then
       perform private.notify(v_m.group_id, 'role', p_members => array[v_new]);
+      perform private.notify(v_m.group_id, 'role', p_exclude => v_new, p_actor => v_new, p_text => 'role_admin');
     end if;
   end if;
   -- Allein in der Gruppe: Gruppe geht mit (Mitglieder ohne Konto aus dem Import zählen mit)
@@ -1147,9 +1184,8 @@ CREATE OR REPLACE FUNCTION private.revoke_invites(p_group uuid, p_personal boole
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  update public.group_invites set revoked_at = now()
-   where group_id = p_group and (claims_member_id is not null) = p_personal
-     and revoked_at is null and expires_at > now() and (max_uses is null or use_count < max_uses)
+  update public.group_invites i set revoked_at = now()
+   where i.group_id = p_group and (i.claims_member_id is not null) = p_personal and private.invite_open(i)
 $function$;
 
 CREATE OR REPLACE FUNCTION private.rotation_group(p_rotation uuid)
@@ -1687,6 +1723,9 @@ begin
     perform private.fail('profile_not_found', 'Dein Profil wurde nicht gefunden.');
   end if;
 
+  if private.in_too_many_groups() then
+    perform private.fail('too_many_groups', 'Du bist schon in {max} Gruppen. Verlass erst eine davon.', '{"max": 20}');
+  end if;
   insert into public.groups (name, created_by) values (btrim(p_name), v_user) returning id into v_group;
   -- Wer gründet, ist Admin.
   insert into public.group_members (group_id, user_id, role)
@@ -1724,6 +1763,17 @@ begin
   returning code into v_code;
   return v_code;
 end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.current_invite(p_group uuid)
+ RETURNS TABLE(code text, valid_until timestamp with time zone)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select i.code, i.expires_at from public.group_invites i
+   where i.group_id = p_group and i.claims_member_id is null and private.invite_open(i) and private.is_member(p_group)
+   order by i.created_at desc, i.id limit 1
 $function$;
 
 CREATE OR REPLACE FUNCTION public.delete_my_account()
@@ -1981,7 +2031,7 @@ begin
   else
     -- „Das bin ich“: Das Konto übernimmt ein Mitglied ohne Konto samt Historie
     update public.group_members
-       set user_id = auth.uid(), role = case when role = 'guest' then 'member' else role end
+       set user_id = auth.uid(), display_name = null, role = case when role = 'guest' then 'member' else role end
      where id = v_inv.claims_member_id;
   end if;
   update public.group_members set role = 'admin'
@@ -2159,8 +2209,9 @@ begin
               when 'already_member' then jsonb_build_object('group_id', g.id)
               when 'ok' then jsonb_build_object(
                 'group_avatar', g.avatar_path,
-                'member_count', (select count(*) from public.group_members m
-                                  where m.group_id = g.id and m.status = 'active' and m.role <> 'guest'),
+                'members', (select jsonb_agg(jsonb_build_object('name', private.member_name(m.id), 'avatar', p.avatar_path) order by m.joined_at, m.id)
+                              from public.group_members m left join public.profiles p on p.id = m.user_id
+                             where m.group_id = g.id and m.status = 'active' and m.role <> 'guest'),
                 'invited_by', (select private.member_name(m.id) from public.group_members m
                                 where m.id = i.created_by and m.status <> 'left'),
                 'claims_name', private.member_name(i.claims_member_id))
@@ -2527,7 +2578,16 @@ begin
   ) then
     perform private.fail('last_admin', 'Eine Gruppe braucht mindestens einen Admin.');
   end if;
+  if v_m.role = p_role then
+    return;
+  end if;
   update public.group_members set role = p_role where id = p_member;
+  if v_m.user_id <> auth.uid() then
+    perform private.notify(v_m.group_id, 'role', p_members => array[p_member], p_actor => private.member_id(v_m.group_id),
+      p_text => case p_role when 'admin' then 'role_given' else 'role_taken' end);
+  end if;
+  perform private.notify(v_m.group_id, 'role', p_actor => p_member, p_text => 'role_' || p_role,
+    p_members => array(select id from public.group_members where group_id = v_m.group_id and id <> p_member and user_id <> auth.uid()));
   -- Admins sehen alle Codes. Ohne die Rolle soll die Person mit den persönlichen nichts mehr anfangen können.
   if v_m.role = 'admin' and p_role = 'member' then
     perform private.revoke_invites(v_m.group_id, p_personal => true);
@@ -2857,6 +2917,31 @@ CREATE OR REPLACE FUNCTION public.unregister_push_device(p_token text)
  SET search_path TO ''
 AS $function$
   delete from public.push_devices where expo_token = p_token and user_id = auth.uid()
+$function$;
+
+CREATE OR REPLACE FUNCTION public.update_invite(p_invite uuid, p_valid_days integer, p_max_uses integer)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_inv public.group_invites;
+begin
+  select * into v_inv from public.group_invites where id = p_invite for update;
+  if v_inv.id is null or not private.is_admin(v_inv.group_id) then
+    perform private.fail('admins_only', 'Das können nur Admins.');
+  end if;
+  if (p_valid_days between 1 and 90) is not true then
+    perform private.fail('invite_days_invalid', 'Eine Einladung gilt 1 bis 90 Tage.');
+  end if;
+  if not private.invite_open(v_inv) then
+    perform private.fail('invite_over', 'Diese Einladung gilt nicht mehr. Erstell einfach eine neue.');
+  end if;
+  update public.group_invites
+     set expires_at = now() + make_interval(days => p_valid_days), max_uses = case when claims_member_id is null then p_max_uses else 1 end
+   where id = p_invite;
+end;
 $function$;
 
 CREATE OR REPLACE FUNCTION public.upsert_place(p_name text, p_address text DEFAULT NULL::text, p_city text DEFAULT NULL::text, p_lat double precision DEFAULT NULL::double precision, p_lng double precision DEFAULT NULL::double precision, p_provider text DEFAULT 'manual'::text, p_provider_ref text DEFAULT NULL::text)

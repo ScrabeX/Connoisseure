@@ -15,7 +15,7 @@ export const values = {
   photoCourse: ["starter", "main", "dessert", "drink", "other"],
   friendshipStatus: ["pending", "accepted"],
   pushPlatform: ["ios", "android"],
-  inviteState: ["ok", "already_member", "expired", "revoked", "used_up", "unknown", "slow_down"], // preview_invite, join_group
+  inviteState: ["ok", "already_member", "group_full", "too_many_groups", "expired", "revoked", "used_up", "unknown", "slow_down"], // preview_invite, join_group
   friendState: ["sent", "accepted", "already_sent", "already_friends", "self", "unknown", "slow_down"], // add_friend_by_code, add_friend_from_group
 } as const
 

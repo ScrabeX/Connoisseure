@@ -150,7 +150,8 @@ select pg_temp.expect_sent('friend_request an 3 (user_id U5): U5 möchte mit dir
 select pg_temp.as_user(3); select public.answer_friend(pg_temp.u(5), true);
 select pg_temp.expect_sent('friend_accepted an 5 (user_id U3): Du und U3 seid jetzt befreundet / ');
 select pg_temp.as_user(1); select public.leave_group(pg_temp.v('g'));
-select pg_temp.expect_sent('role an 2: Du bist jetzt Admin / In Runde Sache gibt es keinen anderen Admin mehr. Du bist am längsten dabei.');
+select pg_temp.expect_sent(E'role an 2: Du bist jetzt Admin / In Runde Sache gibt es keinen anderen Admin mehr. Du bist am längsten dabei.\n'
+  || 'role an 34: U2 ist jetzt Admin / ');
 
 -- Fehler: Schlüssel für die App, deutscher Satz als Ersatz, Werte als JSON (error_has_key)
 select pg_temp.as_user(2);

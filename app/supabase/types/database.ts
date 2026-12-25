@@ -1359,6 +1359,13 @@ export type Database = {
         }
         Returns: string
       }
+      current_invite: {
+        Args: { p_group: string }
+        Returns: {
+          code: string
+          valid_until: string
+        }[]
+      }
       delete_my_account: {
         Args: Record<PropertyKey, never>
         Returns: undefined
@@ -1562,6 +1569,10 @@ export type Database = {
         Returns: string
       }
       unregister_push_device: { Args: { p_token: string }; Returns: undefined }
+      update_invite: {
+        Args: { p_invite: string; p_max_uses: number; p_valid_days: number }
+        Returns: undefined
+      }
       upsert_place: {
         Args: {
           p_address?: string

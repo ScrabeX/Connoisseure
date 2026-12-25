@@ -64,7 +64,7 @@ select pg_temp.as_user(1);
 insert into t values ('claim', public.create_invite(pg_temp.v('ga'), null, 14, (select id from public.group_members where display_name='Früher')));
 select pg_temp.as_user(3);
 select public.join_group(pg_temp.s('claim'));
-do $$ begin assert (select user_id from public.group_members where display_name='Früher') = auth.uid(), 'übernommen'; end $$;
+do $$ begin assert (select legacy_member_id is not null and display_name is null from public.group_members where user_id = auth.uid() and group_id = pg_temp.v('ga')), 'übernommen'; end $$;
 
 -- Ohne Anmeldung geht nichts
 reset role; set role anon;
