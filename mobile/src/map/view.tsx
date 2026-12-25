@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { useRef, useState, type ReactNode } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { GestureDetector, useExclusiveGestures, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
@@ -41,7 +42,8 @@ type MapProps = { region: Region; camera: Camera; frame: Frame };
 
 /** Der gezeichnete Stadtplan. Was darauf steht, kommt als `children` und liegt in Metern. */
 export function MapCanvas({ region, camera, frame, style, children }: MapProps & { style?: StyleProp<ViewStyle>; children?: ReactNode }) {
-  const [tiles, setTiles] = useState<Tile[]>([]);
+  // Der grobe Plan steht vom ersten Bild an, bis die Kamera sagt, was genau gebraucht wird.
+  const [tiles, setTiles] = useState(region.levels[0].tiles);
   const look = (view: MapView) => {
     const now = tilesFor(view, region, frame);
     setTiles((before) => (before.length === now.length && before.every((tile, i) => tile === now[i]) ? before : now));
@@ -67,11 +69,22 @@ export function MapCanvas({ region, camera, frame, style, children }: MapProps &
   );
 }
 
+/** Was einmal geladen war, bleibt im Speicher. So steht die Karte im Vollbild sofort und blendet nicht noch einmal ein. */
+const kept = new Set<number>();
+
 /** Ein Stück Stadtplan. Feine Stücke blenden über den groben ein, sobald sie geladen sind. */
 function TileImage({ tile: { x, y, width, height, image }, coarse }: { tile: Tile; coarse: boolean }) {
-  const [loaded, setLoaded] = useState(coarse);
+  const [loaded, setLoaded] = useState(coarse || kept.has(image));
   const fading = useGlide('opacity', 200);
-  return <Animated.Image source={image} fadeDuration={0} onLoad={() => setLoaded(true)} style={[{ position: 'absolute', left: x, top: y, width, height, opacity: loaded ? 1 : 0 }, fading]} />;
+  const onLoad = () => {
+    kept.add(image);
+    setLoaded(true);
+  };
+  return (
+    <Animated.View style={[{ position: 'absolute', left: x, top: y, width, height, opacity: loaded ? 1 : 0 }, fading]}>
+      <Image source={image} contentFit="fill" cachePolicy="memory-disk" onLoad={onLoad} style={{ flex: 1 }} />
+    </Animated.View>
+  );
 }
 
 /** Steht mit der Unterkante auf einer Stelle des Plans und bleibt beim Zoomen gleich groß. */
