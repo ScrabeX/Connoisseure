@@ -1,5 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useColorScheme } from 'react-native';
 import { create } from 'zustand';
+
+import { dark, light } from '@/components/theme';
 
 /** Was man wählen kann. „Automatisch“ folgt dem Handy und wechselt mit ihm. */
 export const appearances = { auto: 'Automatisch', light: 'Hell', dark: 'Dunkel' };
@@ -13,6 +16,13 @@ export const useAppearance = create<{ choice: Appearance; ready: boolean }>(() =
 AsyncStorage.getItem(KEY)
   .then((saved) => useAppearance.setState({ choice: saved === 'light' || saved === 'dark' ? saved : 'auto', ready: true }))
   .catch(() => useAppearance.setState({ ready: true }));
+
+/** Hell oder dunkel, je nach Wahl und Handy. */
+export function useChosenTheme() {
+  const { choice } = useAppearance();
+  const system = useColorScheme();
+  return (choice === 'auto' ? system : choice) === 'dark' ? dark : light;
+}
 
 export function chooseAppearance(choice: Appearance) {
   useAppearance.setState({ choice });

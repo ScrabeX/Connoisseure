@@ -3,18 +3,23 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, type ReactNode } from 'react';
-import { Appearance, Platform, useColorScheme } from 'react-native';
+import { Appearance, Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { CrashScreen } from '@/components/crash-screen';
 import { softCurve, SWITCH } from '@/components/motion';
 import { OverlayHost } from '@/components/overlay';
-import { dark, light, MAX_WIDTH, ThemeContext } from '@/components/theme';
+import { dark, MAX_WIDTH, ThemeContext } from '@/components/theme';
 import { TestButton } from '@/demo/test-button';
-import { useAppearance } from '@/settings/appearance';
+import { reportsErrors } from '@/lib/crash-reports';
+import { useAppearance, useChosenTheme } from '@/settings/appearance';
 
 void SplashScreen.preventAutoHideAsync();
+
+/** Fängt Abstürze aller Screens ab, Expo Router sucht nach diesem Namen. */
+export const ErrorBoundary = reportsErrors(CrashScreen);
 
 /** Der vorige Screen bleibt dahinter sichtbar. Herein und hinaus bewegen sich diese Screens selbst. */
 const overPrevious = { presentation: 'transparentModal', animation: 'none', contentStyle: { backgroundColor: 'transparent' } } as const;
@@ -29,8 +34,7 @@ function WebScreen({ options, children }: { options: { presentation?: string }; 
 
 export default function RootLayout() {
   const { choice, ready } = useAppearance();
-  const system = useColorScheme();
-  const theme = (choice === 'auto' ? system : choice) === 'dark' ? dark : light;
+  const theme = useChosenTheme();
   const { colors } = theme;
   const [loaded] = useFonts({
     'Bricolage-Title': require('@/assets/fonts/Bricolage-Title.ttf'),
