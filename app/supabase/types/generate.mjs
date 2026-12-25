@@ -1,6 +1,6 @@
 // Erzeugt database.ts aus einer frischen lokalen Datenbank mit allen Migrationen, also schon bevor etwas live geht.
 // Nach jeder neuen Migration: npm ci --prefix app/supabase/types && node app/supabase/types/generate.mjs
-// Braucht dasselbe Postgres wie tests/run.sh.
+// Braucht dasselbe Postgres wie tests/run.sh, und PGHOST muss gesetzt sein.
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

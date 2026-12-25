@@ -12,9 +12,10 @@ grant usage on schema auth to anon, authenticated, service_role;
 grant execute on function auth.uid() to anon, authenticated, service_role;
 grant usage on schema public to anon, authenticated, service_role;
 -- Wie live: Auf neue Tabellen bekommen diese Rollen von allein TRUNCATE, REFERENCES und TRIGGER, bis die Migration
--- es ihnen nimmt. Bei Funktionen strenger als live, damit ein vergessenes revoke auffällt.
+-- es ihnen nimmt. Bei Funktionen für anon strenger als live, damit ein vergessenes revoke auffällt. Die anderen beiden
+-- Rollen fehlen dort mit Absicht, sonst fiele ein vergessenes grant nicht mehr auf.
 alter default privileges in schema public grant truncate, references, trigger on tables to anon, authenticated, service_role;
-alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+alter default privileges in schema public grant execute on functions to anon;
 -- Legt Supabase selbst an, samt Ausführrecht für alle. Der Trigger dazu fehlt hier mit Absicht: Er schaltet
 -- RLS live von allein ein, und dann fiele eine Migration, die es vergisst, hier nicht auf.
 create function public.rls_auto_enable() returns event_trigger language plpgsql security definer set search_path = pg_catalog as $$
