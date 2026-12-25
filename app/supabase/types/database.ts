@@ -434,6 +434,13 @@ export type Database = {
             foreignKeyName: "guest_links_meal_id_fkey"
             columns: ["meal_id"]
             isOneToOne: false
+            referencedRelation: "meal_scores"
+            referencedColumns: ["meal_id"]
+          },
+          {
+            foreignKeyName: "guest_links_meal_id_fkey"
+            columns: ["meal_id"]
+            isOneToOne: false
             referencedRelation: "meals"
             referencedColumns: ["id"]
           },
@@ -520,6 +527,13 @@ export type Database = {
             foreignKeyName: "meal_dates_meal_id_fkey"
             columns: ["meal_id"]
             isOneToOne: false
+            referencedRelation: "meal_scores"
+            referencedColumns: ["meal_id"]
+          },
+          {
+            foreignKeyName: "meal_dates_meal_id_fkey"
+            columns: ["meal_id"]
+            isOneToOne: false
             referencedRelation: "meals"
             referencedColumns: ["id"]
           },
@@ -547,6 +561,13 @@ export type Database = {
           member_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "meal_participants_meal_id_fkey"
+            columns: ["meal_id"]
+            isOneToOne: false
+            referencedRelation: "meal_scores"
+            referencedColumns: ["meal_id"]
+          },
           {
             foreignKeyName: "meal_participants_meal_id_fkey"
             columns: ["meal_id"]
@@ -585,6 +606,7 @@ export type Database = {
           rotation_id: string | null
           started_at: string | null
           status: string
+          weights: number[] | null
         }
         ComputedFields: never
         Insert: {
@@ -608,6 +630,7 @@ export type Database = {
           rotation_id?: string | null
           started_at?: string | null
           status?: string
+          weights?: number[] | null
         }
         Update: {
           cancel_reason?: string | null
@@ -630,6 +653,7 @@ export type Database = {
           rotation_id?: string | null
           started_at?: string | null
           status?: string
+          weights?: number[] | null
         }
         Relationships: [
           {
@@ -764,6 +788,65 @@ export type Database = {
           },
           {
             foreignKeyName: "notifications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      photos: {
+        Row: {
+          course: string | null
+          created_at: string
+          id: string
+          meal_id: string | null
+          member_id: string | null
+          path: string
+          rating_id: string | null
+          thumb_path: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          course?: string | null
+          created_at?: string
+          id: string
+          meal_id?: string | null
+          member_id?: string | null
+          path: string
+          rating_id?: string | null
+          thumb_path: string
+          user_id?: string | null
+        }
+        Update: {
+          course?: string | null
+          created_at?: string
+          id?: string
+          meal_id?: string | null
+          member_id?: string | null
+          path?: string
+          rating_id?: string | null
+          thumb_path?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "photos_meal_id_member_id_fkey"
+            columns: ["meal_id", "member_id"]
+            isOneToOne: false
+            referencedRelation: "meal_participants"
+            referencedColumns: ["meal_id", "member_id"]
+          },
+          {
+            foreignKeyName: "photos_rating_id_fkey"
+            columns: ["rating_id"]
+            isOneToOne: false
+            referencedRelation: "ratings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "photos_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
@@ -906,45 +989,6 @@ export type Database = {
           },
         ]
       }
-      rating_photos: {
-        Row: {
-          course: string | null
-          created_at: string
-          id: string
-          path: string
-          position: number
-          rating_id: string
-          thumb_path: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          course?: string | null
-          created_at?: string
-          id?: string
-          path: string
-          position?: number
-          rating_id: string
-          thumb_path?: string | null
-        }
-        Update: {
-          course?: string | null
-          created_at?: string
-          id?: string
-          path?: string
-          position?: number
-          rating_id?: string
-          thumb_path?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "rating_photos_rating_id_fkey"
-            columns: ["rating_id"]
-            isOneToOne: false
-            referencedRelation: "ratings"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       ratings: {
         Row: {
           ambience: number
@@ -996,6 +1040,13 @@ export type Database = {
           visited_on?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "ratings_meal_id_fkey"
+            columns: ["meal_id"]
+            isOneToOne: false
+            referencedRelation: "meal_scores"
+            referencedColumns: ["meal_id"]
+          },
           {
             foreignKeyName: "ratings_meal_id_fkey"
             columns: ["meal_id"]
@@ -1251,6 +1302,17 @@ export type Database = {
       }
     }
     Views: {
+      meal_scores: {
+        Row: {
+          guests: number
+          meal_id: string
+          member_score: number | null
+          ratings: number
+          score: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       places: {
         Row: {
           address: string | null
@@ -1302,13 +1364,17 @@ export type Database = {
         Args: { p_meal: string; p_name: string }
         Returns: string
       }
-      add_rating_photo: {
+      add_meal_photo: {
         Args: {
           p_course?: string
+          p_meal: string
           p_path: string
-          p_rating: string
-          p_thumb_path?: string
+          p_thumb_path: string
         }
+        Returns: string
+      }
+      add_solo_photo: {
+        Args: { p_path: string; p_rating: string; p_thumb_path: string }
         Returns: string
       }
       answer_friend: {
@@ -1361,7 +1427,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
-      delete_rating_photo: { Args: { p_photo: string }; Returns: undefined }
+      delete_photo: { Args: { p_photo: string }; Returns: undefined }
       delete_solo_rating: { Args: { p_rating: string }; Returns: undefined }
       draw_rotation: { Args: { p_rotation: string }; Returns: string }
       finish_meal: { Args: { p_meal: string }; Returns: undefined }
@@ -1410,6 +1476,13 @@ export type Database = {
       mark_notifications_read: {
         Args: { p_ids?: string[] }
         Returns: undefined
+      }
+      meal_raters: {
+        Args: { p_meal: string }
+        Returns: {
+          member_id: string
+          rated_at: string
+        }[]
       }
       my_stats: {
         Args: Record<PropertyKey, never>
@@ -1521,8 +1594,12 @@ export type Database = {
       }
       skip_drawn: { Args: { p_meal: string }; Returns: undefined }
       start_meal: {
-        Args: { p_meal: string; p_participants: string[] }
-        Returns: undefined
+        Args: { p_guests?: string[]; p_meal: string; p_participants: string[] }
+        Returns: {
+          code: string
+          guest_member_id: string
+          name: string
+        }[]
       }
       start_rotation: {
         Args: { p_group: string; p_submit_until?: string }

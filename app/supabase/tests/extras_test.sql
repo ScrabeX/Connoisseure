@@ -1,4 +1,4 @@
--- Fotos, Gäste, Freunde und Sonderfressung. Basis: stub_supabase.sql + alle Migrationen.
+-- Gäste, Freunde und Sonderfressung. Basis: stub_supabase.sql + alle Migrationen.
 \ir helpers.sql
 
 -- Gruppe mit U1..U4, Fressung läuft
@@ -33,22 +33,9 @@ select public.submit_guest_rating(pg_temp.s('tok'), 5, 4.5, 4, 4, 'Lecker');
 select public.submit_guest_rating(pg_temp.s('tok'), 4.5, 4.5, 4, 4, 'Doch 4,5');
 reset role; set role authenticated;
 
--- Fotos: eigener Ordner, höchstens 6, mit Premium 10
-select pg_temp.as_user(1);
-insert into t values ('rt', public.rate_meal(pg_temp.v('m'), 4, 4, 4, 4, 'gut'));
-select pg_temp.expect_error($$select public.add_rating_photo(pg_temp.v('rt'), 'fremd/x.jpg')$$, 'photo_path_invalid');
-select public.add_rating_photo(pg_temp.v('rt'), pg_temp.s('rt') || '/a.jpg') where false;  -- nur Syntax
-do $$ declare pre text := pg_temp.u(1)::text || '/' || pg_temp.s('rt') || '/'; begin
-  perform public.add_rating_photo(pg_temp.v('rt'), pre || i || '.jpg', pre || i || '-thumb.jpg', 'main') from generate_series(1, 6) i;
-end $$;
-select pg_temp.expect_error($$select public.add_rating_photo(pg_temp.v('rt'), pg_temp.u(1)::text || '/' || pg_temp.s('rt') || '/7.jpg')$$, 'too_many_photos', '{"max": 6}');
-reset role; update public.groups set premium_until = now() + interval '1 month'; set role authenticated;
-select public.add_rating_photo(pg_temp.v('rt'), pg_temp.u(1)::text || '/' || pg_temp.s('rt') || '/7.jpg');
-select pg_temp.as_user(2);
-select pg_temp.expect_error($$select public.add_rating_photo(pg_temp.v('rt'), pg_temp.u(2)::text || '/x.jpg')$$, 'not_your_rating');
-do $$ begin assert (select count(*) from public.rating_photos) = 0, 'Fotos verdeckt, solange B nicht bewertet hat'; end $$;
-select public.rate_meal(pg_temp.v('m'), 3, 3, 3, 3, 'ok');
-do $$ begin assert (select count(*) from public.rating_photos) = 7, 'jetzt sichtbar'; end $$;
+-- Fertig ist das Festmahl erst, wenn alle bewertet haben, auch der Gast
+select pg_temp.as_user(1); select public.rate_meal(pg_temp.v('m'), 4, 4, 4, 4, 'gut');
+select pg_temp.as_user(2); select public.rate_meal(pg_temp.v('m'), 3, 3, 3, 3, 'ok');
 select pg_temp.as_user(3); select public.rate_meal(pg_temp.v('m'), 3, 3, 3, 3, 'ok');
 do $$ begin assert (select status from public.meals where id = pg_temp.v('m')) = 'running', 'U4 fehlt noch'; end $$;
 select pg_temp.as_user(4); select public.rate_meal(pg_temp.v('m'), 3, 3, 3, 3, 'ok');

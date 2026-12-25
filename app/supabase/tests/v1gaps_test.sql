@@ -93,7 +93,7 @@ reset role;
 insert into public.ratings (meal_id, member_id, place_id, food, service, ambience, value, comment)
 select pg_temp.v('m2'), id, (select place_id from public.meals where id = pg_temp.v('m2')), 5, 5, 5, 5, 'Oma liebt es'
   from public.group_members where role = 'guest';
-update public.meals set status = 'completed', completed_at = now() where id = pg_temp.v('m2');
+select private.complete_meal(pg_temp.v('m2'));
 set role authenticated;
 select pg_temp.as_user(1);
 do $$ declare s record; begin
