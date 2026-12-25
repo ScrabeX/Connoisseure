@@ -59,7 +59,7 @@ Entscheidungen (15.12.): nur die 4 festen Kategorien; wer geht oder sein Konto l
 - **Die Uhr** (`private.tick`, jede Minute) nimmt jede Gruppe für sich. Geht bei einer etwas schief, steht der Grund als
   Warnung im Protokoll der Datenbank, und alle anderen bekommen trotzdem, was fällig ist.
 - **Zwei zugleich**: Alles, was eine Runde, ihre Lose oder ihr Festmahl ändert, sperrt zuerst die Runde (`refresh_rotation`,
-  `lock_meal`, `lock_report` oder `select … from rotations … for update`) und liest erst dann. So blockieren sich zwei Leute nie
+  `lock_meal`, `lock_report`, bei Mitgliedern und Rollen `lock_group`) und liest erst dann. So blockieren sich zwei Leute nie
   gegenseitig. `never_stuck_test.sql` ruft jede dieser Funktionen auf, während eine andere Verbindung die Runde festhält: Neue
   gehören dort in die Liste. Die Uhr wartet nicht, sie überspringt (`skip locked`) und ist eine Minute später dran.
 - **Ein ausgelostes Festmahl** löst nur `private.cancel_drawn` auf: Es kümmert sich um Los, Termin, Abstimmung und Bescheid.

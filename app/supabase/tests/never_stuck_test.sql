@@ -22,8 +22,8 @@ begin
   delete from public.notifications; delete from private.attempts; delete from t where k in ('g', 'r', 'm');
   with g as (insert into public.groups (name, created_by, scheduling, min_participants) values ('Hängt nie', pg_temp.u(1), mode, 2) returning id)
   insert into t select 'g', id from g;
-  insert into public.group_members (group_id, user_id, role)
-  select pg_temp.v('g'), pg_temp.u(i), case i when 1 then 'admin' else 'member' end from generate_series(1, n) i;
+  insert into public.group_members (group_id, user_id, role, joined_at)
+  select pg_temp.v('g'), pg_temp.u(i), case i when 1 then 'admin' else 'member' end, now() - make_interval(days => 9 - i) from generate_series(1, n) i;
   insert into public.group_members (group_id, display_name) select pg_temp.v('g'), 'Ohne ' || i from generate_series(1, without_account) i;
   insert into t values ('r', pg_temp.act(1, $c$start_rotation(pg_temp.v('g'))$c$));
 end $$;
@@ -186,7 +186,14 @@ do $$ begin
   perform pg_temp.equal(pg_temp.sent('date_passed'), '1: Der Termin ist vorbei / Es wurde nicht ausgelost. Leg einen neuen Termin fest.', 'nur Admins, einmal');
 end $$;
 
+-- Endet die Runde vor dem Termin, ist er weg, ohne Bescheid
+select pg_temp.new_round(2, 0, 'planned'); select pg_temp.lots(1); select pg_temp.act(1, $$close_pot(pg_temp.v('r'))$$);
+select pg_temp.act(1, $$set_meal_date(pg_temp.v('r'), now() + interval '2 days')$$); select pg_temp.act(1, $$remove_entry(pg_temp.lot(1))$$);
+select pg_temp.later('49 hours'); select pg_temp.tick();
+do $$ begin perform pg_temp.equal((pg_temp.r()).status || coalesce(pg_temp.sent('date_passed'), ' ohne Bescheid'), 'finished ohne Bescheid', 'Runde vorbei'); end $$;
+
 -- 6. Die ausgeloste Person ist weg, bevor es losgeht: neu auslosen, der Termin bleibt
+select pg_temp.new_round(3, 0, 'planned'); select pg_temp.lots(1, 2); select pg_temp.act(1, $$close_pot(pg_temp.v('r'))$$);
 delete from t where k = 'd';
 insert into t values ('d', pg_temp.act(1, $$set_meal_date(pg_temp.v('r'), now() + interval '2 days')$$));
 select pg_temp.act(i, $$answer_meal_date(pg_temp.v('d'), true)$$) from generate_series(1, 2) i;
@@ -262,6 +269,12 @@ do $$ begin perform pg_temp.equal(pg_temp.sent('feast_overdue'), null, 'noch nic
 select pg_temp.later('20 minutes'); select pg_temp.tick(); select pg_temp.tick();
 do $$ begin perform pg_temp.equal(pg_temp.sent('feast_overdue'), '12: Wart ihr schon essen? / Ort 2: Das Festmahl ist noch nicht gestartet. Startet es oder sagt es ab.', 'Ausgeloste und Admins, einmal'); end $$;
 
+-- Doch ein anderer Tag: Die Hinweise kommen für den neuen Termin nochmal
+update public.meals set status = 'planned' where id = pg_temp.v('m');
+select pg_temp.act(2, $$confirm_meal(pg_temp.v('m'), now() + interval '2 days')$$);
+select pg_temp.later('46 hours'); select pg_temp.tick();
+do $$ begin perform pg_temp.equal(left(pg_temp.sent('feast_day'), 26), '123: Heute ist Festmahl / ', 'neuer Termin, neuer Hinweis'); end $$;
+
 -- 10. Das Festmahl läuft seit drei Tagen: ein Hinweis an die Admins
 select pg_temp.act(2, $$start_meal(pg_temp.v('m'), array[pg_temp.mem(3)])$$);
 select pg_temp.later('71 hours'); select pg_temp.tick();
@@ -282,6 +295,7 @@ select pg_temp.act(2, $$start_meal(pg_temp.v('m'), array[pg_temp.mem(3)])$$);
 select pg_temp.act(2, $$leave_group(pg_temp.v('g'))$$); select pg_temp.act(3, $$leave_group(pg_temp.v('g'))$$);
 do $$ begin perform pg_temp.equal((pg_temp.m()).status, 'running', 'ohne eine einzige Bewertung schließt nichts von selbst ab'); end $$;
 select pg_temp.act(1, $$cancel_meal(pg_temp.v('m'))$$);
+do $$ begin perform pg_temp.equal((pg_temp.r()).status, 'finished', 'das Los ist mitgegangen, also ist die Runde vorbei'); end $$;
 
 -- 13. Leute ohne Konto können nicht abstimmen, also zählen sie dabei nicht mit
 select pg_temp.new_round(3, 4); select pg_temp.lots(1, 2); select pg_temp.act(1, $$close_pot(pg_temp.v('r'))$$); select pg_temp.draw(2);
@@ -342,6 +356,18 @@ insert into t values ('d14b', pg_temp.act(1, $$set_meal_date(pg_temp.v('r'), now
 select pg_temp.act(1, $$answer_meal_date(pg_temp.v('d14b'), true)$$); select pg_temp.draw(1);
 select pg_temp.rules('scheduling = ''spontaneous'''); select pg_temp.rules('default_deadline_days = 5');
 do $$ begin perform pg_temp.equal((select status from public.meal_dates where id = pg_temp.v('d14b')) || (pg_temp.m()).status, 'drawnplanned', 'unberührt'); end $$;
+
+-- Der einzige Admin geht, zurück bleiben Leute ohne Konto: Wer als Nächstes mit einem Konto kommt, wird Admin
+select pg_temp.new_round(1, 1);
+insert into t values ('inv', pg_temp.act(1, $$create_invite(pg_temp.v('g'))$$));
+select pg_temp.act(1, $$leave_group(pg_temp.v('g'))$$);
+delete from public.notifications;
+select pg_temp.later('8 days'); select pg_temp.tick();
+do $$ begin perform pg_temp.equal((pg_temp.r()).pause_reason || coalesce(pg_temp.sent('pot_empty'), ' ohne Bescheid'), 'empty_pot ohne Bescheid', 'niemand da'); end $$;
+select pg_temp.act(5, $$join_group(pg_temp.s('inv'))$$); select pg_temp.act(4, $$join_group(pg_temp.s('inv'))$$);
+do $$ begin perform pg_temp.equal((select string_agg(role, ' ' order by user_id) from public.group_members where group_id = pg_temp.v('g') and user_id is not null),
+  'member admin', 'der erste wird Admin, der zweite nicht'); end $$;
+select pg_temp.act(5, $$resume_rotation(pg_temp.v('r'), now() + interval '3 days')$$);
 
 -- Zwei im selben Augenblick. a und b sind zwei eigene Verbindungen, a hat die Runde gerade in der Hand.
 select dblink_connect(c, format('host=%s port=%s dbname=%s user=%s', split_part(current_setting('unix_socket_directories'), ',', 1),
@@ -440,6 +466,31 @@ do $$ begin
   perform dblink_exec('a', 'rollback'); perform pg_temp.tick();
   perform pg_temp.equal((pg_temp.r()).status, 'running', 'eine Minute später');
 end $$;
+select pg_temp.draw(1); update public.meals set reserved_for = now() + interval '2 hours' where id = pg_temp.v('m');
+do $$ begin
+  perform dblink_exec('a', format('begin; do $x$ begin perform 1 from public.rotations where id = %L for update; end $x$', pg_temp.v('r')), false);
+  perform pg_temp.tick();
+  perform pg_temp.equal(pg_temp.sent('feast_day'), null, 'auch das Festmahl wird übersprungen');
+  perform dblink_exec('a', 'rollback'); perform pg_temp.tick();
+  perform pg_temp.equal(left(pg_temp.sent('feast_day'), 23), '123: Heute ist Festmahl', 'eine Minute später');
+end $$;
+-- Zwei Admins gehen oder entfernen sich zugleich: Einer bleibt übrig
+create function pg_temp.two_admins(with_round boolean) returns void language plpgsql as $$
+begin
+  perform pg_temp.new_round(3);
+  perform pg_temp.act(1, $c$set_member_role(pg_temp.mem(3), 'admin')$c$);
+  if not with_round then delete from public.rotations where id = pg_temp.v('r'); end if;
+end $$;
+create function pg_temp.admins() returns text language sql as $$
+  select string_agg(private.member_name(id), ' ') from public.group_members where group_id = pg_temp.v('g') and role = 'admin' $$;
+select pg_temp.two_admins(false);
+do $$ begin perform pg_temp.at_once(1, 'leave_group({g})', 3, 'leave_group({g})'); perform pg_temp.equal(pg_temp.admins(), 'U2', 'beide gehen, U2 rückt nach'); end $$;
+select pg_temp.two_admins(false);
+do $$ begin perform pg_temp.at_once(1, 'set_member_role({1}, ''member'')', 3, 'leave_group({g})'); perform pg_temp.equal(pg_temp.admins(), 'U1', 'U1 bleibt es dann doch'); end $$;
+select pg_temp.two_admins(false);
+do $$ begin perform pg_temp.equal(pg_temp.at_once(1, 'set_member_role({1}, ''member'')', 3, 'set_member_role({3}, ''member'')'), ' last_admin', 'einer muss bleiben'); end $$;
+select pg_temp.two_admins(true);
+do $$ begin perform pg_temp.equal(pg_temp.at_once(1, 'remove_member({3})', 3, 'remove_member({1})'), ' admins_only', 'wer schon draußen ist, entfernt niemanden mehr'); end $$;
 select dblink_disconnect('a'), dblink_disconnect('b');
 
 -- Konto gelöscht, während man ausgelost ist

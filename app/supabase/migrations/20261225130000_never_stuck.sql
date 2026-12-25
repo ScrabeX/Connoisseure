@@ -20,6 +20,8 @@ alter table public.meals add column rotation_id uuid references public.rotations
   add column overdue_reminder_sent boolean not null default false,
   add column open_reminder_sent boolean not null default false;
 update public.meals m set rotation_id = e.rotation_id from public.rotation_entries e where e.id = m.entry_id;
+update public.meal_dates d set status = 'cancelled' from public.rotations r
+ where r.id = d.rotation_id and r.status = 'finished' and d.status = 'open';
 create index meals_rotation_idx on public.meals (rotation_id);
 create index meals_cancelled_by_idx on public.meals (cancelled_by);
 select private.let_app_read('public.rotations'), private.let_app_read('public.meals');
@@ -53,7 +55,7 @@ insert into private.texts (locale, key, title, body) values
 
 create function private.admins(p_group uuid) returns uuid[]
 language sql stable security definer set search_path = '' as $$
-  select array_agg(id) from public.group_members where group_id = p_group and role = 'admin' and status = 'active'
+  select array(select id from public.group_members where group_id = p_group and role = 'admin' and status = 'active')
 $$;
 
 create or replace function private.on_rotation_change() returns trigger
@@ -169,6 +171,7 @@ begin
                       where m.rotation_id = v_r.id and m.status in ('planned', 'confirmed', 'running')) then
     update public.rotations set status = 'finished', finished_at = now(), paused_at = null, paused_until = null, pause_reason = null
      where id = v_r.id returning * into v_r;
+    update public.meal_dates set status = 'cancelled' where rotation_id = v_r.id and status = 'open';
   end if;
   return v_r;
 end;
@@ -561,7 +564,9 @@ begin
   update public.entry_reports set status = 'rejected', resolved_at = now() where entry_id = v_meal.entry_id and status = 'open';
   update public.meals set status = 'cancelled', entry_id = null, cancel_reason = p_reason, cancelled_by = p_by, cancelled_at = now()
    where id = p_meal;
-  update public.rotation_entries set state = p_lot, sits_out_next = p_reason in ('cant', 'no_table'), updated_at = now()
+  -- Ohne die Person ist auch ihr Los raus, sonst wartet die Runde für immer auf sie
+  update public.rotation_entries e set sits_out_next = p_reason in ('cant', 'no_table'), updated_at = now(),
+         state = case when (select status from public.group_members where id = e.member_id) = 'active' then p_lot else 'dropped' end
    where id = v_meal.entry_id;
   update public.meal_dates
      set status = case when v_keep_date then 'open' else 'cancelled' end, meal_id = case when not v_keep_date then meal_id end
@@ -570,6 +575,9 @@ begin
     insert into public.meal_date_answers (date_id, member_id, available)
     select id, v_meal.host_member_id, false from public.meal_dates where rotation_id = v_meal.rotation_id and status = 'open'
     on conflict (date_id, member_id) do update set available = false, answered_at = now();
+  end if;
+  if v_meal.rotation_id is not null then
+    perform private.refresh_rotation(v_meal.rotation_id);
   end if;
 end;
 $$;
@@ -816,6 +824,8 @@ begin
   end if;$$, $$  v_meal := private.lock_meal(p_meal);$$);
     v_new := replace(v_new, $$  select * into v_meal from public.meals where id = v_l.meal_id for update;$$, $$  v_meal := private.lock_meal(v_l.meal_id);$$);
     v_new := replace(v_new, 'v_meal.host_member_id <> v_m.id', 'v_meal.host_member_id is distinct from v_m.id');
+    -- confirm_meal: Mit einer neuen Zeit kommen die Hinweise dazu nochmal
+    v_new := replace(v_new, 'reserved_for = p_reserved_for', 'reserved_for = p_reserved_for, day_reminder_sent = false, overdue_reminder_sent = false');
     execute v_new;
     v_n := v_n + 1;
   end loop;
@@ -827,14 +837,23 @@ end $do$;
 
 -- 7. Jemand geht
 
+-- Wer in einer Gruppe jemanden entfernt, selbst geht oder Rollen ändert, ist damit allein: zuerst die Runde, dann die Admins.
+-- Sonst sehen zwei Admins, die zugleich gehen, jeweils den anderen noch, und am Ende ist keiner mehr da.
+create function private.lock_group(p_group uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform 1 from public.rotations where group_id = p_group and status <> 'finished' for update;
+  perform 1 from public.group_members where group_id = p_group and role = 'admin' order by id for update;
+end;
+$$;
+
 create or replace function private.retire_member(p_member uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
   v_m public.group_members;
   v_new uuid;
 begin
-  perform 1 from public.rotations where status <> 'finished'
-     and group_id = (select group_id from public.group_members where id = p_member) for update;
+  perform private.lock_group((select group_id from public.group_members where id = p_member));
   select * into v_m from public.group_members where id = p_member for update;
   if v_m.id is null or v_m.status = 'left' then
     return;
@@ -880,6 +899,33 @@ begin
 end;
 $$;
 
+do $do$
+declare
+  v_f record;
+begin
+  for v_f in select oid, prosrc, pg_get_functiondef(oid) as source from pg_proc
+              where oid in ('public.remove_member(uuid)'::regprocedure, 'public.set_member_role(uuid, text)'::regprocedure) loop
+    if v_f.prosrc !~ '\nbegin\n  select \* into v_m from' then
+      raise exception '% sieht anders aus als gedacht', v_f.oid::regprocedure;
+    end if;
+    execute replace(v_f.source, E'\nbegin\n', E'\nbegin\n  perform private.lock_group((select group_id from public.group_members where id = p_member));\n');
+  end loop;
+end $do$;
+
+-- Eine Gruppe ohne Admin gibt es nur, wenn niemand mit Konto übrig war: Wer dann kommt, übernimmt
+do $do$
+declare
+  v_old text := pg_get_functiondef('public.join_group(text)'::regprocedure);
+  v_new text := replace(v_old, $$  update public.group_invites set use_count$$, $$  update public.group_members set role = 'admin'
+   where group_id = v_inv.group_id and user_id = auth.uid() and cardinality(private.admins(v_inv.group_id)) = 0;
+  update public.group_invites set use_count$$);
+begin
+  if v_new = v_old then
+    raise exception 'join_group sieht anders aus als gedacht';
+  end if;
+  execute v_new;
+end $do$;
+
 create or replace function public.delete_my_account() returns void
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -916,6 +962,7 @@ declare
   v_due interval[];
   v_days integer;
   v_meal public.meals;
+  v_rotation uuid;
   v_event text;
 begin
   -- Das Ende der Pause ist erreicht
@@ -994,6 +1041,9 @@ begin
   for v_id in select m.id from public.meals m
                where m.status in ('planned', 'confirmed', 'running') and private.due_reminder(m) is not null loop
     begin
+      select rotation_id into v_rotation from public.meals where id = v_id;
+      perform 1 from public.rotations where id = v_rotation for update skip locked;
+      continue when v_rotation is not null and not found;
       select * into v_meal from public.meals where id = v_id for update skip locked;
       v_event := private.due_reminder(v_meal);
       update public.meals
@@ -1024,4 +1074,4 @@ $$;
 
 revoke all on function private.admins(uuid), private.still_sent(interval[], timestamptz), private.resume(uuid, timestamptz),
   private.apply_rules(public.groups, public.groups), private.lock_meal(uuid), private.cancel_drawn(uuid, text, text, uuid),
-  private.lock_report(uuid), private.due_reminder(public.meals) from public, anon, authenticated;
+  private.lock_report(uuid), private.lock_group(uuid), private.due_reminder(public.meals) from public, anon, authenticated;

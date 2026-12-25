@@ -7,7 +7,7 @@ CREATE OR REPLACE FUNCTION private.admins(p_group uuid)
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  select array_agg(id) from public.group_members where group_id = p_group and role = 'admin' and status = 'active'
+  select array(select id from public.group_members where group_id = p_group and role = 'admin' and status = 'active')
 $function$;
 
 CREATE OR REPLACE FUNCTION private.apply_rules(p_old groups, p_new groups)
@@ -135,7 +135,9 @@ begin
   update public.entry_reports set status = 'rejected', resolved_at = now() where entry_id = v_meal.entry_id and status = 'open';
   update public.meals set status = 'cancelled', entry_id = null, cancel_reason = p_reason, cancelled_by = p_by, cancelled_at = now()
    where id = p_meal;
-  update public.rotation_entries set state = p_lot, sits_out_next = p_reason in ('cant', 'no_table'), updated_at = now()
+  -- Ohne die Person ist auch ihr Los raus, sonst wartet die Runde für immer auf sie
+  update public.rotation_entries e set sits_out_next = p_reason in ('cant', 'no_table'), updated_at = now(),
+         state = case when (select status from public.group_members where id = e.member_id) = 'active' then p_lot else 'dropped' end
    where id = v_meal.entry_id;
   update public.meal_dates
      set status = case when v_keep_date then 'open' else 'cancelled' end, meal_id = case when not v_keep_date then meal_id end
@@ -144,6 +146,9 @@ begin
     insert into public.meal_date_answers (date_id, member_id, available)
     select id, v_meal.host_member_id, false from public.meal_dates where rotation_id = v_meal.rotation_id and status = 'open'
     on conflict (date_id, member_id) do update set available = false, answered_at = now();
+  end if;
+  if v_meal.rotation_id is not null then
+    perform private.refresh_rotation(v_meal.rotation_id);
   end if;
 end;
 $function$;
@@ -451,6 +456,18 @@ CREATE OR REPLACE FUNCTION private.local_time(p_group uuid, p_day date, p_time t
  SET search_path TO ''
 AS $function$
   select (p_day + p_time) at time zone timezone from public.groups where id = p_group
+$function$;
+
+CREATE OR REPLACE FUNCTION private.lock_group(p_group uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  perform 1 from public.rotations where group_id = p_group and status <> 'finished' for update;
+  perform 1 from public.group_members where group_id = p_group and role = 'admin' order by id for update;
+end;
 $function$;
 
 CREATE OR REPLACE FUNCTION private.lock_meal(p_meal uuid)
@@ -791,6 +808,7 @@ begin
                       where m.rotation_id = v_r.id and m.status in ('planned', 'confirmed', 'running')) then
     update public.rotations set status = 'finished', finished_at = now(), paused_at = null, paused_until = null, pause_reason = null
      where id = v_r.id returning * into v_r;
+    update public.meal_dates set status = 'cancelled' where rotation_id = v_r.id and status = 'open';
   end if;
   return v_r;
 end;
@@ -875,8 +893,7 @@ declare
   v_m public.group_members;
   v_new uuid;
 begin
-  perform 1 from public.rotations where status <> 'finished'
-     and group_id = (select group_id from public.group_members where id = p_member) for update;
+  perform private.lock_group((select group_id from public.group_members where id = p_member));
   select * into v_m from public.group_members where id = p_member for update;
   if v_m.id is null or v_m.status = 'left' then
     return;
@@ -978,6 +995,7 @@ declare
   v_due interval[];
   v_days integer;
   v_meal public.meals;
+  v_rotation uuid;
   v_event text;
 begin
   -- Das Ende der Pause ist erreicht
@@ -1056,6 +1074,9 @@ begin
   for v_id in select m.id from public.meals m
                where m.status in ('planned', 'confirmed', 'running') and private.due_reminder(m) is not null loop
     begin
+      select rotation_id into v_rotation from public.meals where id = v_id;
+      perform 1 from public.rotations where id = v_rotation for update skip locked;
+      continue when v_rotation is not null and not found;
       select * into v_meal from public.meals where id = v_id for update skip locked;
       v_event := private.due_reminder(v_meal);
       update public.meals
@@ -1371,7 +1392,7 @@ begin
   elsif v_meal.status <> 'planned' then
     perform private.fail('feast_already_started', 'Das Festmahl läuft schon oder ist vorbei.');
   end if;
-  update public.meals set status = 'confirmed', confirmed_at = now(), reserved_for = p_reserved_for
+  update public.meals set status = 'confirmed', confirmed_at = now(), reserved_for = p_reserved_for, day_reminder_sent = false, overdue_reminder_sent = false
    where id = p_meal;
 end;
 $function$;
@@ -1691,6 +1712,8 @@ begin
        set user_id = auth.uid(), role = case when role = 'guest' then 'member' else role end
      where id = v_inv.claims_member_id;
   end if;
+  update public.group_members set role = 'admin'
+   where group_id = v_inv.group_id and user_id = auth.uid() and cardinality(private.admins(v_inv.group_id)) = 0;
   update public.group_invites set use_count = use_count + 1 where id = v_inv.id;
   return jsonb_build_object('state', v_state, 'group_id', v_inv.group_id);
 end;
@@ -1921,6 +1944,7 @@ AS $function$
 declare
   v_m public.group_members;
 begin
+  perform private.lock_group((select group_id from public.group_members where id = p_member));
   select * into v_m from public.group_members where id = p_member;
   if v_m.id is null or not private.is_admin(v_m.group_id) then
     perform private.fail('admins_only', 'Das können nur Admins.');
@@ -2138,6 +2162,7 @@ AS $function$
 declare
   v_m public.group_members;
 begin
+  perform private.lock_group((select group_id from public.group_members where id = p_member));
   select * into v_m from public.group_members where id = p_member for update;
   if v_m.id is null or not private.is_admin(v_m.group_id) then
     perform private.fail('admins_only', 'Das können nur Admins.');
