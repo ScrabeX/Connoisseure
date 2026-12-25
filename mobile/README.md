@@ -1,12 +1,12 @@
 # Connoisseure – App für iOS und Android
 
-Die native App zu Connoisseure, gebaut mit [Expo](https://docs.expo.dev) (React Native, SDK 58) und TypeScript. Die Web-App im Repository-Root bleibt davon unberührt. Beide nutzen dasselbe Supabase-Backend.
+Die native App zu Connoisseure, gebaut mit [Expo](https://docs.expo.dev) (React Native, SDK 58) und TypeScript. Die Web-App im Repository-Root bleibt davon unberührt.
 
-**Stand:** Gerüst. Echt sind Anmeldung (Gruppen-PIN), Vorname wählen, Profil (Vorname wechseln, Abmelden) und der Tab **Historie**. Alle anderen Screens sind Platzhalter, die beschreiben, was dort hinkommt.
+**Stand:** Klickbarer Prototyp des Triple-A-Designs mit rund 200 Screens. Alles sind Beispieldaten. Es gibt keine Verbindung zur Datenbank, und nach dem Neuladen fängt alles von vorne an. Nur die gewählte Darstellung (hell oder dunkel) bleibt.
 
 ## Starten
 
-Du brauchst Node.js 20 oder neuer und auf dem Handy die App **Expo Go** (App Store oder Google Play).
+Du brauchst Node.js 22 (ab 22.13) oder 24 und auf dem Handy die App **Expo Go** (App Store oder Google Play).
 
 ```bash
 cd mobile
@@ -16,14 +16,30 @@ npx expo start
 
 Im Terminal erscheint ein QR-Code. Scanne ihn mit der Kamera-App (iPhone) bzw. aus Expo Go heraus (Android). Handy und Rechner müssen im selben WLAN sein. Klappt das nicht, hilft `npx expo start --tunnel`.
 
-Änderungen am Code erscheinen sofort auf dem Handy. Ein Neuladen erzwingst du mit `r` im Terminal.
+Mit `w` im Terminal öffnet sich der Prototyp im Browser. Änderungen am Code erscheinen sofort. Ein Neuladen erzwingst du mit `r`.
+
+## Durchklicken
+
+**Anmelden:** Mit Apple oder Google landest du in einem fertigen Beispielkonto mit drei Gruppen. Mit E-Mail legst du ein neues, leeres Konto an.
+
+**Testmenü:** Der kleine Griff „Test“ am rechten Rand spielt alles, was sonst andere oder die Zeit erledigen. Du findest es auch in den Einstellungen.
+
+- **Was als Nächstes passiert:** Die anderen werfen Lose ein, sagen zu, reservieren oder bewerten. So spielst du eine ganze Runde allein durch.
+- **Zu einer Phase springen:** vom Sammeln bis „Runde durch“.
+- **Du bist:** Admin oder Mitglied.
+- **Verbindung:** zeigt, wie die App beim Laden, bei Fehlern und ohne Netz aussieht.
+- **Alle Screens des Designs:** öffnet jeden Screen direkt über seine Nummer, zum Beispiel B4.05.
+
+**Codes:** Jeder Code gilt. Zum Ausprobieren der Fehler: Ein Login-Code, der auf 0 endet, ist falsch, und ein Einladungs- oder Freunde-Code, der auf Z endet, ist unbekannt.
+
+Telefon, Karten, Website, Kamera und Teilen sind nur angedeutet, die App sagt dann, was sich dort öffnen würde.
 
 ## Prüfen
 
 ```bash
 npm run typecheck   # TypeScript
 npm run lint        # ESLint, inklusive Architekturregel (siehe unten)
-npm test            # Logik-Tests (Score, Aktivität, Datumsformat) mit dem Test-Runner von Node
+npm test            # Logik-Tests (Ablauf einer Runde, Score, Aktivität, Datumsformat, Stadtplan, Karte der Restaurant-Seite, Herunterwischen der Blätter) mit dem Test-Runner von Node
 ```
 
 ## Aufbau
@@ -31,49 +47,69 @@ npm test            # Logik-Tests (Score, Aktivität, Datumsformat) mit dem Test
 ```
 src/
   app/          Screens. Jede Datei ist eine Route (Expo Router), _layout.tsx legt die Navigation fest.
-    _layout.tsx   Root: Login → Vorname wählen → App (Stack.Protected)
-    login.tsx, member.tsx
-    (tabs)/       Tab-Leiste: index = Fressung, history = Historie, saved = Merkliste, stats = Statistik
-    (modals)/     Alles, was als Blatt von unten aufgeht: Profil, Bewerten, Live-Ziehung …
-    meal/[id].tsx Details einer Fressung ([id] ist ein Parameter in der URL)
-  components/   UI-Bausteine ohne Datenabruf (Button, Avatar, ScoreBadge, HistoryCard …) und die Farben
-  hooks/        Datenabruf für Screens: useMembers(), useMeals() … (TanStack Query)
-  lib/api/      Die gesamte Kommunikation mit dem Backend: getMeals(), signInWithGroupPin() …
-  lib/          Reine Logik ohne Backend und ohne UI (Score-Berechnung, Datumsformate) mit Tests
-  store/        Zustand, der nur auf dem Gerät lebt: welcher Vorname gewählt ist (Zustand + AsyncStorage)
+    (tabs)/       Tab-Leiste: index = Gruppe, saved = Merkliste, friends = Freunde, profile = Profil
+    test.tsx      Liste aller Screens, nur im Prototyp
+  home/         Startseite der Gruppe: die Hauptkarte je Phase (hero/), der Topf, Runden und Statistik
+  propose/      Vorschlagen und Goldenes Ticket
+  feast/        Festmahl nachlesen und teilen
+  rating/       Bewerten
+  map/          Der Stadtplan, in dem man wischt und zoomt, und die Restaurants darauf
+  start/ groups/ friends/ places/ settings/ profile/   Bausteine der übrigen Bereiche
+  sheets/       Was von unten aufgeht, und Dialoge
+  components/   Das Design-System: Farben (theme.ts), Schriften (text.tsx), Knöpfe, Karten, Listen, Pott …
+  demo/         Nur im Prototyp: Beispieldaten (data.ts), Zustand und Ablauf (store.ts), Testmenü, Screen-Liste (boards/)
+  lib/          Reine Logik ohne UI, mit Tests
+  lib/api/      Die gesamte Kommunikation mit dem Backend. Der Prototyp benutzt sie nicht.
 ```
 
-Ordner in Klammern wie `(tabs)` gruppieren Screens, tauchen aber nicht in der URL auf: `src/app/(tabs)/history.tsx` ist die Route `/history`.
+Ordner in Klammern wie `(tabs)` gruppieren Screens, tauchen aber nicht in der URL auf: `src/app/(tabs)/saved.tsx` ist die Route `/saved`.
 
-### So fließen die Daten
+### Hell und Dunkel
 
-```
-Screen (app/)  →  Hook (hooks/)  →  API-Funktion (lib/api/)  →  Supabase
-  zeigt an        cacht, lädt neu     kennt Tabellen und Felder
-```
+Unter Profil, Einstellungen, „Darstellung“ wählt man Automatisch (wie das Handy), Hell oder Dunkel. Die Wahl bleibt nach dem Neustart erhalten.
 
-Beispiel: `src/app/(tabs)/history.tsx` ruft `useMeals()` auf. Der Hook fragt über TanStack Query `getMeals()` aus `lib/api/meals.ts` ab. Den Cache teilen sich alle Screens: Nutzen zwei Screens `useMembers()`, wird trotzdem nur einmal geladen. Runterziehen lädt neu.
+- Farben holt jeder Baustein mit `const { colors, shadows } = useTheme()` (theme.ts), nie als Hex-Wert. Jede Rolle hat dort einen hellen und einen dunklen Wert.
+- `surface` ist eine Karte, `raised` ein Blatt oder Dialog. In Blättern werden Karten von selbst heller.
+- Flächen, die in beiden Darstellungen dunkel oder farbig sind (`dark`, `heroGreen`, `heroCopper`), tragen immer `onDark`.
+- Was für alle gleich aussehen muss, steht in `<ThemeContext value={light}>`: Bilder zum Teilen, die Auslosung, das Goldene Ticket, die Enthüllung, Fotos im Vollbild und der Scanner. QR-Codes bleiben immer dunkel auf Weiß.
+- Pott und die Stadtpläne (`assets/demo/map/dark/`) sind für den Dunkelmodus eigens gezeichnet.
+
+### Bewegung
+
+Neue Screens benutzen diese Bausteine aus `components/` statt eigener Animationen:
+
+- `Press` (press.tsx): Knopf oder Karte, die unter dem Finger nachgibt.
+- `Swap` (swap.tsx): tauscht Inhalt aus, zum Beispiel beim Reiter. Neues kommt von der Seite, auf der es liegt.
+- `Slot` (swap.tsx): Teil einer Liste. Kommt etwas dazu oder verschwindet, rückt der Rest nach.
+- `Pop` (swap.tsx): lässt ein Symbol aufploppen, etwa Haken und Lesezeichen.
+- `Sheet` (overlay.tsx) und `TallSheet` (tall-sheet.tsx): Blatt von unten. Es folgt dem Finger und hat deshalb kein Kreuz. Gebaut ist das in bottom-sheet.tsx. Dreht oder scrollt im Blatt noch etwas Eigenes, kommt es in `KeepsStill`.
+- `SwipeTabs` (swipe-tabs.tsx): Seiten nebeneinander, die man auch mit dem Finger wechselt.
+- `useGlide` (motion.ts): lässt einen Wert gleiten statt springen, etwa die Kapsel in der Tab-Leiste.
+- `once` (motion.ts): eine Bewegung mit eigenen Zwischenschritten. Ohne sie blitzt auf dem Handy kurz das Ende auf, bevor die Bewegung anfängt.
+
+Mit „Bewegung reduzieren“ in den Einstellungen des Handys steht alles still.
+
+Oben bleibt nirgends eine Leiste stehen: Der Kopf einer Seite und der Titel eines Blatts gehören zum Inhalt und scrollen mit weg (`Screen` und `Sheet` machen das von selbst). Unter Uhr und Batterie liegt auch keine Fläche: `TopEdge` (top-edge.tsx) lässt den Inhalt dort weich auslaufen. Scroll-Listen fangen deshalb erst unter der Statusleiste an, sonst malt iOS dort seinen eigenen Rand.
+
+### Stadtplan
+
+Der Plan besteht aus fertigen Bildern in `assets/demo/map/`: Hannover in vier Zoomstufen, dazu ein Stück Celle und Berlin. Gezeichnet sind sie aus freien Daten von OpenStreetMap (Lizenz ODbL, bezogen über Overture Maps). Deshalb steht auf jeder größeren Karte „© OpenStreetMap“. Die Bilder zeigt `expo-image`: Es behält sie im Speicher, darum steht die Karte im Vollbild sofort. Tippen wertet die Karte selbst aus: Es zählt das Restaurant, das dem Finger am nächsten ist.
 
 ### Architekturregel
 
-Screens, Komponenten und Hooks sprechen **nie direkt mit Supabase**, sondern nur über Funktionen aus `@/lib/api`. Wechseln wir später zu einem eigenen Backend, tauschen wir nur `src/lib/api/` aus. Die Datenformen in `lib/api/types.ts` bleiben dabei gleich.
+Screens und Bausteine holen ihre Daten nur aus `@/demo`, vor allem mit `useGroup()` und `useDemo()`. `npm run lint` meldet jeden Import von `@supabase/...` oder `@/lib/api` als Fehler, damit der Prototyp garantiert nichts in der Datenbank ändert.
 
-`npm run lint` setzt die Regel durch: Ein Import von `@supabase/...` außerhalb von `src/lib/api/` ist ein Fehler.
+### Vom Prototyp zur echten App
 
-### Anmeldung
-
-Wie in der Web-App teilt sich die Gruppe ein Supabase-Konto. Der Gruppen-PIN ist sein Passwort. Die Sitzung bleibt auf dem Gerät gespeichert (AsyncStorage) und erneuert sich selbst. Wer man ist, wählt man danach nur lokal über den Vornamen (`store/current-member.ts`).
-
-## Einen Screen umbauen
-
-1. Fehlt eine Backend-Funktion, schreib sie in `src/lib/api/` und exportiere sie in `index.ts`.
-2. Leg dazu einen Hook in `src/hooks/` an (`useQuery` zum Lesen, `useMutation` zum Ändern).
-3. Ersetze im Screen `<Placeholder … />` durch echte Komponenten. Vorlage: `src/app/(tabs)/history.tsx`.
+1. Hooks bauen, die dieselben Daten über `src/lib/api/` laden, und damit `useGroup()` und `useDemo()` in den Screens ersetzen. Die Hooks aus dem Gerüst stehen noch in der Historie von `feat/expo-app`.
+2. Was in `demo/store.ts` den Ablauf steuert (Auslosung, Veto, Abschluss einer Runde), gehört ins Backend.
+3. `src/demo/`, `app/test.tsx` und den Test-Knopf in `app/_layout.tsx` löschen und in `eslint.config.js` die Regel für `@/lib/api` entfernen.
 
 ## Noch offen
 
-- Alle Platzhalter-Screens (Fressung mit Rotation, Merkliste, Statistik, Karte, Fotos, Details, alle Dialoge)
-- Neues Mitglied eintragen, Prüfung, ob das gemerkte Mitglied noch aktiv ist
-- Push-Nachrichten (Expo Push statt Web-Push, braucht Änderungen am Backend)
-- Schriften (Bricolage Grotesque, Inter, Fraunces), App-Icon und Splash im Connoisseure-Design
+- Echte Fotos vom Essen, bis dahin gibt es unscharfe Platzhalter
+- Echte Rechtstexte und die Übersetzung ins Englische
+- Push-Nachrichten, Kamera und Teilen in echt
+- Ein echter Kartendienst, denn die Bilder zeigen nur die Städte aus den Beispieldaten
+- App-Icon und Splash im Connoisseure-Design
 - Store-Builds mit EAS (Bundle-ID, Signierung)

@@ -1,57 +1,78 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, type ReactNode } from 'react';
+import { Appearance, Platform, useColorScheme } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { colors } from '@/components/theme';
-import { useSignedIn } from '@/hooks/use-signed-in';
-import { useCurrentMemberLoaded, useCurrentMemberStore } from '@/store/current-member';
+import { softCurve, SWITCH } from '@/components/motion';
+import { OverlayHost } from '@/components/overlay';
+import { dark, light, MAX_WIDTH, ThemeContext } from '@/components/theme';
+import { TestButton } from '@/demo/test-button';
+import { useAppearance } from '@/settings/appearance';
 
 void SplashScreen.preventAutoHideAsync();
 
-const queryClient = new QueryClient();
+/** Der vorige Screen bleibt dahinter sichtbar. Herein und hinaus bewegen sich diese Screens selbst. */
+const overPrevious = { presentation: 'transparentModal', animation: 'none', contentStyle: { backgroundColor: 'transparent' } } as const;
 
-export default function RootLayout() {
-  return (
-    <QueryClientProvider client={queryClient}>
-      <RootNavigator />
-    </QueryClientProvider>
-  );
+const arriving = { animationName: { from: { opacity: 0, transform: [{ translateY: 12 }] }, to: { opacity: 1, transform: [{ translateY: 0 }] } }, animationDuration: '0.28s', animationTimingFunction: softCurve } as const;
+
+/** Auf dem Handy bewegt der Stapel neue Screens selbst, im Browser stünden sie ohne Übergang da. */
+function WebScreen({ options, children }: { options: { presentation?: string }; children: ReactNode }) {
+  const still = useReducedMotion();
+  return <Animated.View style={[{ flex: 1 }, !still && options.presentation !== overPrevious.presentation && arriving]}>{children}</Animated.View>;
 }
 
-// Wie in der Web-App: erst Gruppen-PIN, dann Vorname wählen, dann die App.
-function RootNavigator() {
-  const signedIn = useSignedIn();
-  const memberId = useCurrentMemberStore((state) => state.memberId);
-  const memberLoaded = useCurrentMemberLoaded();
-  const ready = signedIn !== undefined && memberLoaded;
+export default function RootLayout() {
+  const { choice, ready } = useAppearance();
+  const system = useColorScheme();
+  const theme = (choice === 'auto' ? system : choice) === 'dark' ? dark : light;
+  const { colors } = theme;
+  const [loaded] = useFonts({
+    'Bricolage-Title': require('@/assets/fonts/Bricolage-Title.ttf'),
+    'Bricolage-Number': require('@/assets/fonts/Bricolage-Number.ttf'),
+    'Bricolage-Initial': require('@/assets/fonts/Bricolage-Initial.ttf'),
+    'Inter-Regular': require('@/assets/fonts/Inter-Regular.ttf'),
+    'Inter-Medium': require('@/assets/fonts/Inter-Medium.ttf'),
+    'Inter-SemiBold': require('@/assets/fonts/Inter-SemiBold.ttf'),
+    'Fraunces-Italic': require('@/assets/fonts/Fraunces-Italic.ttf'),
+    'Fraunces-MediumItalic': require('@/assets/fonts/Fraunces-MediumItalic.ttf'),
+  });
 
   useEffect(() => {
-    if (ready) SplashScreen.hide();
-  }, [ready]);
+    if (loaded && ready) SplashScreen.hide();
+  }, [loaded, ready]);
 
-  if (!ready) return null;
+  useEffect(() => {
+    // Damit auch Tastatur und Menüs des Handys zur Wahl passen. Im Browser gibt es das nicht.
+    if (ready && Platform.OS !== 'web') Appearance.setColorScheme(choice === 'auto' ? 'unspecified' : choice);
+  }, [choice, ready]);
 
+  if (!loaded || !ready) return null;
+
+  // Im Browser bleibt die App so schmal wie ein Handy, und Expo Router kennt dort die Ränder des Bildschirms nicht.
   return (
-    <Stack
-      screenOptions={{
-        headerTintColor: colors.sageDark,
-        headerBackButtonDisplayMode: 'minimal',
-        contentStyle: { backgroundColor: colors.paper },
-      }}>
-      <Stack.Protected guard={!signedIn}>
-        <Stack.Screen name="login" options={{ headerShown: false }} />
-      </Stack.Protected>
-      <Stack.Protected guard={signedIn && memberId === null}>
-        <Stack.Screen name="member" options={{ headerShown: false }} />
-      </Stack.Protected>
-      <Stack.Protected guard={signedIn && memberId !== null}>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="meal/[id]" />
-        <Stack.Screen name="map" />
-        <Stack.Screen name="photos" />
-        <Stack.Screen name="(modals)" options={{ headerShown: false, presentation: 'modal' }} />
-      </Stack.Protected>
-    </Stack>
+    <ThemeContext value={theme}>
+      <StatusBar style={theme === dark ? 'light' : 'dark'} />
+      <GestureHandlerRootView style={{ flex: 1, alignItems: 'center', backgroundColor: colors.fill }}>
+        <SafeAreaProvider style={{ width: '100%', maxWidth: MAX_WIDTH, overflow: 'hidden', backgroundColor: colors.bg }}>
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} screenLayout={Platform.OS === 'web' ? WebScreen : undefined}>
+            <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+            {/* Auf einer Karte bewegt der Finger die Karte, er wischt nicht zurück. Bei den Runden steht sie schon da, nur die Seite davor blendet aus. */}
+            <Stack.Screen name="round/map" options={{ animation: 'fade', animationDuration: SWITCH, gestureEnabled: false }} />
+            <Stack.Screen name="propose/map" options={{ gestureEnabled: false }} />
+            <Stack.Screen name="feast/rate" options={overPrevious} />
+            <Stack.Screen name="special/rate" options={overPrevious} />
+            <Stack.Screen name="feast/reveal" options={overPrevious} />
+          </Stack>
+          <TestButton />
+          <OverlayHost />
+        </SafeAreaProvider>
+      </GestureHandlerRootView>
+    </ThemeContext>
   );
 }

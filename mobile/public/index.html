@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <title>%WEB_TITLE%</title>
+    <script>
+      // Der Prototyp merkt sich nichts. Nach dem Neuladen geht es deshalb wieder vorne los, nur die Liste aller Screens bleibt offen.
+      if (location.pathname !== '/test') history.replaceState(null, '', '/');
+    </script>
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+        background: #ebe5df;
+      }
+      /* Wie in einer App: Beim Wischen wird kein Text markiert. */
+      body {
+        overflow: hidden;
+        -webkit-user-select: none;
+        user-select: none;
+      }
+      /* Den Fokus zeigt schon der Rahmen des Felds. */
+      input,
+      textarea {
+        outline: none;
+        -webkit-user-select: text;
+        user-select: text;
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+  </head>
+  <body>
+    <noscript>Der Prototyp braucht JavaScript.</noscript>
+    <div id="root"></div>
+  </body>
+</html>
