@@ -1,4 +1,7 @@
-// Erzeugt database.ts aus einer frischen lokalen Datenbank mit allen Migrationen, also schon bevor etwas live geht.
+// Erzeugt aus einer frischen lokalen Datenbank mit allen Migrationen, also schon bevor etwas live geht:
+//   database.ts    Typen aller Tabellen und Funktionen für die App
+//   functions.sql  Quelltext aller Funktionen, so wie sie nach der letzten Migration sind. Ein Pull Request zeigt damit,
+//                  was sich an einer Funktion wirklich ändert, auch wenn die Migration sie ganz neu schreibt.
 // Nach jeder neuen Migration: npm ci --prefix app/supabase/types && node app/supabase/types/generate.mjs
 // Braucht dasselbe Postgres wie tests/run.sh, und PGHOST muss gesetzt sein.
 import { execFileSync } from 'node:child_process';
@@ -17,6 +20,12 @@ const database = 'connoisseure_types';
 execFileSync(fileURLToPath(new URL('../tests/fresh_db.sh', import.meta.url)), [database], { stdio: 'inherit' });
 const pool = new pg.Pool({ database });
 const metadata = await introspect(pool, { includedSchemas: ['public'] });
+const { rows: functions } = await pool.query(`
+  select pg_get_functiondef(oid) as source
+    from pg_proc
+   where pronamespace in ('public'::regnamespace, 'private'::regnamespace)
+     and proname <> 'rls_auto_enable' -- legt Supabase selbst an
+   order by pronamespace::regnamespace::text collate "C", oid::regprocedure::text collate "C"`);
 const types = await generateTypescript(sortGeneratorMetadata(metadata), {
   detectOneToOneRelationships: true,
   postgrestVersion: '17.1', // Version der Schnittstelle live
@@ -24,3 +33,9 @@ const types = await generateTypescript(sortGeneratorMetadata(metadata), {
 await pool.end();
 execFileSync('dropdb', [database]);
 writeFileSync(new URL('database.ts', import.meta.url), header + types);
+writeFileSync(
+  new URL('functions.sql', import.meta.url),
+  `-- Automatisch erzeugt aus den Migrationen, nicht von Hand ändern und nicht ausführen. Siehe ./generate.mjs.
+-- Zum Nachlesen: So sehen die Funktionen heute aus. Ändern geht nur mit einer neuen Migration.
+${functions.map((f) => `\n${f.source.trimEnd()};\n`).join('')}`,
+);
