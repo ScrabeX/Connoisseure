@@ -7,7 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { softCurve } from '@/components/motion';
+import { softCurve, SWITCH } from '@/components/motion';
 import { OverlayHost } from '@/components/overlay';
 import { colors, MAX_WIDTH } from '@/components/theme';
 import { TestButton } from '@/demo/test-button';
@@ -49,8 +49,8 @@ export default function RootLayout() {
       <SafeAreaProvider style={{ width: '100%', maxWidth: MAX_WIDTH, overflow: 'hidden', backgroundColor: colors.bg }}>
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} screenLayout={Platform.OS === 'web' ? WebScreen : undefined}>
           <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
-          {/* Auf einer Karte bewegt der Finger die Karte, er wischt nicht zurück. Bei den Runden wächst sie aus ihrem Ausschnitt heraus. */}
-          <Stack.Screen name="round/map" options={{ animation: 'fade', gestureEnabled: false }} />
+          {/* Auf einer Karte bewegt der Finger die Karte, er wischt nicht zurück. Bei den Runden steht sie schon da, nur die Seite davor blendet aus. */}
+          <Stack.Screen name="round/map" options={{ animation: 'fade', animationDuration: SWITCH, gestureEnabled: false }} />
           <Stack.Screen name="propose/map" options={{ gestureEnabled: false }} />
           <Stack.Screen name="feast/rate" options={overPrevious} />
           <Stack.Screen name="special/rate" options={overPrevious} />
