@@ -45,8 +45,6 @@ select pg_temp.as_user(3); insert into t values ('los3', public.submit_entry(pg_
 select pg_temp.as_user(4); insert into t values ('los4', public.submit_entry(pg_temp.v('r'), pg_temp.v('Dora'), 'd'));
 select pg_temp.as_user(1); select public.remove_entry(pg_temp.v('los4'));
 select pg_temp.refused(1, $$remove_entry(pg_temp.v('los4'))$$, 'lot_not_in_pot');
-select pg_temp.refused(4, $$submit_entry(pg_temp.v('r'), pg_temp.v('Dora'), 'd')$$, 'lot_not_in_pot');
-select pg_temp.refused(2, $$poke_member(pg_temp.v('r'), pg_temp.mem(4))$$, 'cannot_nudge');
 select pg_temp.refused(2, $$poke_member(pg_temp.v('r'), pg_temp.mem(2))$$, 'cannot_nudge');
 select pg_temp.refused(2, $$poke_member(pg_temp.v('unbekannt'), pg_temp.mem(3))$$, 'round_not_found');
 select pg_temp.refused(2, $$report_entry(pg_temp.v('unbekannt'), 'veto')$$, 'lot_not_found');
@@ -62,7 +60,8 @@ insert into t values ('d', public.set_meal_date(pg_temp.v('r'), '2099-12-18 18:3
 select pg_temp.refused(1, $$draw_rotation(pg_temp.v('r'))$$, 'nothing_to_draw');
 select pg_temp.as_user(2); select public.answer_meal_date(pg_temp.v('d'), true);
 select pg_temp.as_user(1); insert into t values ('m', public.draw_rotation(pg_temp.v('r')));
-select pg_temp.refused(1, $$draw_rotation(pg_temp.v('r'))$$, 'already_drawn');
+select pg_temp.refused(1, $$draw_rotation(pg_temp.v('r'))$$, 'already_drawn', jsonb_build_object('meal_id', pg_temp.v('m')));
+select pg_temp.refused(2, $$submit_entry(pg_temp.v('r'), pg_temp.v('Dora'), 'd')$$, 'lot_not_in_pot');
 select pg_temp.refused(3, $$answer_meal_date(pg_temp.v('d'), true)$$, 'date_closed');
 select pg_temp.refused(3, $$report_entry(pg_temp.v('los2'), 'keine Lust')$$, 'invalid_value', '{"field": "kind"}');
 
@@ -70,7 +69,7 @@ select pg_temp.refused(3, $$report_entry(pg_temp.v('los2'), 'keine Lust')$$, 'in
 select pg_temp.refused(2, $$confirm_meal(pg_temp.v('unbekannt'))$$, 'feast_not_found');
 select public.confirm_meal(pg_temp.v('m'), '2099-12-18 18:30+00');
 select pg_temp.refused(2, $$confirm_meal(pg_temp.v('m'))$$, 'table_already_confirmed');
-select pg_temp.refused(3, $$start_meal(pg_temp.v('m'), array[pg_temp.mem(1)])$$, 'host_only');
+select pg_temp.refused(3, $$start_meal(pg_temp.v('m'), array[pg_temp.mem(1)])$$, 'host_or_admin_only');
 select pg_temp.refused(2, $$start_meal(pg_temp.v('m'), array[pg_temp.v('unbekannt')])$$, 'person_not_in_group');
 select pg_temp.as_user(1); select public.cancel_meal(pg_temp.v('m'));
 select pg_temp.refused(2, $$confirm_meal(pg_temp.v('m'))$$, 'feast_cancelled');
@@ -128,6 +127,6 @@ select pg_temp.refused(4, $$vote_report(pg_temp.v('meldung'), true)$$, 'guests_c
 select pg_temp.as_user(1); select public.remove_entry(pg_temp.v('los3'));
 select pg_temp.refused(2, $$submit_entry(pg_temp.v('r'), pg_temp.v('Dora'), 'x')$$, 'round_over');
 select pg_temp.refused(1, $$set_meal_date(pg_temp.v('r'), '2099-12-24 18:30+00')$$, 'round_over');
-select pg_temp.refused(1, $$set_rotation_paused(pg_temp.v('r'), true)$$, 'round_over');
+select pg_temp.refused(1, $$pause_rotation(pg_temp.v('r'))$$, 'round_over');
 reset role;
 \echo 'ALLE TESTS OK'

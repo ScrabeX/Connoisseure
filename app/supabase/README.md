@@ -32,6 +32,7 @@ Eigenes Supabase-Projekt **Connoisseure-app** (`mdkgrmtobdjxtvatuirw`, eu-west-1
 | `20261225100000_housekeeping` | Schritt 14, Sicherheitsnetz: 29 fehlende Indizes auf Fremdschlüsseln, nächtliches Aufräumen (daily_cleanup, Cron `daily-cleanup`: Zeitplaner-Protokolle nach 7, Mitteilungen nach 90 Tagen), Projektadresse aus dem Vault (function_url), rls_auto_enable nicht mehr offen, is_real_admin weg | ja, 25.12.2026 |
 | `20261225110000_i18n_time` | Schritt 15, Sprache und Zeit: Fehler mit Schlüssel (`private.fail`), Texte für Push und Postfach je Sprache in `private.texts`, Zeitzone je Gruppe (`groups.timezone`), Ereignisse mit ihren endgültigen Namen, neue Wörter (Runde, Festmahl, ausgelost, Los) in allen Funktionen | ja, 25.12.2026 |
 | `20261225120000_privacy` | Schritt 16, Rechte: Lose sind zu, bis sie ausgelost sind, auch für Admins; Stadt, Freundescode und Sprache in `profile_private`; Restaurants sieht nur, wer damit zu tun hat, die Tabelle liegt in `private`, `public.places` ist eine sortierte Sicht; Gast-Link nur für die Person, die einlädt; Codes aus sicherem Zufall, Bremse gegen Durchprobieren (`too_many`), keine Probeläufe; preview_invite, join_group und add_friend_by_code antworten mit einem Zustand; wer entfernt wird, kommt mit keinem alten Code zurück; ein altes Veto gilt nicht mehr; Systemspalten sind nicht lesbar (`let_app_read`) | ja, 25.12.2026 |
+| `20261225130000_never_stuck` | Schritt 17, keine Runde bleibt hängen: leerer Topf pausiert die Runde (`paused_at`, `paused_until`, `pause_reason`), pause_rotation und resume_rotation statt set_rotation_paused, die Frist rückt um die Pause nach hinten; herausgenommenes Los darf neu rein; wer ausgelost ist und geht, macht den Weg für die nächste Auslosung frei; Absagen haben Grund, Person und Zeitpunkt (`cancel_drawn` ist der einzige Weg); Admins können starten; ohne Bewertung kein Abschluss; Leute ohne Konto zählen beim Veto nicht; neue Regeln gelten für die laufende Frist; Hinweise zu verstrichenem Termin und offenem Festmahl; zuerst die Runde sperren (`lock_meal`, `lock_report`), die Uhr wartet auf niemanden | nein |
 
 Entscheidungen (15.12.): nur die 4 festen Kategorien; wer geht oder sein Konto löscht, bleibt in Bewertungen als "Gelöschter User"; Zieh-Raum kommt später.
 
@@ -57,6 +58,11 @@ Entscheidungen (15.12.): nur die 4 festen Kategorien; wer geht oder sein Konto l
   Handys ein (`update groups set timezone`). Ein Sonderfestmahl hat keine Gruppe: Da schickt die App den Tag des Handys.
 - **Die Uhr** (`private.tick`, jede Minute) nimmt jede Gruppe für sich. Geht bei einer etwas schief, steht der Grund als
   Warnung im Protokoll der Datenbank, und alle anderen bekommen trotzdem, was fällig ist.
+- **Zwei zugleich**: Alles, was eine Runde, ihre Lose oder ihr Festmahl ändert, sperrt zuerst die Runde (`refresh_rotation`,
+  `lock_meal`, `lock_report`, bei Mitgliedern und Rollen `lock_group`) und liest erst dann. So blockieren sich zwei Leute nie
+  gegenseitig. `never_stuck_test.sql` ruft jede dieser Funktionen auf, während eine andere Verbindung die Runde festhält: Neue
+  gehören dort in die Liste. Die Uhr wartet nicht, sie überspringt (`skip locked`) und ist eine Minute später dran.
+- **Ein ausgelostes Festmahl** löst nur `private.cancel_drawn` auf: Es kümmert sich um Los, Termin, Abstimmung und Bescheid.
 
 ## Wer sieht was
 

@@ -562,6 +562,9 @@ export type Database = {
       }
       meals: {
         Row: {
+          cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
           completed_at: string | null
           confirmed_at: string | null
           created_at: string
@@ -570,14 +573,20 @@ export type Database = {
           group_id: string
           host_member_id: string | null
           id: string
+          open_reminder_sent: boolean
+          overdue_reminder_sent: boolean
           place_id: string
           rating_reminder_sent: boolean
           reserved_for: string | null
+          rotation_id: string | null
           started_at: string | null
           status: string
         }
         ComputedFields: never
         Insert: {
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           completed_at?: string | null
           confirmed_at?: string | null
           created_at?: string
@@ -586,13 +595,19 @@ export type Database = {
           group_id: string
           host_member_id?: string | null
           id?: string
+          open_reminder_sent?: boolean
+          overdue_reminder_sent?: boolean
           place_id: string
           rating_reminder_sent?: boolean
           reserved_for?: string | null
+          rotation_id?: string | null
           started_at?: string | null
           status?: string
         }
         Update: {
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           completed_at?: string | null
           confirmed_at?: string | null
           created_at?: string
@@ -601,13 +616,23 @@ export type Database = {
           group_id?: string
           host_member_id?: string | null
           id?: string
+          open_reminder_sent?: boolean
+          overdue_reminder_sent?: boolean
           place_id?: string
           rating_reminder_sent?: boolean
           reserved_for?: string | null
+          rotation_id?: string | null
           started_at?: string | null
           status?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "meals_cancelled_by_fkey"
+            columns: ["cancelled_by"]
+            isOneToOne: false
+            referencedRelation: "group_members"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "meals_entry_id_fkey"
             columns: ["entry_id"]
@@ -634,6 +659,13 @@ export type Database = {
             columns: ["place_id"]
             isOneToOne: false
             referencedRelation: "places"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meals_rotation_id_fkey"
+            columns: ["rotation_id"]
+            isOneToOne: false
+            referencedRelation: "rotations"
             referencedColumns: ["id"]
           },
         ]
@@ -1055,7 +1087,9 @@ export type Database = {
           group_id: string
           id: string
           number: number
-          paused: boolean
+          pause_reason: string | null
+          paused_at: string | null
+          paused_until: string | null
           reminders_sent: string[]
           started_at: string | null
           status: string
@@ -1069,7 +1103,9 @@ export type Database = {
           group_id: string
           id?: string
           number: number
-          paused?: boolean
+          pause_reason?: string | null
+          paused_at?: string | null
+          paused_until?: string | null
           reminders_sent?: string[]
           started_at?: string | null
           status?: string
@@ -1082,7 +1118,9 @@ export type Database = {
           group_id?: string
           id?: string
           number?: number
-          paused?: boolean
+          pause_reason?: string | null
+          paused_at?: string | null
+          paused_until?: string | null
           reminders_sent?: string[]
           started_at?: string | null
           status?: string
@@ -1376,6 +1414,10 @@ export type Database = {
           visits: number
         }[]
       }
+      pause_rotation: {
+        Args: { p_rotation: string; p_until?: string }
+        Returns: undefined
+      }
       poke_member: {
         Args: { p_member: string; p_rotation: string }
         Returns: undefined
@@ -1405,6 +1447,10 @@ export type Database = {
       report_entry: {
         Args: { p_entry: string; p_kind: string }
         Returns: string
+      }
+      resume_rotation: {
+        Args: { p_rotation: string; p_submit_until?: string }
+        Returns: undefined
       }
       revoke_invite: { Args: { p_invite: string }; Returns: undefined }
       rotation_submitters: {
@@ -1461,10 +1507,6 @@ export type Database = {
       }
       set_rotation_deadline: {
         Args: { p_rotation: string; p_submit_until: string }
-        Returns: undefined
-      }
-      set_rotation_paused: {
-        Args: { p_paused: boolean; p_rotation: string }
         Returns: undefined
       }
       skip_drawn: { Args: { p_meal: string }; Returns: undefined }

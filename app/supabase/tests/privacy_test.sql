@@ -293,8 +293,8 @@ select pg_temp.as_user(5); update t set v = public.report_entry(pg_temp.v('los6'
 select pg_temp.as_user(6); select public.skip_drawn(pg_temp.v('m'));
 select public.submit_entry(pg_temp.v('r'), public.upsert_place('Neues Geheimnis'), 'psst');
 select pg_temp.as_user(4);
+select pg_temp.expect_error($$select public.vote_report(pg_temp.v('veto'), true)$$, 'vote_over');
 do $$ begin
-  assert public.vote_report(pg_temp.v('veto'), true) = 'rejected', 'es gibt nichts mehr abzustimmen';
   assert not exists (select 1 from public.rotation_entries), 'das neue Los bleibt zu';
 end $$;
 -- Nochmal ausgelost. Diesmal beginnt das Festmahl, bevor U4 zustimmt.
@@ -302,8 +302,8 @@ update t set v = public.draw_rotation(pg_temp.v('r')) where k = 'm';
 select pg_temp.as_user(5); update t set v = public.report_entry(pg_temp.v('los6'), 'veto') where k = 'veto';
 select pg_temp.as_user(6); select public.start_meal(pg_temp.v('m'), array[pg_temp.mem(4)]);
 select pg_temp.as_user(4);
+select pg_temp.expect_error($$select public.vote_report(pg_temp.v('veto'), true)$$, 'vote_over');
 do $$ begin
-  assert public.vote_report(pg_temp.v('veto'), true) = 'rejected', 'sie essen schon';
   assert (select state from public.rotation_entries) = 'drawn', 'und U6 muss nichts ersetzen';
 end $$;
 select public.cancel_meal(pg_temp.v('m')); select public.remove_entry(pg_temp.v('los6'));
