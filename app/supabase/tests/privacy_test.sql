@@ -41,7 +41,7 @@ select pg_temp.as_user(7); select public.leave_group(pg_temp.v('g'));
 select pg_temp.as_user(1); insert into t values ('r2', public.start_rotation(pg_temp.v('g')));
 insert into t values ('Geheimtipp', public.upsert_place('Geheimtipp', p_provider => 'osm', p_provider_ref => 'node/2'));
 select public.submit_entry(pg_temp.v('r2'), pg_temp.v('Geheimtipp'), 'psst');
-select public.poke_member(pg_temp.v('r2'), pg_temp.mem(2));
+select public.poke_missing(pg_temp.v('r2'));
 select pg_temp.as_user(3); insert into t values ('Pizzeria', public.upsert_place('Pizzeria', p_provider => 'osm', p_provider_ref => 'node/1'));
 insert into t values ('los3', public.submit_entry(pg_temp.v('r2'), pg_temp.v('Pizzeria'), 'Holzofen'));
 select pg_temp.as_user(1); select public.close_pot(pg_temp.v('r2'));

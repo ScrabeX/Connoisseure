@@ -29,9 +29,7 @@ do $$ begin
   assert (select count(entry_id) from public.pot_status(pg_temp.v('r'))) = 2, 'zwei haben abgegeben';
   assert (select count(*) from public.rotation_entries) = 1, 'Inhalt bleibt geheim';
 end $$;
-select public.poke_member(pg_temp.v('r'), pg_temp.mem(3));
-select pg_temp.expect_error($$select public.poke_member(pg_temp.v('r'), pg_temp.mem(3))$$, 'already_nudged');
-select pg_temp.expect_error($$select public.poke_member(pg_temp.v('r'), pg_temp.mem(1))$$, 'has_lot');
+select public.poke_missing(pg_temp.v('r'));
 reset role;
 do $$ begin assert (select count(*) from public.notifications where event = 'nudged' and user_id = pg_temp.u(3)) = 1, 'Stups kommt an'; end $$;
 set role authenticated;

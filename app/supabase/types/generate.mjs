@@ -1,6 +1,7 @@
 // Erzeugt aus einer frischen lokalen Datenbank mit allen Migrationen, also schon bevor etwas live geht:
 //   database.ts    Typen aller Tabellen und Funktionen für die App
 //   errors.ts      Schlüssel und deutscher Satz jedes Fehlers, den das Backend selbst meldet
+//   events.ts      jedes Ereignis im Postfach mit seinem Schalter, Symbol und Ziel in der App
 //   functions.sql  Quelltext aller Funktionen, so wie sie nach der letzten Migration sind. Ein Pull Request zeigt damit,
 //                  was sich an einer Funktion wirklich ändert, auch wenn die Migration sie ganz neu schreibt.
 // Nach jeder neuen Migration: npm ci --prefix app/supabase/types && node app/supabase/types/generate.mjs
@@ -27,6 +28,7 @@ const { rows: functions } = await pool.query(`
    where pronamespace in ('public'::regnamespace, 'private'::regnamespace)
      and proname <> 'rls_auto_enable' -- legt Supabase selbst an
    order by pronamespace::regnamespace::text collate "C", oid::regprocedure::text collate "C"`);
+const { rows: events } = await pool.query('select event, topic, emoji, target from private.events order by event collate "C"');
 const types = await generateTypescript(sortGeneratorMetadata(metadata), {
   detectOneToOneRelationships: true,
   postgrestVersion: '17.1', // Version der Schnittstelle live
@@ -57,6 +59,19 @@ export const errors = {
 ${Object.keys(errors).sort().map((key) => `  ${key}: ${JSON.stringify(errors[key])},\n`).join('')}} as const
 
 export type ErrorKey = keyof typeof errors
+`,
+);
+writeFileSync(
+  new URL('events.ts', import.meta.url),
+  `// Automatisch erzeugt aus private.events, nicht von Hand ändern. Siehe ./generate.mjs.
+// topic: der Schalter in den Einstellungen (null: hat keinen eigenen). target: welcher Screen beim Antippen aufgeht. Dasselbe target
+// steht in notifications.data, dazu die passenden ids. Ältere Apps kennen neue Werte nicht und öffnen dann das Postfach.
+export const events = {
+${events.map(({ event, ...rest }) => `  ${event}: ${JSON.stringify(rest)},\n`).join('')}} as const
+
+export type NotificationEvent = keyof typeof events
+export type NotificationTopic = NonNullable<(typeof events)[NotificationEvent]["topic"]>
+export type NotificationTarget = (typeof events)[NotificationEvent]["target"]
 `,
 );
 writeFileSync(
