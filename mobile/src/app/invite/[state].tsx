@@ -22,6 +22,7 @@ export default function InviteScreen() {
   const group = useDemo(invitedTo);
   const own = useGroup();
   const members = group.members.filter((name) => name !== ME);
+  const inviter = group.admins.find((name) => name !== ME);
 
   const join = () => {
     haptic('success');
@@ -47,7 +48,7 @@ export default function InviteScreen() {
       <Screen left="close" centered gap={20} contentStyle={{ alignItems: 'center', paddingBottom: 0 }} footer={<><Button label="Beitreten" onPress={join} /><Button variant="text" label="Nicht jetzt" onPress={() => router.dismissTo('/')} /></>}>
         <GroupBadge group={group} size={96} />
         <Col gap={6} align="center">
-          <Text v="over" color="muted">Einladung</Text>
+          <Text v="over" color="muted">Einladung von {inviter}</Text>
           <Name v="display" room={(screen) => screen - 32} center accessibilityRole="header">{group.name}</Name>
         </Col>
         <AvatarStack people={people(members)} size={40} />
