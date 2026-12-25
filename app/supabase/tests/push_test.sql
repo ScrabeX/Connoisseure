@@ -1,18 +1,7 @@
 -- Push und Fristen. Basis: stub_supabase.sql + alle Migrationen (eigene Daten).
-\set ON_ERROR_STOP 1
-insert into auth.users (id, email, raw_user_meta_data)
-select ('00000000-0000-0000-0000-00000000000' || i)::uuid, 'u' || i || '@test', jsonb_build_object('display_name', 'U' || i)
-  from generate_series(1, 5) i;
-create temp table t (k text primary key, v text);
-grant all on t to authenticated;
-create function pg_temp.u(i int) returns uuid language sql as $$
-  select ('00000000-0000-0000-0000-00000000000' || i)::uuid $$;
-create function pg_temp.as_user(i int) returns void language sql as $$
-  select set_config('request.jwt.claim.sub', pg_temp.u(i)::text, false) $$;
-create function pg_temp.v(key text) returns uuid language sql as $$ select v::uuid from t where k = key $$;
+\ir helpers.sql
 create function pg_temp.n(i int, ev text) returns bigint language sql as $$
   select count(*) from public.notifications where user_id = pg_temp.u(i) and event = ev $$;
-grant execute on all functions in schema pg_temp to authenticated;
 
 set role authenticated;
 select pg_temp.as_user(1);
