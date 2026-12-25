@@ -89,7 +89,6 @@ const roundLooks = {
   primary: { backgroundColor: colors.primary },
   soft: { backgroundColor: colors.primarySoft },
   dark: { backgroundColor: 'rgba(255,255,255,0.12)' },
-  darkGlass: { backgroundColor: 'rgba(61,53,56,0.94)' },
 } satisfies Record<string, ViewStyle>;
 
 type RoundButtonProps = Omit<PressProps, 'style' | 'pressedStyle' | 'children'> & {

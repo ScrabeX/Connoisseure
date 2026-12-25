@@ -5,7 +5,7 @@ import Animated, { FadeInDown, FadeOut, FadeOutDown, ZoomIn } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
 
-import { Grab, Panel, PanelHead, PanelScroll, Stage } from './bottom-sheet';
+import { Grab, GRIP, Panel, PanelGrip, PanelScroll, Stage } from './bottom-sheet';
 import { Button, type ButtonProps } from './button';
 import { Tile, type Tone } from './card';
 import { Icon, type IconName } from './icon';
@@ -98,17 +98,18 @@ export function Sheet({ title, subtitle, leading, trailing, children, footer }: 
       style={[StyleSheet.absoluteFill, { justifyContent: 'flex-end', paddingTop: insets.top + 24 }]}
     >
       <Panel>
-        <PanelHead>
-          {leading}
-          <Col gap={2} flex={1}>
-            <Text v="titleS" accessibilityRole="header">{title}</Text>
-            {typeof subtitle === 'string' ? <Text v="bodyS" color="muted">{subtitle}</Text> : subtitle}
-          </Col>
-          {trailing}
-        </PanelHead>
-        <PanelScroll bounces={false} style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ gap: 16, paddingHorizontal: 16, paddingBottom: footer ? 16 : bottom }}>
+        <PanelScroll bounces={false} style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ gap: 16, paddingTop: GRIP, paddingHorizontal: 16, paddingBottom: footer ? 16 : bottom }}>
+          <Row gap={12}>
+            {leading}
+            <Col gap={2} flex={1}>
+              <Text v="titleS" accessibilityRole="header">{title}</Text>
+              {typeof subtitle === 'string' ? <Text v="bodyS" color="muted">{subtitle}</Text> : subtitle}
+            </Col>
+            {trailing}
+          </Row>
           {children}
         </PanelScroll>
+        <PanelGrip />
         {footer && <Grab><Col gap={8} style={{ paddingHorizontal: 16, paddingBottom: bottom }}>{footer}</Col></Grab>}
       </Panel>
     </KeyboardAvoidingView>

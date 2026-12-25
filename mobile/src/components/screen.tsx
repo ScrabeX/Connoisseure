@@ -16,8 +16,6 @@ export function useBack() {
   return () => (router.canGoBack() ? router.back() : router.replace('/'));
 }
 
-const HEADER = 56;
-
 type HeaderProps = {
   title?: string;
   left?: 'back' | 'close' | 'none';
@@ -25,10 +23,11 @@ type HeaderProps = {
   right?: ReactNode;
 };
 
+/** Zurück oder Schließen, Titel und eine Aktion. Steht am Anfang des Inhalts und scrollt mit ihm weg: Oben bleibt nirgends eine Leiste stehen. */
 export function Header({ title, left = 'back', onLeft, right }: HeaderProps) {
   const back = useBack();
   return (
-    <Row style={{ minHeight: HEADER, paddingHorizontal: 16, paddingBottom: 4 }} gap={8}>
+    <Row style={{ minHeight: 56, paddingHorizontal: 16, paddingBottom: 4 }} gap={8}>
       <View style={{ flex: 1, minWidth: 44, alignItems: 'flex-start' }}>
         {left !== 'none' && <RoundButton icon={left === 'close' ? 'close' : 'back'} label={left === 'close' ? 'Schließen' : 'Zurück'} onPress={onLeft ?? back} />}
       </View>
@@ -55,7 +54,7 @@ type ScreenProps = HeaderProps & {
   top?: number;
   /** Inhalt mittig statt oben. */
   centered?: boolean;
-  /** Seite eines Haupt-Tabs: Der Kopf scrollt mit weg, unten bleibt Platz für die Tab-Leiste. */
+  /** Seite eines Haupt-Tabs: Unten bleibt Platz für die Tab-Leiste. */
   tabs?: boolean;
   contentStyle?: ViewStyle;
   ref?: AnimatedRef<Animated.ScrollView>;
@@ -66,14 +65,11 @@ export function Screen({ children, header, footer, floating, gap = 24, top = 8, 
   const own = useAnimatedRef<Animated.ScrollView>();
   const scroll = ref ?? own;
   useScrollToTop(scroll);
-  const bar = header === undefined ? <Header {...headerProps} /> : header;
-  const fixed = !tabs && bar;
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={{ flex: 1, backgroundColor: colors.bg }}>
       <View style={{ flex: 1, paddingTop: insets.top }}>
-        <View style={{ zIndex: 1 }}>{fixed}</View>
         <ScrollUnderClock ref={scroll} keyboardShouldPersistTaps="handled">
-          {tabs && bar}
+          {header === undefined ? <Header {...headerProps} /> : header}
           <View
             style={[
               { flexGrow: 1, gap, paddingHorizontal: 16, paddingTop: top, paddingBottom: tabs ? TAB_BAR_SPACE + insets.bottom / 2 : footer ? 24 : Math.max(insets.bottom, 24) },
@@ -85,7 +81,7 @@ export function Screen({ children, header, footer, floating, gap = 24, top = 8, 
             <LayoutAnimationConfig skipEntering>{children}</LayoutAnimationConfig>
           </View>
         </ScrollUnderClock>
-        <TopEdge header={fixed ? HEADER : 0} />
+        <TopEdge />
         {floating}
         {footer && <Footer>{footer}</Footer>}
       </View>
