@@ -1,12 +1,12 @@
 import { config } from './config.js';
-import { codeFromPath, h, icon, logo, show, storeButtons, svg } from './page.js';
+import { codeFromPath, h, icon, locale, logo, show, storeButtons, svg, t } from './page.js';
 import { pott } from './pott.js';
 
 const code = codeFromPath();
-const CATEGORIES = ['Essen', 'Service', 'Ambiente', 'Preis-Leistung'];
+const CATEGORIES = t(['Essen', 'Service', 'Ambiente', 'Preis-Leistung'], ['Food', 'Service', 'Ambience', 'Value']);
 const STAR = 'M12 2.8l2.8 5.7 6.3.9-4.55 4.45 1.07 6.25L12 17.1l-5.62 2.95 1.07-6.25L2.9 9.4l6.3-.9z';
 const HALF = 'M12 17.1l-5.62 2.95 1.07-6.25L2.9 9.4l6.3-.9L12 2.8';
-const german = (score) => score.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const inWords = (score) => score.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 // Was schon ausgefüllt ist, überlebt ein Neuladen und einen Anruf zwischendurch.
 const draftKey = `rating-${code}`;
@@ -36,21 +36,24 @@ const news = (mood, title, text, size = 128) => h('section', { class: 'news' }, 
 function whenAndWhere({ time, timezone, city }) {
   const day = (date) => date.toLocaleDateString('sv-SE', { timeZone: timezone });
   const date = new Date(time);
-  const name = day(date) === day(new Date()) ? 'Heute'
-    : day(date) === day(new Date(Date.now() - 86400000)) ? 'Gestern'
-      : date.toLocaleDateString('de-DE', { timeZone: timezone, weekday: 'short', day: 'numeric', month: 'long' });
-  return [`${name}, ${date.toLocaleTimeString('de-DE', { timeZone: timezone, hour: '2-digit', minute: '2-digit' })}`, city].filter(Boolean).join(' · ');
+  const name = day(date) === day(new Date()) ? t('Heute', 'Today')
+    : day(date) === day(new Date(Date.now() - 86400000)) ? t('Gestern', 'Yesterday')
+      : date.toLocaleDateString(locale, { timeZone: timezone, weekday: 'short', day: 'numeric', month: 'long' });
+  return [`${name}, ${date.toLocaleTimeString(locale, { timeZone: timezone, hour: '2-digit', minute: '2-digit' })}`, city].filter(Boolean).join(' · ');
 }
 
 function hello(meal) {
-  const by = meal.invited_by ? `${meal.invited_by} hat dich zum Festmahl der Gruppe „${meal.group}“ mitgenommen.` : `Du bist beim Festmahl der Gruppe „${meal.group}“ zu Gast.`;
+  const by = meal.invited_by
+    ? t(`${meal.invited_by} hat dich zum Festmahl der Gruppe „${meal.group}“ mitgenommen.`, `${meal.invited_by} brought you along to the feast of “${meal.group}”.`)
+    : t(`Du bist beim Festmahl der Gruppe „${meal.group}“ zu Gast.`, `You’re a guest at the feast of “${meal.group}”.`);
   show([
     logo(),
     h('div', { class: 'center' }, pott('hungry', 128)),
-    h('div', { class: 'stack' }, h('h1', { class: 'display' }, `Hallo ${meal.guest}!`), h('p', { class: 'large muted' }, `${by} Wie war es im ${meal.place}?`)),
+    h('div', { class: 'stack' }, h('h1', { class: 'display' }, t(`Hallo ${meal.guest}!`, `Hi ${meal.guest}!`)),
+      h('p', { class: 'large muted' }, `${by} ${t(`Wie war es im ${meal.place}?`, `How was ${meal.place}?`)}`)),
     h('div', { class: 'card row' }, h('span', { class: 'tile' }, icon('restaurant')), h('div', {}, h('strong', {}, meal.place), h('p', { class: 'small muted' }, whenAndWhere(meal)))),
-    h('p', { class: 'small muted' }, 'Ohne Konto, ohne App. Deine Note zählt fürs Restaurant.'),
-  ], [h('button', { class: 'button accent', onclick: () => { history.pushState({ rate: true }, ''); rate(meal); } }, 'Jetzt bewerten')]);
+    h('p', { class: 'small muted' }, t('Ohne Konto, ohne App. Deine Note zählt fürs Restaurant.', 'No account, no app. Your rating counts for the restaurant.')),
+  ], [h('button', { class: 'button accent', onclick: () => { history.pushState({ rate: true }, ''); rate(meal); } }, t('Jetzt bewerten', 'Rate now'))]);
 }
 
 /** Fünf Sterne in halben Schritten, zum Tippen, Wischen und mit den Pfeiltasten. */
@@ -58,7 +61,7 @@ function starInput(label, value, onChange) {
   const row = h('div', { class: 'stars', role: 'slider', tabindex: 0, 'aria-label': label, 'aria-valuemin': 0.5, 'aria-valuemax': 5 });
   const draw = () => {
     row.setAttribute('aria-valuenow', value);
-    row.setAttribute('aria-valuetext', value ? `${value.toLocaleString('de-DE')} Sterne` : 'noch nicht bewertet');
+    row.setAttribute('aria-valuetext', value ? `${value.toLocaleString(locale)} ${t('Sterne', 'stars')}` : t('noch nicht bewertet', 'not rated yet'));
     row.replaceChildren(...[1, 2, 3, 4, 5].map((n) => svg(`<path class="empty" d="${STAR}"/>${value >= n - 0.5 ? `<path class="full" d="${value >= n ? STAR : HALF}"/>` : ''}`, { viewBox: '0 0 24 24' })));
   };
   const set = (next) => {
@@ -85,9 +88,9 @@ function rate(meal) {
   const mood = h('div'), number = h('strong', { class: 'number' });
   const missing = h('p', { class: 'small muted center', 'aria-live': 'polite' });
   const problem = h('p', { class: 'small danger center', role: 'alert' });
-  const button = h('button', { class: 'button accent', onclick: send }, 'Bewertung abgeben');
+  const button = h('button', { class: 'button accent', onclick: send }, t('Bewertung abgeben', 'Submit rating'));
   const count = h('span', { class: 'small muted' });
-  const comment = h('textarea', { id: 'comment', maxlength: 500, rows: 4, placeholder: 'Was bleibt dir von heute Abend?', 'aria-describedby': 'comment-hint' });
+  const comment = h('textarea', { id: 'comment', maxlength: 500, rows: 4, placeholder: t('Was bleibt dir von heute Abend?', 'What will you remember from tonight?'), 'aria-describedby': 'comment-hint' });
   comment.value = draft.comment;
   comment.addEventListener('input', () => { draft.comment = comment.value; update(); });
 
@@ -95,38 +98,40 @@ function rate(meal) {
     keep();
     const score = total(draft.scores, weights);
     mood.replaceChildren(pott(!draft.scores.some(Boolean) ? 'expecting' : draft.scores.includes(0) ? 'simmering' : moodFor(score), 72));
-    number.textContent = score ? german(score) : '–';
-    count.textContent = draft.comment ? `${draft.comment.length} / 500` : 'Pflicht. Ein Satz reicht.';
-    const open = [...CATEGORIES.filter((_, i) => !draft.scores[i]), ...(draft.comment.trim() ? [] : ['Kommentar'])];
-    missing.textContent = open.length ? `Es fehlen noch: ${open.join(', ')}` : 'Danach kannst du sie nicht mehr ändern.';
+    number.textContent = score ? inWords(score) : '–';
+    count.textContent = draft.comment ? `${draft.comment.length} / 500` : t('Pflicht. Ein Satz reicht.', 'Required. One sentence is enough.');
+    const open = [...CATEGORIES.filter((_, i) => !draft.scores[i]), ...(draft.comment.trim() ? [] : [t('Kommentar', 'Comment')])];
+    missing.textContent = open.length ? `${t('Es fehlen noch', 'Still missing')}: ${open.join(', ')}` : t('Danach kannst du sie nicht mehr ändern.', 'You can’t change it afterwards.');
     button.disabled = open.length > 0;
   }
 
   async function send() {
-    button.disabled = true; button.textContent = 'Wird gesendet …'; problem.textContent = '';
+    button.disabled = true; button.textContent = t('Wird gesendet …', 'Sending …'); problem.textContent = '';
     const [p_food, p_service, p_ambience, p_value] = draft.scores;
     try {
       const state = await call('submit_guest_rating', { p_food, p_service, p_ambience, p_value, p_comment: draft.comment });
       if (state === 'ok') thanks(meal, total(draft.scores, weights));
       else over({ ...meal, state });
     } catch {
-      problem.textContent = 'Das hat nicht geklappt. Prüf dein Internet und versuch es nochmal, deine Sterne sind noch da.';
-      button.disabled = false; button.textContent = 'Bewertung abgeben';
+      problem.textContent = t('Das hat nicht geklappt. Prüf dein Internet und versuch es nochmal, deine Sterne sind noch da.',
+        'That didn’t work. Check your connection and try again, your stars are still here.');
+      button.disabled = false; button.textContent = t('Bewertung abgeben', 'Submit rating');
     }
   }
 
   show([
-    h('div', { class: 'stack' }, h('h1', {}, `${meal.place} bewerten`), h('p', { class: 'small muted' }, meal.invited_by ? `Als Gast von ${meal.invited_by}` : `Als Gast bei „${meal.group}“`)),
-    h('div', { class: 'score row' }, mood, h('div', {}, h('p', { class: 'over muted' }, 'Deine Note'), number)),
+    h('div', { class: 'stack' }, h('h1', {}, t(`${meal.place} bewerten`, `Rate ${meal.place}`)),
+      h('p', { class: 'small muted' }, meal.invited_by ? t(`Als Gast von ${meal.invited_by}`, `As a guest of ${meal.invited_by}`) : t(`Als Gast bei „${meal.group}“`, `As a guest of “${meal.group}”`))),
+    h('div', { class: 'score row' }, mood, h('div', {}, h('p', { class: 'over muted' }, t('Deine Note', 'Your score')), number)),
     ...CATEGORIES.map((name, i) => {
       const own = h('strong', { class: 'own' });
-      const say = () => { own.textContent = draft.scores[i] ? draft.scores[i].toLocaleString('de-DE') : '–'; };
+      const say = () => { own.textContent = draft.scores[i] ? draft.scores[i].toLocaleString(locale) : '–'; };
       say();
       return h('div', { class: 'category' },
-        h('div', { class: 'row' }, h('strong', {}, name), weights[i] !== 1 && h('span', { class: 'badge' }, weights[i] ? `zählt ×${weights[i]}` : 'zählt nicht')),
+        h('div', { class: 'row' }, h('strong', {}, name), weights[i] !== 1 && h('span', { class: 'badge' }, weights[i] ? `${t('zählt', 'counts')} ×${weights[i]}` : t('zählt nicht', 'doesn’t count'))),
         h('div', { class: 'row apart' }, starInput(name, draft.scores[i], (stars) => { draft.scores[i] = stars; say(); update(); }), own));
     }),
-    h('div', { class: 'field' }, h('label', { for: 'comment' }, 'Dein Kommentar'), comment, h('div', { id: 'comment-hint' }, count)),
+    h('div', { class: 'field' }, h('label', { for: 'comment' }, t('Dein Kommentar', 'Your comment')), comment, h('div', { id: 'comment-hint' }, count)),
   ], [problem, missing, button]);
   update();
   scrollTo(0, 0);
@@ -137,31 +142,37 @@ function thanks(meal, score) {
   history.replaceState(null, '');
   show([
     logo(),
-    news('thrilled', `Danke, ${meal.guest}!`, `Deine ${german(score)} ist drin. Die Gruppe sieht sie, sobald sie selbst bewertet hat.`, 140),
-    h('div', { class: 'card' }, h('h2', {}, 'Selbst eine Runde starten?'), h('p', { class: 'small muted' }, 'Mit der App sammelt ihr Vorschläge in einem Topf, Pott lost aus, ihr esst und bewertet zusammen.')),
+    news('thrilled', t(`Danke, ${meal.guest}!`, `Thanks, ${meal.guest}!`),
+      t(`Deine ${inWords(score)} ist drin. Die Gruppe sieht sie, sobald sie selbst bewertet hat.`, `Your ${inWords(score)} is in. The group will see it once they’ve rated too.`), 140),
+    h('div', { class: 'card' }, h('h2', {}, t('Selbst eine Runde starten?', 'Start a round of your own?')),
+      h('p', { class: 'small muted' }, t('Mit der App sammelt ihr Vorschläge in einem Topf, Pott lost aus, ihr esst und bewertet zusammen.',
+        'With the app you collect picks in a pot, Pott draws one, then you eat and rate it together.'))),
   ], storeButtons());
   scrollTo(0, 0);
 }
 
 function over(meal) {
-  const ask = meal.invited_by ? `Frag ${meal.invited_by}` : 'Frag in der Gruppe';
+  const by = meal.invited_by;
   const [mood, title, text] = {
-    used: ['skeptical', 'Schon bewertet', 'Mit diesem Link wurde schon eine Bewertung abgegeben. Jeder Gast-Link geht nur einmal.'],
-    expired: ['sleeping', 'Der Link ist abgelaufen', `Gast-Links gelten bis zum Tag nach dem Festmahl, 12:00. ${ask} nach einem neuen.`],
-    closed: ['content', 'Das Festmahl ist vorbei', `Bewerten geht nur, solange es läuft. Danke, dass du dabei warst${meal.guest ? `, ${meal.guest}` : ''}!`],
-    unknown: ['skeptical', 'Den Link gibt es nicht', 'Vielleicht fehlt ein Zeichen, oder du hast inzwischen einen neuen bekommen. Frag in der Gruppe nach.'],
+    used: ['skeptical', t('Schon bewertet', 'Already rated'), t('Mit diesem Link wurde schon eine Bewertung abgegeben. Jeder Gast-Link geht nur einmal.',
+      'Someone has already rated with this link. Each guest link works only once.')],
+    expired: ['sleeping', t('Der Link ist abgelaufen', 'This link has expired'), t(`Gast-Links gelten bis zum Tag nach dem Festmahl, 12:00. ${by ? `Frag ${by}` : 'Frag in der Gruppe'} nach einem neuen.`,
+      `Guest links work until 12:00 on the day after the feast. Ask ${by ?? 'the group'} for a new one.`)],
+    closed: ['content', t('Das Festmahl ist vorbei', 'The feast is over'), `${t('Bewerten geht nur, solange es läuft. Danke, dass du dabei warst', 'You can only rate while it’s on. Thanks for coming')}${meal.guest ? `, ${meal.guest}` : ''}!`],
+    unknown: ['skeptical', t('Den Link gibt es nicht', 'This link doesn’t exist'), t('Vielleicht fehlt ein Zeichen, oder du hast inzwischen einen neuen bekommen. Frag in der Gruppe nach.',
+      'Maybe a character is missing, or you’ve been sent a new one since. Ask the group.')],
   }[meal.state];
   show([logo(), news(mood, title, text)], storeButtons('soft'));
 }
 
 async function start() {
-  show([logo(), h('section', { class: 'news' }, pott('simmering', 96), h('p', { class: 'muted' }, 'Einen Moment …'))]);
+  show([logo(), h('section', { class: 'news' }, pott('simmering', 96), h('p', { class: 'muted' }, t('Einen Moment …', 'One moment …')))]);
   document.querySelector('main').setAttribute('aria-busy', 'true');
   let meal;
   try {
     meal = await call('guest_meal', {});
   } catch {
-    return show([logo(), news('skeptical', 'Keine Verbindung', 'Prüf dein Internet und versuch es nochmal.')], [h('button', { class: 'button primary', onclick: start }, 'Nochmal versuchen')]);
+    return show([logo(), news('skeptical', t('Keine Verbindung', 'No connection'), t('Prüf dein Internet und versuch es nochmal.', 'Check your internet and try again.'))], [h('button', { class: 'button primary', onclick: start }, t('Nochmal versuchen', 'Try again'))]);
   }
   if (meal.state !== 'ok') return over(meal);
   // Zurück im Browser führt von den Sternen wieder zur Begrüßung

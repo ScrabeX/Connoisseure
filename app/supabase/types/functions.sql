@@ -413,7 +413,7 @@ AS $function$
   delete from private.places p
    where p.provider is distinct from 'osm'
      and not exists (select 1 from private.place_owners x where x.place_id = p.id) and not exists (select 1 from public.saved_places x where x.place_id = p.id)
-     and not exists (select 1 from public.ratings x where x.place_id = p.id) and not exists (select 1 from public.rotation_entries x where x.place_id = p.id)
+     and not exists (select 1 from private.legacy_saved x where x.place_id = p.id) and not exists (select 1 from public.ratings x where x.place_id = p.id) and not exists (select 1 from public.rotation_entries x where x.place_id = p.id)
      and not exists (select 1 from public.meals x where x.place_id = p.id) and not exists (select 1 from public.ticket_uses x where p.id in (x.old_place_id, x.new_place_id));
 $function$;
 
@@ -1369,7 +1369,7 @@ CREATE OR REPLACE FUNCTION private.refuse_taken()
  SET search_path TO ''
 AS $function$
 begin
-  if exists (select 1 from public.rotation_entries
+  if new.state <> 'dropped' and exists (select 1 from public.rotation_entries
               where rotation_id = new.rotation_id and place_id = new.place_id and id <> new.id and state <> 'dropped') then
     perform private.fail('place_taken', 'Dieses Restaurant hat in dieser Runde schon jemand vorgeschlagen.');
   end if;
@@ -2702,6 +2702,10 @@ begin
     update public.group_members
        set user_id = auth.uid(), display_name = null, role = case when role = 'guest' then 'member' else role end
      where id = v_inv.claims_member_id;
+    update public.ratings set user_id = auth.uid() where member_id = v_inv.claims_member_id;
+    update public.photos set user_id = auth.uid() where member_id = v_inv.claims_member_id;
+    with x as (delete from private.legacy_saved where member_id = v_inv.claims_member_id returning *)
+    insert into public.saved_places (user_id, place_id, note, created_at) select auth.uid(), x.place_id, x.note, x.created_at from x on conflict do nothing;
   end if;
   update public.group_members set role = 'admin'
    where group_id = v_inv.group_id and user_id = auth.uid() and cardinality(private.admins(v_inv.group_id)) = 0;

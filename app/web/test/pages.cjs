@@ -100,6 +100,36 @@ const tests = {
     await open('/i/ABC');
     await page.getByRole('heading', { name: 'Den Link gibt es nicht' }).waitFor();
   },
+  async 'Englisch: jede Seite, ohne ein deutsches Wort'({ page, api, open, shot, fits }) {
+    const german = /[äöüß„]|\b(der|die|das|und|ist|nicht|dein|du|noch|mit|bewerten|Uhr|Sterne|Gast)\b/i;
+    const english = async (heading) => {
+      await page.getByRole('heading', { name: heading, exact: true }).waitFor();
+      const texts = await page.evaluate(() => [document.title, document.body.innerText, ...[...document.querySelectorAll('[aria-label], [placeholder], [aria-valuetext]')].flatMap((el) => ['aria-label', 'placeholder', 'aria-valuetext'].map((name) => el.getAttribute(name) ?? ''))].join('\n'));
+      assert.doesNotMatch(texts, german);
+      assert.equal(await page.evaluate(() => document.documentElement.lang), 'en');
+      await fits();
+    };
+    api.guest_meal = () => ({ ...meal, place: 'Cala', group: 'Foodies' });
+    api.submit_guest_rating = () => 'ok';
+    await open('/g/ABCD2345'); await english('Hi Jana!');
+    await page.getByText('Today, 19:30 · Hannover').waitFor();
+    await page.getByRole('button', { name: 'Rate now' }).click(); await english('Rate Cala');
+    await page.getByText('Still missing: Food, Service, Ambience, Value, Comment').waitFor();
+    for (const name of ['Food', 'Service', 'Ambience', 'Value']) { await page.getByRole('slider', { name }).focus(); for (let i = 0; i < 9; i++) await page.keyboard.press('ArrowRight'); }
+    await page.getByLabel('Your comment').fill('Great.'); await english('Rate Cala'); await shot('en-bewerten');
+    await page.getByRole('button', { name: 'Submit rating' }).click(); await english('Thanks, Jana!');
+    await page.getByText('Your 4.5 is in.').waitFor();
+    for (const [state, title] of [['used', 'Already rated'], ['expired', 'This link has expired'], ['closed', 'The feast is over'], ['unknown', 'This link doesn’t exist']]) {
+      api.guest_meal = () => ({ state, ...(state === 'unknown' ? {} : known) });
+      await open('/g/ABCD2345'); await english(title);
+    }
+    api.guest_meal = null; await open('/g/ABCD2345'); await english('No connection');
+    await open('/i/ABCD2345'); await english('You’re invited');
+    await open('/i/ABC'); await english('This link doesn’t exist');
+    await open('/'); await english('Connoisseure');
+    await open('/konto-loeschen/'); await english('Delete account'); await shot('en-konto-loeschen');
+    await open('/gibt-es-nicht'); await english('Nothing here');
+  },
   async 'Feste Seiten'({ page, open, fits, shot }) {
     for (const [path, title] of [['/', 'Connoisseure'], ['/impressum/', 'Impressum'], ['/datenschutz/', 'Datenschutzerklärung'], ['/agb/', 'Nutzungsbedingungen'], ['/konto-loeschen/', 'Konto löschen']]) {
       assert.equal((await open(path)).status(), 200, path);
@@ -116,7 +146,7 @@ const tests = {
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL });
   let failed = 0;
   for (const [name, test] of Object.entries(tests)) {
-    const context = await browser.newContext({ ...devices['iPhone 13'], viewport: { width: 375, height: 667 }, locale: 'de-DE', permissions: ['clipboard-write'] });
+    const context = await browser.newContext({ ...devices['iPhone 13'], viewport: { width: 375, height: 667 }, locale: name.startsWith('Englisch') ? 'en-US' : 'de-DE', permissions: ['clipboard-write'] });
     const page = await context.newPage();
     page.setDefaultTimeout(5000);
     const problems = [], api = {};
