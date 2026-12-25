@@ -235,15 +235,16 @@ Einmal von Hand, am Stichtag, mit Zugriff auf beide Datenbanken. Kein Festmahl d
 
 1. Im alten Projekt `import/export.sql` ausführen, das Ergebnis ist ein JSON. Fehlt einem Restaurant die OpenStreetMap-Nummer, kann man sie
    unter `restaurant_contacts` dazuschreiben (`place_key`, `osm_ref`), dann findet die Suche später denselben Ort.
-2. Im neuen Projekt `import/import.sql` und danach `select pg_temp.import_legacy('<json>', '<Name der Gruppe>');`, beides in einem Aufruf.
+2. Im neuen Projekt `import/import.sql` und danach `select pg_temp.import_legacy($json$…$json$, '<Name der Gruppe>');`, beides in einem Aufruf.
    Erst zur Probe mit `begin; … rollback;`. Das Skript zählt am Ende nach und vergleicht jede Bewertung. Stimmt etwas nicht, bleibt alles,
-   wie es war. Antwort: `codes` (je Person ein Code für ihren Platz, 90 Tage), `scores` (alte und neue Note), `photos`.
+   wie es war. Auch zu lange alte Texte melden sich so. Antwort: `codes` (je Person ein Code für ihren Platz, 90 Tage), `scores` (alte und neue Note), `photos`.
 3. Fotos innerhalb eines Tages: `import/sign-photos` im alten und `import/copy-photos` im neuen Projekt als Edge Function anlegen
    (Verify JWT aus), `photos` an die erste, deren Antwort an die zweite schicken, beide danach löschen.
 4. Jede Person löst ihren Code ein, bevor sie über einen normalen Link beitritt. Dann gehören ihr die alten Bewertungen, Fotos und Merkliste.
+   Die Vorschau zeigt den Namen des Platzes: Wer den falschen einlöst, bekommt alles von jemand anderem, das lässt sich nur von Hand trennen.
 
 Früher zählte die Note der Person nicht mit, die das Restaurant vorgeschlagen hatte. Jetzt zählen alle, dadurch ändern sich alte Noten
-um höchstens ein Zehntel.
+um höchstens ein Zehntel. Die Gruppe beginnt mit „erst ein Termin, dann auslosen“, Admins können das in den Regeln ändern.
 
 ## Typen und Testdaten
 

@@ -221,12 +221,11 @@ end $$;
 select pg_temp.clear();
 
 -- text_in_my_language: Titel und Text stehen in der Sprache der Empfänger:in da
-insert into private.texts (key, locale, title, body) values ('rules', 'en', 'New rules', '{name} changed the rules of {group}.');
 update public.profile_private set locale = 'en' where user_id = pg_temp.u(2);
 select private.notify(pg_temp.v('g'), 'rules', p_actor => pg_temp.mem(1));
 do $$ begin
   assert (select string_agg(right(user_id::text, 1) || ' ' || title, ', ' order by user_id) from public.notifications) = '1 Neue Regeln, 2 New rules, 4 Neue Regeln', 'Sprache';
-  assert (select body from public.notifications where user_id = pg_temp.u(2)) = 'U1 changed the rules of Runde Sache.', 'Name kommt von selbst';
+  assert (select body from public.notifications where user_id = pg_temp.u(2)) = 'U1 changed the rules of Runde Sache. They apply right away.', 'Name kommt von selbst';
 end $$;
 select pg_temp.clear();
 

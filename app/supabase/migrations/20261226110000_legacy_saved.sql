@@ -4,7 +4,7 @@
 create table private.legacy_saved (
   member_id uuid not null references public.group_members (id) on delete cascade,
   place_id uuid not null references private.places (id) on delete cascade,
-  note text,
+  note text check (char_length(note) <= 280),
   created_at timestamptz not null,
   primary key (member_id, place_id)
 );
