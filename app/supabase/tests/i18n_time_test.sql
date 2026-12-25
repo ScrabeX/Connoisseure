@@ -129,7 +129,7 @@ select private.tick();
 select pg_temp.expect_sent('rating_missing an 234 (meal_id m): Deine Bewertung fehlt noch / Wie war es bei Bella?');
 set role authenticated;
 select public.rate_meal(pg_temp.v('m'), 4, 4, 4, 4, 'gut'); select public.finish_meal(pg_temp.v('m'));
-select pg_temp.expect_sent('feast_closed an 1234 (meal_id m): Festmahl abgeschlossen / Bella: Die Noten sind aufgedeckt.');
+select pg_temp.expect_sent('feast_closed an 1234 (meal_id m): Festmahl abgeschlossen / Bella: Gruppennote 4,0. Die Noten sind aufgedeckt.');
 select pg_temp.as_user(1);
 update public.groups set scheduling = 'spontaneous';
 select pg_temp.expect_sent('rules an 234: Neue Regeln / U1 hat die Regeln von Runde Sache geändert. Sie gelten ab sofort.');

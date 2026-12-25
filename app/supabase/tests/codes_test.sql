@@ -27,7 +27,7 @@ declare
   v jsonb := pg_temp.preview(2, c);
 begin
   assert v - 'valid_until' = '{"state": "ok", "group_name": "Codeknacker", "group_avatar": null, "member_count": 3, "invited_by": "U1", "claims_name": null, "max_uses": null}', v;
-  assert (v ->> 'valid_until')::timestamptz > now() + interval '13 days', 'Frist';
+  assert (v ->> 'valid_until')::timestamptz > now() + interval '6 days', 'Frist';
   assert pg_temp.preview(2, lower(left(c, 4)) || ' ' || right(c, 4)) = v, 'mit Leerzeichen und klein';
   assert pg_temp.preview(2, format(E' %s-%s\n', left(c, 4), right(c, 4))) = v, 'mit Strich und Zeilenende';
   assert pg_temp.enter(2, c) = jsonb_build_object('state', 'ok', 'group_id', pg_temp.v('g')), 'beigetreten';

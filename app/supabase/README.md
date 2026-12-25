@@ -34,6 +34,7 @@ Eigenes Supabase-Projekt **Connoisseure-app** (`mdkgrmtobdjxtvatuirw`, eu-west-1
 | `20261225120000_privacy` | Schritt 16, Rechte: Lose sind zu, bis sie ausgelost sind, auch für Admins; Stadt, Freundescode und Sprache in `profile_private`; Restaurants sieht nur, wer damit zu tun hat, die Tabelle liegt in `private`, `public.places` ist eine sortierte Sicht; Gast-Link nur für die Person, die einlädt; Codes aus sicherem Zufall, Bremse gegen Durchprobieren (`too_many`), keine Probeläufe; preview_invite, join_group und add_friend_by_code antworten mit einem Zustand; wer entfernt wird, kommt mit keinem alten Code zurück; ein altes Veto gilt nicht mehr; Systemspalten sind nicht lesbar (`let_app_read`) | ja, 25.12.2026 |
 | `20261225130000_never_stuck` | Schritt 17, keine Runde bleibt hängen: leerer Topf pausiert die Runde (`paused_at`, `paused_until`, `pause_reason`), pause_rotation und resume_rotation statt set_rotation_paused, die Frist rückt um die Pause nach hinten; herausgenommenes Los darf neu rein; wer ausgelost ist und geht, macht den Weg für die nächste Auslosung frei; Absagen haben Grund, Person und Zeitpunkt (`cancel_drawn` ist der einzige Weg); Admins können starten; ohne Bewertung kein Abschluss; Leute ohne Konto zählen beim Veto nicht; neue Regeln gelten für die laufende Frist; Hinweise zu verstrichenem Termin und offenem Festmahl; zuerst die Runde sperren (`lock_meal`, `lock_report`), die Uhr wartet auf niemanden | nein |
 | `20261225140000_date_draw_table` | Schritt 18, Termin, Auslosung, Tisch: Antwortfrist `answer_by` (Vortag 20 Uhr), nur rechtzeitige Zusagen werden ausgelost, Zu- und Absagen gehen bis zum Start; nach Veto oder „gibt es nicht mehr“ bleiben Festmahl, Termin und ausgeloste Person, nur das Restaurant wechselt; pot_status statt rotation_submitters; confirm_meal behält den Termin, ändert die Uhrzeit und legt spontan den Termin an; Festmahle haben eine Nummer; Ergebnis jeder Abstimmung als Mitteilung | nein |
+| `20261225150000_meal_rating` | Schritt 19, Festmahl und Bewertung: eine Bewertung ist endgültig (dieselbe nochmal senden geht); jedes fertige Festmahl behält seine Gewichte (`meals.weights`), Noten rechnet nur noch `private.score`, je Festmahl in der Sicht `meal_scores`; meal_raters sagt der ganzen Gruppe, wer schon bewertet hat; start_meal nimmt Gäste gleich mit und nennt ihre Codes; `photos` statt rating_photos: am Festmahl, auch vor der Bewertung und nach dem Abschluss, oder am Sonderfestmahl, Bucket `photos`; Grenzwerte aus dem Design | nein |
 
 Entscheidungen (15.12.): nur die 4 festen Kategorien; wer geht oder sein Konto löscht, bleibt in Bewertungen als "Gelöschter User"; Zieh-Raum kommt später.
 
@@ -92,6 +93,16 @@ der Test rot. Die Grundsätze:
   (`private.too_many`). Probeläufe (`Prefer: tx=rollback`) sind aus demselben Grund aus. Wer entfernt wurde, kommt mit keinem
   Code zurück, den die Person kannte: Der Link der Gruppe gilt dann nicht mehr, und die persönlichen enden, sobald jemand die
   Admin-Rolle verliert.
+
+## Noten und Fotos
+
+- **Eine Note** rechnet nur `private.score`. Läuft das Festmahl, zählen die heutigen Gewichte der Gruppe, danach die, die beim
+  Abschluss galten. `meal_scores` gibt je Festmahl `score` (mit Gästen, das ist die Gruppennote) und `member_score` (ohne, so
+  rechnen alle Statistiken über Personen). Wer die Bewertungen noch nicht sehen darf, bekommt keine Zeile.
+- **Ein Foto hochladen:** Die App denkt sich eine uuid aus, lädt Bild und Vorschau in den Bucket `photos` nach
+  `meals/<Festmahl>/<uuid>.jpg` und `…/<uuid>_t.jpg` (oder `solo/<Sonderfestmahl>/…`, auch `.webp`) und ruft dann
+  `add_meal_photo` oder `add_solo_photo` auf. Kam die Antwort nicht an, einfach nochmal aufrufen. Löschen: erst `delete_photo`,
+  dann die beiden Dateien.
 
 ## Testen
 

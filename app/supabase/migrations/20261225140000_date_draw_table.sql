@@ -339,7 +339,7 @@ $$;
 
 -- 7. Kleine Änderungen an vorhandenen Funktionen. Fehlt eine Stelle, bricht die Migration ab.
 
-create function pg_temp.patch(p_function regprocedure, p_old text, p_new text) returns void language plpgsql as $$
+create or replace function pg_temp.patch(p_function regprocedure, p_old text, p_new text) returns void language plpgsql as $$
 declare
   v_source text := pg_get_functiondef(p_function);
 begin

@@ -27,7 +27,7 @@ select pg_temp.as_user(1); insert into t values ('m1', public.draw_rotation(pg_t
 select pg_temp.as_user(3); select public.start_meal(pg_temp.v('m1'), array[pg_temp.mem(1), pg_temp.mem(2), pg_temp.mem(7)]);
 insert into t values ('gast', public.add_meal_guest(pg_temp.v('m1'), 'Oma'));
 insert into t values ('note3', public.rate_meal(pg_temp.v('m1'), 4, 4, 4, 4, 'von U3'));
-select public.add_rating_photo(pg_temp.v('note3'), pg_temp.u(3) || '/' || pg_temp.s('note3') || '/1.jpg');
+select public.add_meal_photo(pg_temp.v('m1'), 'meals/' || pg_temp.s('m1') || '/' || pg_temp.u(3) || '.jpg', 'meals/' || pg_temp.s('m1') || '/' || pg_temp.u(3) || '_t.jpg');
 select public.set_rating_shared(pg_temp.v('note3'), true);
 select pg_temp.as_user(1); select public.rate_meal(pg_temp.v('m1'), 4, 4, 4, 4, 'von U1');
 select pg_temp.as_user(2); select public.rate_meal(pg_temp.v('m1'), 4, 4, 4, 4, 'von U2');
@@ -92,7 +92,8 @@ insert into sight values
   ('meal_date_answers',  0, 0, 0, 0, 2, 2, 2),
   ('meals',              0, 0, 0, 0, 2, 2, 2),
   ('meal_participants',  0, 0, 0, 0, 5, 5, 5),
-  ('rating_photos',      0, 0, 1, 0, 1, 1, 1),
+  ('photos',             0, 0, 0, 0, 1, 1, 1),
+  ('meal_scores',        0, 0, 0, 0, 1, 1, 1),
   ('friendships',        0, 1, 1, 0, 0, 2, 0),
   ('saved_places',       0, 0, 0, 0, 1, 0, 0),
   ('profile_private',    1, 1, 1, 1, 1, 1, 1),
@@ -115,6 +116,7 @@ insert into sight values
   -- Lese-Funktionen
   ('pot_status',          0, 0, 0, 0, 3, 3, 3, 'select count(entry_id) from public.pot_status(pg_temp.v(''r2''))'),
   ('fremde Tickets',      0, 0, 0, 0, 0, 0, 0, 'select count(tickets_left) from public.pot_status(pg_temp.v(''r2'')) where member_id not in (select id from public.group_members where user_id = auth.uid())'),
+  ('meal_raters',         0, 0, 0, 0, 5, 5, 5, 'select count(*) from public.meal_raters(pg_temp.v(''m1''))'),
   ('group_member_stats',  0, 0, 0, 0, 4, 4, 4, 'select count(*) from public.group_member_stats(pg_temp.v(''g''))'),
   ('group_place_scores',  0, 0, 0, 0, 1, 1, 1, 'select count(*) from public.group_place_scores(pg_temp.v(''g''))'),
   ('my_stats',            0, 0, 0, 0, 1, 1, 1, 'select visits from public.my_stats()'),
@@ -136,7 +138,7 @@ begin
     union select proname from pg_proc where pronamespace = 'public'::regnamespace
        -- Lesen heißt: nicht volatile, viele Zeilen oder jsonb. Wer stable vergisst, fällt so trotzdem auf.
        and (provolatile <> 'v' or proretset or prorettype in ('json'::regtype, 'jsonb'::regtype))
-       and proname not in ('join_group', 'add_friend_by_code')  -- die tun etwas und antworten mit einem Zustand: codes_test
+       and proname not in ('join_group', 'add_friend_by_code', 'start_meal')  -- die tun etwas und antworten: codes_test, meal_rating_test
        and has_function_privilege('authenticated', oid, 'execute') and not has_function_privilege('anon', oid, 'execute')) x
    where name not in (select name from sight);
   assert v is null, 'hier fehlt eine Zeile für: ' || v;

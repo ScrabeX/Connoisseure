@@ -105,7 +105,6 @@ select pg_temp.as_user(2);
 do $$ begin assert (select count(*) from public.ratings) = 0, 'B sieht vor eigener Bewertung nichts'; end $$;
 select public.rate_meal(pg_temp.v('m2'), 3, 3, 3, 3, 'Okay');
 do $$ begin assert (select count(*) from public.ratings) = 2, 'B sieht nach eigener Bewertung alles'; end $$;
-select public.rate_meal(pg_temp.v('m2'), 3.5, 3, 3, 3, 'Doch besser');  -- ändern geht
 select pg_temp.as_user(6);
 do $$ begin assert (select count(*) from public.ratings) = 0 and (select count(*) from public.meals) = 0, 'Fremde sehen nichts'; end $$;
 select pg_temp.expect_error($$select public.rate_meal(pg_temp.v('m2'), 3, 3, 3, 3, 'x')$$, 'not_at_feast');
