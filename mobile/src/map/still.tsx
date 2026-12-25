@@ -42,7 +42,7 @@ function Filled({ place: { region, x, y }, pin, frame }: { place: ReturnType<typ
       <MapCanvas region={region} camera={camera} frame={frame}>
         <OnMap at={{ x, y }} camera={camera}><Needle size={pin} /></OnMap>
       </MapCanvas>
-      {frame.height > 150 && <MapCredit />}
+      {frame.height > 150 && <MapCredit style={{ position: 'absolute', left: 8, bottom: 8 }} />}
     </View>
   );
 }
