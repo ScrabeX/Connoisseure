@@ -9,7 +9,7 @@ import { Col } from '@/components/layout';
 import { List, SwitchRow } from '@/components/list';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
-import { addInvite } from '@/demo/store';
+import { addInvite, MAX_MEMBERS } from '@/demo/store';
 
 export default function NewInviteScreen() {
   const router = useRouter();
@@ -24,9 +24,9 @@ export default function NewInviteScreen() {
     <Screen left="close" top={16} gap={20} footer={<Button label="Einladung erstellen" onPress={create} />}>
       <Col gap={8}>
         <Text v="titleL" accessibilityRole="header">Neue Einladung</Text>
-        <Text v="bodyL" color="muted">Alle mit dem Link oder Code können beitreten, solange die Einladung gilt.</Text>
+        <Text v="bodyL" color="muted">Alle mit dem Link oder Code können beitreten, solange die Einladung gilt. In eine Gruppe passen höchstens {MAX_MEMBERS} Leute.</Text>
       </Col>
-      <Card style={{ paddingVertical: 12 }}><Stepper label="Gültig für" hint={days === 1 ? 'Tag' : 'Tage'} max={90} value={days} onChange={setDays} /></Card>
+      <Card style={{ paddingVertical: 12 }}><Stepper label="Gültig für" hint="Tage, 1 bis 90" max={90} value={days} onChange={setDays} /></Card>
       <List inset={16}>
         <SwitchRow title="Nutzungen begrenzen" value={limited} onChange={setLimited} />
         {limited && <View style={{ paddingTop: 8, paddingHorizontal: 16, paddingBottom: 12 }}><Stepper label="Höchstens" hint="Mal" max={99} value={limit} onChange={setLimit} /></View>}

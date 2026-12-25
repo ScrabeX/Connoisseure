@@ -32,6 +32,8 @@ export const possessive = (name: string) => (/[sßxz]$/.test(name) ? `${name}’
 export const listNames = (names: string[]) => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} und ${names.at(-1)}`);
 /** „Bea und Lucas fehlen“, „Du fehlst“ */
 export const whoIsMissing = (names: string[]) => `${listNames(names.map(called))} ${names.length > 1 ? 'fehlen' : names[0] === ME ? 'fehlst' : 'fehlt'}`;
+/** „4 von 5 haben bewertet“, „Alle 5 haben bewertet“ */
+export const howManyRated = (rated: number, attending: number) => `${rated === attending ? 'Alle' : `${rated} von`} ${attending} ${rated === 1 ? 'hat' : 'haben'} bewertet`;
 
 export type Restaurant = {
   id: string;
@@ -108,6 +110,8 @@ export type Feast = {
   /** Wie die Gruppe damals gewichtet hat. */
   weights?: Scores;
   photos?: TablePhoto[];
+  /** Wer dabei war, ohne Gäste. */
+  attending?: string[];
   plea?: string;
 };
 

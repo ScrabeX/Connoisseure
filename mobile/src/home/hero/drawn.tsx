@@ -12,7 +12,7 @@ import { colors } from '@/components/theme';
 import { ME, person, possessive } from '@/demo/data';
 import { clock, longDay } from '@/demo/dates';
 import { leavesApp } from '@/demo/only';
-import { answerDate, findRestaurant, type Group } from '@/demo/store';
+import { answerDate, findRestaurant, isAdmin, type Group } from '@/demo/store';
 import { NotPossibleSheet, VetoSheet } from '@/sheets/not-possible';
 import { TableSheet } from '@/sheets/table';
 import { ContactBack } from './back';
@@ -120,8 +120,9 @@ export function Drawn({ group }: { group: Group }) {
         <>
           <DateBox date={date} title={`Heute, ${clock(date)} Uhr`} text={`${group.yes.length || group.members.length} sind dabei · Tisch auf ${drawn.by}`} />
           <Col gap={8}>
-            <Button variant="accent" icon="play" label="Festmahl beginnen" onPress={() => router.push('/feast/start')} />
+            {(mine || isAdmin(group)) && <Button variant="accent" icon="play" label="Festmahl beginnen" onPress={() => router.push('/feast/start')} />}
             <Button variant="outlineDark" icon="pin" label="Wegbeschreibung" onPress={() => leavesApp('die Karten-App')} />
+            {!mine && <Text v="bodyS" color="onDarkMuted" center style={{ marginTop: 4 }}>Starten können {drawn.by} und alle Admins.</Text>}
           </Col>
         </>
       )}

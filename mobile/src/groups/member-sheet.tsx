@@ -15,7 +15,7 @@ export function MakeAdminDialog({ name }: { name: string }) {
   return (
     <Dialog
       title={`${name} zum Admin machen?`}
-      text={`${name} kann dann Leute einladen, Regeln ändern, Runden verwalten und andere zu Admins machen. Die Gruppe bekommt eine Nachricht im Postfach.`}
+      text={`${name} kann dann neue Einladungen anlegen, Regeln ändern, Runden verwalten und andere zu Admins machen. Die Gruppe bekommt eine Nachricht im Postfach.`}
       confirm={{
         label: 'Zum Admin machen',
         variant: 'primary',

@@ -1,19 +1,23 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, ScrollView, View } from 'react-native';
+import { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { Avatar, AvatarStack } from '@/components/avatar';
 import { Tile } from '@/components/card';
 import { Col, Row } from '@/components/layout';
-import { Photo } from '@/components/photo';
+import { AddPhoto, Photo } from '@/components/photo';
 import { OwnScore } from '@/components/score-board';
 import { Score, Stars } from '@/components/stars';
+import { Slot } from '@/components/swap';
 import { Text } from '@/components/text';
 import { colors, shadows } from '@/components/theme';
-import { categories, ME, people, person, totalScore, type Review, type Scores } from '@/demo/data';
+import { categories, howManyRated, ME, people, person, totalScore, type Review, type Scores } from '@/demo/data';
 import { averageScores, feastDetails } from '@/demo/history';
-import { findRestaurant, useGroup } from '@/demo/store';
+import { addPhoto, countOwn, findRestaurant, MAX_PHOTOS, useGroup } from '@/demo/store';
 import { DetailScreen } from '@/feast/detail-screen';
 import { formatScore } from '@/lib/format';
+
+const tile = { width: 112, height: 112, borderRadius: 16 };
 
 function ReviewRow({ review: { by, guest, scores, comment }, weights }: { review: Review; weights?: Scores }) {
   return (
@@ -50,6 +54,8 @@ export default function FeastScreen() {
   const mine = reviews.find((review) => review.by === ME);
   const guests = reviews.filter((review) => review.guest).length;
   const members = reviews.filter((review) => !review.guest).map((review) => review.by);
+  const own = countOwn(photos);
+  const canAdd = feast.there && own < MAX_PHOTOS;
 
   return (
     <DetailScreen
@@ -70,21 +76,26 @@ export default function FeastScreen() {
             <View key={i} style={{ marginLeft: -12, borderWidth: 2, borderColor: colors.bg, borderRadius: 18, backgroundColor: colors.bg }}><Tile icon="person" tone="quiet" round /></View>
           ))}
         </Row>
-        <Text v="bodyS" color="muted">{members.length} von {id === 'current' ? group.attending.length : group.members.length + group.former} haben bewertet</Text>
+        <Text v="bodyS" color="muted">{howManyRated(members.length, feast.attending?.length ?? group.members.length + group.former)}</Text>
       </Col>
-      {photos.length > 0 && (
+      {(photos.length > 0 || canAdd) && (
         <Col gap={12}>
           <Row justify="space-between">
             <Text v="titleS" accessibilityRole="header">Fotos</Text>
-            <Pressable accessibilityRole="button" hitSlop={12} onPress={() => router.push(`/feast/photos?feast=${id}`)}><Text v="labelS" color="link">Alle {photos.length}</Text></Pressable>
+            {photos.length > 0 && <Pressable accessibilityRole="button" hitSlop={12} onPress={() => router.push(`/feast/photos?feast=${id}`)}><Text v="labelS" color="link">Alle {photos.length}</Text></Pressable>}
           </Row>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
-            {photos.map((item, i) => (
-              <Pressable key={i} accessibilityRole="button" accessibilityLabel={`Foto ${i + 1} von ${photos.length}, von ${item.by.name}`} onPress={() => router.push(`/feast/photos?feast=${id}&start=${i}`)} style={{ width: 112, height: 112 }}>
-                <Photo index={item.photo} style={{ borderRadius: 16 }} />
-                <View style={{ position: 'absolute', left: 6, top: 6, borderRadius: 14, borderWidth: 2, borderColor: colors.surface }}><Avatar person={item.by} size={24} /></View>
-              </Pressable>
-            ))}
+            {canAdd && <AddPhoto count={own} label="Foto dazu" style={tile} onPress={() => addPhoto(id)} />}
+            <LayoutAnimationConfig skipEntering>
+              {photos.map((item, i) => (
+                <Slot key={photos.length - i}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Foto ${i + 1} von ${photos.length}, von ${item.by.name}`} onPress={() => router.push(`/feast/photos?feast=${id}&start=${i}`)} style={tile}>
+                    <Photo index={item.photo} style={{ borderRadius: tile.borderRadius }} />
+                    <View style={{ position: 'absolute', left: 6, top: 6, borderRadius: 14, borderWidth: 2, borderColor: colors.surface }}><Avatar person={item.by} size={24} /></View>
+                  </Pressable>
+                </Slot>
+              ))}
+            </LayoutAnimationConfig>
           </ScrollView>
         </Col>
       )}

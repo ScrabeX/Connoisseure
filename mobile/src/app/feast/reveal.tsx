@@ -1,8 +1,8 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 
 import { Avatar } from '@/components/avatar';
 import { haptic } from '@/components/button';
@@ -11,8 +11,9 @@ import { curve, once } from '@/components/motion';
 import { Pott } from '@/components/pott';
 import { Text } from '@/components/text';
 import { colors, MAX_WIDTH } from '@/components/theme';
-import { ME, person, totalScore } from '@/demo/data';
-import { average, currentReviews, findRestaurant, useGroup } from '@/demo/store';
+import { howManyRated, ME, person, totalScore } from '@/demo/data';
+import { feastDetails } from '@/demo/history';
+import { findRestaurant, useGroup } from '@/demo/store';
 import { formatScore } from '@/lib/format';
 
 // Gezeichnet auf 390 × 844. Pott steht unten in der Mitte, aus seiner Öffnung fliegen die Noten der anderen an ihre Plätze.
@@ -48,16 +49,18 @@ const flyOut = ([x, y]: number[], order: number) =>
 
 type Step = 'enter' | 'open' | 'score' | 'leave';
 
-/** Nach dem Bewerten: Pott deckt auf, was die anderen vergeben haben. Läuft von selbst, ein Tipp kürzt ab. */
+/** Nach dem Bewerten: Pott deckt auf, was die anderen vergeben haben. Läuft von selbst, ein Tipp kürzt ab. Mit `feast` ist das Festmahl zu Ende, dann geht es danach auf seine Seite. */
 export default function RevealScreen() {
   const router = useRouter();
   const window = useWindowDimensions();
-  const group = useGroup();
-  const [step, setStep] = useState<Step>('enter');
+  const still = useReducedMotion();
+  const { feast: id } = useLocalSearchParams<{ feast?: string }>();
+  const feast = feastDetails(useGroup(), id);
+  const [step, setStep] = useState<Step>(still ? 'leave' : 'enter');
 
   useEffect(() => {
     if (step === 'leave') {
-      const timer = setTimeout(() => router.dismissTo('/'), 400);
+      const timer = setTimeout(() => (id ? router.replace(`/feast/${id}`) : router.dismissTo('/')), still ? 0 : 400);
       return () => clearTimeout(timer);
     }
     const next = { enter: ['open', 500], open: ['score', 650], score: ['leave', 1350] } as const;
@@ -67,11 +70,11 @@ export default function RevealScreen() {
       setStep(to);
     }, wait);
     return () => clearTimeout(timer);
-  }, [router, step]);
+  }, [router, step, id, still]);
 
-  if (!group.drawn) return null;
-  const reviews = currentReviews(group);
-  const others = reviews.filter((review) => review.by !== ME).slice(-places.length);
+  if (!feast || still) return null;
+  const members = feast.reviews.filter((review) => !review.guest);
+  const others = members.filter((review) => review.by !== ME).slice(-places.length);
   const first = others.length === 0;
   const spots = others.length === 2 ? [places[0], places[2]] : others.length === 1 ? [places[1]] : places;
   const open = step !== 'enter';
@@ -88,16 +91,16 @@ export default function RevealScreen() {
           <View style={{ position: 'absolute', left: 55, top: 360, width: 280, height: 280, backgroundImage: 'radial-gradient(140px 140px at 50% 50%, rgba(242,169,139,0.26), rgba(242,169,139,0))' }} />
           {(step === 'score' || leaving) && (
             <Animated.View accessibilityRole="alert" style={[{ position: 'absolute', left: 16, right: 16, top: first ? 180 : 100, gap: 4, alignItems: 'center' }, rise]}>
-              <Text v="over" color="onDarkMuted" center>{findRestaurant(group.drawn.restaurantId).name} · Zwischenstand</Text>
-              <Text v="number80" color="accentOnDark" maxFontSizeMultiplier={1} style={{ fontSize: 104, lineHeight: 94 }}>{formatScore(average(reviews.map((review) => totalScore(review.scores, group.rules.weights))))}</Text>
-              <Text color="onDarkMuted">{group.rated.length} von {group.attending.length} {group.rated.length === 1 ? 'hat' : 'haben'} bewertet</Text>
+              <Text v="over" color="onDarkMuted" center>{findRestaurant(feast.restaurantId).name} · {id ? 'Gruppennote' : 'Zwischenstand'}</Text>
+              <Text v="number80" color="accentOnDark" maxFontSizeMultiplier={1} style={{ fontSize: 104, lineHeight: 94 }}>{formatScore(feast.score)}</Text>
+              <Text color="onDarkMuted">{howManyRated(members.length, feast.attending?.length ?? members.length)}</Text>
             </Animated.View>
           )}
           {open && others.map((review, i) => (
             <Animated.View key={review.by} style={[{ position: 'absolute', left: spots[i][0] - 52, top: spots[i][1] - 22, width: 104, gap: 6, alignItems: 'center' }, flyOut(spots[i], i)]}>
               <Row gap={8} style={{ height: 44, paddingLeft: 6, paddingRight: 14, borderRadius: 22, backgroundColor: colors.surface, boxShadow: '0 10px 24px -8px rgba(0,0,0,0.5)' }}>
                 <Avatar person={person(review.by)} size={32} />
-                <Text v="numberL" maxFontSizeMultiplier={1}>{formatScore(totalScore(review.scores, group.rules.weights))}</Text>
+                <Text v="numberL" maxFontSizeMultiplier={1}>{formatScore(totalScore(review.scores, feast.weights))}</Text>
               </Row>
               <Text v="labelS" color="onDarkMuted">{review.by}</Text>
             </Animated.View>

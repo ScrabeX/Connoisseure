@@ -33,6 +33,7 @@ export default function WeightsScreen() {
           <Text>{nothing ? 'Mindestens eine Kategorie muss zählen.' : `${categories.map((name, i) => `${name} ${example[i]}`).join(', ')} → Gesamtnote ${formatScore(totalScore(example, weights))}`}</Text>
         </Col>
       </Card>
+      <Text v="bodyS" color="muted" style={{ marginTop: -8, paddingHorizontal: 16 }}>Gilt sofort, auch für ein laufendes Festmahl. Fertige Festmahle behalten ihre Note.</Text>
     </Screen>
   );
 }

@@ -22,9 +22,9 @@ const steps = [
 const questions = [
   ['Was ist das Goldene Ticket?', 'Ist der Topf zu, kostet jede Änderung ein Goldenes Ticket. Damit tauschst du deinen Vorschlag oder reichst einen nach. Wie viele es pro Runde gibt, steht in den Regeln der Gruppe.'],
   ['Was passiert bei „Geht nicht?“', 'Wer ausgelost ist, meldet damit: kein Tisch, geschlossen oder keine Zeit. Das gilt sofort. Entweder kommt ein anderes Restaurant dran, oder das Los geht zurück in den Topf und Pott lost neu aus. Alle anderen können ein Veto einlegen, darüber stimmt die Gruppe ab.'],
-  ['Wer sieht meine Bewertung?', 'Deine Gruppe, und zwar erst, wenn sie selbst bewertet hat. Deine Freunde sehen sie nur, wenn du sie im Feed teilst.'],
+  ['Wer sieht meine Bewertung?', 'Wer selbst bewertet hat, sofort. Alle anderen in der Gruppe, sobald das Festmahl abgeschlossen ist. Deine Freunde sehen sie nur, wenn du sie im Feed teilst.'],
   ['Was ist ein Sonderfestmahl?', 'Ein Essen außerhalb deiner Gruppen, zum Beispiel mit Familie oder Kollegen. Du bewertest es wie jedes andere und entscheidest, ob deine Freunde es sehen.'],
-  ['Was dürfen Admins?', 'Leute einladen und entfernen, Regeln ändern und Runden starten, pausieren und verwalten. Es kann mehrere geben. Geht der letzte Admin, übernimmt das Mitglied, das am längsten dabei ist.'],
+  ['Was dürfen Admins?', 'Neue Einladungen anlegen, Mitglieder entfernen, Regeln ändern und Runden starten, pausieren und verwalten. Eine gültige Einladung teilen können alle. Es kann mehrere Admins geben. Geht der letzte, übernimmt das Mitglied, das am längsten dabei ist.'],
 ];
 
 export default function HelpScreen() {

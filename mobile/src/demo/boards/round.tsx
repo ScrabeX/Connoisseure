@@ -5,10 +5,12 @@ import { NotPossibleSheet, VetoSheet } from '@/sheets/not-possible';
 import { PauseSheet } from '@/sheets/pause';
 import { TableSheet } from '@/sheets/table';
 import { ME } from '../data';
-import { allRated, asMember, broyhan, drawnMe, iRated, jante, lastHours, stage } from '../stage';
-import { defaultRules, initialDemo } from '../store';
+import { addDays } from '../dates';
+import { asMember, broyhan, drawnMe, iRated, jante, lastHours, stage, twentyGroups } from '../stage';
+import { changeFeastDate, defaultRules, getGroup, initialDemo } from '../store';
 import { at, home, type Area } from './board';
 
+const answered = () => stage('voting', { yes: ['Cerell', 'Bea', 'Lucas', ME], no: ['Sophie'] });
 const veto = { by: 'Peer', state: 'open' as const, support: ['Peer', 'Bea', 'Sophie'], against: ['Daniel'] };
 
 export const roundAreas: Area[] = [
@@ -23,15 +25,21 @@ export const roundAreas: Area[] = [
       home('B3.02a', 'Topf zu, warten auf den Termin', 'closed', asMember),
       home('B3.02b', 'Topf zu als Admin', 'closed'),
       home('B3.02c', 'Über den Termin abstimmen', 'voting', asMember),
+      at('B3.02d', 'Neuer Termin, alle sind noch mal gefragt', '/', () => {
+        stage('voting', asMember);
+        const { date, answerBy } = getGroup();
+        changeFeastDate(addDays(date, 1), addDays(answerBy, 1), 'Cerell');
+      }),
       home('B3.03a', 'Bereit, gleich wird ausgelost', 'ready', asMember),
       home('B3.03b', 'Bereit als Admin', 'ready'),
       home('B3.04a', 'Ausgelost, du bist dran', 'drawn', drawnMe),
       home('B3.04b', 'Ausgelost, Lucas ist dran', 'drawn', asMember),
       home('B3.04c', 'Der Tisch steht', 'booked', asMember),
       home('B3.04d', 'Tag des Festmahls', 'today', drawnMe),
+      home('B3.04e', 'Tag des Festmahls als Admin', 'today'),
       home('B3.05a', 'Läuft, noch nicht bewertet', 'running', asMember),
       home('B3.05b', 'Läuft, du hast bewertet', 'running', { ...asMember, ...iRated }),
-      home('B3.05c', 'Läuft, bereit zum Abschließen', 'running', allRated),
+      home('B3.05c', 'Läuft, du kannst früher abschließen', 'running', { ...drawnMe, ...iRated }),
       home('B3.05d', 'Läuft, du warst nicht dabei', 'running', { ...asMember, attending: ['Cerell', 'Bea', 'Lucas', 'Daniel', 'Peer'] }),
       home('B3.06a', 'Runde durch', 'finished', asMember),
       home('B3.06b', 'Runde durch als Admin', 'finished'),
@@ -42,6 +50,7 @@ export const roundAreas: Area[] = [
       at('B3.08c', 'Startseite lädt', '/', () => stage('collecting', {}, { condition: 'loading' })),
       at('B3.08d', 'Startseite, Fehler', '/', () => stage('collecting', {}, { condition: 'error' })),
       home('B3.09', 'Gruppe wechseln', 'collecting', asMember, <GroupsSheet />),
+      at('B3.09b', '20 Gruppen, mehr gehen nicht', '/', twentyGroups, <GroupsSheet />),
     ],
   },
   {
@@ -68,7 +77,8 @@ export const roundAreas: Area[] = [
       at('B3.18', 'Runde pausieren', '/round/manage', () => stage('collecting'), <PauseSheet />),
       at('B3.19', 'Neue Runde starten', '/round/new', () => stage('finished')),
       at('B3.20', 'Termin festlegen', '/round/date', () => stage('closed')),
-      at('B3.21', 'Stand der Abstimmung', '/round/date-status', () => stage('voting', { yes: ['Cerell', 'Bea', 'Lucas', ME], no: ['Sophie'] })),
+      at('B3.21', 'Stand der Abstimmung', '/round/date-status', answered),
+      at('B3.21b', 'Termin ändern (am Rad drehen)', '/round/date', answered),
       at('B3.22', 'Live-Auslosung', '/round/draw', () => stage('ready')),
       at('B3.23', 'Du bist dran', '/round/drawn', () => stage('drawn', drawnMe)),
       at('B3.24', 'Tisch bestätigen, mit Termin', '/round/drawn', () => stage('drawn', drawnMe), <TableSheet />),

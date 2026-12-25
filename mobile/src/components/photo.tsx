@@ -1,11 +1,31 @@
-import { Image, View, type ImageStyle, type StyleProp } from 'react-native';
+import { Image, View, type ImageStyle, type StyleProp, type ViewStyle } from 'react-native';
 
 import { photoSource } from '@/demo/photos';
+import { MAX_PHOTOS } from '@/demo/store';
 import { Avatar, type Person } from './avatar';
+import { Icon } from './icon';
 import { Press } from './press';
+import { Text } from './text';
+import { colors } from './theme';
 
 export function Photo({ index, style }: { index: number; style?: StyleProp<ImageStyle> }) {
   return <Image source={photoSource(index)} accessibilityLabel="Foto vom Festmahl" resizeMode="cover" style={[{ width: '100%', height: '100%' }, style]} />;
+}
+
+/** Gestrichelte Kachel für noch ein eigenes Foto. `count` sind schon da. */
+export function AddPhoto({ count, label, style, onPress }: { count: number; label?: string; style: ViewStyle; onPress: () => void }) {
+  return (
+    <Press
+      accessibilityRole="button"
+      accessibilityLabel={`Foto hinzufügen, ${count} von ${MAX_PHOTOS}`}
+      onPress={onPress}
+      style={[{ gap: 4, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.control }, style]}
+    >
+      <Icon name="camera" size={22} color="muted" />
+      {label && <Text v="labelS">{label}</Text>}
+      <Text v="caption" color="muted">{count} von {MAX_PHOTOS}</Text>
+    </Press>
+  );
 }
 
 export type TablePhoto = { photo: number; by: Person };

@@ -60,18 +60,22 @@ export type Group = {
   date: Date;
   /** Bis dahin sagen alle zu oder ab. */
   answerBy: Date;
+  /** Wer den Termin geändert hat und wann er vorher war. Dann antworten alle noch mal. */
+  moved: { by: string; from: Date } | null;
   yes: string[];
   no: string[];
   /** Ein Veto gegen das ausgeloste Restaurant: läuft noch, angenommen (Ersatz nötig) oder abgelehnt. */
   veto: { by: string; state: 'open' | 'accepted' | 'rejected'; support: string[]; against: string[] } | null;
   /** Wer zuletzt abgesagt hat. Bis zur nächsten Auslosung steht das auf der Karte. */
-  cancelled: { by: string; restaurantId: string } | null;
+  cancelled: { by: string; restaurantId: string; /** Sonst hat die Person selbst abgesagt. */ noTable?: boolean } | null;
   /** Wer beim laufenden Festmahl am Tisch sitzt. */
   attending: string[];
   guests: string[];
   rated: string[];
   myRating: Rating | null;
   photos: TablePhoto[];
+  /** Eigene Fotos, die erst nach einem Festmahl dazukamen, unter seiner Kennung. */
+  laterPhotos: Record<string, TablePhoto[]>;
   rounds: Round[];
   rules: Rules;
   invites: Invite[];
@@ -85,6 +89,8 @@ export type Post = { id: string; by: string; /** „Festmahl mit 6 Leuten · vor
 /** Ein Essen außerhalb der Gruppen. */
 export type SpecialFeast = { id: string; restaurantId: string; date: Date; rating: Rating; forFriends: boolean };
 
+export type Brand = 'Apple' | 'Google';
+
 export type Condition = 'ok' | 'loading' | 'error' | 'offline';
 
 /** Was aufs Handy kommt. Themen, die hier fehlen, sind so, wie sie von Anfang an sind. */
@@ -92,7 +98,7 @@ export type Push = { on: boolean; /** Erlaubt das Handy überhaupt Nachrichten? 
 
 export type Demo = {
   signedIn: boolean;
-  profile: { name: string; city: string; email: string; picture?: number };
+  profile: { name: string; city: string; email: string; picture?: number; /** Womit man sich anmeldet. Ohne Angabe kommt der Code per E-Mail. */ via?: Brand };
   /** Name und Regeln, solange eine neue Gruppe entsteht. */
   newGroup: { name: string; picture?: number; rules: Rules };
   push: Push;
@@ -128,7 +134,7 @@ export const defaultRules: Rules = {
 export const FEAST_DATE = new Date(2026, 11, 18, 19, 30);
 const DEADLINE = new Date(2026, 10, 15, 20, 0);
 
-const photo = (index: number, by: string): TablePhoto => ({ photo: index, by: person(by) });
+export const photo = (index: number, by: string): TablePhoto => ({ photo: index, by: person(by) });
 export const eveningPhotos = [photo(0, 'Cerell'), photo(1, 'Lucas'), photo(3, 'Bea'), photo(2, 'Lucas'), photo(1, 'Bea')];
 
 const HOUR = 60 * 60 * 1000;
@@ -139,7 +145,7 @@ export const isLastDay = ({ deadline, now }: Group) => deadline.getTime() - now.
 export function makeGroup(group: Pick<Group, 'id' | 'name' | 'initials' | 'members'> & Partial<Group>): Group {
   return {
     admins: [ME], founder: group.members[0], former: 0, round: 1, phase: 'new', pausedUntil: new Date(2027, 0, 6), deadline: DEADLINE, now: before(DEADLINE, 62.5497), lots: [], myLot: null, ticketsLeft: 1, sittingOut: false,
-    done: [], drawn: null, date: FEAST_DATE, answerBy: new Date(2026, 11, 17, 20, 0), yes: [], no: [], veto: null, cancelled: null, attending: [], guests: [], rated: [], myRating: null, photos: [], rounds: [], rules: defaultRules, invites: [], oldInvites: [], ...group,
+    done: [], drawn: null, date: FEAST_DATE, answerBy: new Date(2026, 11, 17, 20, 0), moved: null, yes: [], no: [], veto: null, cancelled: null, attending: [], guests: [], rated: [], myRating: null, photos: [], laterPhotos: {}, rounds: [], rules: defaultRules, invites: [], oldInvites: [], ...group,
   };
 }
 
@@ -221,6 +227,10 @@ export const onlyAdminIn = ({ groups }: Demo) => groups.filter(({ admins }) => a
 
 /* ---------- Gruppen ---------- */
 
+export const MAX_GROUPS = 20;
+export const MAX_MEMBERS = 50;
+export const isFull = ({ members }: Group) => members.length >= MAX_MEMBERS;
+
 /** Heute, für alles rund um Einladungen. */
 const TODAY = new Date(2026, 11, 15);
 export const untilIn = (days: number) => dayMonth(addDays(TODAY, days));
@@ -281,6 +291,8 @@ export const removeMember = (name: string) => {
   };
   // Vielleicht war es das letzte Los.
   updateGroup({ ...next, ...(next.lots.length === 0 && (drawAgain || isSealed(phase)) && goOn(next)) });
+  // Oder die letzte fehlende Bewertung.
+  if (phase === 'running') endWhenAllRated();
 };
 
 /** Neue Regeln gelten sofort, auch für die laufende Runde. */
@@ -380,7 +392,12 @@ export const closePot = () => updateGroup(goOn(getGroup()));
 export const setFeastDate = (date: Date, answerBy: Date) => {
   // Drei haben schnell geantwortet, der Rest überlegt noch.
   const others = getGroup().members.filter((name) => name !== ME);
-  updateGroup({ phase: 'voting', date, answerBy, yes: others.slice(0, 3), no: others.slice(4, 5) });
+  updateGroup({ phase: 'voting', date, answerBy, moved: null, yes: others.slice(0, 3), no: others.slice(4, 5) });
+};
+/** Zu einem neuen Termin antworten alle noch mal, nur wer ihn ändert, hat schon zugesagt. Eine neue Frist allein lässt die Antworten stehen. */
+export const changeFeastDate = (date: Date, answerBy: Date, by = ME) => {
+  const { date: from } = getGroup();
+  updateGroup({ answerBy, ...(date.getTime() !== from.getTime() && { date, moved: { by, from }, yes: [by], no: [] }) });
 };
 export const answerDate = (coming: boolean) => {
   const { yes, no } = getGroup();
@@ -411,9 +428,9 @@ export const finishDraw = (drawn: Group['drawn']) =>
 export const bookTable = (date: Date) => updateGroup({ phase: 'booked', date });
 
 /** Abgesagt: Das Los kommt zurück in den Topf, es wird noch einmal gezogen. */
-export const putBack = () => {
+export const putBack = (noTable = false) => {
   const { drawn, lots } = getGroup();
-  if (drawn) updateGroup({ phase: 'ready', drawn: null, veto: null, cancelled: drawn, lots: [...lots, drawn.by] });
+  if (drawn) updateGroup({ phase: 'ready', drawn: null, veto: null, cancelled: { ...drawn, noTable }, lots: [...lots, drawn.by] });
 };
 
 export const vetoNeeds = (group: Group) => Math.floor(group.members.length / 2) + 1;
@@ -442,16 +459,23 @@ export const replaceDrawn = (lot: Lot) => {
 };
 
 export const startFeast = (attending: string[], guests: string[]) => updateGroup({ phase: 'running', attending, guests, rated: [], myRating: null, photos: [] });
+/** Haben alle bewertet, endet das Festmahl von selbst. Dann kommt es fertig zurück. */
+function endWhenAllRated() {
+  const { attending, rated } = getGroup();
+  if (rated.length > 0 && attending.every((name) => rated.includes(name))) return finishFeast();
+}
 /** Andere bewerten und laden je ein Foto hoch. */
 export const othersRate = (names: string[]) => {
   const { rated, photos } = getGroup();
-  updateGroup({ rated: [...rated, ...names], photos: [...photos, ...names.map((name, i) => photo(photos.length + i, name))] });
+  updateGroup({ rated: [...rated, ...names], photos: [...names.map((name, i) => photo(photos.length + i, name)), ...photos] });
+  return endWhenAllRated();
 };
 export const rateFeast = (myRating: Rating) => {
   // Während man selbst schreibt, sind drei andere schon fertig.
   if (getGroup().rated.length === 0) othersRate(getGroup().attending.filter((name) => name !== ME).slice(0, 3));
   const { rated, photos } = getGroup();
-  updateGroup({ myRating, rated: [...rated, ME], photos: [...photos, ...myRating.photos.map((index) => photo(index, ME))] });
+  updateGroup({ myRating, rated: [...rated, ME], photos: [...myRating.photos.map((index) => photo(index, ME)), ...photos] });
+  return endWhenAllRated();
 };
 
 /** Alle Bewertungen des laufenden Festmahls, die schon da sind. Die der Gäste kommen, sobald alle anderen fertig sind. */
@@ -496,6 +520,7 @@ export function currentFeast(group: Group): Feast | undefined {
     reviews: given,
     weights: group.rules.weights,
     photos,
+    attending: group.attending,
     plea: drawn.plea,
   };
 }
@@ -545,10 +570,13 @@ export const startRound = (deadline: Date) => {
 export const pauseRound = (pausedUntil: Date | null) => updateGroup({ pausedFrom: getGroup().phase, phase: 'paused', pausedUntil });
 export const resumeRound = () => updateGroup({ phase: getGroup().pausedFrom ?? 'collecting' });
 export const sitOut = () => updateGroup({ sittingOut: true });
-/** Statt der Kamera kommt der nächste Platzhalter dazu. */
-export const addPhoto = () => {
-  const { photos } = getGroup();
-  updateGroup({ photos: [...photos, photo(photos.length, ME)] });
+export const MAX_PHOTOS = 6;
+export const countOwn = (photos: TablePhoto[]) => photos.filter(({ by }) => by.name === ME).length;
+/** Ein eigenes Foto, beim laufenden Festmahl oder mit `id` zu einem früheren. Statt der Kamera kommt der nächste Platzhalter dazu. */
+export const addPhoto = (id = 'current') => {
+  const { photos, laterPhotos } = getGroup();
+  const later = laterPhotos[id] ?? [];
+  updateGroup(id === 'current' ? { photos: [photo(photos.length, ME), ...photos] } : { laterPhotos: { ...laterPhotos, [id]: [photo(later.length, ME), ...later] } });
 };
 
 /** Verlässt die aktuelle Gruppe und landet in der nächsten. */

@@ -125,9 +125,15 @@ export function Waiting({ group }: { group: Group }) {
   }
 
   if (group.phase === 'voting') {
+    const { moved } = group;
+    const mine = moved?.by === ME;
     return (
-      <HeroCard look="light" pill={`Runde ${group.round} · Topf zu`} back={<LotBack group={group} />}>
-        <Plain title="Bist du dabei?" text="Ausgelost wird nur unter denen, die zusagen." />
+      <HeroCard look="light" pill={`Runde ${group.round} · ${moved ? 'Neuer Termin' : 'Topf zu'}`} back={<LotBack group={group} />}>
+        {moved ? (
+          <Plain title={mine ? 'Alle sind noch mal gefragt.' : 'Klappt es da auch?'} text={`${mine ? 'Du hast' : `${moved.by} hat`} den Termin geändert. Die Zusagen von vorher zählen nicht mehr.`} />
+        ) : (
+          <Plain title="Bist du dabei?" text="Ausgelost wird nur unter denen, die zusagen." />
+        )}
       </HeroCard>
     );
   }
@@ -165,11 +171,12 @@ export function Waiting({ group }: { group: Group }) {
   const coming = group.members.filter((name) => group.yes.includes(name));
   if (cancelled) {
     const mine = cancelled.by === ME;
+    const restaurant = findRestaurant(cancelled.restaurantId).name;
     return (
       <HeroCard look="light" pill={`Festmahl ${group.done.length + 1} · Abgesagt`} back={<LotBack group={group} />}>
         <Plain
-          title={mine ? 'Du hast abgesagt.' : `${cancelled.by} hat abgesagt.`}
-          text={`${findRestaurant(cancelled.restaurantId).name} fällt aus, ${mine ? 'dein Los' : `das Los von ${cancelled.by}`} ist wieder im Topf. ${admin ? 'Jetzt wird neu ausgelost.' : `${boss} lost neu aus.`}`}
+          title={cancelled.noTable ? `${restaurant} hat keinen Tisch.` : mine ? 'Du hast abgesagt.' : `${cancelled.by} hat abgesagt.`}
+          text={`${restaurant} fällt aus, ${mine ? 'dein Los' : `das Los von ${cancelled.by}`} ist wieder im Topf. ${admin ? 'Jetzt wird neu ausgelost.' : `${boss} lost neu aus.`}`}
           mood="curious"
         >
           {admin && <Button variant="accent" icon="shuffle" label="Neu auslosen" onPress={() => router.push('/round/draw')} />}

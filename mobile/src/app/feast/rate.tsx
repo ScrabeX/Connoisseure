@@ -1,27 +1,25 @@
 import { useRouter } from 'expo-router';
-import { useReducedMotion } from 'react-native-reanimated';
 
 import { haptic } from '@/components/button';
 import { showToast } from '@/components/overlay';
 import { TallSheet } from '@/components/tall-sheet';
 import { findRestaurant, rateFeast, setDemo, useDemo, useGroup } from '@/demo/store';
+import { reveal } from '@/feast/reveal';
 import { useDraft } from '@/rating/draft';
 import { CategoryStars, CommentField, PhotoPicker, ScoreBox, SubmitRating } from '@/rating/fields';
 
 export default function RateScreen() {
   const router = useRouter();
-  const still = useReducedMotion();
   const group = useGroup();
   const { rating, change, forget } = useDraft(`${group.id} ${group.drawn?.restaurantId}`);
   const offline = useDemo((state) => state.condition === 'offline');
   if (!group.drawn) return null;
 
   const send = () => {
-    rateFeast(rating);
+    const finished = rateFeast(rating);
     forget();
     haptic('success');
-    if (still) router.dismissTo('/');
-    else router.replace('/feast/reveal');
+    router.replace(reveal(finished));
   };
   const submit = () => {
     if (!offline) return send();

@@ -1,5 +1,5 @@
-import { finishedRounds, fourthRound, markthalle, ME, myReview, othersLots, saigon } from './data';
-import { before, eveningPhotos, FEAST_DATE, initialDemo, setDemo, type Demo, type Group, type Phase } from './store';
+import { finishedRounds, fourthRound, initialsOf, markthalle, ME, myReview, othersLots, saigon } from './data';
+import { before, eveningPhotos, FEAST_DATE, initialDemo, makeGroup, setDemo, type Demo, type Group, type Phase } from './store';
 
 const connoisseure = initialDemo.groups[0];
 export const broyhan = othersLots.Lucas;
@@ -39,5 +39,15 @@ export const drawnMe: Partial<Group> = { lots: ['Lucas', 'Peer', 'Sophie', 'Dani
 
 /** Du hast bewertet, Peer noch nicht. */
 export const iRated: Partial<Group> = { rated: ['Cerell', 'Bea', 'Lucas', ME], myRating: { ...myReview, photos: [] } };
-/** Alle haben bewertet, es fehlt nur der Abschluss. */
-export const allRated: Partial<Group> = { ...drawnMe, rated: ['Cerell', 'Bea', 'Lucas', ME, 'Peer'], myRating: { ...myReview, photos: [] } };
+
+const more = [
+  'Kollegen Nordstadt', 'Pizza am Montag', 'Volleyball', 'Lesekreis Linden', 'Doppelkopf', 'Laufgruppe Maschsee', 'WG Limmerstraße', 'Chor Südstadt', 'Abi 2012', 'Elternabend', 'Kletterhalle', 'Bürorunde', 'Nachbarn aus Haus 7',
+  'Spieleabend', 'Radtour', 'Kino am Donnerstag', 'Alte Freunde',
+];
+/** So viele Gruppen, wie höchstens gehen. */
+export function twentyGroups() {
+  stage('collecting', { ...asMember, lots: ['Cerell', 'Bea', 'Lucas', ME], myLot: jante });
+  const states: Partial<Group>[] = [{ phase: 'collecting', lots: ['Jana'] }, { phase: 'drawn', drawn: { ...broyhan, by: 'Lena' }, lots: ['Jana'] }, { phase: 'collecting', lots: ['Jana', ME], myLot: jante }];
+  const added = more.map((name, i) => makeGroup({ id: `more-${i}`, name, initials: initialsOf(name), members: ['Lena', 'Jana', 'Karl', ME], admins: ['Lena'], ...states[i % states.length] }));
+  setDemo(({ groups }) => ({ groups: [...groups, ...added] }));
+}

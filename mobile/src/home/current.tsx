@@ -26,9 +26,10 @@ import { Hero } from './hero';
 import { PotSection } from './pot-section';
 
 export function DateVote({ group, onStatus, onChange }: { group: Group; onStatus?: () => void; onChange?: () => void }) {
-  const { yes, no, members, date } = group;
+  const { yes, no, members, date, moved } = group;
   const open = members.filter((name) => !yes.includes(name) && !no.includes(name));
   const mine = yes.includes(ME) ? 'yes' : no.includes(ME) ? 'no' : null;
+  const history = moved ? `vorher ${shortDay(moved.from) === shortDay(date) ? clock(moved.from) : shortDay(moved.from)}` : `festgelegt ${isAdmin(group) ? 'von dir' : `von ${group.admins[0]}`}`;
   const vote = (coming: boolean) => {
     answerDate(coming);
     showToast(coming ? 'Du bist dabei.' : 'Schade. Dein Los wartet auf das nächste Mal.');
@@ -39,13 +40,13 @@ export function DateVote({ group, onStatus, onChange }: { group: Group; onStatus
         <CalendarLeaf date={date} outlined />
         <Col gap={2} flex={1}>
           <Text v="labelL">{longDay(date)}</Text>
-          <Text v="bodyS" color="muted">{clock(date)} Uhr · festgelegt {isAdmin(group) ? 'von dir' : `von ${group.admins[0]}`}</Text>
+          <Text v="bodyS" color="muted">{clock(date)} Uhr · {history.replaceAll(' ', '\u00A0')}</Text>
         </Col>
         {onChange && <Button size={36} variant="text" label="Ändern" onPress={onChange} style={{ marginRight: -8 }} />}
       </Row>
       <Pressable disabled={!onStatus} accessibilityRole={onStatus && 'button'} onPress={onStatus} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
         <AvatarStack people={people(yes)} missing={people(open)} />
-        <Text v="bodyS" color="muted"><Text v="numberM">{yes.length}</Text> dabei · {no.length} {no.length === 1 ? 'kann' : 'können'} nicht · {open.length} offen</Text>
+        <Text v="bodyS" color="muted"><Text v="numberM">{yes.length}</Text> dabei{no.length > 0 && ` · ${no.length} ${no.length === 1 ? 'kann' : 'können'} nicht`} · {open.length} offen</Text>
       </Pressable>
       <Row gap={12}>
         <Button size={48} style={{ flex: 1, paddingHorizontal: 8, ...(mine === 'yes' && { borderWidth: 1.5, borderColor: colors.primary }) }} variant={mine === 'yes' ? 'soft' : mine ? 'outline' : 'primary'} icon="check" label="Bin dabei" onPress={() => vote(true)} />

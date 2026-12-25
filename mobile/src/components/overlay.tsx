@@ -76,10 +76,19 @@ export function OverlayHost() {
   );
 }
 
-type SheetProps = { title: string; subtitle?: ReactNode; /** Links neben dem Titel, zum Beispiel ein Avatar. */ leading?: ReactNode; children: ReactNode; footer?: ReactNode };
+type SheetProps = {
+  title: string;
+  subtitle?: ReactNode;
+  /** Links neben dem Titel, zum Beispiel ein Avatar. */
+  leading?: ReactNode;
+  /** Rechts neben dem Titel. */
+  trailing?: ReactNode;
+  children: ReactNode;
+  footer?: ReactNode;
+};
 
 /** Kommt von unten. Herunterwischen, ein Tipp daneben oder Zurück schließt es. */
-export function Sheet({ title, subtitle, leading, children, footer }: SheetProps) {
+export function Sheet({ title, subtitle, leading, trailing, children, footer }: SheetProps) {
   const insets = useSafeAreaInsets();
   const bottom = Math.max(insets.bottom, 16) + 8;
   return (
@@ -95,6 +104,7 @@ export function Sheet({ title, subtitle, leading, children, footer }: SheetProps
             <Text v="titleS" accessibilityRole="header">{title}</Text>
             {typeof subtitle === 'string' ? <Text v="bodyS" color="muted">{subtitle}</Text> : subtitle}
           </Col>
+          {trailing}
         </PanelHead>
         <PanelScroll bounces={false} style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ gap: 16, paddingHorizontal: 16, paddingBottom: footer ? 16 : bottom }}>
           {children}

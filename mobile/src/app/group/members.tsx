@@ -43,7 +43,7 @@ export default function MembersScreen() {
       </List>
       <Row align="flex-start" gap={12} style={{ padding: 16, borderRadius: 20, backgroundColor: colors.primarySoft }}>
         <Icon name="info" size={22} color="onPrimarySoft" />
-        <Text v="bodyS" color="onPrimarySoft" style={{ flex: 1 }}>Admins laden ein, ändern Regeln und verwalten Runden. Geht der letzte Admin, übernimmt das Mitglied, das am längsten dabei ist.</Text>
+        <Text v="bodyS" color="onPrimarySoft" style={{ flex: 1 }}>Einladen können alle. Admins legen neue Einladungen an, ändern Regeln und verwalten Runden. Geht der letzte Admin, übernimmt das Mitglied, das am längsten dabei ist.</Text>
       </Row>
       <Button icon="plus" label="Leute einladen" onPress={() => router.push('/group/invite')} />
     </Screen>

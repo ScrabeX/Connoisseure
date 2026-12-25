@@ -11,7 +11,7 @@ export function phaseLine(group: Group): { text: string; dot: Color } {
   const by = group.drawn?.by;
   switch (group.phase) {
     case 'new': return { text: 'Noch keine Runde', dot: 'surface' };
-    case 'collecting': return { text: `Sammeln · dein Los ${group.lots.includes(ME) ? 'ist drin' : 'fehlt noch'}`, dot: 'surface' };
+    case 'collecting': return { text: `Sammeln · dein Los ${group.lots.includes(ME) ? 'ist drin' : 'fehlt'}`, dot: 'surface' };
     case 'closed': return { text: 'Topf zu · Termin fehlt', dot: 'surface' };
     case 'voting': return { text: 'Termin steht zur Wahl', dot: 'surface' };
     case 'ready': return { text: 'Bereit zur Auslosung', dot: 'surface' };

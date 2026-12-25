@@ -1,9 +1,12 @@
 import { router } from 'expo-router';
 
-import { listNames, ME } from './data';
+import { reveal } from '@/feast/reveal';
+import { listNames, ME, type Feast } from './data';
+import { addDays } from './dates';
 import { lastHours } from './stage';
 import {
-  bookTable, closePot, closeVeto, finishFeast, getGroup, isLastDay, nextDeadline, openVeto, othersRate, putBack, readyToDraw, replaceDrawn, resumeRound, setFeastDate, startFeast, startRound, updateGroup, waitingFor, type Group,
+  bookTable, changeFeastDate, closePot, closeVeto, finishFeast, getGroup, isLastDay, nextDeadline, openVeto, othersRate, putBack, readyToDraw, replaceDrawn, resumeRound, setFeastDate, startFeast, startRound, updateGroup, waitingFor,
+  type Group,
 } from './store';
 
 type Step = { label: string; run: () => void };
@@ -11,11 +14,15 @@ type Step = { label: string; run: () => void };
 /** Was jemand nennt, wenn das Veto durch ist. Das hat sonst niemand vorgeschlagen. */
 const planB = { restaurantId: 'titus', plea: 'Dann eben Plan B: kleine Karte, guter Wein, nette Leute.' };
 
+const otherAdmin = ({ admins }: Group) => admins.find((name) => name !== ME);
 /** „Cerell startet“, oder „Du startest“, wenn es sonst keinen Admin gibt. */
 function admin(group: Group, does: string, youDo: string) {
-  const other = group.admins.find((name) => name !== ME);
+  const other = otherAdmin(group);
   return other ? `${other} ${does}` : `Du ${youDo}`;
 }
+
+/** War das die letzte Bewertung oder der Abschluss, deckt Pott auf. */
+const revealIfOver = (feast?: Feast) => feast && router.push(reveal(feast));
 
 /** Was die anderen als Nächstes tun könnten. Damit läuft der Prototyp auch allein durch eine ganze Runde. */
 export function nextSteps(group: Group): Step[] {
@@ -37,14 +44,17 @@ export function nextSteps(group: Group): Step[] {
     case 'closed':
       return [{ label: `${admin(group, 'legt', 'legst')} den Termin fest`, run: () => setFeastDate(group.date, group.answerBy) }];
     case 'voting':
-      return [{
-        label: 'Alle antworten',
-        run: () => {
-          const { members, no } = getGroup();
-          updateGroup({ yes: members.filter((name) => !no.includes(name)) });
-          readyToDraw();
+      return [
+        {
+          label: 'Alle antworten',
+          run: () => {
+            const { members, no } = getGroup();
+            updateGroup({ yes: members.filter((name) => !no.includes(name)) });
+            readyToDraw();
+          },
         },
-      }];
+        { label: `${admin(group, 'ändert', 'änderst')} den Termin`, run: () => changeFeastDate(addDays(group.date, 1), addDays(group.answerBy, 1), otherAdmin(group)) },
+      ];
     case 'ready':
       return [{ label: `${admin(group, 'startet', 'startest')} die Auslosung`, run: () => router.push('/round/draw') }];
     case 'drawn': {
@@ -59,22 +69,18 @@ export function nextSteps(group: Group): Step[] {
     case 'booked':
       return [
         { label: 'Der Tag ist da', run: () => updateGroup({ phase: 'today' }) },
-        { label: drawn?.by === ME ? 'Du sagst ab' : `${drawn?.by} sagt ab`, run: putBack },
+        { label: drawn?.by === ME ? 'Du sagst ab' : `${drawn?.by} sagt ab`, run: () => putBack() },
       ];
     case 'today':
       return [{ label: drawn?.by === ME ? 'Du beginnst das Festmahl' : `${drawn?.by} beginnt das Festmahl`, run: () => startFeast(group.yes.length ? group.yes : group.members, []) }];
     case 'running': {
       const others = attending.filter((name) => name !== ME && !rated.includes(name));
-      const guest = group.guests.slice(0, 1).map((name) => ({ label: `${name} öffnet den Gast-Link`, run: () => router.push('/guest/hello') }));
-      if (others.length) {
-        return [
-          { label: `${others[0]} bewertet`, run: () => othersRate(others.slice(0, 1)) },
-          ...(others.length > 1 ? [{ label: 'Alle anderen bewerten', run: () => othersRate(others) }] : []),
-          ...guest,
-        ];
-      }
-      if (attending.includes(ME) && !rated.includes(ME)) return guest;
-      return [{ label: `${admin(group, 'schließt', 'schließt')} das Festmahl ab`, run: () => finishFeast() }];
+      return [
+        ...others.slice(0, 1).map((name) => ({ label: `${name} bewertet`, run: () => revealIfOver(othersRate([name])) })),
+        ...(others.length > 1 ? [{ label: 'Alle anderen bewerten', run: () => revealIfOver(othersRate(others)) }] : []),
+        ...group.guests.slice(0, 1).map((name) => ({ label: `${name} öffnet den Gast-Link`, run: () => router.push('/guest/hello') })),
+        ...(rated.length > 0 ? [{ label: `${admin(group, 'schließt', 'schließt')} das Festmahl vorzeitig ab`, run: () => revealIfOver(finishFeast()) }] : []),
+      ];
     }
     case 'finished':
       return [{ label: `${admin(group, 'startet', 'startest')} Runde ${group.round + 1}`, run: () => startRound(nextDeadline(group)) }];

@@ -28,6 +28,7 @@ export const friendsArea: Area = {
     at('B5.08', 'Sonderfestmahl: Wo warst du?', '/special/new?q=Titus'),
     at('B5.09', 'Sonderfestmahl bewerten', '/special/rate?restaurant=titus', withDemo({ drafts: { titus: rating } })),
     at('B5.09b', 'Sonderfestmahl bearbeiten', '/special/rate?id=special-1', withSpecial),
+    at('B5.09c', 'Sonderfestmahl gesichert, gleich teilen', '/feast/share?feast=special-1', withSpecial),
     at('B5.10', 'Sonderfestmahl im Detail', '/special/special-1', withSpecial),
     at('B5.10b', 'Sonderfestmahl löschen', '/special/special-1', withSpecial, <DeleteSpecialDialog id="special-1" />),
   ],

@@ -28,7 +28,7 @@ export function NotPossibleSheet() {
   const report = () => {
     closeOverlay();
     if (reason === 'gone') return router.push('/propose?replace=1');
-    putBack();
+    putBack(reason === 'table');
     router.dismissTo('/');
     showToast('Dein Los ist zurück im Topf.');
   };

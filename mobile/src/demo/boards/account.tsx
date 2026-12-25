@@ -1,7 +1,7 @@
 import { DeleteAccountDialog } from '@/profile/delete-dialog';
 import { changePush, mute } from '@/settings/push';
 import { PictureSheet } from '@/sheets/picture';
-import { stage } from '../stage';
+import { stage, twentyGroups } from '../stage';
 import { changeNewGroup, createGroup, initialDemo, makeGroup, setDemo, signOut, startFresh, type Demo } from '../store';
 import { ME } from '../data';
 import { at, type Area } from './board';
@@ -28,6 +28,7 @@ export const accountAreas: Area[] = [
       at('B2.03', 'Willkommen: Bewerten', '/welcome?slide=2', signOut),
       at('B2.04', 'Anmelden', '/login', signOut),
       at('B2.04b', 'Anmelden ohne Internet', '/login', () => { signOut(); setDemo({ condition: 'offline' }); }),
+      at('B2.04c', 'Anmelden auf Android', '/login?phone=android', signOut),
       at('B2.05', 'E-Mail eingeben', '/login/email', signOut),
       at('B2.05b', 'E-Mail unvollständig', '/login/email?email=tom@beispiel', signOut),
       at('B2.06', 'Code eingeben', '/login/code?code=48', signOut),
@@ -51,6 +52,8 @@ export const accountAreas: Area[] = [
       at('B2.10d', 'Einladung aufgebraucht', '/invite/used', fresh),
       at('B2.10e', 'Schon Mitglied', '/invite/member'),
       at('B2.10f', 'Einladung lädt', '/invite/loading', fresh),
+      at('B2.10g', 'Gruppe ist voll', '/invite/full', fresh),
+      at('B2.10h', 'Schon in 20 Gruppen', '/invite/open', twentyGroups),
       at('B2.11', 'Gruppe gründen', '/new-group', founding),
       at('B2.12', 'Regeln', '/new-group/rules', founding),
       at('B2.12b', 'Regeln anpassen', '/new-group/adjust', founding),
@@ -73,6 +76,7 @@ export const accountAreas: Area[] = [
       at('B2.18b', 'Gruppe stumm', '/settings/notifications/dc', () => { stage('collecting'); mute('dc', true); }),
       at('B2.19', 'Sprache', '/settings/language'),
       at('B2.20', 'Konto', '/settings/account'),
+      at('B2.20b', 'Konto mit Apple', '/settings/account', withDemo({ profile: { ...initialDemo.profile, via: 'Apple' } })),
       at('B2.21', 'Hilfe & Regeln', '/settings/help'),
       at('B2.22', 'Postfach', '/inbox'),
       at('B2.22b', 'Postfach leer', '/inbox', fresh),

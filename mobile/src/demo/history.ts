@@ -1,4 +1,4 @@
-import { FORMER, gino, inventReview, person, type Feast, type Review, type Scores } from './data';
+import { FORMER, gino, inventReview, ME, person, type Feast, type Review, type Scores } from './data';
 import { average, averages, currentFeast, findRestaurant, type Group } from './store';
 
 /** Alle abgeschlossenen Festmahle der Gruppe, neueste zuerst. */
@@ -37,7 +37,9 @@ export function feastDetails(group: Group, id: string | undefined) {
     ...inventReview(by, feast.score, i + feast.no),
     ...(feast.quote?.by === by && { comment: feast.quote.text }),
   }));
-  return { ...feast, reviews, photos: feast.photos ?? inventPhotos(feast, names) };
+  const photos = [...(group.laterPhotos[feast.id] ?? []), ...(feast.photos ?? inventPhotos(feast, names))];
+  const there = (feast.attending ?? names).includes(ME);
+  return { ...feast, reviews, photos, there };
 }
 
 /** Alle Besuche der Gruppe in einem Restaurant mit Bewertungen und Fotos, neueste zuerst. */

@@ -9,10 +9,13 @@ import { PictureSheet } from '@/sheets/picture';
 import { RemoveLotDialog } from '@/sheets/remove-lot';
 import { ME } from '../data';
 import { asMember, stage } from '../stage';
-import { leaveGroup } from '../store';
+import { initialDemo, leaveGroup, MAX_MEMBERS } from '../store';
 import { at, home, type Area } from './board';
 
 const asOnlyAdmin = () => stage('collecting', { admins: [ME] });
+
+const { members } = initialDemo.groups[0];
+const fifty = [...members, ...Array.from({ length: MAX_MEMBERS - members.length }, (_, i) => `Mitglied ${members.length + i + 1}`)];
 
 export const groupArea: Area = {
   title: 'Gruppe verwalten',
@@ -24,6 +27,8 @@ export const groupArea: Area = {
     at('B6.03b', 'Gruppenbild wählen', '/group/setup', undefined, <PictureSheet of="group" onPick={() => {}} />),
     at('B6.04', 'Einladungen', '/group/invites'),
     at('B6.04b', 'Keine Einladung', '/group/invites', () => stage('collecting', { invites: [], oldInvites: [] })),
+    at('B6.04c', 'Keine Einladung, als Mitglied', '/group/invite', () => stage('collecting', { ...asMember, invites: [] })),
+    at('B6.04d', 'Gruppe ist voll', '/group/invites', () => stage('collecting', { members: fifty })),
     at('B6.05', 'Neue Einladung', '/group/new-invite'),
     at('B6.05b', 'Einladung teilen', '/group/invite'),
     at('B6.05c', 'Einladung widerrufen', '/group/invites', undefined, <RevokeDialog code="K7M2 Q9XA" />),

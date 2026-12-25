@@ -1,17 +1,16 @@
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Button, RoundButton, type ButtonProps } from '@/components/button';
 import { TextField } from '@/components/field';
-import { Icon } from '@/components/icon';
 import { Col, Row } from '@/components/layout';
-import { Photo } from '@/components/photo';
+import { AddPhoto, Photo } from '@/components/photo';
 import { Pott, type PottMood } from '@/components/pott';
 import { WeightBadge } from '@/components/score-board';
 import { StarInput } from '@/components/stars';
 import { Text } from '@/components/text';
 import { colors } from '@/components/theme';
 import { categories, defaultWeights, totalScore, type Scores } from '@/demo/data';
-import type { Rating } from '@/demo/store';
+import { MAX_PHOTOS, type Rating } from '@/demo/store';
 import { formatScore } from '@/lib/format';
 
 export const emptyRating: Rating = { scores: [0, 0, 0, 0], comment: '', photos: [] };
@@ -65,7 +64,6 @@ export function CommentField({ value, onChange }: { value: string; onChange: (co
   );
 }
 
-const MAX_PHOTOS = 6;
 const tile = { width: 96, height: 96, borderRadius: 12 };
 
 /** Eigene Fotos. Statt der Kamera kommt im Prototyp der nächste Platzhalter dazu. */
@@ -91,17 +89,7 @@ export function PhotoPicker({ photos, onChange, note }: { photos: number[]; onCh
             />
           </View>
         ))}
-        {photos.length < MAX_PHOTOS && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Foto hinzufügen"
-            onPress={() => onChange([...photos, ((photos.at(-1) ?? 2) + 1) % 4])}
-            style={[tile, { gap: 4, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.control }]}
-          >
-            <Icon name="camera" size={22} color="muted" />
-            <Text v="caption" color="muted">{photos.length} von {MAX_PHOTOS}</Text>
-          </Pressable>
-        )}
+        {photos.length < MAX_PHOTOS && <AddPhoto count={photos.length} style={tile} onPress={() => onChange([...photos, ((photos.at(-1) ?? 2) + 1) % 4])} />}
       </Row>
     </Col>
   );

@@ -5,16 +5,29 @@ import { Badge, EmptyState, Tile } from '@/components/card';
 import { List, ListRow } from '@/components/list';
 import { openOverlay } from '@/components/overlay';
 import { Screen } from '@/components/screen';
-import { useGroup } from '@/demo/store';
+import { Text } from '@/components/text';
+import { isFull, MAX_MEMBERS, useGroup } from '@/demo/store';
 import { RevokeDialog } from '@/groups/revoke-dialog';
 
 /** Alle Einladungen der Gruppe, auch die abgelaufenen. */
 export default function InvitesScreen() {
   const router = useRouter();
-  const { invites, oldInvites } = useGroup();
+  const group = useGroup();
+  const { invites, oldInvites } = group;
+  const full = isFull(group);
+  const noRoom = `Die Gruppe ist voll, mehr als ${MAX_MEMBERS} gehen nicht.`;
   const add = () => router.push('/group/new-invite');
   return (
-    <Screen title="Einladungen" gap={20} footer={invites.length > 0 && <Button icon="plus" label="Neue Einladung" onPress={add} />}>
+    <Screen
+      title="Einladungen"
+      gap={20}
+      footer={invites.length > 0 && (
+        <>
+          {full && <Text v="bodyS" color="muted" center style={{ marginBottom: 4 }}>{noRoom}</Text>}
+          <Button icon="plus" label="Neue Einladung" disabled={full} onPress={add} />
+        </>
+      )}
+    >
       {invites.length > 0 ? (
         <List title="Aktiv" inset={68}>
           {invites.map(({ code, until, used, limit }) => (
@@ -34,8 +47,8 @@ export default function InvitesScreen() {
         <EmptyState
           mood="curious"
           title="Keine aktive Einladung"
-          text="Erstell eine Einladung mit Link, Code und QR. Du legst fest, wie lange sie gilt und wie oft sie genutzt werden kann."
-          actions={[{ icon: 'plus', label: 'Neue Einladung', onPress: add }]}
+          text={full ? noRoom : 'Erstell eine Einladung mit Link, Code und QR. Du legst fest, wie lange sie gilt und wie oft sie genutzt werden kann.'}
+          actions={[{ icon: 'plus', label: 'Neue Einladung', disabled: full, onPress: add }]}
         />
       )}
       {oldInvites.length > 0 && (

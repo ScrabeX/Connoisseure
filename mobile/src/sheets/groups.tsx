@@ -4,22 +4,33 @@ import { GroupBadge } from '@/components/avatar';
 import { Button } from '@/components/button';
 import { Badge } from '@/components/card';
 import { Icon } from '@/components/icon';
-import { Col } from '@/components/layout';
 import { List, ListRow } from '@/components/list';
 import { closeOverlay, Sheet } from '@/components/overlay';
+import { Text } from '@/components/text';
 import { phaseLine } from '@/demo/phases';
-import { isAdmin, setDemo, useDemo } from '@/demo/store';
+import { isAdmin, MAX_GROUPS, setDemo, useDemo } from '@/demo/store';
 
 /** Wechselt zwischen den eigenen Gruppen. */
 export function GroupsSheet() {
   const router = useRouter();
   const { groups, groupId } = useDemo();
+  const full = groups.length >= MAX_GROUPS;
   const go = (action: () => void) => {
     closeOverlay();
     action();
   };
   return (
-    <Sheet title="Deine Gruppen">
+    <Sheet
+      title="Deine Gruppen"
+      trailing={full && <Text v="bodyS" color="muted">{groups.length} von {MAX_GROUPS}</Text>}
+      footer={
+        <>
+          {full && <Text v="bodyS" color="muted" center style={{ marginBottom: 4 }}>Mehr als {MAX_GROUPS} Gruppen gehen nicht. Verlass erst eine, dann ist wieder Platz.</Text>}
+          <Button size={48} variant="soft" icon="plus" label="Gruppe gründen" disabled={full} onPress={() => go(() => router.push('/new-group'))} />
+          <Button size={48} variant="outline" icon="qr" label="Einladungscode eingeben" disabled={full} onPress={() => go(() => router.push('/join'))} />
+        </>
+      }
+    >
       <List look="plain" inset={72}>
         {groups.map((group) => {
           const { text, dot } = phaseLine(group);
@@ -37,10 +48,6 @@ export function GroupsSheet() {
           );
         })}
       </List>
-      <Col gap={8}>
-        <Button size={48} variant="soft" icon="plus" label="Gruppe gründen" onPress={() => go(() => router.push('/new-group'))} />
-        <Button size={48} variant="outline" icon="qr" label="Einladungscode eingeben" onPress={() => go(() => router.push('/join'))} />
-      </Col>
     </Sheet>
   );
 }

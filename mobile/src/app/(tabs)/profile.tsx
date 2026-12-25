@@ -16,7 +16,7 @@ import { colors, shadows } from '@/components/theme';
 import { ME, people, person } from '@/demo/data';
 import { MY_CODE } from '@/demo/friends';
 import { allFeasts } from '@/demo/history';
-import { isAdmin, setDemo, useDemo } from '@/demo/store';
+import { isAdmin, MAX_GROUPS, setDemo, useDemo } from '@/demo/store';
 import { groupSubtitle } from '@/home/group-header';
 import { plural } from '@/lib/format';
 import { AddGroupSheet } from '@/sheets/add-group';
@@ -29,7 +29,7 @@ function Loading() {
         <Skeleton width={80} height={80} radius={40} />
         <Col gap={8} flex={1}>
           <Skeleton width="50%" height={26} />
-          <Skeleton width="35%" height={14} />
+          <Skeleton width={128} height={36} radius={18} />
         </Col>
       </Row>
       <Skeleton width="100%" height={64} radius={20} />
@@ -102,7 +102,11 @@ function Groups() {
           }}
         />
       ))}
-      <ListRow icon="plus" tone="primary" title="Gruppe gründen oder beitreten" onPress={() => openOverlay(<AddGroupSheet />)} />
+      {groups.length < MAX_GROUPS ? (
+        <ListRow icon="plus" tone="primary" title="Gruppe gründen oder beitreten" onPress={() => openOverlay(<AddGroupSheet />)} />
+      ) : (
+        <ListRow icon="plus" title="Gruppe gründen oder beitreten" subtitle={`Mehr als ${MAX_GROUPS} gehen nicht. Verlass erst eine.`} disabled />
+      )}
     </List>
   );
 }
