@@ -14,6 +14,7 @@ export const events = {
   feast_overdue: {"topic":"feast_day","emoji":"🤔","target":"home"},
   feast_started: {"topic":"feast_starts","emoji":"🥂","target":"home"},
   friend_accepted: {"topic":"friends","emoji":"🤝","target":"friend"},
+  friend_post: {"topic":"friends","emoji":"📣","target":"feed"},
   friend_request: {"topic":"friends","emoji":"👋","target":"inbox"},
   lot_removed: {"topic":null,"emoji":"🎟️","target":"propose"},
   meal_cancelled: {"topic":"drawn","emoji":"🚫","target":"home"},

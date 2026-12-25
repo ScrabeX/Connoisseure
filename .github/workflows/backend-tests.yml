@@ -48,7 +48,7 @@ jobs:
           cache-dependency-path: app/supabase/types/package-lock.json
       - name: Edge Functions ohne Tippfehler
         run: npx --yes deno@2 check app/supabase/functions/*/index.ts
-      - name: Edge Functions gegen einen nachgebauten Expo-Server
+      - name: Edge Functions gegen nachgebaute Server
         run: npx --yes deno@2 test --allow-net=127.0.0.1 app/supabase/functions
       - name: Erzeugte Dateien passen zu den Migrationen
         run: |

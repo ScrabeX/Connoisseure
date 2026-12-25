@@ -66,4 +66,4 @@ begin
 end $$;
 
 select pg_temp.as_user(1);
-insert into t select 'p' || i, public.upsert_place('Ort ' || i, null, null, null, null, 'osm', 'node/' || i) from generate_series(1, 6) i;
+insert into t select 'p' || i, pg_temp.place('Ort ' || i, null, null, null, null, 'osm', 'node/' || i) from generate_series(1, 6) i;

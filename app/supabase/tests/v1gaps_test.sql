@@ -9,7 +9,7 @@ select pg_temp.as_user(2); select public.join_group((select v from t where k='in
 select pg_temp.as_user(3); select public.join_group((select v from t where k='inv'));
 select pg_temp.as_user(4); select public.join_group((select v from t where k='inv'));
 select pg_temp.as_user(5); select public.join_group((select v from t where k='inv'));
-insert into t select 'p' || i, public.upsert_place('Ort ' || i, null, 'Hannover', null, null, 'osm', 'node/' || i)
+insert into t select 'p' || i, pg_temp.place('Ort ' || i, null, 'Hannover', null, null, 'osm', 'node/' || i)
   from generate_series(1, 6) i;
 select pg_temp.as_user(1);
 insert into t values ('r', public.start_rotation(pg_temp.v('g')));
@@ -101,11 +101,6 @@ end $$;
 select pg_temp.as_user(6);
 do $$ begin assert (select count(*) from public.group_place_scores(pg_temp.v('g'))) = 0, 'Fremde sehen nichts'; end $$;
 
--- Restaurant-Kontakt
-select pg_temp.as_user(1);
-select public.set_place_contact(pg_temp.v('p1'), '0511 123', null, 'Mo-Fr 12-22');
-select public.set_place_contact(pg_temp.v('p1'), '0900 666', 'https://x.de', null);  -- ergänzt nur, was fehlt
 reset role;
-do $$ begin assert (select phone || '|' || website || '|' || opening_hours from public.places where id = pg_temp.v('p1')) = '0511 123|https://x.de|Mo-Fr 12-22'; end $$;
 do $$ begin assert (select count(*) from storage.buckets where id = 'avatars') = 1, 'Bilder-Bucket'; end $$;
 \echo 'ALLE TESTS OK'

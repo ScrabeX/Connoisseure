@@ -16,6 +16,12 @@ create function pg_temp.as_user(i int) returns void language sql as $$ select se
 create function pg_temp.mem(i int) returns uuid language sql as $$
   select id from public.group_members where user_id = pg_temp.u(i) and group_id = pg_temp.v('g') $$;
 
+-- Restaurants für Tests: mit Provider 'osm' so, wie die Function „places“ sie anlegt, sonst von Hand
+create function pg_temp.place(p_name text, p_address text default null, p_city text default null, p_lat double precision default null, p_lng double precision default null,
+  p_provider text default 'manual', p_provider_ref text default null) returns uuid language sql security definer as $$
+  select case p_provider when 'osm' then public.save_map_place(p_provider_ref, jsonb_build_object('name', p_name, 'address', p_address, 'city', p_city, 'lat', p_lat, 'lng', p_lng))
+              else public.create_place(p_name, p_address, p_city, p_lat => p_lat, p_lng => p_lng) end $$;
+
 -- Erwartet einen Fehler. Unsere eigenen haben einen Schlüssel (private.fail), der muss genau stimmen, und wenn data dabeisteht,
 -- auch die Werte. Bei Fehlern von Postgres selbst (Rechte, check) reicht ein Stück der Meldung.
 create function pg_temp.expect_error(sql text, expected text, data jsonb default null) returns void language plpgsql as $$

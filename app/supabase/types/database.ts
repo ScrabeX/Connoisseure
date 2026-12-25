@@ -842,10 +842,68 @@ export type Database = {
           },
         ]
       }
+      posts: {
+        Row: {
+          author_id: string
+          content: string
+          id: string
+          look: string
+          only_me: boolean
+          photo_id: string | null
+          rating_id: string
+          shared_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id: string
+          content?: string
+          id?: string
+          look?: string
+          only_me?: boolean
+          photo_id?: string | null
+          rating_id: string
+          shared_at?: string
+        }
+        Update: {
+          author_id?: string
+          content?: string
+          id?: string
+          look?: string
+          only_me?: boolean
+          photo_id?: string | null
+          rating_id?: string
+          shared_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "posts_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "posts_photo_id_fkey"
+            columns: ["photo_id"]
+            isOneToOne: false
+            referencedRelation: "photos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "posts_rating_id_fkey"
+            columns: ["rating_id"]
+            isOneToOne: true
+            referencedRelation: "ratings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profile_private: {
         Row: {
           friend_code: string
           home_city: string | null
+          home_lat: number | null
+          home_lng: number | null
           locale: string
           user_id: string
         }
@@ -853,12 +911,16 @@ export type Database = {
         Insert: {
           friend_code?: string
           home_city?: string | null
+          home_lat?: number | null
+          home_lng?: number | null
           locale?: string
           user_id: string
         }
         Update: {
           friend_code?: string
           home_city?: string | null
+          home_lat?: number | null
+          home_lng?: number | null
           locale?: string
           user_id?: string
         }
@@ -947,7 +1009,6 @@ export type Database = {
           updated_at: string
           user_id: string | null
           value: number
-          visibility: string
           visited_on: string | null
         }
         ComputedFields: never
@@ -964,7 +1025,6 @@ export type Database = {
           updated_at?: string
           user_id?: string | null
           value: number
-          visibility?: string
           visited_on?: string | null
         }
         Update: {
@@ -980,7 +1040,6 @@ export type Database = {
           updated_at?: string
           user_id?: string | null
           value?: number
-          visibility?: string
           visited_on?: string | null
         }
         Relationships: [
@@ -1261,6 +1320,8 @@ export type Database = {
         Row: {
           address: string | null
           city: string | null
+          country: string | null
+          district: string | null
           id: string
           lat: number | null
           lng: number | null
@@ -1275,6 +1336,8 @@ export type Database = {
         Insert: {
           address?: string | null
           city?: string | null
+          country?: string | null
+          district?: string | null
           id?: string | null
           lat?: number | null
           lng?: number | null
@@ -1288,6 +1351,8 @@ export type Database = {
         Update: {
           address?: string | null
           city?: string | null
+          country?: string | null
+          district?: string | null
           id?: string | null
           lat?: number | null
           lng?: number | null
@@ -1359,6 +1424,19 @@ export type Database = {
         }
         Returns: string
       }
+      create_place: {
+        Args: {
+          p_address?: string
+          p_city?: string
+          p_district?: string
+          p_lat?: number
+          p_lng?: number
+          p_name: string
+          p_phone?: string
+          p_website?: string
+        }
+        Returns: string
+      }
       current_invite: {
         Args: { p_group: string }
         Returns: {
@@ -1373,7 +1451,63 @@ export type Database = {
       delete_photo: { Args: { p_photo: string }; Returns: undefined }
       delete_solo_rating: { Args: { p_rating: string }; Returns: undefined }
       draw_rotation: { Args: { p_rotation: string }; Returns: string }
+      feed: {
+        Args: {
+          p_author?: string
+          p_before?: string
+          p_before_id?: string
+          p_limit?: number
+        }
+        Returns: {
+          author_avatar: string
+          author_city: string
+          author_id: string
+          author_name: string
+          content: string
+          day: string
+          is_mine: boolean
+          is_private: boolean
+          look: string
+          occasion: string
+          people: number
+          photo_path: string
+          photo_thumb_path: string
+          place_city: string
+          place_district: string
+          place_id: string
+          place_name: string
+          post_id: string
+          rating_id: string
+          saved: boolean
+          score: number
+          scores: number[]
+          shared_at: string
+          text: string
+        }[]
+      }
       finish_meal: { Args: { p_meal: string }; Returns: undefined }
+      friend_profile: {
+        Args: { p_user: string }
+        Returns: {
+          avatar_path: string
+          average: number
+          common_groups: number
+          home_city: string
+          name: string
+          shared: number
+          user_id: string
+        }[]
+      }
+      friend_requests: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          avatar_path: string
+          group_name: string
+          name: string
+          requested_at: string
+          user_id: string
+        }[]
+      }
       group_member_stats: {
         Args: { p_group: string; p_rotation?: string }
         Returns: {
@@ -1389,7 +1523,11 @@ export type Database = {
       group_place_scores: {
         Args: { p_group: string; p_rotation?: string }
         Returns: {
+          city: string
+          district: string
           last_visit: string
+          lat: number
+          lng: number
           name: string
           place_id: string
           ranking_score: number
@@ -1422,6 +1560,16 @@ export type Database = {
           rated_at: string
         }[]
       }
+      my_friends: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          avatar_path: string
+          home_city: string
+          name: string
+          shared: number
+          user_id: string
+        }[]
+      }
       my_stats: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -1435,6 +1583,8 @@ export type Database = {
         Args: { p_rotation: string; p_until?: string }
         Returns: undefined
       }
+      place_page: { Args: { p_group: string; p_place: string }; Returns: Json }
+      place_request: { Args: { p_action: string; p_q?: string }; Returns: Json }
       poke_missing: { Args: { p_rotation: string }; Returns: number }
       pot_status: {
         Args: { p_rotation: string }
@@ -1492,11 +1642,17 @@ export type Database = {
         Returns: undefined
       }
       revoke_invite: { Args: { p_invite: string }; Returns: undefined }
+      save_map_place: {
+        Args: { p_place: Json; p_ref: string }
+        Returns: string
+      }
       save_solo_rating: {
         Args: {
           p_ambience: number
           p_comment: string
+          p_content?: string
           p_food: number
+          p_look?: string
           p_place: string
           p_rating?: string
           p_service: number
@@ -1523,22 +1679,18 @@ export type Database = {
         Args: { p_enabled: boolean; p_group?: string; p_topic: string }
         Returns: undefined
       }
-      set_place_contact: {
-        Args: {
-          p_opening_hours?: string
-          p_phone?: string
-          p_place: string
-          p_website?: string
-        }
-        Returns: undefined
-      }
-      set_rating_shared: {
-        Args: { p_rating: string; p_shared: boolean }
-        Returns: undefined
-      }
       set_rotation_deadline: {
         Args: { p_rotation: string; p_submit_until: string }
         Returns: undefined
+      }
+      share_rating: {
+        Args: {
+          p_content: string
+          p_look: string
+          p_photo?: string
+          p_rating: string
+        }
+        Returns: string
       }
       skip_drawn: { Args: { p_meal: string }; Returns: undefined }
       start_meal: {
@@ -1569,21 +1721,10 @@ export type Database = {
         Returns: string
       }
       unregister_push_device: { Args: { p_token: string }; Returns: undefined }
+      unshare_rating: { Args: { p_rating: string }; Returns: undefined }
       update_invite: {
         Args: { p_invite: string; p_max_uses: number; p_valid_days: number }
         Returns: undefined
-      }
-      upsert_place: {
-        Args: {
-          p_address?: string
-          p_city?: string
-          p_lat?: number
-          p_lng?: number
-          p_name: string
-          p_provider?: string
-          p_provider_ref?: string
-        }
-        Returns: string
       }
       vote_report: {
         Args: { p_approve: boolean; p_report: string }

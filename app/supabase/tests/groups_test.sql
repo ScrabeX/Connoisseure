@@ -47,9 +47,8 @@ do $$ begin assert (select min_participants from public.groups) = 5; end $$;
 select pg_temp.expect_error($$update public.groups set premium_until=now()$$, 'permission denied');
 
 -- Restaurants und Merkliste
-insert into t values ('p1', public.upsert_place('Trattoria Roma', 'Lister Meile 1', 'Hannover', 52.38, 9.74, 'osm', 'node/1'));
-do $$ begin assert public.upsert_place('Trattoria Roma', null, null, null, null, 'osm', 'node/1') = pg_temp.v('p1'), 'kein Duplikat'; end $$;
-select pg_temp.expect_error(format('select public.upsert_place(%L, p_provider => %L, p_provider_ref => %L)', 'Ohne Nummer', 'osm', r), 'invalid_value', '{"field": "provider_ref"}') from unnest(array[null, '', ' ']) r;
+insert into t values ('p1', pg_temp.place('Trattoria Roma', 'Lister Meile 1', 'Hannover', 52.38, 9.74, 'osm', 'node/1'));
+do $$ begin assert pg_temp.place('Trattoria Roma', null, null, null, null, 'osm', 'node/1') = pg_temp.v('p1'), 'kein Duplikat'; end $$;
 insert into public.saved_places (place_id, note) values (pg_temp.v('p1'), 'Pizza probieren');
 select pg_temp.as_user(2);
 do $$ begin assert (select count(*) from public.places) = 0 and (select count(*) from public.saved_places) = 0, 'fremde Merkliste unsichtbar'; end $$;
