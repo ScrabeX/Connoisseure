@@ -29,6 +29,15 @@ begin
   assert v is null, 'für die App unsichtbar: ' || v;
 end $$;
 
+-- Die App lädt Restaurants zusammen mit Merkliste, Festmahlen und Bewertungen. Ein Array in der Policy wird dabei für jede Zeile
+-- ganz durchsucht, bei 2.000 gemerkten Restaurants sind das 400 statt 15 Millisekunden. in (select …) schlägt nur nach.
+do $$
+declare
+  v text := (select string_agg(format('%s (%s)', tablename, policyname), ', ') from pg_policies where concat(qual, with_check) like '%ANY (ARRAY( SELECT%');
+begin
+  assert v is null, 'Policy durchsucht ein Array: ' || v;
+end $$;
+
 -- Was gezählt wird, muss auch gespeichert werden: Probeläufe (Prefer: tx=rollback) sind aus
 do $$ begin
   assert exists (select 1 from pg_roles where rolname = 'authenticator' and 'pgrst.db_tx_end=commit' = any (rolconfig)), 'Probeläufe sind möglich';

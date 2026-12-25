@@ -66,8 +66,8 @@ der Test rot. Die Grundsätze:
 
 - **Lose** sind zu, bis sie ausgelost sind, auch für Admins. Wer schon eingeworfen hat, sagt `rotation_submitters`, mit
   `entry_id`: So nimmt ein Admin ein Los heraus, ohne es zu sehen. „Hat schon jemand vorgeschlagen“ erfährt nur, wer selbst
-  einwerfen darf, und erst beim Speichern. Wer daneben rät, hat sein Los also geändert: bei offenem Topf höchstens 20 Mal am Tag,
-  danach nur mit einem Goldenen Ticket.
+  einwerfen darf, und erst beim Speichern. Wer daneben rät, hat sein Los also geändert: höchstens 20 Mal in
+  24 Stunden, und ist der Topf zu, nur mit einem Goldenen Ticket.
 - **Restaurants** sieht nur, wer damit zu tun hat (`private.my_places`). Wer etwas wann angelegt hat, steht nirgends und zeigt
   sich auch nicht an der Reihenfolge, das würde Lose verraten, die noch zu sind. Deshalb liegt die Tabelle in `private`, und die
   App liest die Sicht `public.places`, sortiert nach `id`. Funktionen nehmen `private.places`. Vorschlagen, merken und bewerten

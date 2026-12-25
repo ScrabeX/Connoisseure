@@ -308,24 +308,23 @@ do $$ begin
 end $$;
 select public.cancel_meal(pg_temp.v('m')); select public.remove_entry(pg_temp.v('los6'));
 
--- Solange der Topf offen ist, kostet ein anderes Restaurant nichts. Durchprobieren geht trotzdem nicht (guessing_lots_is_stopped):
--- Nach 20 Wechseln an einem Tag ist Schluss. Das Plädoyer lässt sich weiter ändern, und andere merken nichts.
+-- Durchprobieren geht nicht (guessing_lots_is_stopped): Nach 20 neuen Restaurants in 24 Stunden ist Schluss, bei offenem Topf
+-- (dort kostet ein Wechsel nichts) und bei geschlossenem. Gehen und Wiederkommen hilft nicht, auch wenn es neue Goldene Tickets
+-- bringt. Das Plädoyer lässt sich weiter ändern, und andere merken nichts.
 update t set v = public.start_rotation(pg_temp.v('g')) where k = 'r';
-do $$
-declare
-  a uuid := public.upsert_place('A');
-  b uuid := public.upsert_place('B');
-begin
-  perform public.submit_entry(pg_temp.v('r'), a, 'eins');
-  for i in 1..10 loop perform public.submit_entry(pg_temp.v('r'), b, 'x'); perform public.submit_entry(pg_temp.v('r'), a, 'x'); end loop;
-  perform public.submit_entry(pg_temp.v('r'), a, 'nur das Plädoyer');
-  perform pg_temp.expect_error(format('select public.submit_entry(pg_temp.v(%L), %L, %L)', 'r', b, 'x'), 'too_many_changes');
-  perform pg_temp.as_user(5);
-  perform public.submit_entry(pg_temp.v('r'), public.upsert_place(x), 'x') from unnest(array['C', 'D']) x;
-end $$;
+reset role; delete from private.attempts; set role authenticated;
+select pg_temp.as_user(6); insert into t select x, public.upsert_place(x) from unnest(array['A', 'B']) x;
+select public.submit_entry(pg_temp.v('r'), pg_temp.v(case i % 2 when 1 then 'A' else 'B' end), 'x') from generate_series(1, 18) i;
+select public.leave_group(pg_temp.v('g')); select public.join_group(pg_temp.s('inv'));
+select public.submit_entry(pg_temp.v('r'), pg_temp.v('A'), 'wieder da'); select public.submit_entry(pg_temp.v('r'), pg_temp.v('B'), 'das zwanzigste');
+select pg_temp.expect_error($$select public.submit_entry(pg_temp.v('r'), pg_temp.v('A'), 'x')$$, 'too_many_lots');
+select public.submit_entry(pg_temp.v('r'), pg_temp.v('B'), 'nur das Plädoyer');
+select pg_temp.as_user(4); select public.submit_entry(pg_temp.v('r'), public.upsert_place('C'), 'von U4');
+select public.close_pot(pg_temp.v('r'));
+select pg_temp.as_user(6); select public.leave_group(pg_temp.v('g')); select public.join_group(pg_temp.s('inv'));
+select pg_temp.expect_error($$select public.submit_entry(pg_temp.v('r'), pg_temp.v('A'), 'mit neuem Ticket')$$, 'too_many_lots');
 reset role; update private.attempts set tried_at = now() - interval '23 hours'; set role authenticated;
-select pg_temp.as_user(4);
-select pg_temp.expect_error($$select public.submit_entry(pg_temp.v('r'), public.upsert_place('E'), 'x')$$, 'too_many_changes');
+select pg_temp.expect_error($$select public.submit_entry(pg_temp.v('r'), pg_temp.v('A'), 'mit neuem Ticket')$$, 'too_many_lots');
 reset role; update private.attempts set tried_at = now() - interval '25 hours'; set role authenticated;
-select public.submit_entry(pg_temp.v('r'), public.upsert_place('E'), 'am nächsten Tag');
+select public.submit_entry(pg_temp.v('r'), pg_temp.v('A'), 'am nächsten Tag');
 \echo 'ALLE TESTS OK'

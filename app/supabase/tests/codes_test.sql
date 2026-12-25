@@ -15,7 +15,7 @@ select public.revoke_invite((select id from public.group_invites where code = pg
 reset role;
 update public.group_invites set expires_at = '2026-12-01 12:00+00' where code = pg_temp.s('alt');
 insert into public.group_members (group_id, display_name, role)
-values (pg_temp.v('g'), 'Platz 1', 'guest'), (pg_temp.v('g'), 'Platz 2', 'member'), (pg_temp.v('g'), 'Platz 3', 'member');
+values (pg_temp.v('g'), 'Platz 1', 'guest'), (pg_temp.v('g'), 'Platz 2', 'admin'), (pg_temp.v('g'), 'Platz 3', 'member');
 insert into public.group_members (group_id, display_name, status, left_at) values (pg_temp.v('g'), 'Gelöschter User', 'left', now());
 insert into t select display_name, id from public.group_members where display_name like 'Platz%';
 set role authenticated;
@@ -71,7 +71,8 @@ end $$;
 select pg_temp.as_user(1); select public.remove_member(pg_temp.v('Platz 2'));
 do $$ begin
   assert pg_temp.enter(6, pg_temp.s('platz2')) = '{"state": "revoked"}', 'diesen Platz hat der Admin entfernt';
-  assert pg_temp.preview(6, pg_temp.s('inv')) ->> 'state' = 'ok', 'der Link der Gruppe bleibt, ohne Konto kennt ihn niemand';
+  assert pg_temp.preview(6, pg_temp.s('inv')) ->> 'state' = 'ok' and pg_temp.preview(6, pg_temp.s('platz3')) ->> 'state' = 'ok',
+    'alle anderen Codes bleiben, auch wenn es ein Admin war: Ohne Konto kannte sie niemand';
 end $$;
 
 -- Wer selbst geht, kommt mit dem Link zurück, als neues Mitglied. Wer entfernt wurde, nicht (removed_cannot_return).

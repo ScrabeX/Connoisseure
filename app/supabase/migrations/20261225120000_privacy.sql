@@ -250,7 +250,7 @@ $$;
 revoke all on function private.my_places() from public, anon;
 grant execute on function private.my_places() to authenticated, service_role;
 drop policy places_read on private.places;
-create policy places_read on private.places for select to authenticated using (id = any (array(select private.my_places())));
+create policy places_read on private.places for select to authenticated using (id in (select private.my_places()));
 
 -- Karten-Orte kann jede Person benutzen, von Hand angelegte nur, wer sie sieht
 create function private.can_use_place(p_place uuid) returns boolean
@@ -390,17 +390,19 @@ begin
   if v_e.state <> 'pot' then
     perform private.fail('lot_not_in_pot', 'Dieses Los ist nicht mehr im Topf.');
   end if;
-  -- Topf zu: Ein neues Los und ein anderes Restaurant kosten ein Goldenes Ticket
-  if v_r.status = 'running' and v_e.place_id is distinct from p_place then
-    if (select count(*) from public.ticket_uses where rotation_id = v_r.id and member_id = v_m.id)
-       >= (select tickets_per_rotation from public.groups where id = v_r.group_id) then
-      perform private.fail('no_ticket_left', 'Der Topf ist zu, und du hast kein Goldenes Ticket.');
+  if v_e.place_id is distinct from p_place then
+    -- Topf zu: Ein neues Los und ein anderes Restaurant kosten ein Goldenes Ticket
+    if v_r.status = 'running' then
+      if (select count(*) from public.ticket_uses where rotation_id = v_r.id and member_id = v_m.id)
+         >= (select tickets_per_rotation from public.groups where id = v_r.group_id) then
+        perform private.fail('no_ticket_left', 'Der Topf ist zu, und du hast kein Goldenes Ticket.');
+      end if;
+      v_ticket := case when v_e.id is null then 'late' else 'change' end;
     end if;
-    v_ticket := case when v_e.id is null then 'late' else 'change' end;
-  -- Vorher kostet es nichts, aber gebremst wird auch hier. Sonst probiert jemand alle Restaurants der Stadt durch.
-  elsif v_e.place_id <> p_place then
+    -- Und gebremst wird immer. Sonst probiert jemand alle Restaurants der Stadt durch: Bei offenem Topf kostet ein Wechsel
+    -- nichts, und wer geht und wiederkommt, hat neue Tickets.
     if private.too_many('lot', 20, '1 day') then
-      perform private.fail('too_many_changes', 'Du hast dein Los in den letzten 24 Stunden zu oft geändert. Probier es später nochmal.');
+      perform private.fail('too_many_lots', 'Du hast in den letzten 24 Stunden zu viele Lose eingeworfen. Probier es später nochmal.');
     end if;
     insert into private.attempts (user_id, kind) values (auth.uid(), 'lot');
   end if;
@@ -627,9 +629,9 @@ begin
   -- Sonst käme die Person gleich zurück: mit dem Link der Gruppe, als Admin auch mit einem persönlichen Code
   if v_m.user_id is not null then
     perform private.revoke_invites(v_m.group_id, p_personal => false);
-  end if;
-  if v_m.role = 'admin' then
-    perform private.revoke_invites(v_m.group_id, p_personal => true);
+    if v_m.role = 'admin' then
+      perform private.revoke_invites(v_m.group_id, p_personal => true);
+    end if;
   end if;
 end;
 $$;
