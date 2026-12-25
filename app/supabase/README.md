@@ -43,6 +43,7 @@ Eigenes Supabase-Projekt **Connoisseure-app** (`mdkgrmtobdjxtvatuirw`, eu-west-1
 | `20261225210000_screens` | Schritt 25, ein Aufruf pro Bildschirm: `my_groups`, `group_home` (mit `phase` und `my_part`), `rounds`, `round_page` mit Auszeichnungen, `meal_page`, `group_stats`, `group_photos`; `my_stats` behält die Besuche in Gruppen, die man verlassen hat | nein |
 | `20261225220000_live` | Schritt 26, Live-Signale: private Kanäle `group:<id>` und `user:<id>` über Realtime Broadcast, Signal ohne Inhalt (`changed`, bei einer Auslosung `drawn` mit `meal_id`), höchstens eins je Kanal und Transaktion; hören darf nur, wer dazugehört, senden niemand | nein |
 | `20261225230000_accounts` | Schritt 27, Konto: Name auch aus Google (`full_name`), Sprache aus der Anmeldung; `finish_setup` mit Zustimmung zu den Bedingungen, vorher kein Gründen, Beitreten, Befreunden und kein Sonderfestmahl (`setup_missing`); Dateien, die niemand mehr braucht, kommen in `private.file_trash`, Cron `file-cleanup` weckt alle 5 Minuten die Edge Function `cleanup`; `deleted_at` ist weg | nein |
+| `20261226100000_texts_en` | Schritt 29, Englisch: alle 53 Texte für Push und Postfach auch auf Englisch | nein |
 
 Entscheidungen (15.12.): nur die 4 festen Kategorien; wer geht oder sein Konto löscht, bleibt in Bewertungen als "Gelöschter User"; Zieh-Raum kommt später.
 
@@ -60,7 +61,7 @@ Entscheidungen (15.12.): nur die 4 festen Kategorien; wer geht oder sein Konto l
   (`check`, Rechte) melden sich ohne Schlüssel: Die App prüft Längen und Bereiche deshalb selbst und zeigt sonst einen
   allgemeinen Satz.
 - **Mitteilungen** gehen nur über `private.notify` (Gruppe) oder `private.notify_user` (eine Person). Der Text steht in
-  `private.texts`, eine Zeile je Sprache. Der Schlüssel heißt wie das Ereignis, eigene Fassungen heißen
+  `private.texts`, eine Zeile je Sprache (Deutsch und Englisch, mit denselben Platzhaltern, sonst wird `run.sh` rot). Der Schlüssel heißt wie das Ereignis, eigene Fassungen heißen
   `<ereignis>_<fassung>` und kommen als `p_text`. In Gruppen kommt `{group}` von allein dazu, `{time}` wird passend zu
   Sprache und Zeitzone geschrieben. Fehlt eine Sprache, gilt Deutsch.
 - **Zeit**: „Heute“ ist `private.local_day(gruppe)`, „20 Uhr dort“ ist `private.local_time(gruppe, tag, '20:00')`. Nie
@@ -181,7 +182,8 @@ Minute nach, ob etwas liegen geblieben ist. Was älter als eine Stunde, abgelauf
 Alle 15 Minuten fragt `push-receipts` die Quittungen ab und löscht Geräte, auf denen die App nicht mehr ist.
 Tests gegen nachgebaute Server: `npx deno@2 test --allow-net=127.0.0.1 app/supabase/functions`.
 
-Ein neues Ereignis braucht eine Zeile in `private.events`, einen deutschen Text in `private.texts` und danach neue Typen.
+Ein neues Ereignis braucht eine Zeile in `private.events`, einen deutschen und einen englischen Text in `private.texts` und danach
+neue Typen.
 Steht darin `{name}`, sagt `p_actor`, wessen Name das ist.
 
 Die Datenbank ruft sie unter der Adresse auf, die im Vault als `project_url` liegt. Die trägt man je Projekt einmal ein.

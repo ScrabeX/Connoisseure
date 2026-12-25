@@ -46,6 +46,17 @@ declare
 begin
   assert v is null, 'ohne deutschen Text: ' || v;
 end $$;
+-- Jeder Text steht in beiden Sprachen da und nutzt in beiden dieselben Platzhalter (no_text_without_english)
+do $$
+declare
+  v text := (select string_agg(coalesce(de.key, en.key), ', ')
+               from (select * from private.texts where locale = 'de') de full join (select * from private.texts where locale = 'en') en using (key)
+              where de.key is null or en.key is null or (de.body = '') <> (en.body = '')
+                 or array(select distinct m[1] from regexp_matches(concat(de.title, ' ', de.body), '\{(\w+)\}', 'g') m order by 1)
+                    <> array(select distinct m[1] from regexp_matches(concat(en.title, ' ', en.body), '\{(\w+)\}', 'g') m order by 1));
+begin
+  assert v is null, 'nicht in beiden Sprachen gleich: ' || v;
+end $$;
 
 -- Datum und Uhrzeit: alle Monate und Wochentage auf Deutsch, dazu Englisch
 do $$ begin
@@ -167,16 +178,16 @@ do $$ begin
 end $$;
 
 -- Jede Person bekommt ihre Sprache samt Datum. Fehlt der Text dort, gilt Deutsch. Fehlt er ganz, steht der Schlüssel da.
-insert into private.texts (key, locale, title, body) values ('date_set', 'en', 'Date is set', '{time}. Are you in?');
+delete from private.texts where key = 'round_started' and locale = 'en';
 update public.profile_private set locale = 'en' where user_id = pg_temp.u(3);
 update public.group_members set display_name = '{time}' where id = pg_temp.mem(4);
 select private.notify(pg_temp.v('g'), 'date_set', jsonb_build_object('time', '2027-12-18 18:30+00'::timestamptz));
-select pg_temp.expect_sent(E'date_set an 3: Date is set / Sat, 18 Dec, 19:30. Are you in?\n'
-  || 'date_set an 24: Termin steht fest / Sa., 18. Dez., 19:30. Bist du dabei?');
+select pg_temp.expect_sent(E'date_set an 24: Termin steht fest / Sa., 18. Dez., 19:30. Bist du dabei?\n'
+  || 'date_set an 3: The date is set / Sat, 18 Dec, 19:30. Are you in?');
 select private.notify(pg_temp.v('g'), 'round_started', jsonb_build_object('number', 7, 'time', '2027-12-18 18:30+00'::timestamptz), p_members => array[pg_temp.mem(3)]);
 select pg_temp.expect_sent('round_started an 3: Runde 7 startet / Wirf bis Sa., 18. Dez., 19:30 ein Restaurant in den Topf.');
 select private.notify(pg_temp.v('g'), 'nudged', jsonb_build_object('time', now()), p_members => array[pg_temp.mem(3)], p_actor => pg_temp.mem(4));
-select pg_temp.expect_sent('nudged an 3: {time} hat dich angestupst / Du hast noch keinen Vorschlag im Topf.');
+select pg_temp.expect_sent('nudged an 3: {time} nudged you / Your pick isn’t in the pot yet.');
 select private.notify_user(pg_temp.u(5), null, 'friend_request', p_text => 'gibt_es_nicht');
 select pg_temp.expect_sent('friend_request an 5: gibt_es_nicht / ');
 
@@ -201,7 +212,7 @@ select pg_temp.expect_sent('date_set an 2: Termin steht fest / Sa., 18. Dez., 18
 update public.rotation_entries set state = 'drawn' where state = 'replace';
 update public.meals set status = 'planned', reserved_for = now() + interval '2 hours', day_reminder_sent = false where id = pg_temp.v('m3');
 select private.tick();
-select pg_temp.expect_sent(format('feast_day an 234 (meal_id m3): Heute ist Festmahl / Cala, %s Uhr.', to_char(reserved_for at time zone 'Europe/London', 'HH24:MI')))
+select pg_temp.expect_sent(format(E'feast_day an 24 (meal_id m3): Heute ist Festmahl / Cala, %1$s Uhr.\nfeast_day an 3 (meal_id m3): It’s feast day / Cala, %1$s.', to_char(reserved_for at time zone 'Europe/London', 'HH24:MI')))
   from public.meals where id = pg_temp.v('m3');
 
 -- Frist und Gast-Link rechnen mit dem Kalender der Gruppe (deadline_is_local).

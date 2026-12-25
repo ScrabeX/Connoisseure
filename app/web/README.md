@@ -6,6 +6,9 @@ Statische Seiten ohne Bauschritt, alles in `public/`:
 - `/i/<Code>`: Einladung in eine Gruppe. Mit installierter App öffnet das Handy den Link gleich dort, sonst zeigt die Seite den Code.
 - `/konto-loeschen/`, `/impressum/`, `/datenschutz/`, `/agb/`: feste Seiten, die Rechtstexte fehlen noch.
 
+Auf deutschen Handys ist alles Deutsch, sonst Englisch: im Code `t('Hallo', 'Hello')`, in festen Seiten beide Fassungen mit `lang`.
+Impressum, Datenschutz und Nutzungsbedingungen gibt es bis zu den fertigen Rechtstexten nur auf Deutsch.
+
 Name, Adresse des Backends, Store-Links und Hilfe-Adresse stehen nur in `public/config.js`. Farben, Schriften und Pott kommen aus dem
 Design der App (`mobile/src/components`).
 

@@ -1,5 +1,12 @@
 import { config } from './config.js';
 
+// Deutsch auf deutschen Handys, sonst Englisch. Feste Seiten haben beide Fassungen im HTML (style.css zeigt die richtige).
+const english = !/^de\b/i.test(navigator.language);
+export const locale = english ? 'en-GB' : 'de-DE';
+document.documentElement.lang = english ? 'en' : 'de';
+/** Ein Text in beiden Sprachen: t('Hallo', 'Hello') */
+export const t = (de, en) => (english ? en : de);
+
 /** h('p', { class: 'muted' }, 'Text', …) baut ein Element. Texte kommen immer als Text hinein, nie als HTML. */
 export function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
@@ -37,9 +44,8 @@ export function storeButtons(look = 'primary') {
   const { ios, android } = config.stores;
   const iPhone = /iPhone|iPad|Macintosh/.test(navigator.userAgent);
   const link = (href, label) => h('a', { class: `button ${look}`, href }, label);
-  if (ios && android) return [iPhone ? link(ios, 'Hol dir die App') : link(android, 'Hol dir die App')];
-  if (ios || android) return [link(ios ?? android, 'Hol dir die App')];
-  return [];
+  const href = ios && android ? (iPhone ? ios : android) : ios ?? android;
+  return href ? [link(href, t('Hol dir die App', 'Get the app'))] : [];
 }
 
 /** Der Code aus der Adresse: /g/ABCD2345 */
@@ -47,7 +53,7 @@ export const codeFromPath = () => decodeURIComponent(location.pathname.split('/'
 export const spaced = (code) => code.replace(/^(.{4})(?=.)/, '$1 ');
 
 // Name und Hilfe-Adresse auf den festen Seiten
-document.title = [document.title, config.name].filter(Boolean).join(' · ');
+document.title = [t(document.title, document.querySelector('title').dataset.en ?? document.title), config.name].filter(Boolean).join(' · ');
 for (const el of document.querySelectorAll('[data-name]')) el.textContent = config.name;
 for (const el of document.querySelectorAll('[data-mail]')) {
   if (config.mail) el.replaceChildren(h('a', { href: `mailto:${config.mail}` }, config.mail));
