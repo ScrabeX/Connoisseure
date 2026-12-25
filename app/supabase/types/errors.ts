@@ -6,6 +6,7 @@ export const errors = {
   admins_only: "Das können nur Admins.",
   already_drawn: "Es ist schon ausgelost. Schließt erst dieses Festmahl ab.",
   already_nudged: "Du hast diese Person schon angestupst.",
+  answer_by_invalid: "Die Frist für Antworten muss zwischen jetzt und dem Termin liegen.",
   cannot_befriend: "Diese Person kannst du nicht hinzufügen.",
   cannot_nudge: "Diese Person kannst du nicht anstupsen.",
   date_closed: "Dieser Termin steht nicht mehr zur Abstimmung.",
@@ -13,6 +14,7 @@ export const errors = {
   date_in_past: "Der Termin muss in der Zukunft liegen.",
   date_missing: "Legt zuerst einen Termin fest und stimmt darüber ab.",
   date_not_found: "Diesen Termin gibt es nicht.",
+  day_is_fixed: "Der Tag steht durch die Abstimmung fest. Ändern lässt sich nur die Uhrzeit.",
   deadline_in_past: "Die Frist muss in der Zukunft liegen.",
   deadline_missing: "Die Frist ist vorbei. Leg zuerst eine neue fest.",
   deadline_too_soon: "Die Frist muss mindestens {minutes} Minuten in der Zukunft liegen.",
@@ -64,13 +66,15 @@ export const errors = {
   round_over: "Diese Runde ist schon vorbei.",
   round_paused: "Die Runde ist pausiert.",
   round_running: "Es läuft schon eine Runde.",
-  table_already_confirmed: "Der Tisch ist schon bestätigt.",
+  same_place: "Nimm ein anderes Restaurant als bisher.",
+  time_missing: "Sag dazu, für wann der Tisch reserviert ist.",
   too_few: "Ihr müsst mindestens {need} sein.",
   too_many_lots: "Du hast in den letzten 24 Stunden zu viele Lose eingeworfen. Probier es später nochmal.",
   too_many_photos: "Mehr als {max} Fotos gehen nicht.",
   veto_instead: "Das meldet nur die ausgeloste Person. Du kannst ein Veto einlegen.",
   vote_over: "Diese Abstimmung ist schon vorbei.",
   vote_running: "Dazu läuft schon eine Abstimmung.",
+  you_are_drawn: "Du bist ausgelost. Gib zuerst das Los zurück, wenn du nicht kannst.",
 } as const
 
 export type ErrorKey = keyof typeof errors

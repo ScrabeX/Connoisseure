@@ -478,6 +478,7 @@ export type Database = {
       }
       meal_dates: {
         Row: {
+          answer_by: string
           created_at: string
           created_by: string | null
           id: string
@@ -488,6 +489,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          answer_by: string
           created_at?: string
           created_by?: string | null
           id?: string
@@ -497,6 +499,7 @@ export type Database = {
           status?: string
         }
         Update: {
+          answer_by?: string
           created_at?: string
           created_by?: string | null
           id?: string
@@ -573,6 +576,7 @@ export type Database = {
           group_id: string
           host_member_id: string | null
           id: string
+          number: number | null
           open_reminder_sent: boolean
           overdue_reminder_sent: boolean
           place_id: string
@@ -595,6 +599,7 @@ export type Database = {
           group_id: string
           host_member_id?: string | null
           id?: string
+          number?: number | null
           open_reminder_sent?: boolean
           overdue_reminder_sent?: boolean
           place_id: string
@@ -616,6 +621,7 @@ export type Database = {
           group_id?: string
           host_member_id?: string | null
           id?: string
+          number?: number | null
           open_reminder_sent?: boolean
           overdue_reminder_sent?: boolean
           place_id?: string
@@ -1422,6 +1428,18 @@ export type Database = {
         Args: { p_member: string; p_rotation: string }
         Returns: undefined
       }
+      pot_status: {
+        Args: { p_rotation: string }
+        Returns: {
+          can_come: boolean
+          entry_id: string
+          member_id: string
+          sits_out: boolean
+          state: string
+          submitted_at: string
+          tickets_left: number
+        }[]
+      }
       preview_invite: { Args: { p_code: string }; Returns: Json }
       rate_meal: {
         Args: {
@@ -1453,14 +1471,6 @@ export type Database = {
         Returns: undefined
       }
       revoke_invite: { Args: { p_invite: string }; Returns: undefined }
-      rotation_submitters: {
-        Args: { p_rotation: string }
-        Returns: {
-          entry_id: string
-          member_id: string
-          submitted_at: string
-        }[]
-      }
       save_solo_rating: {
         Args: {
           p_ambience: number
@@ -1476,7 +1486,7 @@ export type Database = {
         Returns: string
       }
       set_meal_date: {
-        Args: { p_rotation: string; p_starts_at: string }
+        Args: { p_answer_by?: string; p_rotation: string; p_starts_at: string }
         Returns: string
       }
       set_member_role: {

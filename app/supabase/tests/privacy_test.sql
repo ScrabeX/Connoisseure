@@ -113,7 +113,8 @@ insert into sight values
   ('profiles', 'U6', 'U3 U5', 'U3 U4', 'U7', 'U1 U2 U3', 'U1 U2 U3 U4 U5', 'U1 U2 U3',
      'select string_agg(display_name, '' '' order by display_name) from public.profiles'),
   -- Lese-Funktionen
-  ('rotation_submitters', 0, 0, 0, 0, 3, 3, 3, 'select count(*) from public.rotation_submitters(pg_temp.v(''r2''))'),
+  ('pot_status',          0, 0, 0, 0, 3, 3, 3, 'select count(entry_id) from public.pot_status(pg_temp.v(''r2''))'),
+  ('fremde Tickets',      0, 0, 0, 0, 0, 0, 0, 'select count(tickets_left) from public.pot_status(pg_temp.v(''r2'')) where member_id not in (select id from public.group_members where user_id = auth.uid())'),
   ('group_member_stats',  0, 0, 0, 0, 4, 4, 4, 'select count(*) from public.group_member_stats(pg_temp.v(''g''))'),
   ('group_place_scores',  0, 0, 0, 0, 1, 1, 1, 'select count(*) from public.group_place_scores(pg_temp.v(''g''))'),
   ('my_stats',            0, 0, 0, 0, 1, 1, 1, 'select visits from public.my_stats()'),
@@ -159,7 +160,7 @@ do $$ begin
     = (select array_agg(id order by id) from public.group_members where id in (pg_temp.mem(1), pg_temp.mem(3))), 'nur das eigene und das ausgeloste';
 end $$;
 
--- An einem Restaurant steht weder wer noch wann. Sonst zeigt der Vergleich mit rotation_submitters, wem es gehört
+-- An einem Restaurant steht weder wer noch wann. Sonst zeigt der Vergleich mit pot_status, wem es gehört
 -- (new_place_does_not_betray_lot). Auch die Reihenfolge sagt nichts: Ohne Sortierung käme zuerst, was zuerst angelegt wurde.
 select pg_temp.as_user(6);
 select count(public.upsert_place('Reihe ' || i)) from generate_series(1, 12) i;
@@ -198,7 +199,7 @@ select public.submit_entry(pg_temp.v('r2'), pg_temp.v('Zweite Wahl'), 'doch lieb
 do $$ begin
   assert (select string_agg(p.name, ' statt ' order by p.id = u.old_place_id) from public.ticket_uses u join public.places p on p.id in (u.old_place_id, u.new_place_id))
     = 'Zweite Wahl statt Geheimtipp', 'beide stehen im Ticket';
-  assert (select array_agg(member_id) from public.rotation_submitters(pg_temp.v('r2'))) = array[pg_temp.mem(1), pg_temp.mem(3), pg_temp.mem(2)], 'Reihenfolge der Abgabe';
+  assert (select array_agg(member_id) from public.pot_status(pg_temp.v('r2')) where entry_id is not null) = array[pg_temp.mem(1), pg_temp.mem(3), pg_temp.mem(2)], 'Reihenfolge der Abgabe';
 end $$;
 
 -- Von Hand angelegte Orte kann nur benutzen, wer sie sehen darf, auch wenn jemand die Nummer kennt (stranger_cannot_read_manual_place)
@@ -238,8 +239,8 @@ do $$ begin
   assert (select guest_name from public.guest_meal(pg_temp.s('gast'))) = 'Oma', 'der Link geht';
 end $$;
 
--- „Gibt es nicht mehr“: Bis U3 Ersatz hat, sieht die Gruppe das Los noch. Mit dem neuen Restaurant liegt es wieder verdeckt im
--- Topf. Meldungen, Stimmen und das alte Restaurant hat die Gruppe schon gesehen, sie bleiben sichtbar.
+-- „Gibt es nicht mehr“: U3 bleibt dran, also sieht die Gruppe das Los, auch mit dem neuen Restaurant. Gibt U3 es zurück, liegt es
+-- wieder verdeckt im Topf. Meldungen und Stimmen hat die Gruppe schon gesehen, sie bleiben sichtbar.
 set role authenticated;
 select pg_temp.as_user(1); select public.vote_report(pg_temp.v('veto'), false);
 select pg_temp.as_user(3); select public.vote_report(pg_temp.v('veto'), false);
@@ -255,13 +256,16 @@ rollback;
 select public.replace_entry(pg_temp.v('los3'), public.upsert_place('Ersatz'), 'neu');
 select pg_temp.as_user(2);
 do $$ begin
-  assert not exists (select 1 from public.rotation_entries where id = pg_temp.v('los3')), 'wieder zu';
-  assert not exists (select 1 from public.places where name = 'Ersatz'), 'und niemand kennt den Ersatz';
+  assert (select state from public.rotation_entries where id = pg_temp.v('los3')) = 'drawn', 'bleibt dran';
+  assert exists (select 1 from public.places where name = 'Ersatz'), 'und alle kennen den Ersatz';
   assert (select count(*) from public.entry_reports) = 2 and (select count(*) from public.entry_report_votes) = 4, 'Meldungen bleiben';
 end $$;
+select pg_temp.as_user(3); select public.skip_drawn((select id from public.meals where entry_id = pg_temp.v('los3')));
+select pg_temp.as_user(2);
+do $$ begin assert not exists (select 1 from public.rotation_entries where id = pg_temp.v('los3')), 'wieder zu'; end $$;
 -- Der Admin nimmt ein Los heraus, ohne es zu sehen (admin_removes_lot_unseen). Danach sieht es nur noch U3.
 select pg_temp.as_user(1);
-select public.remove_entry((select entry_id from public.rotation_submitters(pg_temp.v('r2')) where member_id = pg_temp.mem(3)));
+select public.remove_entry((select entry_id from public.pot_status(pg_temp.v('r2')) where member_id = pg_temp.mem(3)));
 do $$ begin assert (select string_agg(state, ' ' order by state) from public.rotation_entries) = 'done pot', 'U1 sieht es auch danach nicht'; end $$;
 select pg_temp.as_user(3);
 do $$ begin assert (select string_agg(state, ' ' order by state) from public.rotation_entries) = 'done dropped', 'U3 schon'; end $$;

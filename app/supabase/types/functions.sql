@@ -135,13 +135,13 @@ begin
   update public.entry_reports set status = 'rejected', resolved_at = now() where entry_id = v_meal.entry_id and status = 'open';
   update public.meals set status = 'cancelled', entry_id = null, cancel_reason = p_reason, cancelled_by = p_by, cancelled_at = now()
    where id = p_meal;
-  -- Ohne die Person ist auch ihr Los raus, sonst wartet die Runde für immer auf sie
+  -- Raus ist das Los ohne die Person, sonst wartet die Runde für immer auf sie, und wenn es ein neues Restaurant bräuchte
   update public.rotation_entries e set sits_out_next = p_reason in ('cant', 'no_table'), updated_at = now(),
-         state = case when (select status from public.group_members where id = e.member_id) = 'active' then p_lot else 'dropped' end
+         state = case when (select status from public.group_members where id = e.member_id) = 'active' and state <> 'replace' then p_lot else 'dropped' end
    where id = v_meal.entry_id;
   update public.meal_dates
      set status = case when v_keep_date then 'open' else 'cancelled' end, meal_id = case when not v_keep_date then meal_id end
-   where meal_id = p_meal;
+   where meal_id = p_meal and status = 'drawn';
   if p_reason = 'cant' and v_keep_date then
     insert into public.meal_date_answers (date_id, member_id, available)
     select id, v_meal.host_member_id, false from public.meal_dates where rotation_id = v_meal.rotation_id and status = 'open'
@@ -281,6 +281,16 @@ AS $function$
   delete from private.attempts where tried_at < now() - interval '1 day';
 $function$;
 
+CREATE OR REPLACE FUNCTION private.default_answer_by(p_group uuid, p_starts_at timestamp with time zone)
+ RETURNS timestamp with time zone
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select case when x.eve > now() then x.eve when p_starts_at - interval '2 hours' > now() then p_starts_at - interval '2 hours' else p_starts_at end
+    from (select private.local_time(p_group, private.local_day(p_group, p_starts_at) - 1, '20:00') as eve) x
+$function$;
+
 CREATE OR REPLACE FUNCTION private.due_reminder(m meals)
  RETURNS text
  LANGUAGE sql
@@ -288,7 +298,8 @@ CREATE OR REPLACE FUNCTION private.due_reminder(m meals)
  SET search_path TO ''
 AS $function$
   select case
-    when m.status in ('planned', 'confirmed') and not m.day_reminder_sent and m.reserved_for - interval '3 hours' <= now() then 'feast_day'
+    when m.status in ('planned', 'confirmed') and not m.day_reminder_sent and m.reserved_for - interval '3 hours' <= now()
+      and not exists (select 1 from public.rotation_entries where id = m.entry_id and state = 'replace') then 'feast_day'
     when m.status in ('planned', 'confirmed') and not m.overdue_reminder_sent and m.reserved_for + interval '24 hours' <= now() then 'feast_overdue'
     when m.status = 'running' and not m.rating_reminder_sent and m.started_at + interval '12 hours' <= now() then 'rating_missing'
     when m.status = 'running' and not m.open_reminder_sent and m.started_at + interval '3 days' <= now() then 'feast_open' end
@@ -305,12 +316,27 @@ $function$;
 
 CREATE OR REPLACE FUNCTION private.expire_reports()
  RETURNS void
- LANGUAGE sql
+ LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  update public.entry_reports set status = 'rejected', resolved_at = now()
-   where status = 'open' and created_at <= now() - interval '24 hours'
+declare
+  v_rep record;
+begin
+  for v_rep in select r.id, r.entry_id, e.rotation_id from public.entry_reports r join public.rotation_entries e on e.id = r.entry_id
+                where r.status = 'open' and r.created_at <= now() - interval '24 hours' loop
+    begin
+      perform 1 from public.rotations where id = v_rep.rotation_id for update skip locked;
+      continue when not found;
+      update public.entry_reports set status = 'rejected', resolved_at = now() where id = v_rep.id and status = 'open';
+      if found then
+        perform private.notify_meal((select id from public.meals where entry_id = v_rep.entry_id), 'vote_result', 'vote_result_expired');
+      end if;
+    exception when others then
+      raise warning 'Abstimmung %: %', v_rep.id, sqlerrm;
+    end;
+  end loop;
+end;
 $function$;
 
 CREATE OR REPLACE FUNCTION private.fail(p_key text, p_text text, p_data jsonb DEFAULT '{}'::jsonb)
@@ -600,6 +626,17 @@ begin
 end;
 $function$;
 
+CREATE OR REPLACE FUNCTION private.notify_meal(p_meal uuid, p_event text, p_text text DEFAULT NULL::text, p_exclude uuid DEFAULT NULL::uuid)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select private.notify(m.group_id, p_event, jsonb_build_object('name', private.member_name(m.host_member_id), 'time', m.reserved_for,
+      'place', (select name from private.places where id = m.place_id)), jsonb_build_object('meal_id', m.id), p_exclude => p_exclude, p_text => p_text)
+    from public.meals m where m.id = p_meal
+$function$;
+
 CREATE OR REPLACE FUNCTION private.notify_user(p_user uuid, p_group uuid, p_event text, p_params jsonb DEFAULT '{}'::jsonb, p_data jsonb DEFAULT '{}'::jsonb, p_text text DEFAULT NULL::text)
  RETURNS void
  LANGUAGE sql
@@ -656,10 +693,7 @@ begin
     perform private.notify(new.group_id, 'drawn', v_params, v_data, p_members => array[new.host_member_id], p_text => 'drawn_you');
     perform private.notify(new.group_id, 'drawn', v_params, v_data, p_exclude => new.host_member_id);
   elsif new.status is distinct from old.status then
-    if new.status = 'confirmed' then
-      perform private.notify(new.group_id, 'table_confirmed', v_params, v_data, p_exclude => new.host_member_id,
-        p_text => case when new.reserved_for is null then 'table_confirmed_open' end);
-    elsif new.status = 'running' then
+    if new.status = 'running' then
       perform private.notify(new.group_id, 'feast_started', v_params, v_data,
         p_members => array(select member_id from public.meal_participants where meal_id = new.id));
     elsif new.status = 'completed' then
@@ -680,8 +714,10 @@ CREATE OR REPLACE FUNCTION private.on_meal_date()
  SET search_path TO ''
 AS $function$
 begin
-  perform private.notify(private.rotation_group(new.rotation_id), 'date_set', jsonb_build_object('time', new.starts_at),
-    jsonb_build_object('date_id', new.id, 'rotation_id', new.rotation_id), p_exclude => new.created_by);
+  if new.status = 'open' then  -- den Termin zu einem spontanen Festmahl nennt schon confirm_meal
+    perform private.notify(private.rotation_group(new.rotation_id), 'date_set', jsonb_build_object('time', new.starts_at),
+      jsonb_build_object('date_id', new.id, 'rotation_id', new.rotation_id), p_exclude => new.created_by);
+  end if;
   return new;
 end;
 $function$;
@@ -853,17 +889,32 @@ declare
   v_active integer;
   v_yes integer;
   v_no integer;
+  -- Wer mit der eigenen Stimme entscheidet, sieht das Ergebnis schon. Wer jemanden entfernt, noch nicht.
+  v_voter uuid := (select member_id from public.entry_report_votes where report_id = p_report and member_id = private.member_id(v_meal.group_id));
 begin
   select count(*), count(*) filter (where v.approve), count(*) filter (where not v.approve) into v_active, v_yes, v_no
     from public.group_members m left join public.entry_report_votes v on v.report_id = p_report and v.member_id = m.id
    where m.group_id = v_meal.group_id and m.status = 'active' and m.role <> 'guest' and m.user_id is not null;
+  if v_rep.kind = 'veto' and v_yes * 2 <= v_active then
+    if v_no * 2 >= v_active then
+      update public.entry_reports set status = 'rejected', resolved_at = now() where id = p_report;
+      perform private.notify_meal(v_meal.id, 'vote_result', 'vote_result_rejected', v_voter);
+    end if;
+    return;
+  end if;
   -- Was die ausgeloste Person meldet, gilt sofort
-  if v_rep.kind <> 'veto' or v_yes * 2 > v_active then
-    update public.entry_reports set status = 'accepted', resolved_at = now() where id = p_report;
-    perform private.cancel_drawn(v_meal.id, v_rep.kind, case v_rep.kind when 'no_table' then 'pot' else 'replace' end,
-      case when v_rep.kind <> 'veto' then v_rep.reported_by end);
-  elsif v_no * 2 >= v_active then
-    update public.entry_reports set status = 'rejected', resolved_at = now() where id = p_report;
+  update public.entry_reports set status = 'accepted', resolved_at = now() where id = p_report;
+  if v_rep.kind = 'no_table' then
+    perform private.cancel_drawn(v_meal.id, 'no_table', 'pot', v_rep.reported_by);
+    return;
+  end if;
+  -- Festmahl, Termin und ausgeloste Person bleiben. Das Los wartet auf ein neues Restaurant, und der Tisch ist wieder offen.
+  update public.rotation_entries set state = 'replace', updated_at = now() where id = v_rep.entry_id;
+  update public.meals set status = 'planned', confirmed_at = null where id = v_meal.id;
+  if v_rep.kind = 'veto' then
+    perform private.notify_meal(v_meal.id, 'vote_result', 'vote_result_accepted', v_voter);
+  else
+    perform private.notify_meal(v_meal.id, 'place_closed', p_exclude => v_rep.reported_by);
   end if;
 end;
 $function$;
@@ -1286,18 +1337,29 @@ AS $function$
 declare
   v_d public.meal_dates;
   v_m public.group_members;
+  v_meal public.meals;
 begin
+  perform 1 from public.rotations where id = (select rotation_id from public.meal_dates where id = p_date) for update;
   select * into v_d from public.meal_dates where id = p_date;
   if v_d.id is null then
     perform private.fail('date_not_found', 'Diesen Termin gibt es nicht.');
   end if;
   v_m := private.my_active_member(private.rotation_group(v_d.rotation_id));
-  if v_d.status <> 'open' then
+  select * into v_meal from public.meals where id = v_d.meal_id and status in ('planned', 'confirmed');
+  if not (v_d.status = 'open' and v_d.starts_at > now() or v_d.status = 'drawn' and v_meal.id is not null) then
     perform private.fail('date_closed', 'Dieser Termin steht nicht mehr zur Abstimmung.');
   end if;
-  insert into public.meal_date_answers (date_id, member_id, available)
-  values (p_date, v_m.id, coalesce(p_available, false))
-  on conflict (date_id, member_id) do update set available = excluded.available, answered_at = now();
+  if v_meal.host_member_id = v_m.id and p_available is not true then
+    perform private.fail('you_are_drawn', 'Du bist ausgelost. Gib zuerst das Los zurück, wenn du nicht kannst.');
+  end if;
+  insert into public.meal_date_answers as a (date_id, member_id, available) values (p_date, v_m.id, coalesce(p_available, false))
+  on conflict (date_id, member_id) do update set available = excluded.available, answered_at = now()
+   where a.available <> excluded.available;
+  if found and v_meal.id is not null then
+    perform private.notify(v_meal.group_id, 'date_answer', jsonb_build_object('name', private.member_name(v_m.id), 'time', v_meal.reserved_for,
+        'place', (select name from private.places where id = v_meal.place_id)), jsonb_build_object('meal_id', v_meal.id),
+      p_members => array[v_meal.host_member_id], p_text => case when p_available then 'date_answer_yes' else 'date_answer_no' end);
+  end if;
 end;
 $function$;
 
@@ -1377,23 +1439,47 @@ CREATE OR REPLACE FUNCTION public.confirm_meal(p_meal uuid, p_reserved_for times
  SET search_path TO ''
 AS $function$
 declare
-  v_meal public.meals;
-  v_m public.group_members;
+  v_meal public.meals := private.lock_meal(p_meal);
+  v_m public.group_members := private.my_active_member(v_meal.group_id);
+  v_time timestamptz := coalesce(p_reserved_for, v_meal.reserved_for);
+  v_date uuid := (select id from public.meal_dates where meal_id = p_meal and status = 'drawn');
+  v_new_day boolean;
 begin
-  v_meal := private.lock_meal(p_meal);
-  v_m := private.my_active_member(v_meal.group_id);
   if v_meal.host_member_id is distinct from v_m.id and not private.is_admin(v_m.group_id) then
     perform private.fail('host_or_admin_only', 'Das können nur die ausgeloste Person und Admins.');
   end if;
   if v_meal.status = 'cancelled' then
     perform private.fail('feast_cancelled', 'Dieses Festmahl fällt aus.');
-  elsif v_meal.status = 'confirmed' then
-    perform private.fail('table_already_confirmed', 'Der Tisch ist schon bestätigt.');
-  elsif v_meal.status <> 'planned' then
+  elsif v_meal.status not in ('planned', 'confirmed') then
     perform private.fail('feast_already_started', 'Das Festmahl läuft schon oder ist vorbei.');
   end if;
-  update public.meals set status = 'confirmed', confirmed_at = now(), reserved_for = p_reserved_for, day_reminder_sent = false, overdue_reminder_sent = false
+  if exists (select 1 from public.rotation_entries where id = v_meal.entry_id and state = 'replace') then
+    perform private.fail('replacement_missing', 'Für das ausgeloste Los fehlt noch ein neues Restaurant.');
+  end if;
+  if v_time is null then
+    perform private.fail('time_missing', 'Sag dazu, für wann der Tisch reserviert ist.');
+  end if;
+  if v_time <= now() and (v_meal.status = 'planned' or v_time <> v_meal.reserved_for) then
+    perform private.fail('date_in_past', 'Der Termin muss in der Zukunft liegen.');
+  end if;
+  v_new_day := v_date is null or private.local_day(v_meal.group_id, v_time) <> private.local_day(v_meal.group_id, v_meal.reserved_for);
+  if v_new_day and v_date is not null and v_meal.reserved_for > now() and (select scheduling from public.groups where id = v_meal.group_id) = 'planned' then
+    perform private.fail('day_is_fixed', 'Der Tag steht durch die Abstimmung fest. Ändern lässt sich nur die Uhrzeit.');
+  end if;
+
+  if v_new_day and v_meal.rotation_id is not null then
+    update public.meal_dates set status = 'cancelled' where id = v_date;
+    insert into public.meal_dates (rotation_id, starts_at, answer_by, created_by, status, meal_id)
+    values (v_meal.rotation_id, v_time, v_time, v_m.id, 'drawn', p_meal) returning id into v_date;
+    insert into public.meal_date_answers (date_id, member_id, available) values (v_date, v_meal.host_member_id, true);
+  end if;
+  update public.meals set status = 'confirmed', confirmed_at = coalesce(confirmed_at, now()), reserved_for = v_time,
+         day_reminder_sent = day_reminder_sent and not v_new_day, overdue_reminder_sent = overdue_reminder_sent and v_time = reserved_for
    where id = p_meal;
+  if v_new_day or v_meal.status = 'planned' or v_time <> v_meal.reserved_for then
+    perform private.notify_meal(p_meal, 'table_confirmed',
+      case when v_new_day then 'table_confirmed_vote' when v_meal.status = 'confirmed' then 'table_confirmed_time' end, v_m.id);
+  end if;
 end;
 $function$;
 
@@ -1545,7 +1631,7 @@ begin
   select e.* into v_e from public.rotation_entries e join public.group_members m on m.id = e.member_id
    where e.rotation_id = v_r.id and e.state = 'pot' and m.status = 'active'
      and (v_date.id is null or exists (select 1 from public.meal_date_answers a
-                                        where a.date_id = v_date.id and a.member_id = e.member_id and a.available))
+                                        where a.date_id = v_date.id and a.member_id = e.member_id and a.available and a.answered_at <= v_date.answer_by))
    order by e.sits_out_next, random() limit 1;
   if v_e.id is null then
     perform private.fail('nothing_to_draw', 'Gerade kann kein Los ausgelost werden. Entweder ist der Topf leer, oder niemand mit Los hat für den Termin zugesagt.');
@@ -1556,8 +1642,9 @@ begin
    where rotation_id = v_r.id and sits_out_next and id <> v_e.id;
   insert into public.draws (rotation_id, drawn_by, drawn_entry_id, skipped_entry_ids)
   values (v_r.id, v_m.id, v_e.id, coalesce(array_remove(v_skipped, v_e.id), '{}'));
-  insert into public.meals (group_id, rotation_id, place_id, entry_id, host_member_id, reserved_for)
-  values (v_r.group_id, v_r.id, v_e.place_id, v_e.id, v_e.member_id, v_date.starts_at)
+  insert into public.meals (group_id, rotation_id, number, place_id, entry_id, host_member_id, reserved_for)
+  values (v_r.group_id, v_r.id, 1 + (select count(*) from public.meals where rotation_id = v_r.id and status <> 'cancelled'),
+          v_e.place_id, v_e.id, v_e.member_id, v_date.starts_at)
   returning id into v_meal;
   if v_date.id is not null then
     update public.meal_dates set status = 'drawn', meal_id = v_meal where id = v_date.id;
@@ -1827,6 +1914,28 @@ begin
 end;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.pot_status(p_rotation uuid)
+ RETURNS TABLE(member_id uuid, entry_id uuid, submitted_at timestamp with time zone, state text, sits_out boolean, can_come boolean, tickets_left integer)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select m.id, e.id, e.submitted_at, e.state, coalesce(e.sits_out_next and e.state = 'pot', false), a.available and a.answered_at <= d.answer_by,
+         case when m.user_id = auth.uid() then greatest(0, g.tickets_per_rotation
+           - (select count(*) from public.ticket_uses u where u.rotation_id = r.id and u.member_id = m.id))::integer end
+    from public.rotations r
+    join public.groups g on g.id = r.group_id
+    join public.group_members m on m.group_id = r.group_id and m.status = 'active' and m.role <> 'guest'
+    left join public.rotation_entries e on e.rotation_id = r.id and e.member_id = m.id and e.state <> 'dropped'
+    left join public.meal_dates d on d.id = (
+      select x.id from public.meal_dates x left join public.meals f on f.id = x.meal_id
+       where x.rotation_id = r.id and (x.status = 'open' or x.status = 'drawn' and f.status in ('planned', 'confirmed', 'running'))
+       order by x.status = 'drawn' desc limit 1)
+    left join public.meal_date_answers a on a.date_id = d.id and a.member_id = m.id
+   where r.id = p_rotation and private.is_member(r.group_id)
+   order by e.submitted_at, m.id
+$function$;
+
 CREATE OR REPLACE FUNCTION public.preview_invite(p_code text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -1917,18 +2026,23 @@ AS $function$
 declare
   v_r public.rotations;
   v_e public.rotation_entries;
+  v_me uuid;
 begin
   select * into v_r from public.rotations where id = (select rotation_id from public.rotation_entries where id = p_entry) for update;
   if v_r.id is null or not private.is_admin(v_r.group_id) then
     perform private.fail('admins_only', 'Das können nur Admins.');
   end if;
-  update public.rotation_entries set state = 'dropped', updated_at = now()
-   where id = p_entry and state in ('pot', 'replace') returning * into v_e;
-  if v_e.id is null then
+  v_me := private.member_id(v_r.group_id);
+  select * into v_e from public.rotation_entries where id = p_entry;
+  if v_e.state = 'replace' then  -- Der Ersatz kommt nicht: neu auslosen
+    perform private.cancel_drawn((select id from public.meals where entry_id = p_entry), 'no_replacement', 'dropped', v_me);
+    return;
+  elsif v_e.state <> 'pot' then
     perform private.fail('lot_not_in_pot', 'Dieses Los ist nicht mehr im Topf.');
   end if;
+  update public.rotation_entries set state = 'dropped', updated_at = now() where id = p_entry;
   v_r := private.refresh_rotation(v_r.id);
-  if v_e.member_id <> private.member_id(v_r.group_id) then
+  if v_e.member_id <> v_me then
     perform private.notify(v_r.group_id, 'lot_removed', '{}', jsonb_build_object('rotation_id', v_r.id), p_members => array[v_e.member_id],
       p_text => case v_r.status when 'running' then 'lot_removed_closed' when 'finished' then 'lot_removed_over' end);
   end if;
@@ -1972,6 +2086,7 @@ AS $function$
 declare
   v_rotation uuid := (select e.rotation_id from public.rotation_entries e join public.group_members m on m.id = e.member_id
                        where e.id = p_entry and m.user_id = auth.uid());
+  v_meal public.meals;
 begin
   perform 1 from public.rotations where id = v_rotation for update;
   if v_rotation is null or (select state from public.rotation_entries where id = p_entry) <> 'replace' then
@@ -1980,8 +2095,17 @@ begin
   if not private.can_use_place(p_place) then
     perform private.fail('place_not_found', 'Dieses Restaurant gibt es nicht.');
   end if;
-  update public.rotation_entries set place_id = p_place, note = btrim(p_note), state = 'pot', updated_at = now()
-   where id = p_entry;
+  if p_place = (select place_id from public.rotation_entries where id = p_entry) then
+    perform private.fail('same_place', 'Nimm ein anderes Restaurant als bisher.');
+  end if;
+  -- Gebremst wie beim Einwerfen: Sonst probiert jemand mit „gibt es nicht mehr“ und Ersatz durch, was noch im Topf liegt
+  if private.too_many('lot', 20, '1 day') then
+    perform private.fail('too_many_lots', 'Du hast in den letzten 24 Stunden zu viele Lose eingeworfen. Probier es später nochmal.');
+  end if;
+  insert into private.attempts (user_id, kind) values (auth.uid(), 'lot');
+  update public.rotation_entries set place_id = p_place, note = btrim(p_note), state = 'drawn', updated_at = now() where id = p_entry;
+  update public.meals set place_id = p_place where entry_id = p_entry returning * into v_meal;
+  perform private.notify_meal(v_meal.id, 'place_replaced', p_exclude => v_meal.host_member_id);
 end;
 $function$;
 
@@ -2008,6 +2132,9 @@ begin
   select * into v_meal from public.meals where entry_id = p_entry and status in ('planned', 'confirmed');
   if v_meal.id is null then
     perform private.fail('report_not_possible', 'Melden geht nur nach der Auslosung und bevor das Festmahl beginnt.');
+  end if;
+  if (select state from public.rotation_entries where id = p_entry) = 'replace' then
+    perform private.fail('replacement_missing', 'Für das ausgeloste Los fehlt noch ein neues Restaurant.');
   end if;
   if p_kind not in ('no_table', 'closed', 'veto') then
     perform private.fail('invalid_value', 'Dieser Wert geht nicht.', '{"field": "kind"}');
@@ -2071,17 +2198,6 @@ begin
 end;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.rotation_submitters(p_rotation uuid)
- RETURNS TABLE(member_id uuid, submitted_at timestamp with time zone, entry_id uuid)
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$
-  select e.member_id, e.submitted_at, e.id from public.rotation_entries e
-   where e.rotation_id = p_rotation and private.is_member(private.rotation_group(p_rotation))
-   order by e.submitted_at, e.id
-$function$;
-
 CREATE OR REPLACE FUNCTION public.save_solo_rating(p_place uuid, p_food numeric, p_service numeric, p_ambience numeric, p_value numeric, p_comment text, p_visibility text DEFAULT 'friends'::text, p_rating uuid DEFAULT NULL::uuid, p_visited_on date DEFAULT NULL::date)
  RETURNS uuid
  LANGUAGE plpgsql
@@ -2126,7 +2242,7 @@ begin
 end;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.set_meal_date(p_rotation uuid, p_starts_at timestamp with time zone)
+CREATE OR REPLACE FUNCTION public.set_meal_date(p_rotation uuid, p_starts_at timestamp with time zone, p_answer_by timestamp with time zone DEFAULT NULL::timestamp with time zone)
  RETURNS uuid
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -2146,8 +2262,12 @@ begin
   if p_starts_at is null or p_starts_at <= now() then
     perform private.fail('date_in_past', 'Der Termin muss in der Zukunft liegen.');
   end if;
+  if p_answer_by <= now() or p_answer_by > p_starts_at then
+    perform private.fail('answer_by_invalid', 'Die Frist für Antworten muss zwischen jetzt und dem Termin liegen.');
+  end if;
   update public.meal_dates set status = 'cancelled' where rotation_id = v_r.id and status = 'open';
-  insert into public.meal_dates (rotation_id, starts_at, created_by) values (v_r.id, p_starts_at, v_m.id)
+  insert into public.meal_dates (rotation_id, starts_at, answer_by, created_by)
+  values (v_r.id, p_starts_at, coalesce(p_answer_by, private.default_answer_by(v_r.group_id, p_starts_at)), v_m.id)
   returning id into v_id;
   return v_id;
 end;
@@ -2345,6 +2465,9 @@ begin
     perform private.fail('feast_already_started', 'Das Festmahl läuft schon oder ist vorbei.');
   end if;
 
+  if exists (select 1 from public.rotation_entries where id = v_meal.entry_id and state = 'replace') then
+    perform private.fail('replacement_missing', 'Für das ausgeloste Los fehlt noch ein neues Restaurant.');
+  end if;
   if v_host then
     p_participants := p_participants || v_m.id;
   end if;

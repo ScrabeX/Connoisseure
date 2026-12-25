@@ -92,7 +92,7 @@ insert into t values ('m2', public.draw_rotation(pg_temp.v('r')));
 update t set v = (select host_member_id from public.meals where id = pg_temp.v('m2')) where k = 'host';
 update t set v = (select user_id from public.group_members where id = pg_temp.v('host')) where k = 'hostuser';
 select set_config('request.jwt.claim.sub', (select v from t where k = 'hostuser'), false);
-select public.confirm_meal(pg_temp.v('m2'));
+select public.confirm_meal(pg_temp.v('m2'), now() + interval '1 day');
 select pg_temp.expect_error($$select public.start_meal(pg_temp.v('m2'), array[pg_temp.v('host')])$$, 'too_few', '{"need": 4, "have": 1}');
 select public.start_meal(pg_temp.v('m2'), array[pg_temp.mem(1), pg_temp.mem(2), pg_temp.mem(3), pg_temp.mem(4), pg_temp.mem(5)]);
 do $$ begin assert (select count(*) from public.meal_participants) = 5; end $$;

@@ -33,6 +33,7 @@ Eigenes Supabase-Projekt **Connoisseure-app** (`mdkgrmtobdjxtvatuirw`, eu-west-1
 | `20261225110000_i18n_time` | Schritt 15, Sprache und Zeit: Fehler mit Schlüssel (`private.fail`), Texte für Push und Postfach je Sprache in `private.texts`, Zeitzone je Gruppe (`groups.timezone`), Ereignisse mit ihren endgültigen Namen, neue Wörter (Runde, Festmahl, ausgelost, Los) in allen Funktionen | ja, 25.12.2026 |
 | `20261225120000_privacy` | Schritt 16, Rechte: Lose sind zu, bis sie ausgelost sind, auch für Admins; Stadt, Freundescode und Sprache in `profile_private`; Restaurants sieht nur, wer damit zu tun hat, die Tabelle liegt in `private`, `public.places` ist eine sortierte Sicht; Gast-Link nur für die Person, die einlädt; Codes aus sicherem Zufall, Bremse gegen Durchprobieren (`too_many`), keine Probeläufe; preview_invite, join_group und add_friend_by_code antworten mit einem Zustand; wer entfernt wird, kommt mit keinem alten Code zurück; ein altes Veto gilt nicht mehr; Systemspalten sind nicht lesbar (`let_app_read`) | ja, 25.12.2026 |
 | `20261225130000_never_stuck` | Schritt 17, keine Runde bleibt hängen: leerer Topf pausiert die Runde (`paused_at`, `paused_until`, `pause_reason`), pause_rotation und resume_rotation statt set_rotation_paused, die Frist rückt um die Pause nach hinten; herausgenommenes Los darf neu rein; wer ausgelost ist und geht, macht den Weg für die nächste Auslosung frei; Absagen haben Grund, Person und Zeitpunkt (`cancel_drawn` ist der einzige Weg); Admins können starten; ohne Bewertung kein Abschluss; Leute ohne Konto zählen beim Veto nicht; neue Regeln gelten für die laufende Frist; Hinweise zu verstrichenem Termin und offenem Festmahl; zuerst die Runde sperren (`lock_meal`, `lock_report`), die Uhr wartet auf niemanden | nein |
+| `20261225140000_date_draw_table` | Schritt 18, Termin, Auslosung, Tisch: Antwortfrist `answer_by` (Vortag 20 Uhr), nur rechtzeitige Zusagen werden ausgelost, Zu- und Absagen gehen bis zum Start; nach Veto oder „gibt es nicht mehr“ bleiben Festmahl, Termin und ausgeloste Person, nur das Restaurant wechselt; pot_status statt rotation_submitters; confirm_meal behält den Termin, ändert die Uhrzeit und legt spontan den Termin an; Festmahle haben eine Nummer; Ergebnis jeder Abstimmung als Mitteilung | nein |
 
 Entscheidungen (15.12.): nur die 4 festen Kategorien; wer geht oder sein Konto löscht, bleibt in Bewertungen als "Gelöschter User"; Zieh-Raum kommt später.
 
@@ -63,6 +64,7 @@ Entscheidungen (15.12.): nur die 4 festen Kategorien; wer geht oder sein Konto l
   gegenseitig. `never_stuck_test.sql` ruft jede dieser Funktionen auf, während eine andere Verbindung die Runde festhält: Neue
   gehören dort in die Liste. Die Uhr wartet nicht, sie überspringt (`skip locked`) und ist eine Minute später dran.
 - **Ein ausgelostes Festmahl** löst nur `private.cancel_drawn` auf: Es kümmert sich um Los, Termin, Abstimmung und Bescheid.
+  Wann gegessen wird, steht in `meals.reserved_for`; `meal_dates` ist die Abstimmung dazu.
 
 ## Wer sieht was
 
@@ -70,7 +72,7 @@ Entscheidungen (15.12.): nur die 4 festen Kategorien; wer geht oder sein Konto l
 für jede Tabelle und jede Lese-Funktion, was sie sehen. Neue Tabellen und Lese-Funktionen brauchen dort eine Zeile, sonst ist
 der Test rot. Die Grundsätze:
 
-- **Lose** sind zu, bis sie ausgelost sind, auch für Admins. Wer schon eingeworfen hat, sagt `rotation_submitters`, mit
+- **Lose** sind zu, bis sie ausgelost sind, auch für Admins. Wer schon eingeworfen hat, sagt `pot_status`, mit
   `entry_id`: So nimmt ein Admin ein Los heraus, ohne es zu sehen. „Hat schon jemand vorgeschlagen“ erfährt nur, wer selbst
   einwerfen darf, und erst beim Speichern. Wer daneben rät, hat sein Los also geändert: höchstens 20 Mal in
   24 Stunden, und ist der Topf zu, nur mit einem Goldenen Ticket.
