@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 
 import { Row, Col } from './layout';
-import { softCurve } from './motion';
+import { once, softCurve } from './motion';
 import { Text } from './text';
 import { colors, type Color } from './theme';
 import { categories, defaultWeights, type Scores } from '@/demo/data';
@@ -52,7 +52,7 @@ export function Fill({ share, color, order = 0 }: { share: number; color: Color;
     <Animated.View
       style={[
         { width, height: '100%', borderRadius: 5, backgroundColor: colors[color] },
-        !still && { animationName: { from: { width: '0%' }, to: { width } }, animationDuration: '0.7s', animationDelay: order * 60, animationFillMode: 'backwards', animationTimingFunction: softCurve },
+        !still && { ...once({ from: { width: '0%' }, to: { width } }, '0.7s', `${order * 0.06}s`), animationTimingFunction: softCurve },
       ]}
     />
   );

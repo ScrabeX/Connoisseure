@@ -2,12 +2,12 @@ import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import Animated, { useReducedMotion } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, FadeOut, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/avatar';
 import { Button, haptic, RoundButton } from '@/components/button';
-import { Col, Row } from '@/components/layout';
+import { Col } from '@/components/layout';
 import { curve, once } from '@/components/motion';
 import { Pott } from '@/components/pott';
 import { useBack } from '@/components/screen';
@@ -21,7 +21,9 @@ const ROW = 96;
 /** So viele Namen laufen vorbei, dann steht die Walze. */
 const TURNS = 17;
 
-const reel = { ...once({ from: { transform: [{ translateY: 0 }] }, to: { transform: [{ translateY: -TURNS * ROW }] } }, '2.6s'), animationTimingFunction: curve(0.15, 0.55, 0.1, 1) };
+const spin = { duration: 2600, easing: Easing.bezier(0.15, 0.55, 0.1, 1) };
+/** Erst ist die Walze ganz weg, dann kommt die Karte. Sonst stünde der Name kurz doppelt da. */
+const makeWay = FadeOut.duration(140);
 const stir = {
   animationName: { '0%': { transform: [{ rotate: '-6deg' }] }, '50%': { transform: [{ rotate: '6deg' }] }, '100%': { transform: [{ rotate: '-6deg' }] } },
   animationDuration: '0.5s', animationIterationCount: 'infinite', animationTimingFunction: 'ease-in-out',
@@ -29,23 +31,25 @@ const stir = {
 const flip = {
   ...once({
     '0%': { opacity: 0, transform: [{ scale: 0.55 }, { rotate: '-14deg' }] },
-    '70%': { opacity: 1, transform: [{ scale: 1.04 }, { rotate: '-1deg' }] },
+    '15%': { opacity: 1 },
+    '70%': { transform: [{ scale: 1.04 }, { rotate: '-1deg' }] },
     '100%': { opacity: 1, transform: [{ scale: 1 }, { rotate: '-2deg' }] },
-  }, '0.7s'),
+  }, '0.7s', '0.15s'),
   animationTimingFunction: curve(0.2, 0.8, 0.3, 1),
 };
 const stamp = {
-  ...once({ from: { opacity: 0, transform: [{ rotate: '10deg' }, { scale: 1.8 }] }, to: { opacity: 1, transform: [{ rotate: '10deg' }, { scale: 1 }] } }, '0.35s', '0.55s'),
+  ...once({ from: { opacity: 0, transform: [{ rotate: '10deg' }, { scale: 1.8 }] }, to: { opacity: 1, transform: [{ rotate: '10deg' }, { scale: 1 }] } }, '0.35s', '0.7s'),
   animationTimingFunction: curve(0.3, 1.4, 0.5, 1),
 };
-const rise = { ...once({ from: { opacity: 0, transform: [{ translateY: 10 }] }, to: { opacity: 1, transform: [{ translateY: 0 }] } }, '0.5s', '0.8s'), animationTimingFunction: 'ease-out' } as const;
+const rise = { ...once({ from: { opacity: 0, transform: [{ translateY: 10 }] }, to: { opacity: 1, transform: [{ translateY: 0 }] } }, '0.5s', '0.95s'), animationTimingFunction: 'ease-out' } as const;
 const confetti = Array.from({ length: 16 }, (_, i) => {
   const angle = (i / 16) * Math.PI * 2 + 0.3;
   const far = 120 + (i % 4) * 28;
   const flight = once({
-    from: { opacity: 1, transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: '0deg' }] },
-    to: { opacity: 0, transform: [{ translateX: Math.cos(angle) * far }, { translateY: Math.sin(angle) * far * 0.9 }, { rotate: `${(i % 2 ? 1 : -1) * (180 + i * 25)}deg` }] },
-  }, '1.3s', '0.25s');
+    '0%': { opacity: 0, transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: '0deg' }] },
+    '1%': { opacity: 1 },
+    '100%': { opacity: 0, transform: [{ translateX: Math.cos(angle) * far }, { translateY: Math.sin(angle) * far * 0.9 }, { rotate: `${(i % 2 ? 1 : -1) * (180 + i * 25)}deg` }] },
+  }, '1.3s', '0.4s');
   return { color: [colors.accent, colors.accentSoft, colors.surface, colors.accentOnDark, colors.ticket][i % 5], flight: { ...flight, animationTimingFunction: curve(0.1, 0.7, 0.3, 1) } };
 });
 
@@ -74,6 +78,31 @@ function whoWaits(names: string[], date: Date) {
   const verb = names.length > 1 ? (me ? 'könnt' : 'können') : me ? 'kannst' : 'kann';
   const who = me && names.length === 1 ? 'Du' : listNames([...names.filter((name) => name !== ME), ...(me ? ['du'] : [])]);
   return `${who} ${verb} am ${date.getDate()}. nicht, ${names.length > 1 ? 'die Lose warten' : `${me ? 'dein' : 'das'} Los wartet`}. `;
+}
+
+/** Ein Name auf der Walze. Nur im Feld ist er zu sehen, zum Rand hin verschwindet er. */
+function ReelName({ name, place, turn }: { name: string; place: number; turn: SharedValue<number> }) {
+  const style = useAnimatedStyle(() => {
+    const away = place - turn.get();
+    return { opacity: interpolate(Math.abs(away), [0.15, 0.6], [1, 0], 'clamp'), transform: [{ translateY: away * ROW }] };
+  });
+  return (
+    <Animated.View style={[{ position: 'absolute', left: 0, right: 0, height: ROW, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 }, style]}>
+      <Avatar person={person(name)} size={48} />
+      <Text v="display" color="onDark">{name === ME ? 'Du' : name}</Text>
+    </Animated.View>
+  );
+}
+
+/** Anzeigefeld, in dem die Namen vorbeilaufen, immer langsamer, bis der letzte stehen bleibt. */
+function Reel({ names }: { names: string[] }) {
+  const turn = useSharedValue(0);
+  useEffect(() => turn.set(withTiming(names.length - 1, spin)), [turn, names]);
+  return (
+    <View accessible accessibilityLabel="Die Lose drehen sich" style={{ alignSelf: 'stretch', height: ROW, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', backgroundColor: '#382F31', overflow: 'hidden' }}>
+      {names.map((name, i) => <ReelName key={i} name={name} place={i} turn={turn} />)}
+    </View>
+  );
 }
 
 export default function DrawScreen() {
@@ -110,24 +139,13 @@ export default function DrawScreen() {
           </>
         )}
         {step === 'turning' && (
-          <Col gap={20} align="center" style={{ alignSelf: 'stretch' }}>
+          <Animated.View entering={FadeIn.duration(220)} exiting={makeWay} style={{ alignSelf: 'stretch', alignItems: 'center', gap: 20 }}>
             <Text v="over" color="accentOnDark">{title}</Text>
             <Text v="display" color="onDark" center accessibilityRole="header">Wer ist dran?</Text>
-            <View accessible accessibilityLabel="Die Lose drehen sich" style={{ alignSelf: 'stretch', height: ROW, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', backgroundColor: '#382F31', overflow: 'hidden' }}>
-              <Animated.View style={!reduced && reel}>
-                {names.map((name, i) => (
-                  <Row key={i} gap={14} justify="center" style={{ height: ROW }}>
-                    <Avatar person={person(name)} size={48} />
-                    <Text v="display" color="onDark">{name === ME ? 'Du' : name}</Text>
-                  </Row>
-                ))}
-              </Animated.View>
-              <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 25, backgroundImage: 'linear-gradient(#382F31, rgba(56,47,49,0))' }} />
-              <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 25, backgroundImage: 'linear-gradient(rgba(56,47,49,0), #382F31)' }} />
-            </View>
+            <Reel names={names} />
             <Animated.View style={!reduced && stir}><Pott mood="stirring" size={160} /></Animated.View>
             <Text v="voice" color="onDark" style={{ opacity: 0.85 }}>Es wird gerührt …</Text>
-          </Col>
+          </Animated.View>
         )}
         {step === 'drawn' && (
           <Col gap={28} align="center" style={{ alignSelf: 'stretch' }}>

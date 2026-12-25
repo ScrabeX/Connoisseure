@@ -3,7 +3,7 @@ import Animated, { useReducedMotion } from 'react-native-reanimated';
 
 import { Icon } from './icon';
 import { Col, Row } from './layout';
-import { softCurve } from './motion';
+import { once, softCurve } from './motion';
 import { Press } from './press';
 import { Bold, Name, Text } from './text';
 import { colors } from './theme';
@@ -11,7 +11,7 @@ import { byWhom, type Feast } from '@/demo/data';
 import { findRestaurant } from '@/demo/store';
 import { formatScore } from '@/lib/format';
 
-const rising = { animationName: { from: { transform: [{ translateY: '100%' }] }, to: { transform: [{ translateY: '0%' }] } }, animationDuration: '0.7s', animationFillMode: 'backwards', animationTimingFunction: softCurve } as const;
+const rising = { ...once({ from: { transform: [{ translateY: '100%' }] }, to: { transform: [{ translateY: '0%' }] } }, '0.7s'), animationTimingFunction: softCurve };
 
 /** Siegertreppchen, steht unten bündig auf seiner Karte: groß auf Kupfer (Runde) oder klein auf Weiß (Statistik). Die Stufen fahren hoch, der Sieger zuletzt. */
 export function Podium({ feasts, small = false, onOpen }: { feasts: Feast[]; small?: boolean; onOpen: (feast: Feast) => void }) {

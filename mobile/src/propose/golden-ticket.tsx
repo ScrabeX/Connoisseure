@@ -6,7 +6,7 @@ import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { haptic } from '@/components/button';
 import { Icon } from '@/components/icon';
 import { Col, Row } from '@/components/layout';
-import { curve, once } from '@/components/motion';
+import { curve, once, startOf } from '@/components/motion';
 import { Text } from '@/components/text';
 import { colors } from '@/components/theme';
 
@@ -62,7 +62,7 @@ const flyIn = {
   animationTimingFunction: curve(0.2, 0.9, 0.3, 1),
 };
 const loop = (animationName: CSSAnimationKeyframes, animationDuration: `${number}s`, animationDelay: `${number}s`) =>
-  ({ animationName, animationDuration, animationDelay, animationIterationCount: 'infinite', animationTimingFunction: 'ease-in-out' }) as const;
+  ({ ...startOf(animationName), animationName, animationDuration, animationDelay, animationIterationCount: 'infinite', animationTimingFunction: 'ease-in-out' }) as const;
 const float = { ...loop({ from: { transform: [{ translateY: 0 }] }, to: { transform: [{ translateY: -6 }] } }, '2.4s', '1.1s'), animationDirection: 'alternate' } as const;
 const shine = loop({
   '0%': { transform: [{ translateX: -84 }, { skewX: '-18deg' }] },

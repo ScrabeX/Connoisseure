@@ -3,15 +3,17 @@ import { StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated, { useReducedMotion, type CSSAnimationKeyframes, type CSSAnimationProperties } from 'react-native-reanimated';
 import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
 
+import { startOf } from './motion';
+
 // Pott, das Maskottchen. Gezeichnet auf 120 × 120. Alles, was sich bewegt, liegt auf einer eigenen Ebene.
 const GREEN = '#1F4D3A', DARK_GREEN = '#143628', COPPER = '#B8502F', DARK_COPPER = '#8C3A20', PEACH = '#F2A98B', INK = '#231A1D';
 const LIGHT = '#CFE2D6', PAPER = '#F7DED3', WOOD = '#B9834F', MOUTH = '#0E1F17', STEAM = '#B5ABA6';
 
-type Motion = Partial<CSSAnimationProperties> & { origin?: [number, number] };
+type Motion = Partial<CSSAnimationProperties> & Partial<ReturnType<typeof startOf>> & { origin?: [number, number] };
 type Seconds = `${number}s`;
 
 const loop = (duration: Seconds, frames: CSSAnimationKeyframes, extra?: Motion): Motion => ({
-  animationName: frames, animationDuration: duration, animationIterationCount: 'infinite', animationTimingFunction: 'ease-in-out', ...extra,
+  ...startOf(frames), animationName: frames, animationDuration: duration, animationIterationCount: 'infinite', animationTimingFunction: 'ease-in-out', ...extra,
 });
 const swing = (duration: Seconds, from: ViewStyle['transform'], to: ViewStyle['transform'], origin: [number, number] = [60, 110]) =>
   loop(duration, { from: { transform: from }, to: { transform: to } }, { animationDirection: 'alternate', origin });
@@ -87,7 +89,7 @@ const popping = (delay: number, origin: [number, number]): Motion => loop('1.4s'
 }, { animationDelay: `${delay}s`, origin });
 
 const once = (duration: Seconds, frames: CSSAnimationKeyframes, extra?: Motion): Motion => ({
-  animationName: frames, animationDuration: duration, animationFillMode: 'both', animationTimingFunction: 'ease-out', ...extra,
+  ...startOf(frames), animationName: frames, animationDuration: duration, animationFillMode: 'both', animationTimingFunction: 'ease-out', ...extra,
 });
 const lidShut = once('0.45s', {
   '0%': { transform: [{ translateY: -10 }, { rotate: '-30deg' }] }, '55%': { transform: [{ translateY: 0 }, { rotate: '0deg' }] },
