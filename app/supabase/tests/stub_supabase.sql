@@ -6,6 +6,7 @@ do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'authenticator') then create role authenticator noinherit; end if;
 end $$;
 create schema auth;
+create table auth.identities (provider_id text, user_id uuid, identity_data jsonb, provider text);
 create table auth.audit_log_entries (instance_id uuid, id uuid primary key, payload json, created_at timestamptz, ip_address varchar not null default '');
 create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb default '{}');
 -- Die Tests setzen request.jwt.claim.sub, die echte Schnittstelle (api_test.mjs) schickt request.jwt.claims

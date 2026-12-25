@@ -1,14 +1,14 @@
 name: App backend backup
 
-# Wöchentliches Backup der neuen App-Datenbank, solange das Projekt auf dem Gratis-Tarif läuft
-# (der hat keine automatischen Backups). Gesichert werden das Schema "public" (alle App-Daten), private.places und
-# private.place_owners (Restaurants und wem ein von Hand angelegtes gehört) und die Konten-Tabelle auth.users. Die Datei wird
-# mit einem Passwort verschlüsselt und als Artifact 90 Tage aufbewahrt. Fotos im Speicher (Storage) sind nicht dabei.
+# Wöchentliches Backup der neuen App: die Datenbank (was genau, steht in app/supabase/ops/backup.sh) und die Fotos.
+# Der Gratis-Tarif hat gar keine automatischen Backups, Pro sichert nur die Datenbank, Fotos nie. Beide Dateien werden
+# mit einem Passwort verschlüsselt und als Artifact aufbewahrt, die Datenbank 90 Tage, die Fotos 30.
 # Das Repo ist öffentlich, deshalb nie unverschlüsselt hochladen.
 #
 # Nötig (Repo > Settings > Secrets and variables > Actions):
 #   SUPABASE_DB_URL    Supabase > Connect > "Session pooler" (Postgres-URI mit Datenbank-Passwort)
 #   BACKUP_PASSPHRASE  ein langes Passwort, das nur ihr kennt (ohne es lässt sich das Backup nicht öffnen)
+#   SUPABASE_S3_KEY_ID, SUPABASE_S3_SECRET  Supabase > Storage > S3 > Access keys (für die Fotos)
 # Wiederherstellen: siehe app/supabase/README.md
 on:
   schedule:
@@ -26,6 +26,7 @@ jobs:
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
       BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
     steps:
+      - uses: actions/checkout@v4
       - name: Secrets prüfen
         run: |
           test -n "$SUPABASE_DB_URL" || { echo "::error::Secret SUPABASE_DB_URL fehlt (siehe Kommentar oben in der Datei)"; exit 1; }
@@ -39,8 +40,7 @@ jobs:
       - name: Sichern und verschlüsseln
         run: |
           stamp=$(date -u +%Y-%m-%d)
-          /usr/lib/postgresql/17/bin/pg_dump "$SUPABASE_DB_URL" -Fc --no-owner --no-privileges \
-            --table='public.*' --table=private.places --table=private.place_owners --table=auth.users -f "app-$stamp.dump"
+          PATH="/usr/lib/postgresql/17/bin:$PATH" app/supabase/ops/backup.sh "$SUPABASE_DB_URL" "app-$stamp.dump"
           test "$(stat -c %s "app-$stamp.dump")" -gt 10000
           gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" \
             --symmetric --cipher-algo AES256 -o "app-$stamp.dump.gpg" "app-$stamp.dump"
@@ -51,4 +51,33 @@ jobs:
           name: app-backup
           path: app-*.dump.gpg
           retention-days: 90
+          if-no-files-found: error
+
+  photos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.SUPABASE_S3_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.SUPABASE_S3_SECRET }}
+      AWS_REGION: eu-west-1
+      AWS_ENDPOINT_URL_S3: https://mdkgrmtobdjxtvatuirw.storage.supabase.co/storage/v1/s3
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Secrets prüfen
+        run: |
+          test -n "$AWS_ACCESS_KEY_ID" && test -n "$AWS_SECRET_ACCESS_KEY" || { echo "::error::Secret SUPABASE_S3_KEY_ID oder SUPABASE_S3_SECRET fehlt (siehe Kommentar oben in der Datei)"; exit 1; }
+          test -n "$BACKUP_PASSPHRASE" || { echo "::error::Secret BACKUP_PASSPHRASE fehlt"; exit 1; }
+      - name: Kopieren und verschlüsseln
+        run: |
+          mkdir -p files/photos files/avatars
+          aws s3 sync --only-show-errors s3://photos files/photos
+          aws s3 sync --only-show-errors s3://avatars files/avatars
+          find files -type f | wc -l
+          tar -c files | gpg --batch --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" \
+            --symmetric --cipher-algo AES256 --compress-algo none -o "photos-$(date -u +%Y-%m-%d).tar.gpg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-photos
+          path: photos-*.tar.gpg
+          retention-days: 30
           if-no-files-found: error

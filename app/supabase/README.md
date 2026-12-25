@@ -2,6 +2,7 @@
 
 Eigenes Supabase-Projekt **Connoisseure-app** (`mdkgrmtobdjxtvatuirw`, eu-west-1). Völlig getrennt vom Backend der Web-App (`lgqglihtxpexuhndeimo`), das unverändert bleibt.
 
+- **Für die App:** [API.md](API.md) sagt, welcher Screen was aufruft.
 - Datenmodell und Plan: Leinwand „Datenmodell native App (ER-Diagramm)“ mit den Tafeln ER-Diagramm, Funktionen und Backend-Plan.
 - Jede Änderung ist eine Migration in `migrations/`. Sie wird erst lokal getestet und dann auf das Projekt angewendet.
 - Im Projekt sind automatische Rechte aus: Jede Tabelle braucht eigene `grant`s und RLS-Regeln in ihrer Migration.
@@ -45,6 +46,7 @@ Eigenes Supabase-Projekt **Connoisseure-app** (`mdkgrmtobdjxtvatuirw`, eu-west-1
 | `20261225230000_accounts` | Schritt 27, Konto: Name auch aus Google (`full_name`), Sprache aus der Anmeldung; `finish_setup` mit Zustimmung zu den Bedingungen, vorher kein Gründen, Beitreten, Befreunden und kein Sonderfestmahl (`setup_missing`); Dateien, die niemand mehr braucht, kommen in `private.file_trash`, Cron `file-cleanup` weckt alle 5 Minuten die Edge Function `cleanup`; `deleted_at` ist weg | nein |
 | `20261226100000_texts_en` | Schritt 29, Englisch: alle 53 Texte für Push und Postfach auch auf Englisch | nein |
 | `20261226110000_legacy_saved` | Schritt 30, Umzug der alten Historie: Merklisten warten in `private.legacy_saved` auf ihre Person; wer seinen Platz einlöst, bekommt auch Bewertungen, Fotos und Merkliste; längere alte Kommentare (bis 1.000 Zeichen) und Notizen (bis 280) bleiben ganz | nein |
+| `20261226120000_operations` | Schritt 31, Betrieb: `app_config` (Mindestversion, Wartungshinweis, Fassung der Bedingungen), liest die App vor der Anmeldung; `health` sagt, was klemmt (Uhr, Runde, Push, Dateien, Durchprobieren von Codes); `private.kpi_week` mit Kennzahlen je Woche ohne Namen; `private.export_user` für eine Auskunft; die alten Codes der Testgruppe gelten nicht mehr | nein |
 
 Entscheidungen (15.12.): nur die 4 festen Kategorien; wer geht oder sein Konto löscht, bleibt in Bewertungen als "Gelöschter User"; Zieh-Raum kommt später.
 
@@ -158,11 +160,13 @@ jeder Testdatei eine eigene Kopie davon. GitHub macht dasselbe bei jedem Pull Re
 Neue Tests heißen `tests/<name>_test.sql`, beginnen mit `\ir helpers.sql` (Personen U1 bis U6, `as_user`, `expect_error`) und
 hören mit `\echo 'ALLE TESTS OK'` auf. Fehlt die Zeile, gilt der Test als kaputt.
 
+`tests/restore_test.sh` übt den Ernstfall: große Testgruppe sichern, in eine leere Datenbank zurückspielen, jede Tabelle vergleichen.
+
 `node tests/api_test.mjs` ruft jede Funktion der App einmal über die echte Schnittstelle auf (PostgREST 14.5 wie live, Pfad in
-`POSTGREST`). `seed/last.sql` legt dafür eine Gruppe mit 500 Festmahlen an, damit misst `screens_test.sql` auch das Tempo.
+`POSTGREST`) und prüft, dass `API.md` vollständig ist. `seed/last.sql` legt dafür eine Gruppe mit 500 Festmahlen an, damit misst `screens_test.sql` auch das Tempo.
 
 `permissions_test.sql` prüft Grundregeln für alles, was es gibt und noch dazukommt: RLS auf jeder Tabelle, keine lesbaren
-Systemspalten, fester `search_path` in jeder Funktion, ohne Anmeldung nur `guest_meal`, `submit_guest_rating` und `health`,
+Systemspalten, fester `search_path` in jeder Funktion, ohne Anmeldung nur `app_config`, `guest_meal`, `submit_guest_rating` und `health`,
 kein Fremdschlüssel ohne Index, Fehler nur mit Schlüssel, keine alten Wörter, keine feste Zeitzone, keine Codes aus
 `random()` und keine Probeläufe.
 
@@ -251,23 +255,81 @@ um höchstens ein Zehntel. Die Gruppe beginnt mit „erst ein Termin, dann auslo
 - `types/database.ts`: erzeugte TypeScript-Typen (Tabellen, Funktionen) für `createClient<Database>()` in der Expo-App.
   Nach jeder Migration alles Erzeugte neu schreiben, das geht lokal und bevor sie live ist:
   `npm ci --prefix types && node types/generate.mjs`. Vergisst man es, wird der Pull Request rot.
+- `types/answers.ts`: was die Bildschirm-Aufrufe liefern, von Hand gepflegt. Der Test der Schnittstelle vergleicht echte Antworten damit.
 - `types/errors.ts`: alle Schlüssel für Fehler mit ihrem deutschen Satz, erzeugt.
 - `types/functions.sql`: Quelltext aller Funktionen, wie er heute ist, erzeugt. Zum Nachlesen und damit ein Pull Request
   zeigt, was sich an einer Funktion wirklich ändert.
 - `types/events.ts`: alle Ereignisse im Postfach mit Schalter, Symbol und Ziel, erzeugt aus `private.events`.
 - `types/values.ts`: erlaubte Werte der Textspalten (status, role, ...) und der Antworten mit `state`, von Hand gepflegt.
-- `seed/testgruppe.sql`: "Testgruppe" mit 7 Personen ohne Konto, 10 ausgedachten Restaurants in Hannover,
-  11 Fressungen, 57 Bewertungen; Rotation 2 läuft gerade. Live eingespielt am 15.12.2026; erneut ausführen
-  setzt sie zurück. Mit eigenem Konto anmelden und per Code eine Person samt Verlauf übernehmen:
-  `CERELL22` (Admin), `TOMTOM22`, `LENA2222`, `JONAS222`, `MIRA2222`, `PAUL2222`, `SVEN2222`.
+- `seed/testgruppe.sql`: „Testgruppe“ mit 7 erfundenen Personen ohne Konto, 10 ausgedachten Restaurants in Hannover, 11 Festmahlen
+  und Bewertungen; Runde 2 läuft gerade. Erneut ausführen setzt sie zurück. Die Antwort nennt je Person einen Code: Mit eigenem Konto
+  anmelden, Code eingeben, dann gehört einem die Person samt Verlauf. Die Codes gehören nicht ins Repo, es ist öffentlich.
 
-## Überwachung und Backup (GitHub Actions)
+## Betrieb
 
-- `.github/workflows/app-health.yml`: zweimal täglich Login-Dienst und Datenbank anfragen. Bei Fehler Mail von GitHub.
-- `.github/workflows/app-backup.yml`: sonntags `pg_dump` von `public`, `private.places`, `private.place_owners` und `auth.users`, mit
-  `BACKUP_PASSPHRASE` verschlüsselt, als Artifact 90 Tage. Neue Tabellen in `private` mit Daten von Personen dort ergänzen. Gratis-Tarif hat keine eigenen Backups; ab Pro übernimmt Supabase das
-  (7 Tage), dann kann der Workflow weg. Fotos (Storage) sind nicht enthalten.
-- Beide laufen erst, wenn sie auf `main` sind (Zeitpläne starten nur dort). Danach auch von Hand startbar.
-- Wiederherstellen in ein leeres Projekt (alle Migrationen zuerst einspielen, dann):
-  `gpg -d app-DATUM.dump.gpg > app.dump && pg_restore --data-only --disable-triggers -d "<DB-URL>" app.dump`
-  Der Vault ist nicht im Backup: danach `project_url` eintragen (siehe Edge Function `push`), sonst kommen keine Push an.
+### Einstellungen der App
+
+`app_config()` liest die App bei jedem Start, noch vor der Anmeldung. Geändert wird sie im SQL-Editor:
+
+```sql
+update private.app_config set min_version_ios = '1.2', min_version_android = '1.2';            -- ältere Versionen zeigen „Bitte aktualisieren“
+update private.app_config set maintenance_de = 'Wir bauen um, bis 18 Uhr.', maintenance_en = 'Back at 6 pm.';  -- null, null schaltet wieder ein
+update private.app_config set terms_version = '2027-03';                                       -- alle stimmen beim nächsten Start neu zu
+```
+
+Der Wartungshinweis hält nur die App auf, nicht die Datenbank.
+
+### Überwachung
+
+`.github/workflows/app-health.yml` fragt alle drei Stunden den Login-Dienst und `health()`. Bei Fehler schickt GitHub eine Mail. Zeitpläne
+starten nur, was auf `main` liegt.
+
+### Wenn etwas klemmt
+
+| `health` sagt | Heißt | Was tun |
+| --- | --- | --- |
+| gar nichts | Projekt schläft (Gratis-Tarif, 7 Tage Ruhe) oder Supabase hat eine Störung | Dashboard öffnen und „Restore“, sonst status.supabase.com |
+| `clock_stopped` | Der Zeitplaner steht: keine Fristen, keine Erinnerungen, keine Push | `select status, return_message, start_time from cron.job_run_details order by start_time desc limit 5;` Läuft gar nichts, im Dashboard neu starten. |
+| `round_stuck` | Eine Runde hängt nach ihrer Frist oder hat weder Los noch Festmahl | Logs der Datenbank: Die Uhr nennt Gruppe und Fehler. Bis dahin kann ein Admin die Runde pausieren. |
+| `push_stuck` | Push warten länger als 5 Minuten | Fehlt `project_url` im Vault? Logs der Function `push` |
+| `push_failed` | Push wurden in den letzten 24 Stunden nach 4 Versuchen aufgegeben | Logs der Function `push`, meist der Expo-Zugang. Im Postfach stehen sie trotzdem. |
+| `files_stuck` | Dateien lassen sich nicht löschen | Logs der Function `cleanup`, `select * from private.file_trash where tries >= 3;` |
+| `guessing` | Mehr als 1.000 Codes in einer Stunde probiert | Logs der Schnittstelle nach IP-Adressen ansehen, dort sperren. Ein Treffer ist selbst dann praktisch ausgeschlossen. |
+
+**Schlüssel in falschen Händen:** Datenbank-Passwort und geheime Schlüssel im Dashboard neu ausstellen, danach die Secrets bei GitHub. Den Header
+der Edge Functions erneuert `select vault.update_secret(id, encode(extensions.gen_random_bytes(32), 'hex')) from vault.secrets where name = 'push_cron_secret';`.
+
+### Sichern und zurückholen
+
+`.github/workflows/app-backup.yml` läuft sonntags: Datenbank (90 Tage) und Fotos (30 Tage), beide verschlüsselt. Welche Secrets er braucht, steht oben in
+der Datei. Neue Tabellen in `private` mit Daten von Personen gehören in `ops/backup.sh` und in den Vergleich in `tests/restore_test.sh`.
+
+Zurückholen in ein leeres Projekt, erst die Datenbank, dann die Fotos:
+
+1. Alle Migrationen einspielen, die Edge Functions anlegen, im Vault `project_url` eintragen (siehe `push`).
+2. `gpg -d app-DATUM.dump.gpg > app.dump && ops/restore.sh "<Datenbank-Adresse>" app.dump`. Geht etwas schief, bleibt das Projekt leer.
+3. `gpg -d photos-DATUM.tar.gpg | tar -x`, dann mit den S3-Schlüsseln des neuen Projekts `aws s3 sync files/photos s3://photos` und
+   `aws s3 sync files/avatars s3://avatars`.
+4. Einmal `select public.health();`, dann der App die neue Adresse geben. Alle melden sich neu an.
+
+Nur der erste Teil lässt sich ohne echtes Projekt üben, das macht `tests/restore_test.sh` bei jedem Pull Request.
+
+### Kennzahlen und Auskunft
+
+- `select * from private.kpi_week;` zeigt je Woche aktive und wiederkehrende Gruppen, fertige Runden, Festmahle und Bewertungen je Festmahl.
+- `select private.export_user('<Konto>');` liefert alles, was zu einem Konto gehört. Vor dem Verschicken prüfen, dass die Anfrage von der Adresse des
+  Kontos kommt.
+
+### Welche Daten wo und wie lange
+
+| Daten | Wo | Wie lange |
+| --- | --- | --- |
+| Konto (Mail-Adresse, Name, Bild), Freunde, Merkliste, Geräte für Push | Supabase, Irland | bis das Konto gelöscht wird |
+| Festmahle und Bewertungen in Gruppen | Supabase | solange es die Gruppe gibt, nach dem Löschen des Kontos ohne Namen („Gelöschter User“) |
+| Fotos vom Festmahl | Supabase | bis jemand sie löscht oder es die Gruppe nicht mehr gibt, nach dem Löschen des Kontos ohne Namen |
+| Postfach | Supabase | 90 Tage |
+| Protokoll der Anmeldungen | Supabase | 30 Tage |
+| Versuche mit Codes | Supabase | 1 Tag |
+| Inhalt einer Push | Expo, Apple, Google | nur zum Zustellen |
+| Suchbegriff und ungefährer Standort bei der Suche nach Restaurants | Geoapify | nur für die Antwort, ohne Konto |
+| Backups | GitHub, verschlüsselt | Datenbank 90 Tage, Fotos 30 Tage. So lange steckt auch ein gelöschtes Konto noch darin. |

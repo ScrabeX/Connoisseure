@@ -1400,6 +1400,7 @@ export type Database = {
         Args: { p_available: boolean; p_date: string }
         Returns: undefined
       }
+      app_config: { Args: Record<PropertyKey, never>; Returns: Json }
       cancel_meal: { Args: { p_meal: string }; Returns: undefined }
       check_push_secret: { Args: { p_secret: string }; Returns: boolean }
       claim_notifications: {

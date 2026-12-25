@@ -60,7 +60,7 @@ declare
               where pronamespace in ('public'::regnamespace, 'private'::regnamespace)
                 and has_function_privilege('anon', oid, 'execute'));
 begin
-  assert v = 'guest_meal, health, submit_guest_rating', 'ohne Anmeldung ausführbar: ' || v;
+  assert v = 'app_config, guest_meal, health, submit_guest_rating', 'ohne Anmeldung ausführbar: ' || v;
   v := (select string_agg(oid::regclass::text, ', ') from pg_class
          where relnamespace in ('public'::regnamespace, 'private'::regnamespace) and relkind in ('r', 'p', 'v', 'm')
            and (has_any_column_privilege('anon', oid, 'select, insert, update') or has_table_privilege('anon', oid, 'delete, truncate')));

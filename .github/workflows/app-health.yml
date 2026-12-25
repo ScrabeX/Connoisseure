@@ -1,11 +1,12 @@
 name: App backend health check
 
-# Prüft zweimal täglich, ob das Supabase-Projekt der neuen App antwortet (Login-Dienst und Datenbank).
+# Prüft alle drei Stunden, ob das Supabase-Projekt der neuen App antwortet (Login-Dienst und Datenbank) und ob dort etwas klemmt:
+# health() sagt „ok“ oder nennt es beim Namen, was zu tun ist, steht in app/supabase/README.md unter „Wenn etwas klemmt“.
 # Schlägt es fehl, schickt GitHub eine Mail. Die Abfragen zählen auch als Aktivität gegen das Pausieren
 # des Gratis-Projekts. Der Key ist der öffentliche (publishable) Key und darf im Repo stehen.
 on:
   schedule:
-    - cron: '23 6,18 * * *'
+    - cron: '23 */3 * * *'
   workflow_dispatch:
 
 permissions:
@@ -27,4 +28,4 @@ jobs:
           out=$(curl -fsS --retry 3 --retry-delay 10 --max-time 20 -X POST "$URL/rest/v1/rpc/health" \
             -H "apikey: $KEY" -H "Content-Type: application/json" -d '{}')
           echo "$out"
-          test "$out" = '"ok"'
+          test "$out" = '"ok"' || { echo "::error::Im Backend klemmt etwas: $out (app/supabase/README.md, „Wenn etwas klemmt“)"; exit 1; }
