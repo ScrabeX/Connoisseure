@@ -9,9 +9,9 @@ set role authenticated;
 select pg_temp.as_user(1);
 insert into t values ('g', public.create_group('Runde Sache'));
 insert into t values ('inv', public.create_invite(pg_temp.v('g')));
-do $$ begin
-  assert pg_temp.join_as(2, pg_temp.s('inv')) = 'ok' and pg_temp.join_as(3, pg_temp.s('inv')) = 'ok', 'U2 und U3 sind dabei';
-end $$;
+-- Nacheinander, denn wer in derselben Sekunde beitritt, hat keine Reihenfolge
+do $$ begin assert pg_temp.join_as(2, pg_temp.s('inv')) = 'ok', 'U2 ist dabei'; end $$;
+do $$ begin assert pg_temp.join_as(3, pg_temp.s('inv')) = 'ok', 'U3 ist dabei'; end $$;
 reset role;
 update public.profiles set avatar_path = 'users/2/a.jpg' where id = pg_temp.u(2);
 
