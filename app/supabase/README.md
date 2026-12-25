@@ -29,21 +29,28 @@ Eigenes Supabase-Projekt **Connoisseure-app** (`mdkgrmtobdjxtvatuirw`, eu-west-1
 | `20261222100000_review_fixes_2` | Korrekturen aus Toms zweitem Review: Push sagt „fällt aus“ statt „Stimm ab“, Termin bleibt nach Meldung offen, Runde hängt nicht, wenn der letzte Vorschlag beim Gehen rausfliegt, aktive vor pausierten Nachfolger:innen, Profil-Ø nur aus sichtbaren Besuchen, Ja der/des Ausgelosten reicht, Solo-Datum nach deutscher Zeit, Nachricht `role` abschaltbar | ja, 22.12.2026 |
 | `20261223100000_decisions_2312` | Entscheidungen vom 23.12.: „länger weg“ gestrichen (away/away_until, set_entry_away weg); „Kein Tisch“/„Gibt es nicht mehr“ meldet nur die/der Ausgeloste (gilt sofort), andere nur Veto; Veto läuft höchstens 24 Std. (Cron `report-expiry`); Einladungsvorschau mit `invited_by`; Regeländerung gilt sofort, alle bekommen Bescheid (Nachricht `rules`) | ja, 23.12.2026 |
 | `20261223110000_no_member_pause` | Entscheidung 23.12.: „Mitglied pausieren“ (set_member_paused, Status paused) und „setzt aus“ für andere (set_entry_sits_out) entfernt, wie im Design | ja, 23.12.2026 |
+| `20261225100000_housekeeping` | Schritt 14, Sicherheitsnetz: 29 fehlende Indizes auf Fremdschlüsseln, nächtliches Aufräumen (daily_cleanup, Cron `daily-cleanup`: Zeitplaner-Protokolle nach 7, Mitteilungen nach 90 Tagen), Projektadresse aus dem Vault (function_url), rls_auto_enable nicht mehr offen, is_real_admin weg | ja, 25.12.2026 |
 
 Entscheidungen (15.12.): nur die 4 festen Kategorien; wer geht oder sein Konto löscht, bleibt in Bewertungen als "Gelöschter User"; Zieh-Raum kommt später.
 
-## Lokal testen
+## Testen
 
-Die Tests brauchen nur ein normales Postgres 16 und kein Supabase:
+Die Tests brauchen nur ein normales Postgres 17 und kein Supabase:
 
 ```sh
-createdb t
-psql -d t -f tests/stub_supabase.sql
-for f in migrations/*.sql; do psql -v ON_ERROR_STOP=1 -d t -f "$f"; done
-psql -d t -f tests/groups_test.sql   # endet mit "ALLE TESTS OK"
-# ritual_test.sql, extras_test.sql, push_test.sql und v1gaps_test.sql, locale_test.sql und design_sync_test.sql je in einer frischen Datenbank (gleiche Schritte),
-# enden mit "RITUAL-TESTS OK" bzw. "EXTRAS-TESTS OK"
+tests/run.sh               # alle
+tests/run.sh push groups   # nur diese
 ```
+
+`run.sh` spielt `tests/stub_supabase.sql` (Attrappen für Supabase) und alle Migrationen in eine leere Datenbank und gibt
+jeder Testdatei eine eigene Kopie davon. GitHub macht dasselbe bei jedem Pull Request, der hier etwas ändert
+(`.github/workflows/backend-tests.yml`).
+
+Neue Tests heißen `tests/<name>_test.sql` und hören mit `\echo 'ALLE TESTS OK'` auf. Fehlt die Zeile, gilt der Test als kaputt.
+
+`permissions_test.sql` prüft Grundregeln für alles, was es gibt und noch dazukommt: RLS auf jeder Tabelle, fester
+`search_path` in jeder Funktion, ohne Anmeldung nur `guest_meal`, `submit_guest_rating` und `health`, kein
+Fremdschlüssel ohne Index.
 
 `groups_test.sql` prüft unter anderem, dass Gruppe A nichts von Gruppe B sieht, dass nur Admins einladen und Rollen vergeben, dass die Merkliste privat ist und dass ein importiertes Mitglied per persönlicher Einladung übernommen werden kann.
 
@@ -52,12 +59,21 @@ psql -d t -f tests/groups_test.sql   # endet mit "ALLE TESTS OK"
 Quelle: `functions/push/index.ts`. Live mit Verify JWT aus; schützt sich selbst über den Header
 `x-push-secret` (Abgleich mit dem Vault per `check_push_secret`). Holt neue Mitteilungen ab und
 schickt sie an den Expo Push Service; abgemeldete Geräte (DeviceNotRegistered) werden gelöscht.
-Keine eigenen Secrets nötig (nur SUPABASE_URL / SERVICE_ROLE_KEY, die Supabase selbst setzt).
+Keine eigenen Secrets nötig (nur `SUPABASE_URL` und `SUPABASE_SECRET_KEYS`, die Supabase selbst setzt).
+
+Die Datenbank ruft sie unter der Adresse auf, die im Vault als `project_url` liegt. Die trägt man je Projekt einmal ein.
+Fehlt sie, gehen keine Push raus, alles andere läuft:
+
+```sql
+select vault.create_secret('https://<projekt>.supabase.co', 'project_url');
+```
 
 ## Typen und Testdaten
 
 - `types/database.ts`: erzeugte TypeScript-Typen (Tabellen, Funktionen) für `createClient<Database>()` in der Expo-App.
-  Nach jeder Migration neu erzeugen. `types/values.ts`: erlaubte Werte der Textspalten (status, role, ...).
+  Nach jeder Migration neu erzeugen, das geht lokal und bevor sie live ist:
+  `npm ci --prefix types && node types/generate.mjs`. Vergisst man es, wird der Pull Request rot.
+- `types/values.ts`: erlaubte Werte der Textspalten (status, role, ...), von Hand gepflegt.
 - `seed/testgruppe.sql`: "Testgruppe" mit 7 Personen ohne Konto, 10 ausgedachten Restaurants in Hannover,
   11 Fressungen, 57 Bewertungen; Rotation 2 läuft gerade. Live eingespielt am 15.12.2026; erneut ausführen
   setzt sie zurück. Mit eigenem Konto anmelden und per Code eine Person samt Verlauf übernehmen:
@@ -72,3 +88,4 @@ Keine eigenen Secrets nötig (nur SUPABASE_URL / SERVICE_ROLE_KEY, die Supabase 
 - Beide laufen erst, wenn sie auf `main` sind (Zeitpläne starten nur dort). Danach auch von Hand startbar.
 - Wiederherstellen in ein leeres Projekt (alle Migrationen zuerst einspielen, dann):
   `gpg -d app-DATUM.dump.gpg > app.dump && pg_restore --data-only --disable-triggers -d "<DB-URL>" app.dump`
+  Der Vault ist nicht im Backup: danach `project_url` eintragen (siehe Edge Function `push`), sonst kommen keine Push an.

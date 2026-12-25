@@ -1,0 +1,54 @@
+-- Grundregeln für alles in der Datenbank, am Katalog geprüft. Neue Tabellen und Funktionen sind damit automatisch dabei.
+-- Basis: stub_supabase.sql + alle Migrationen. Jede Meldung nennt die Fundstellen.
+\set ON_ERROR_STOP 1
+
+-- Jede Tabelle in public hat RLS
+do $$
+declare
+  v text := (select string_agg(oid::regclass::text, ', ') from pg_class
+              where relnamespace = 'public'::regnamespace and relkind in ('r', 'p') and not relrowsecurity);
+begin
+  assert v is null, 'RLS fehlt: ' || v;
+end $$;
+
+-- Jede Funktion hat einen festen search_path, sonst lässt sich ihr eine fremde Tabelle unterschieben
+do $$
+declare
+  v text := (select string_agg(oid::regprocedure::text, ', ') from pg_proc
+              where pronamespace in ('public'::regnamespace, 'private'::regnamespace)
+                and not coalesce(proconfig, '{}') && array['search_path=""', 'search_path=pg_catalog']);
+begin
+  assert v is null, 'search_path fehlt: ' || v;
+end $$;
+
+-- Ohne Anmeldung gehen genau diese Funktionen und keine Tabelle. Wer hier etwas ergänzt, öffnet es für jeden.
+do $$
+declare
+  v text := (select string_agg(proname, ', ' order by proname) from pg_proc
+              where pronamespace in ('public'::regnamespace, 'private'::regnamespace)
+                and has_function_privilege('anon', oid, 'execute'));
+begin
+  assert v = 'guest_meal, health, submit_guest_rating', 'ohne Anmeldung ausführbar: ' || v;
+  v := (select string_agg(oid::regclass::text, ', ') from pg_class
+         where relnamespace in ('public'::regnamespace, 'private'::regnamespace) and relkind in ('r', 'p', 'v', 'm')
+           and (has_any_column_privilege('anon', oid, 'select, insert, update') or has_table_privilege('anon', oid, 'delete, truncate')));
+  assert v is null, 'ohne Anmeldung erreichbar: ' || v;
+end $$;
+
+-- Kein Fremdschlüssel ohne Index, sonst liest jedes Löschen die ganze Tabelle. Ein Teil-Index zählt nur,
+-- wenn er bloß die leeren Werte auslässt.
+do $$
+declare
+  v text := (select string_agg(format('%s (%s)', c.conrelid::regclass, c.conname), ', ' order by c.conrelid::regclass::text, c.conname)
+               from pg_constraint c
+              where c.contype = 'f' and c.connamespace in ('public'::regnamespace, 'private'::regnamespace)
+                and not exists (
+                  select 1 from pg_index i
+                    join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
+                   where i.indrelid = c.conrelid and i.indisvalid
+                     and (i.indkey::smallint[])[0:cardinality(c.conkey) - 1] = c.conkey
+                     and (i.indpred is null or pg_get_expr(i.indpred, i.indrelid) = format('(%I IS NOT NULL)', a.attname))));
+begin
+  assert v is null, 'Index fehlt: ' || v;
+end $$;
+\echo 'ALLE TESTS OK'

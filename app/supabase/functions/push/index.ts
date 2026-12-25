@@ -3,7 +3,8 @@
 // Verify JWT ist aus; geschützt über den Header x-push-secret (Geheimnis liegt im Vault).
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+// SUPABASE_SECRET_KEYS setzt Supabase selbst: ein JSON-Objekt mit den Schlüsseln nach Namen.
+const db = createClient(Deno.env.get("SUPABASE_URL")!, JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")!).default, {
   auth: { persistSession: false },
 });
 

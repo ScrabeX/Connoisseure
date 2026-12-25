@@ -1,6 +1,5 @@
-// Automatisch erzeugt aus dem Live-Backend (Supabase "Connoisseure-app"), nicht von Hand ändern.
-// Neu erzeugen nach jeder Migration: Supabase MCP generate_typescript_types oder
-// `npx supabase gen types typescript --project-id mdkgrmtobdjxtvatuirw > app/supabase/types/database.ts`
+// Automatisch erzeugt aus den Migrationen, nicht von Hand ändern.
+// Neu erzeugen nach jeder Migration: siehe ./generate.mjs. GitHub prüft, ob diese Datei dazu passt.
 // Erlaubte Werte der Textspalten (status, role, ...) stehen in ./values.ts.
 export type Json =
   | string
@@ -844,6 +843,7 @@ export type Database = {
           friend_code: string
           home_city: string | null
           id: string
+          locale: string
         }
         ComputedFields: never
         Insert: {
@@ -854,6 +854,7 @@ export type Database = {
           friend_code?: string
           home_city?: string | null
           id: string
+          locale?: string
         }
         Update: {
           avatar_path?: string | null
@@ -863,6 +864,7 @@ export type Database = {
           friend_code?: string
           home_city?: string | null
           id?: string
+          locale?: string
         }
         Relationships: []
       }
@@ -1352,6 +1354,7 @@ export type Database = {
           value: number
         }[]
       }
+      health: { Args: Record<PropertyKey, never>; Returns: string }
       join_group: { Args: { p_code: string }; Returns: string }
       leave_group: { Args: { p_group: string }; Returns: undefined }
       mark_notifications_read: {
@@ -1440,6 +1443,7 @@ export type Database = {
         Args: { p_group: string; p_name: string }
         Returns: undefined
       }
+      set_my_locale: { Args: { p_locale: string }; Returns: undefined }
       set_notification_pref: {
         Args: { p_enabled: boolean; p_event: string; p_group?: string }
         Returns: undefined

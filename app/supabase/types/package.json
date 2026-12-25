@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "description": "Nur für generate.mjs, die App braucht davon nichts",
+  "devDependencies": {
+    "@supabase/postgrest-typegen": "0.11.0",
+    "oxfmt": "0.81.0",
+    "pg": "8.23.1"
+  }
+}

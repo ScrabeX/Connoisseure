@@ -229,4 +229,4 @@ do $$ begin
 end $$;
 
 reset role;
-select 'RITUAL-TESTS OK';
+\echo 'ALLE TESTS OK'
