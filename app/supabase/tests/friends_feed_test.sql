@@ -128,6 +128,16 @@ select pg_temp.act(2, $$share_rating(pg_temp.v('n2'), 'plea', 'green')$$);
 do $$ begin perform pg_temp.equal(pg_temp.sent('friend_post'), '4: U2 hat ein Plädoyer geteilt / Ort 2', 'ohne Note'); end $$;
 update public.posts set shared_at = now() - interval '1 day';
 
+-- notice_follows_card: Ändert sich die Karte, ändert sich auch, was schon im Postfach steht. Neu ungelesen wird es dadurch nicht.
+do $$ begin
+  perform pg_temp.act(2, $c$unshare_rating(pg_temp.v('n2'))$c$); perform pg_temp.act(2, $c$share_rating(pg_temp.v('n2'), 'detail', 'green')$c$);
+  update public.notifications set read_at = now();
+  perform pg_temp.act(2, $c$share_rating(pg_temp.v('n2'), 'plea', 'green')$c$);
+  perform pg_temp.equal((select count(*)::int from public.notifications where event = 'friend_post' and read_at is not null), 1, 'noch gelesen');
+  perform pg_temp.equal(pg_temp.sent('friend_post'), '4: U2 hat ein Plädoyer geteilt / Ort 2', 'die Note ist weg');
+end $$;
+update public.posts set shared_at = now() - interval '1 day';
+
 -- 3. Sonderfestmahl: steht sofort im Feed, „Nur ich“ sieht nur U2 selbst, mit Schloss
 insert into t values ('solo', pg_temp.act(2, $$save_solo_rating(pg_temp.v('p5'), 5, 5, 5, 5, 'mit Mama', p_visited_on => '2026-12-20', p_look => 'gingham')$$));
 insert into t values ('geheim', pg_temp.act(2, $$save_solo_rating(pg_temp.v('p6'), 1, 1, 1, 1, 'nie wieder', 'private', p_visited_on => '2026-12-21')$$));
@@ -141,6 +151,8 @@ end $$;
 -- Bearbeiten behält die Karte. Aus „Nur ich“ wird „Für Freunde“ und umgekehrt.
 select pg_temp.act(2, $$save_solo_rating(pg_temp.v('p5'), 4, 4, 4, 4, 'mit Papa', p_rating => pg_temp.v('solo'))$$);
 select pg_temp.act(2, $$save_solo_rating(pg_temp.v('p6'), 1, 1, 1, 1, 'nie wieder', p_rating => pg_temp.v('geheim'), p_content => 'detail')$$);
+do $$ begin perform pg_temp.equal((select only_me from public.posts where rating_id = pg_temp.v('geheim')), true, 'ohne Angabe bleibt es bei „Nur ich“'); end $$;
+select pg_temp.act(2, $$save_solo_rating(pg_temp.v('p6'), 1, 1, 1, 1, 'nie wieder', 'friends', p_rating => pg_temp.v('geheim'))$$);
 select pg_temp.refused(2, $$save_solo_rating(pg_temp.v('p6'), 1, 1, 1, 1, 'x', p_rating => pg_temp.v('geheim'), p_look => 'photo')$$, 'invalid_value', '{"field": "look"}');
 select pg_temp.refused(2, $$save_solo_rating(pg_temp.v('p6'), 1, 1, 1, 1, 'x', p_rating => pg_temp.v('geheim'), p_content => 'plea')$$, 'invalid_value', '{"field": "content"}');
 do $$ begin
@@ -151,6 +163,31 @@ do $$ begin
   perform pg_temp.act(2, $c$delete_solo_rating(pg_temp.v('geheim'))$c$);
   perform pg_temp.equal(pg_temp.sees(2, 'select count(*) from public.feed()'), '2', 'gelöscht');
 end $$;
+
+-- Dasselbe nochmal gesendet, weil die Antwort nicht ankam: ein Beitrag, ein Bescheid. Die Nummer denkt sich die App aus.
+do $$ begin
+  for i in 1..2 loop
+    perform pg_temp.equal(pg_temp.act(4, $c$save_solo_rating(pg_temp.v('p4'), 3, 3, 3, 3, 'doppelt', p_rating => pg_temp.uuid(41), p_visited_on => '2026-12-20')$c$), pg_temp.uuid(41)::text, 'Nummer');
+  end loop;
+  perform pg_temp.equal(pg_temp.sent('friend_post'), '2: U4 hat eine Bewertung geteilt / Ort 4: 3,0 von 5', 'ein Bescheid');
+end $$;
+select pg_temp.refused(2, $$save_solo_rating(pg_temp.v('p4'), 3, 3, 3, 3, 'fremd', p_rating => pg_temp.uuid(41), p_visited_on => '2026-12-20')$$, 'not_your_solo_rating');
+
+-- Look „photo“ und das Foto ist weg: Das Sonderfestmahl lässt sich trotzdem noch ändern
+do $$
+declare v_path text := 'solo/' || pg_temp.uuid(41) || '/' || pg_temp.uuid(42);
+begin
+  perform pg_temp.act(4, format('add_solo_photo(pg_temp.uuid(41), %L, %L)', v_path || '.webp', v_path || '_t.webp'));
+  perform pg_temp.act(4, 'share_rating(pg_temp.uuid(41), null, ''photo'', pg_temp.uuid(42))');
+  perform pg_temp.act(4, 'delete_photo(pg_temp.uuid(42))');
+  perform pg_temp.act(4, $c$save_solo_rating(pg_temp.v('p4'), 2, 2, 2, 2, 'ohne Bild', p_rating => pg_temp.uuid(41))$c$);
+  perform pg_temp.equal(pg_temp.feed(2, 'p_author => pg_temp.u(4)'), 'U4|Stadt 4|solo|Ort 4|rating|green|2.00|ohne Bild', 'wieder Grün');
+  perform pg_temp.act(4, 'delete_solo_rating(pg_temp.uuid(41))');
+end $$;
+
+-- Eine Datei, die jemand anderem gehört, wird nicht zum eigenen Foto, auch wenn der Eintrag dazu gelöscht ist
+select pg_temp.refused(1, format('add_meal_photo(%L, %L, %L)', pg_temp.v('m'), 'meals/' || pg_temp.v('m') || '/' || pg_temp.uuid(22) || '.jpg',
+                                 'meals/' || pg_temp.v('m') || '/' || pg_temp.uuid(22) || '_t.jpg'), 'photo_path_invalid');
 
 -- Aus dem Feed merken
 do $$ begin
@@ -195,7 +232,10 @@ end $$;
 select pg_temp.act(2, $$share_rating(pg_temp.v('n2'), 'rating', 'green', pg_temp.uuid(21))$$);
 do $$ begin
   perform pg_temp.equal(pg_temp.sees(4, 'select count(*) from storage.objects'), '2', 'vorher');
+  perform pg_temp.act(2, $c$save_solo_rating(pg_temp.v('p6'), 1, 1, 1, 1, 'kurz davor', p_visited_on => '2026-12-21')$c$);
   perform pg_temp.act(4, 'answer_friend(pg_temp.u(2), false)');
+  perform pg_temp.equal((select string_agg(right(user_id::text, 1) || ' von ' || right(actor_id::text, 1), ', ' order by user_id) from public.notifications
+                          where event = 'friend_post' and pg_temp.u(2) in (user_id, actor_id)), '1 von 2', 'Bescheide zwischen U2 und U4 sind weg');
   perform pg_temp.equal(pg_temp.sees(4, 'select count(*) from public.feed() where not is_mine'), '0', 'U4 sieht U2 nicht mehr');
   perform pg_temp.equal(pg_temp.sees(2, 'select count(*) from public.feed() where not is_mine'), '0', 'U2 sieht U4 nicht mehr');
   perform pg_temp.equal(pg_temp.sees(4, 'select count(*) from storage.objects'), '0', 'kein Foto');

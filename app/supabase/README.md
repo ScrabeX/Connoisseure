@@ -114,8 +114,9 @@ der Test rot. Die Grundsätze:
   Festmahl erst nach dem Abschluss. Feed, Freundesprofil, Restaurants, Fotos und der Bescheid fragen alle dort.
 - **Auf der Karte** steht nur, was geteilt ist: `rating` = Note und Kommentar, `detail` = Note und Einzelnoten, `plea` = nur das
   eigene Plädoyer (ohne Note, und nur bei der ausgelosten Person). Der Look `photo` braucht ein Foto, ohne wird daraus `green`.
+  Beim Ändern gibt man das Foto immer mit an, sonst ist es weg.
 - **Weiterblättern:** `feed` mit `shared_at` und `post_id` des letzten Beitrags aufrufen, bis nichts mehr kommt.
-- **Zurücknehmen** löscht auch den Bescheid bei den Freunden. Der Push dazu wartet eine Minute (`private.events.push_delay`).
+- **Zurücknehmen** löscht auch den Bescheid bei den Freunden, das Ende einer Freundschaft ebenso. Ändern zieht den Text nach. Der Push dazu wartet eine Minute (`private.events.push_delay`).
 
 ## Testen
 

@@ -17,6 +17,9 @@ begin
     end if;
     return v_old.id;
   end if;
+  if exists (select 1 from storage.objects where bucket_id = 'photos' and name in (p_photo.path, p_photo.thumb_path) and owner_id <> auth.uid()::text) then
+    perform private.fail('photo_path_invalid', 'Das Foto liegt am falschen Speicherort.');
+  end if;
   if (select count(*) from public.photos where (meal_id, member_id) = (p_photo.meal_id, p_photo.member_id) or rating_id = p_photo.rating_id) >= p_max then
     perform private.fail('too_many_photos', 'Mehr als {max} Fotos gehen nicht.', jsonb_build_object('max', p_max));
   end if;
@@ -41,15 +44,8 @@ CREATE OR REPLACE FUNCTION private.announce_post(p_post uuid)
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  select private.notify_user(s.viewer_id, null, 'friend_post',
-           jsonb_build_object('name', a.display_name, 'place', pl.name, 'score', round(private.score(r.food, r.service, r.ambience, r.value,
-             coalesce(m.weights, '{3,1,1,1}')), 1)::text),
-           jsonb_build_object('post_id', s.id), case when s.content = 'plea' then 'friend_post_plea' end, s.author_id)
-    from private.seen_posts s
-    join public.profiles a on a.id = s.author_id
-    join public.ratings r on r.id = s.rating_id
-    join private.places pl on pl.id = s.place_id
-    left join public.meals m on m.id = s.meal_id
+  select private.notify_user(s.viewer_id, null, 'friend_post', n.params, jsonb_build_object('post_id', s.id), n.key, s.author_id)
+    from private.seen_posts s, private.post_notice(p_post) n
    where s.id = p_post and s.viewer_id <> s.author_id
      and not exists (select 1 from public.meal_participants mp join public.group_members gm on gm.id = mp.member_id
                       where mp.meal_id = s.meal_id and gm.user_id = s.viewer_id)
@@ -873,6 +869,19 @@ begin
 end;
 $function$;
 
+CREATE OR REPLACE FUNCTION private.on_friendship_end()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  delete from public.notifications where event in ('friend_request', 'friend_accepted', 'friend_post')
+     and (user_id, actor_id) in ((old.user_a, old.user_b), (old.user_b, old.user_a));
+  return null;
+end;
+$function$;
+
 CREATE OR REPLACE FUNCTION private.on_meal_change()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -1020,6 +1029,23 @@ begin
   end if;
   return v_id;
 end;
+$function$;
+
+CREATE OR REPLACE FUNCTION private.post_notice(p_post uuid, OUT key text, OUT params jsonb)
+ RETURNS record
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select case when p.content = 'plea' then 'friend_post_plea' else 'friend_post' end,
+         jsonb_build_object('name', a.display_name, 'place', pl.name,
+           'score', round(private.score(r.food, r.service, r.ambience, r.value, coalesce(m.weights, '{3,1,1,1}')), 1)::text)
+    from public.posts p
+    join public.profiles a on a.id = p.author_id
+    join public.ratings r on r.id = p.rating_id
+    join private.places pl on pl.id = r.place_id
+    left join public.meals m on m.id = r.meal_id
+   where p.id = p_post
 $function$;
 
 CREATE OR REPLACE FUNCTION private.push_now(p_body jsonb DEFAULT '{}'::jsonb)
@@ -1273,13 +1299,13 @@ declare
 begin
   select * into v_old from public.posts where rating_id = p_rating.id;
   p_content := coalesce(p_content, v_old.content, 'rating');
-  p_look := coalesce(p_look, v_old.look, 'green');
+  p_look := coalesce(p_look, case when v_old.look <> 'photo' or p_photo is not null then v_old.look end, 'green');
   if p_content not in ('rating', 'detail', 'plea')
      or p_content = 'plea' and not exists (select 1 from public.meals where id = p_rating.meal_id and host_member_id = p_rating.member_id and entry_id is not null) then
     perform private.fail('invalid_value', 'Dieser Wert geht nicht.', '{"field": "content"}');
   end if;
-  if p_photo is not null and not exists (select 1 from public.photos where id = p_photo and user_id = p_rating.user_id
-                                            and (meal_id = p_rating.meal_id or rating_id = p_rating.id)) then
+  perform 1 from public.photos where id = p_photo and user_id = p_rating.user_id and (meal_id = p_rating.meal_id or rating_id = p_rating.id) for key share;
+  if p_photo is not null and not found then
     perform private.fail('invalid_value', 'Dieser Wert geht nicht.', '{"field": "photo"}');
   end if;
   if p_look not in ('green', 'dark', 'copper', 'gingham', 'photo') or p_look = 'photo' and p_photo is null then
@@ -1293,6 +1319,10 @@ begin
   returning id into v_id;
   if v_old.id is null or v_old.only_me then
     perform private.announce_post(v_id);
+  else
+    update public.notifications n set title = t.title, body = t.body
+      from private.post_notice(v_id) x, public.profile_private u, lateral private.render(x.key, u.locale, x.params) t
+     where n.actor_id = p_rating.user_id and n.event = 'friend_post' and n.data ->> 'post_id' = v_id::text and u.user_id = n.user_id;
   end if;
   return v_id;
 end;
@@ -2661,7 +2691,7 @@ begin
 end;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.save_solo_rating(p_place uuid, p_food numeric, p_service numeric, p_ambience numeric, p_value numeric, p_comment text, p_visibility text DEFAULT 'friends'::text, p_rating uuid DEFAULT NULL::uuid, p_visited_on date DEFAULT NULL::date, p_content text DEFAULT NULL::text, p_look text DEFAULT NULL::text)
+CREATE OR REPLACE FUNCTION public.save_solo_rating(p_place uuid, p_food numeric, p_service numeric, p_ambience numeric, p_value numeric, p_comment text, p_visibility text DEFAULT NULL::text, p_rating uuid DEFAULT NULL::uuid, p_visited_on date DEFAULT NULL::date, p_content text DEFAULT NULL::text, p_look text DEFAULT NULL::text)
  RETURNS uuid
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -2669,15 +2699,13 @@ CREATE OR REPLACE FUNCTION public.save_solo_rating(p_place uuid, p_food numeric,
 AS $function$
 declare
   v_rating public.ratings;
+  v_post public.posts;
 begin
   if auth.uid() is null then
     perform private.fail('not_signed_in', 'Bitte melde dich zuerst an.');
   end if;
-  if coalesce(p_visibility, 'friends') not in ('friends', 'private') then
+  if p_visibility not in ('friends', 'private') then
     perform private.fail('invalid_value', 'Dieser Wert geht nicht.', '{"field": "visibility"}');
-  end if;
-  if p_visited_on is null and p_rating is null then
-    perform private.fail('invalid_value', 'Dieser Wert geht nicht.', '{"field": "visited_on"}');
   end if;
   if p_visited_on > (now() at time zone 'Pacific/Kiritimati')::date then
     perform private.fail('date_in_future', 'Das Datum liegt in der Zukunft.');
@@ -2685,22 +2713,24 @@ begin
   if not private.can_use_place(p_place) then
     perform private.fail('place_not_found', 'Dieses Restaurant gibt es nicht.');
   end if;
-  if p_rating is null then
-    insert into public.ratings (user_id, place_id, food, service, ambience, value, comment, visited_on)
-    values (auth.uid(), p_place, p_food, p_service, p_ambience, p_value, btrim(p_comment), p_visited_on)
-    returning * into v_rating;
-  else
-    update public.ratings
-       set place_id = p_place, food = p_food, service = p_service, ambience = p_ambience, value = p_value,
-           comment = btrim(p_comment), visited_on = coalesce(p_visited_on, visited_on), updated_at = now()
-     where id = p_rating and user_id = auth.uid() and meal_id is null
-    returning * into v_rating;
-    if v_rating.id is null then
+  update public.ratings
+     set place_id = p_place, food = p_food, service = p_service, ambience = p_ambience, value = p_value,
+         comment = btrim(p_comment), visited_on = coalesce(p_visited_on, visited_on), updated_at = now()
+   where id = p_rating and user_id = auth.uid() and meal_id is null
+  returning * into v_rating;
+  if v_rating.id is null then
+    if p_rating is not null and exists (select 1 from public.ratings where id = p_rating) then
       perform private.fail('not_your_solo_rating', 'Das geht nur bei deinem eigenen Sonderfestmahl.');
     end if;
+    if p_visited_on is null then
+      perform private.fail('invalid_value', 'Dieser Wert geht nicht.', '{"field": "visited_on"}');
+    end if;
+    insert into public.ratings (id, user_id, place_id, food, service, ambience, value, comment, visited_on)
+    values (coalesce(p_rating, gen_random_uuid()), auth.uid(), p_place, p_food, p_service, p_ambience, p_value, btrim(p_comment), p_visited_on)
+    returning * into v_rating;
   end if;
-  perform private.save_post(v_rating, p_content, p_look, (select photo_id from public.posts where rating_id = v_rating.id),
-                            coalesce(p_visibility, 'friends') = 'private');
+  select * into v_post from public.posts where rating_id = v_rating.id;
+  perform private.save_post(v_rating, p_content, p_look, v_post.photo_id, coalesce(p_visibility = 'private', v_post.only_me, false));
   return v_rating.id;
 end;
 $function$;
