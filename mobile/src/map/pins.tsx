@@ -13,6 +13,7 @@ import { Pop } from '@/components/swap';
 import { Text } from '@/components/text';
 import { type Color, useTheme } from '@/components/theme';
 import { formatScore } from '@/lib/format';
+import { t } from '@/lib/i18n';
 
 export type MapPin = Point & {
   key: string;
@@ -64,7 +65,7 @@ function Pin({ pin, active, small, camera, onPress }: { pin: MapPin; active: boo
       <View
         accessible
         accessibilityRole="button"
-        accessibilityLabel={pin.score === undefined ? pin.name : `${pin.name}, Note ${formatScore(pin.score)}`}
+        accessibilityLabel={pin.score === undefined ? pin.name : `${pin.name}, ${t('Note {score}', { score: formatScore(pin.score) })}`}
         accessibilityState={{ selected: active }}
         accessibilityActions={[{ name: 'activate' }]}
         onAccessibilityAction={onPress}

@@ -1,17 +1,19 @@
-export const longDay = (date: Date) => date.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
-export const wheelDay = (date: Date) => date.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long' });
-export const shortDay = (date: Date) => date.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' });
+import { language, locale } from '@/lib/i18n';
+
+export const longDay = (date: Date) => date.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' });
+export const wheelDay = (date: Date) => date.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'long' });
+export const shortDay = (date: Date) => date.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' });
 /** „Mi., 16. Dez. 2026“ */
-export const fullDay = (date: Date) => date.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+export const fullDay = (date: Date) => date.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 /** „Mi., 16. Dez. 2026“ ohne den Wochentag */
 export const withoutWeekday = (day: string) => day.replace(/^\S+ /, '');
 /** „6. Jan.“ */
-export const dayMonth = (date: Date) => date.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
+export const dayMonth = (date: Date, where = locale()) => date.toLocaleDateString(where, { day: 'numeric', month: 'short' });
 /** „Sonntag“ */
-export const weekday = (date: Date) => date.toLocaleDateString('de-DE', { weekday: 'long' });
-export const clock = (date: Date) => date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+export const weekday = (date: Date) => date.toLocaleDateString(locale(), { weekday: 'long' });
+export const clock = (date: Date) => date.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 /** „So., 20:00“ */
-export const dayAndClock = (date: Date) => `${date.toLocaleDateString('de-DE', { weekday: 'short' })}., ${clock(date)}`;
+export const dayAndClock = (date: Date) => `${date.toLocaleDateString(locale(), { weekday: 'short' })}${language() === 'de' ? '.' : ''}, ${clock(date)}`;
 
 export const addDays = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days, date.getHours(), date.getMinutes());
 export const withTime = (date: Date, hour: string, minute: string) => new Date(date.getFullYear(), date.getMonth(), date.getDate(), Number(hour), Number(minute));

@@ -12,6 +12,7 @@ import { useBack } from '@/components/screen';
 import { Text } from '@/components/text';
 import { light, ThemeContext } from '@/components/theme';
 import { askFriend } from '@/demo/store';
+import { t } from '@/lib/i18n';
 
 // Eine dunkle Bühne, in beiden Darstellungen dieselbe.
 const { colors } = light;
@@ -46,7 +47,7 @@ export default function ScanScreen() {
     if (purpose === 'group') return router.replace('/invite/open');
     askFriend('Nele');
     router.dismissTo('/my-friends');
-    showToast('Anfrage an Nele gesendet.', { bottom: 16 });
+    showToast(t('Anfrage an Nele gesendet.'), { bottom: 16 });
   };
 
   return (
@@ -54,14 +55,14 @@ export default function ScanScreen() {
       <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 16), overflow: 'hidden', backgroundColor: colors.dark, backgroundImage: camera }}>
         <StatusBar style="light" />
         <Row justify="space-between" style={{ zIndex: 1, paddingHorizontal: 16 }}>
-          <RoundButton icon="close" look="dark" color="onDark" label="Schließen" onPress={back} />
-          <Text v="label" color="onDark">Code scannen</Text>
-          <RoundButton icon="flash" look={lit ? 'surface' : 'dark'} color={lit ? 'text' : 'onDark'} filled={lit} label={lit ? 'Licht aus' : 'Licht an'} onPress={() => setLit(!lit)} />
+          <RoundButton icon="close" look="dark" color="onDark" label={t('Schließen')} onPress={back} />
+          <Text v="label" color="onDark">{t('Code scannen')}</Text>
+          <RoundButton icon="flash" look={lit ? 'surface' : 'dark'} color={lit ? 'text' : 'onDark'} filled={lit} label={lit ? t('Licht aus') : t('Licht an')} onPress={() => setLit(!lit)} />
         </Row>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="QR-Code im Bild"
+            accessibilityLabel={t('QR-Code im Bild')}
             onPress={recognise}
             style={{ width: FRAME, height: FRAME, borderRadius: 26, alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 0 999px rgba(0,0,0,0.42)' }}
           >
@@ -70,8 +71,8 @@ export default function ScanScreen() {
           </Pressable>
         </View>
         <Col gap={12} style={{ zIndex: 1, paddingHorizontal: 24, paddingBottom: 24 }}>
-          <Text color="onDark" center>Halte die Kamera auf den QR-Code {purpose === 'group' ? 'der Einladung' : 'deines Freundes'}.</Text>
-          <Button size={48} variant="glassDark" label="Code lieber eintippen" onPress={back} />
+          <Text color="onDark" center>{t('Halte die Kamera auf den QR-Code {x}.', { x: purpose === 'group' ? t('der Einladung') : t('deines Freundes') })}</Text>
+          <Button size={48} variant="glassDark" label={t('Code lieber eintippen')} onPress={back} />
         </Col>
       </View>
     </ThemeContext>

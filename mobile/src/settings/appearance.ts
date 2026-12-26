@@ -5,7 +5,7 @@ import { create } from 'zustand';
 import { dark, light } from '@/components/theme';
 
 /** Was man wählen kann. „Automatisch“ folgt dem Handy und wechselt mit ihm. */
-export const appearances = { auto: 'Automatisch', light: 'Hell', dark: 'Dunkel' };
+export const appearances = { auto: 'Automatisch', light: 'Hell', dark: 'Dunkel' } as const;
 export type Appearance = keyof typeof appearances;
 
 const KEY = 'appearance';

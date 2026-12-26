@@ -24,6 +24,7 @@ import { feastDetails } from '@/demo/history';
 import { findRestaurant, saveSpecial, sharePost, unsharePost, useDemo, useGroup } from '@/demo/store';
 import { ScaledStory, STORY_RATIO, type StoryContent, type StoryLook } from '@/feast/story-card';
 import { formatScore } from '@/lib/format';
+import { t, type Key } from '@/lib/i18n';
 import { ShareRow } from '@/sheets/share';
 
 const GAP = 12;
@@ -33,8 +34,8 @@ const AROUND = 286;
 const SHRINK = 0.08;
 const SPOT = 44;
 
-const contentNames: Record<StoryContent, string> = { rating: 'Bewertung', detail: 'Im Detail', plea: 'Plädoyer' };
-const looks: [StoryLook, string, string][] = [
+const contentNames: Record<StoryContent, Key> = { rating: 'Bewertung', detail: 'Im Detail', plea: 'Plädoyer' };
+const looks: [StoryLook, Key, string][] = [
   ['green', 'Grün', '#2E6650'], ['dark', 'Dunkel', light.colors.dark], ['copper', 'Kupfer', light.colors.accent], ['gingham', 'Karo', light.colors.accentFaint], ['photo', 'Nur Foto', light.colors.fill],
 ];
 const firstLooks: Record<StoryContent, StoryLook> = { rating: 'green', detail: 'dark', plea: 'copper' };
@@ -70,7 +71,7 @@ function FeedButton({ shared, onPress }: { shared: boolean; onPress: () => void 
     >
       <Animated.View key={String(shown)} style={[{ flexDirection: 'row', alignItems: 'center', gap: 8 }, touched && !still && (shared && !shown ? flyAway : shown && arrive)]}>
         <Icon name={shown ? 'success' : 'feed'} color={shown ? 'onPrimarySoft' : 'onPrimary'} />
-        <Text v="labelL" color={shown ? 'onPrimarySoft' : 'onPrimary'}>{shown ? 'Im Feed geteilt' : 'Im Feed teilen'}</Text>
+        <Text v="labelL" color={shown ? 'onPrimarySoft' : 'onPrimary'}>{shown ? t('Im Feed geteilt') : t('Im Feed teilen')}</Text>
       </Animated.View>
     </Press>
   );
@@ -156,15 +157,15 @@ export default function ShareScreen() {
     if (special) saveSpecial({ ...special, forFriends: true }, story);
     else sharePost({ id: postId, by: ME, occasion: `Festmahl mit ${atTable} Leuten · gerade eben`, story });
     // Liegt über den Kreisen, damit Knopf und Ziele frei bleiben.
-    showToast('Für Freunde sichtbar.', { bottom: 158 + bottom - insets.bottom, action: { label: 'Zurücknehmen', onPress: takeBack } });
+    showToast(t('Für Freunde sichtbar.'), { bottom: 158 + bottom - insets.bottom, action: { label: t('Zurücknehmen'), onPress: takeBack } });
   };
 
   return (
     <Screen
       header={
         <Row gap={12} style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
-          <RoundButton icon="close" label="Schließen" onPress={back} />
-          <View style={{ flex: 1 }}><Segments small options={contents.map((value) => ({ value, label: contentNames[value] }))} value={content} position={position} onChange={show} /></View>
+          <RoundButton icon="close" label={t('Schließen')} onPress={back} />
+          <View style={{ flex: 1 }}><Segments small options={contents.map((value) => ({ value, label: t(contentNames[value]) }))} value={content} position={position} onChange={show} /></View>
         </Row>
       }
       gap={12}
@@ -174,7 +175,7 @@ export default function ShareScreen() {
       footer={
         <Col gap={16}>
           <FeedButton shared={shared} onPress={toFeed} />
-          <ShareRow title={`${restaurant.name} · ${formatScore(totalScore(mine.scores, feast?.weights))}`} subtitle="Bild für deine Story" picture={<View style={{ borderRadius: 8, overflow: 'hidden' }}><ScaledStory width={36} {...storyOf(content)} /></View>} />
+          <ShareRow title={`${restaurant.name} · ${formatScore(totalScore(mine.scores, feast?.weights))}`} subtitle={t('Bild für deine Story')} picture={<View style={{ borderRadius: 8, overflow: 'hidden' }}><ScaledStory width={36} {...storyOf(content)} /></View>} />
         </Col>
       }
     >
@@ -190,7 +191,7 @@ export default function ShareScreen() {
       >
         {contents.map((which, i) => (
           <Slide key={which} index={i} position={position} width={width}>
-            <Pressable accessibilityLabel={`${contentNames[which]}, Karte ${i + 1} von ${contents.length}`} onPress={() => show(which)}>
+            <Pressable accessibilityLabel={t('{v}, Karte {n} von {count}', { v: t(contentNames[which]), n: i + 1, count: contents.length })} onPress={() => show(which)}>
               <Animated.View key={chosen[which]} entering={FadeIn.duration(220)} exiting={FadeOut.duration(220)}><ScaledStory width={width} {...storyOf(which)} /></Animated.View>
             </Pressable>
           </Slide>
@@ -199,7 +200,7 @@ export default function ShareScreen() {
       <Row style={{ alignSelf: 'center', paddingHorizontal: 4, borderRadius: 999, backgroundColor: colors.surface, boxShadow: shadows.card }}>
         <Animated.View style={[{ position: 'absolute', left: 4 + (SPOT - 36) / 2, width: 36, height: 36, borderRadius: 18, borderWidth: 2, borderColor: colors.primary, transform: [{ translateX: spots.findIndex(([look]) => look === chosen[content]) * SPOT }] }, glide]} />
         {spots.map(([look, name, color]) => (
-          <LookButton key={look} look={look} name={name} color={color} selected={chosen[content] === look} onPress={() => setChosen({ ...chosen, [content]: look })} />
+          <LookButton key={look} look={look} name={t(name)} color={color} selected={chosen[content] === look} onPress={() => setChosen({ ...chosen, [content]: look })} />
         ))}
       </Row>
     </Screen>

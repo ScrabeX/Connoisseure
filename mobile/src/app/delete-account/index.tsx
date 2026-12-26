@@ -10,6 +10,7 @@ import { Screen, useBack } from '@/components/screen';
 import { Text } from '@/components/text';
 import type { Color } from '@/components/theme';
 import { onlyAdminIn, useDemo } from '@/demo/store';
+import { t } from '@/lib/i18n';
 import { DeleteAccountDialog } from '@/profile/delete-dialog';
 
 function Points({ title, icon, color, points }: { title: string; icon: IconName; color: Color; points: string[] }) {
@@ -37,23 +38,23 @@ export default function DeleteAccountScreen() {
       gap={20}
       footer={
         <>
-          <Button variant="dangerSoft" icon="trash" label="Konto löschen" onPress={() => (lonely ? router.push('/delete-account/admin') : openOverlay(<DeleteAccountDialog />))} />
-          <Button variant="text" label="Abbrechen" onPress={back} />
+          <Button variant="dangerSoft" icon="trash" label={t('Konto löschen')} onPress={() => (lonely ? router.push('/delete-account/admin') : openOverlay(<DeleteAccountDialog />))} />
+          <Button variant="text" label={t('Abbrechen')} onPress={back} />
         </>
       }
     >
-      <PottTitle title="Bevor du gehst" text="Das Löschen kann niemand rückgängig machen. So sieht es danach aus:" mood="sad" size={80} />
+      <PottTitle title={t('Bevor du gehst')} text={t('Das Löschen kann niemand rückgängig machen. So sieht es danach aus:')} mood="sad" size={80} />
       <Points
-        title="Wird gelöscht"
+        title={t('Wird gelöscht')}
         icon="close"
         color="danger"
-        points={['Profil, Bild, E-Mail und Freundescode', 'Freundschaften und deine Merkliste', 'Sonderfestmahle und geteilte Beiträge im Feed', 'Deine Lose in laufenden Runden']}
+        points={[t('Profil, Bild, E-Mail und Freundescode'), t('Freundschaften und deine Merkliste'), t('Sonderfestmahle und geteilte Beiträge im Feed'), t('Deine Lose in laufenden Runden')]}
       />
       <Points
-        title="Bleibt in deinen Gruppen"
+        title={t('Bleibt in deinen Gruppen')}
         icon="check"
         color="success"
-        points={['Bewertungen und Fotos aus gemeinsamen Festmählern, ohne Namen und Bild, als „Ehemaliges Mitglied“', 'Die Noten der Restaurants bleiben, wie sie sind']}
+        points={[t('Bewertungen und Fotos aus gemeinsamen Festmählern, ohne Namen und Bild, als „Ehemaliges Mitglied“'), t('Die Noten der Restaurants bleiben, wie sie sind')]}
       />
     </Screen>
   );

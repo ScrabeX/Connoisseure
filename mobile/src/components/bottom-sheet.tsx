@@ -4,6 +4,7 @@ import { GestureDetector, useExclusiveGestures, useNativeGesture, usePanGesture,
 import Animated, { FadeIn, FadeOut, SlideInDown, SlideOutDown, useAnimatedStyle, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { t } from '@/lib/i18n';
 import { Row } from './layout';
 import { softly } from './motion';
 import { goesAway } from './pull';
@@ -71,7 +72,7 @@ export function Stage({ onClosed, children }: { /** Räumt ab, sobald das Blatt 
     <StageContext value={{ y, height, release, close }}>
       <Animated.View entering={FadeIn.duration(IN)} exiting={FadeOut.duration(OUT)} pointerEvents="box-none" style={StyleSheet.absoluteFill}>
         <Animated.View style={[{ flex: 1 }, dim]}>
-          <Pressable accessibilityLabel="Schließen" onPress={close} style={{ flex: 1, backgroundColor: colors.scrim }} />
+          <Pressable accessibilityLabel={t('Schließen')} onPress={close} style={{ flex: 1, backgroundColor: colors.scrim }} />
         </Animated.View>
       </Animated.View>
       {children}
@@ -135,7 +136,7 @@ function Grip() {
   // Wer ihn mit der Maus zieht und loslässt, hat ihn nicht angetippt.
   const tap = () => y.get() === 0 && close();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel="Schließen" onPress={tap} style={{ alignSelf: 'center', paddingTop: 8, paddingBottom: 16, paddingHorizontal: 40 }}>
+    <Pressable accessibilityRole="button" accessibilityLabel={t('Schließen')} onPress={tap} style={{ alignSelf: 'center', paddingTop: 8, paddingBottom: 16, paddingHorizontal: 40 }}>
       <View style={{ width: 36, height: 5, borderRadius: 3, backgroundColor: colors.lineStrong }} />
     </Pressable>
   );

@@ -12,11 +12,12 @@ import { useTheme } from '@/components/theme';
 import { categories, defaultWeights, totalScore, type Scores } from '@/demo/data';
 import { MAX_PHOTOS, type Rating } from '@/demo/store';
 import { formatScore } from '@/lib/format';
+import { locale, t } from '@/lib/i18n';
 
 export const emptyRating: Rating = { scores: [0, 0, 0, 0], comment: '', photos: [] };
 
 /** Was noch fehlt, in der Reihenfolge des Formulars. */
-const missingParts = ({ scores, comment }: Rating) => [...categories.filter((_, i) => scores[i] === 0), ...(comment.trim() ? [] : ['Kommentar'])];
+const missingParts = ({ scores, comment }: Rating) => [...categories.filter((_, i) => scores[i] === 0).map((name) => t(name)), ...(comment.trim() ? [] : [t('Kommentar')])];
 
 /** Potts Laune folgt der eigenen Note. */
 export const moodFor = (score: number): PottMood => (score >= 4.4 ? 'thrilled' : score >= 3.8 ? 'content' : score >= 2.8 ? 'skeptical' : 'shocked');
@@ -28,7 +29,7 @@ export function ScoreBox({ scores, weights }: { scores: Scores; weights?: Scores
     <Row gap={16} style={{ padding: 16, borderRadius: 20, backgroundColor: colors.sunken }}>
       <Pott mood={score === 0 ? 'expecting' : scores.includes(0) ? 'simmering' : moodFor(score)} size={72} />
       <Col gap={2} flex={1}>
-        <Text v="over" color="muted">Deine Note</Text>
+        <Text v="over" color="muted">{t('Deine Note')}</Text>
         <Text v="numberXl" style={{ fontSize: 44, lineHeight: 48 }}>{score ? formatScore(score) : '–'}</Text>
       </Col>
     </Row>
@@ -39,12 +40,12 @@ export function CategoryStars({ scores, weights = defaultWeights, onChange }: { 
   return categories.map((name, i) => (
     <Col key={name} gap={6}>
       <Row gap={8}>
-        <Text v="labelL">{name}</Text>
+        <Text v="labelL">{t(name)}</Text>
         <View style={{ marginVertical: -2 }}><WeightBadge long weight={weights[i]} /></View>
       </Row>
       <Row justify="space-between">
-        <StarInput label={name} value={scores[i]} onChange={(stars) => onChange(scores.map((score, k) => (k === i ? stars : score)) as Scores)} />
-        <Text v="numberL" style={{ minWidth: 44, textAlign: 'right' }}>{scores[i] ? scores[i].toLocaleString('de-DE') : '–'}</Text>
+        <StarInput label={t(name)} value={scores[i]} onChange={(stars) => onChange(scores.map((score, k) => (k === i ? stars : score)) as Scores)} />
+        <Text v="numberL" style={{ minWidth: 44, textAlign: 'right' }}>{scores[i] ? scores[i].toLocaleString(locale()) : '–'}</Text>
       </Row>
     </Col>
   ));
@@ -53,9 +54,9 @@ export function CategoryStars({ scores, weights = defaultWeights, onChange }: { 
 export function CommentField({ value, onChange }: { value: string; onChange: (comment: string) => void }) {
   return (
     <TextField
-      label="Dein Kommentar"
-      placeholder="Was bleibt dir von heute Abend?"
-      hint={value ? undefined : 'Pflicht. Ein Satz reicht.'}
+      label={t('Dein Kommentar')}
+      placeholder={t('Was bleibt dir von heute Abend?')}
+      hint={value ? undefined : t('Pflicht. Ein Satz reicht.')}
       max={value ? 500 : undefined}
       maxLength={500}
       multiline
@@ -73,7 +74,7 @@ export function PhotoPicker({ photos, onChange, note }: { photos: number[]; onCh
   return (
     <Col gap={12}>
       <Row justify="space-between" gap={8}>
-        <Text v="titleS" accessibilityRole="header">Fotos</Text>
+        <Text v="titleS" accessibilityRole="header">{t('Fotos')}</Text>
         {note && <Text v="bodyS" color="muted">{note}</Text>}
       </Row>
       <Row gap={12} style={{ flexWrap: 'wrap' }}>
@@ -82,7 +83,7 @@ export function PhotoPicker({ photos, onChange, note }: { photos: number[]; onCh
             <Photo index={photo} style={{ borderRadius: tile.borderRadius }} />
             <RoundButton
               icon="close"
-              label={`Foto ${i + 1} entfernen`}
+              label={t('Foto {n} entfernen', { n: i + 1 })}
               size={28}
               iconSize={16}
               color="onDark"
@@ -102,7 +103,7 @@ export function SubmitRating({ rating, note, ...button }: ButtonProps & { rating
   const missing = missingParts(rating);
   return (
     <>
-      {missing.length > 0 && <Text v="bodyS" color="muted" center>Es fehlen noch: {missing.join(', ')}</Text>}
+      {missing.length > 0 && <Text v="bodyS" color="muted" center>{t('Es fehlen noch: {names}', { names: missing.join(', ') })}</Text>}
       <Button variant="accent" icon="star" disabled={missing.length > 0} {...button} />
       {note && missing.length === 0 && <Text v="caption" color="muted" center>{note}</Text>}
     </>

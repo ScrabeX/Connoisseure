@@ -3,8 +3,9 @@ import { useLocalSearchParams } from 'expo-router';
 import { Col } from '@/components/layout';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
+import { t, type Key } from '@/lib/i18n';
 
-type LegalText = { short: string; title: string; parts: [heading: string, text: string][] };
+type LegalText = { short: Key; title: Key; parts: [heading: Key, text: Key][] };
 
 // Die echten Texte kommen später, wie im Design stehen hier Platzhalter.
 const texts: Record<string, LegalText> = {
@@ -27,15 +28,15 @@ export default function LegalTextScreen() {
   const { text } = useLocalSearchParams<{ text: string }>();
   const { short, title, parts } = texts[text] ?? texts.imprint;
   return (
-    <Screen title={short}>
+    <Screen title={t(short)}>
       <Col gap={6}>
-        <Text v="titleM" accessibilityRole="header">{title}</Text>
-        <Text v="caption" color="muted">Stand: [DATUM]</Text>
+        <Text v="titleM" accessibilityRole="header">{t(title)}</Text>
+        <Text v="caption" color="muted">{t('Stand: [DATUM]')}</Text>
       </Col>
       {parts.map(([heading, body]) => (
         <Col key={heading} gap={8}>
-          <Text v="titleS" accessibilityRole="header">{heading}</Text>
-          <Text>{body}</Text>
+          <Text v="titleS" accessibilityRole="header">{t(heading)}</Text>
+          <Text>{t(body)}</Text>
         </Col>
       ))}
     </Screen>

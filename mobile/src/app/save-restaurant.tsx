@@ -9,6 +9,7 @@ import { Screen, useBack } from '@/components/screen';
 import { Text } from '@/components/text';
 import { whereIs } from '@/demo/data';
 import { save, setNote, useDemo, useSearch } from '@/demo/store';
+import { t } from '@/lib/i18n';
 import { NoteCounter, NoteInput } from '@/places/note';
 import { SavedCard } from '@/places/saved-card';
 
@@ -36,19 +37,19 @@ function Search({ start }: { start: string }) {
       gap={16}
       header={
         <Row style={{ minHeight: 60, paddingTop: 4, paddingHorizontal: 16, paddingBottom: 12 }}>
-          <Text v="titleL" accessibilityRole="header" style={{ flex: 1 }}>Merken</Text>
-          <Button size={44} label="Fertig" onPress={back} />
+          <Text v="titleL" accessibilityRole="header" style={{ flex: 1 }}>{t('Merken')}</Text>
+          <Button size={44} label={t('Fertig')} onPress={back} />
         </Row>
       }
     >
-      <Row><SearchField autoFocus={!start} value={query} onChangeText={setQuery} placeholder="Restaurant suchen" /></Row>
-      {!text && <Text color="muted" center style={{ paddingTop: 24, paddingHorizontal: 24 }}>Tipp den Namen ein. Kennen wir das Restaurant noch nicht, legst du es selbst an.</Text>}
+      <Row><SearchField autoFocus={!start} value={query} onChangeText={setQuery} placeholder={t('Restaurant suchen')} /></Row>
+      {!text && <Text color="muted" center style={{ paddingTop: 24, paddingHorizontal: 24 }}>{t('Tipp den Namen ein. Kennen wir das Restaurant noch nicht, legst du es selbst an.')}</Text>}
       {kept.map((restaurant) => {
         const note = noteOf(restaurant.id) ?? '';
         return (
           <SavedCard key={restaurant.id} restaurant={restaurant}>
             <Row justify="space-between">
-              <Text v="labelS">Notiz, wenn du magst</Text>
+              <Text v="labelS">{t('Notiz, wenn du magst')}</Text>
               <NoteCounter note={note} />
             </Row>
             <NoteInput value={note} onChange={(next) => setNote(restaurant.id, next)} />
@@ -66,8 +67,8 @@ function Search({ start }: { start: string }) {
               <Button
                 size={36}
                 variant="soft"
-                label="Merken"
-                accessibilityLabel={`${restaurant.name} merken`}
+                label={t('Merken')}
+                accessibilityLabel={t('{name} merken', { name: restaurant.name })}
                 style={{ minHeight: 44, paddingHorizontal: 16 }}
                 onPress={() => {
                   haptic('light');
@@ -76,7 +77,7 @@ function Search({ start }: { start: string }) {
               />
             </Row>
           ))}
-          <ListRow icon="plus" tone="primary" title={`„${text}“ als eigenes Restaurant anlegen`} onPress={() => router.push({ pathname: '/propose/create', params: { name: text, then: 'save' } })} />
+          <ListRow icon="plus" tone="primary" title={t('„{text}“ als eigenes Restaurant anlegen', { text })} onPress={() => router.push({ pathname: '/propose/create', params: { name: text, then: 'save' } })} />
         </List>
       )}
     </Screen>

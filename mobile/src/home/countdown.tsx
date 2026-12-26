@@ -6,6 +6,7 @@ import { Text } from '@/components/text';
 import { useTheme } from '@/components/theme';
 import { clock, weekday } from '@/demo/dates';
 import { isLastDay, type Group } from '@/demo/store';
+import { t } from '@/lib/i18n';
 
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;
@@ -26,13 +27,13 @@ export function Countdown({ group }: { group: Group }) {
   const hours = Math.floor(left / HOUR);
   const minutes = Math.floor((left % HOUR) / MINUTE);
   const parts = lastDay
-    ? [[two(hours), 'Stunden'], [two(minutes), 'Minuten'], [two(left % MINUTE), 'Sekunden']]
-    : [[String(Math.floor(left / DAY)), 'Tage'], [String(hours % 24), 'Stunden'], [String(minutes), 'Minuten']];
+    ? [[two(hours), t('Stunden')], [two(minutes), t('Minuten')], [two(left % MINUTE), t('Sekunden')]]
+    : [[String(Math.floor(left / DAY)), t('Tage')], [String(hours % 24), t('Stunden')], [String(minutes), t('Minuten')]];
 
   return (
     <View style={{ gap: 10, padding: 16, borderRadius: 20, backgroundColor: lastDay ? colors.accentFaint : colors.sunken }}>
       <Row gap={8}>
-        <Text v="over" color="muted">Abgabe endet in</Text>
+        <Text v="over" color="muted">{t('Abgabe endet in')}</Text>
         <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent }} />
       </Row>
       <Row gap={8} accessible accessibilityRole="timer" accessibilityLabel={parts.map((part) => part.join(' ')).join(', ')}>
@@ -43,7 +44,7 @@ export function Countdown({ group }: { group: Group }) {
           </Col>
         ))}
       </Row>
-      <Text v="bodyS">{lastDay ? 'Heute' : weekday(deadline)}, {clock(deadline)} Uhr – dann ist der Topf zu.</Text>
+      <Text v="bodyS">{t('{x}, {time} Uhr – dann ist der Topf zu.', { x: lastDay ? t('Heute') : weekday(deadline), time: clock(deadline) })}</Text>
     </View>
   );
 }

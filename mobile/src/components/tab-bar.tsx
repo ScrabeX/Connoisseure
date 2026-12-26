@@ -12,9 +12,10 @@ import { Pop } from './swap';
 import { Text } from './text';
 import { useTheme } from './theme';
 import { useDemo } from '@/demo/store';
+import { t, type Key } from '@/lib/i18n';
 import { GroupsSheet } from '@/sheets/groups';
 
-const tabs: Record<string, { label: string; icon: IconName }> = {
+const tabs: Record<string, { label: Key; icon: IconName }> = {
   index: { label: 'Gruppe', icon: 'pot' },
   saved: { label: 'Merkliste', icon: 'bookmark' },
   friends: { label: 'Freunde', icon: 'friends' },
@@ -46,9 +47,9 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
             <Pressable
               key={route.key}
               accessibilityRole="tab"
-              accessibilityLabel={label}
+              accessibilityLabel={t(label)}
               accessibilityState={{ selected: active }}
-              accessibilityHint={switches ? 'Gedrückt halten, um die Gruppe zu wechseln' : undefined}
+              accessibilityHint={switches ? t('Gedrückt halten, um die Gruppe zu wechseln') : undefined}
               onLongPress={switches ? () => {
                 haptic('medium');
                 openOverlay(<GroupsSheet />);
@@ -62,7 +63,7 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
               style={{ flex: 1, gap: 2, height: 54, alignItems: 'center', justifyContent: 'center' }}
             >
               <Pop on={active}><Icon name={icon} size={24} color={active ? 'primary' : 'muted'} filled={active} /></Pop>
-              <Text v="tab" color={active ? 'primary' : 'muted'} numberOfLines={1}>{label}</Text>
+              <Text v="tab" color={active ? 'primary' : 'muted'} numberOfLines={1}>{t(label)}</Text>
             </Pressable>
           );
         })}

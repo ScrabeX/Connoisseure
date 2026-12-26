@@ -1,5 +1,6 @@
 import type { Person } from '@/components/avatar';
 import type { TablePhoto } from '@/components/photo';
+import { language, t, type Key } from '@/lib/i18n';
 
 // Erfundene Beispieldaten für den Prototyp, wie sie im Design stehen. Nichts davon kommt aus der Datenbank.
 
@@ -22,18 +23,21 @@ export function initialsOf(name: string) {
 }
 
 /** „Du“ statt des eigenen Namens. */
-export const called = (name: string) => (name === ME ? 'Du' : name);
+export const called = (name: string) => (name === ME ? t('Du') : nameOf(name));
 /** So heißen alle, die nicht mehr in der Gruppe sind, in deren Geschichte. */
 export const FORMER = 'Ehemaliges Mitglied';
-export const byWhom = (name: string) => (name === ME ? 'von dir' : name === FORMER ? 'von einem ehemaligen Mitglied' : `von ${name}`);
+const nobody: Key[] = [FORMER, 'Keine Noten', 'Keine Fotos'];
+/** Was in den Daten statt eines Namens steht, kommt übersetzt. */
+export const nameOf = (name: string) => (nobody.includes(name as Key) ? t(name as Key) : name);
+export const byWhom = (name: string) => (name === ME ? t('von dir') : name === FORMER ? t('von einem ehemaligen Mitglied') : t('von {by}', { by: name }));
 /** „Lucas’“, „Beas“ */
-export const possessive = (name: string) => (/[sßxz]$/.test(name) ? `${name}’` : `${name}s`);
+export const possessive = (name: string) => (language() === 'en' ? `${name}’s` : /[sßxz]$/.test(name) ? `${name}’` : `${name}s`);
 /** „Bea, Lucas und Peer“ */
-export const listNames = (names: string[]) => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} und ${names.at(-1)}`);
+export const listNames = (names: string[]) => (names.length < 2 ? (names[0] ?? '') : t('{names} und {name}', { names: names.slice(0, -1).join(', '), name: names.at(-1) ?? '' }));
 /** „Bea und Lucas fehlen“, „Du fehlst“ */
-export const whoIsMissing = (names: string[]) => `${listNames(names.map(called))} ${names.length > 1 ? 'fehlen' : names[0] === ME ? 'fehlst' : 'fehlt'}`;
+export const whoIsMissing = (names: string[]) => t(names.length > 1 ? '{names} fehlen' : names[0] === ME ? '{names} fehlst' : '{names} fehlt', { names: listNames(names.map(called)) });
 /** „4 von 5 haben bewertet“, „Alle 5 haben bewertet“ */
-export const howManyRated = (rated: number, attending: number) => `${rated === attending ? 'Alle' : `${rated} von`} ${attending} ${rated === 1 ? 'hat' : 'haben'} bewertet`;
+export const howManyRated = (rated: number, attending: number) => t(rated === attending ? 'Alle {attending} haben bewertet' : rated === 1 ? '1 von {attending} hat bewertet' : '{rated} von {attending} haben bewertet', { rated, attending });
 
 export type Restaurant = {
   id: string;

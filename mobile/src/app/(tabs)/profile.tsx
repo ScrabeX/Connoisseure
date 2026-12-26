@@ -18,7 +18,8 @@ import { MY_CODE } from '@/demo/friends';
 import { allFeasts } from '@/demo/history';
 import { isAdmin, MAX_GROUPS, setDemo, useDemo } from '@/demo/store';
 import { groupSubtitle } from '@/home/group-header';
-import { plural } from '@/lib/format';
+import { formatScore, plural } from '@/lib/format';
+import { t } from '@/lib/i18n';
 import { AddGroupSheet } from '@/sheets/add-group';
 import { ShareSheet } from '@/sheets/share';
 
@@ -48,15 +49,15 @@ function FriendsCard() {
   return (
     <View style={{ borderRadius: 20, backgroundColor: colors.surface, boxShadow: shadows.card }}>
       {alone ? (
-        <ListRow strong leading={<Tile icon="addFriend" tone="primary" size={40} />} title="Freund hinzufügen" subtitle="Dann seht ihr gegenseitig, wo ihr esst" onPress={() => router.push('/add-friend')} />
+        <ListRow strong leading={<Tile icon="addFriend" tone="primary" size={40} />} title={t('Freund hinzufügen')} subtitle={t('Dann seht ihr gegenseitig, wo ihr esst')} onPress={() => router.push('/add-friend')} />
       ) : (
         <ListRow
           strong
           leading={friends.length > 0 && <AvatarStack people={people(friends)} size={32} max={4} />}
-          title={plural(friends.length, 'Freund', 'Freunde')}
+          title={plural(friends.length, t('Freund'), t('Freunde'))}
           trailing={
             <Row gap={12}>
-              {requests.length > 0 && <Badge tone="accentFull" label={plural(requests.length, 'Anfrage', 'Anfragen')} />}
+              {requests.length > 0 && <Badge tone="accentFull" label={plural(requests.length, t('Anfrage'), t('Anfragen'))} />}
               <Icon name="chevron" color="muted" />
             </Row>
           }
@@ -65,11 +66,11 @@ function FriendsCard() {
       )}
       <Row gap={8} style={{ padding: 16, borderTopWidth: 1, borderColor: colors.line }}>
         <Col gap={2} flex={1}>
-          <Text v="over" color="muted">Dein Freundescode</Text>
+          <Text v="over" color="muted">{t('Dein Freundescode')}</Text>
           <Text v="numberL" selectable maxFontSizeMultiplier={1.2} style={{ letterSpacing: 2.24 }}>{MY_CODE}</Text>
         </Col>
-        <RoundButton icon="qr" look="fill" label="Freundescode als QR zeigen" onPress={() => router.push('/my-code')} />
-        <RoundButton icon="share" look="fill" label="Freundescode teilen" onPress={() => openOverlay(<ShareSheet title={`Freundescode ${MY_CODE}`} />)} />
+        <RoundButton icon="qr" look="fill" label={t('Freundescode als QR zeigen')} onPress={() => router.push('/my-code')} />
+        <RoundButton icon="share" look="fill" label={t('Freundescode teilen')} onPress={() => openOverlay(<ShareSheet title={t('Freundescode {MY_CODE}', { MY_CODE })} />)} />
       </Row>
     </View>
   );
@@ -81,14 +82,14 @@ function Groups() {
   const go = (href: Href) => () => router.push(href);
   if (groups.length === 0) {
     return (
-      <List title="Meine Gruppen" note="Du bist noch in keiner Gruppe.">
-        <ListRow icon="qr" tone="primary" title="Einladungscode eingeben" onPress={go('/join')} />
-        <ListRow icon="plus" tone="primary" title="Gruppe gründen" onPress={go('/new-group')} />
+      <List title={t('Meine Gruppen')} note={t('Du bist noch in keiner Gruppe.')}>
+        <ListRow icon="qr" tone="primary" title={t('Einladungscode eingeben')} onPress={go('/join')} />
+        <ListRow icon="plus" tone="primary" title={t('Gruppe gründen')} onPress={go('/new-group')} />
       </List>
     );
   }
   return (
-    <List title="Meine Gruppen" inset={72}>
+    <List title={t('Meine Gruppen')} inset={72}>
       {groups.map((group, i) => (
         <ListRow
           key={group.id}
@@ -104,9 +105,9 @@ function Groups() {
         />
       ))}
       {groups.length < MAX_GROUPS ? (
-        <ListRow icon="plus" tone="primary" title="Gruppe gründen oder beitreten" onPress={() => openOverlay(<AddGroupSheet />)} />
+        <ListRow icon="plus" tone="primary" title={t('Gruppe gründen oder beitreten')} onPress={() => openOverlay(<AddGroupSheet />)} />
       ) : (
-        <ListRow icon="plus" title="Gruppe gründen oder beitreten" subtitle={`Mehr als ${MAX_GROUPS} gehen nicht. Verlass erst eine.`} disabled />
+        <ListRow icon="plus" title={t('Gruppe gründen oder beitreten')} subtitle={t('Mehr als {MAX_GROUPS} gehen nicht. Verlass erst eine.', { MAX_GROUPS })} disabled />
       )}
     </List>
   );
@@ -119,11 +120,11 @@ export default function ProfileScreen() {
   const capsule = (
     <Row style={{ borderRadius: 22, borderWidth: 1, borderColor: colors.glassLine, backgroundColor: colors.glass, boxShadow: shadows.card }}>
       <InboxButton plain />
-      <RoundButton look="plain" icon="settings" label="Einstellungen" onPress={() => router.push('/settings')} />
+      <RoundButton look="plain" icon="settings" label={t('Einstellungen')} onPress={() => router.push('/settings')} />
     </Row>
   );
   return (
-    <Screen tabs top={0} gap={20} header={<TabHeader title="Profil" right={capsule} />}>
+    <Screen tabs top={0} gap={20} header={<TabHeader title={t('Profil')} right={capsule} />}>
       {condition === 'loading' ? (
         <Loading />
       ) : (
@@ -132,19 +133,19 @@ export default function ProfileScreen() {
             <Avatar person={person(ME)} size={80} />
             <Col gap={2} flex={1}>
               <Name v="titleM" room={(screen) => screen - 128} accessibilityRole="header">{profile.name}</Name>
-              <Button size={36} variant="soft" icon="edit" label="Bearbeiten" hug onPress={() => router.push('/edit-profile')} style={{ marginTop: 6 }} />
+              <Button size={36} variant="soft" icon="edit" label={t('Bearbeiten')} hug onPress={() => router.push('/edit-profile')} style={{ marginTop: 6 }} />
             </Col>
           </Row>
           <FriendsCard />
           {groups.some((group) => allFeasts(group).length > 0) ? (
             <Col gap={8}>
-              <Text v="over" color="muted" accessibilityRole="header" style={{ paddingHorizontal: 16 }}>Über alle Gruppen</Text>
-              <Facts items={[['12', 'Besuche'], ['3,9', 'Deine Ø-Note'], ['3×', 'Dein Vorschlag ausgelost']]} />
+              <Text v="over" color="muted" accessibilityRole="header" style={{ paddingHorizontal: 16 }}>{t('Über alle Gruppen')}</Text>
+              <Facts items={[['12', t('Besuche')], [formatScore(3.9), t('Deine Ø-Note')], ['3×', t('Dein Vorschlag ausgelost')]]} />
             </Col>
           ) : (
             <Card gap={4}>
-              <Text v="label">Deine Statistik</Text>
-              <Text v="bodyS" color="muted">Nach deinem ersten Festmahl steht hier, wie oft du dabei warst und wie du bewertest.</Text>
+              <Text v="label">{t('Deine Statistik')}</Text>
+              <Text v="bodyS" color="muted">{t('Nach deinem ersten Festmahl steht hier, wie oft du dabei warst und wie du bewertest.')}</Text>
             </Card>
           )}
           <Groups />

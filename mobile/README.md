@@ -75,6 +75,15 @@ Unter Profil, Einstellungen, „Darstellung“ wählt man Automatisch (wie das H
 - Was für alle gleich aussehen muss, steht in `<ThemeContext value={light}>`: Bilder zum Teilen, die Auslosung, das Goldene Ticket, die Enthüllung, Fotos im Vollbild und der Scanner. QR-Codes bleiben immer dunkel auf Weiß.
 - Pott und die Stadtpläne (`assets/demo/map/dark/`) sind für den Dunkelmodus eigens gezeichnet.
 
+### Deutsch und Englisch
+
+Unter Profil, Einstellungen, „Sprache“ wechselt die ganze App zwischen Deutsch und Englisch. Die Wahl bleibt nach dem Neustart erhalten.
+
+- Jeder Text steht auf Deutsch im Code, in `t()` aus lib/i18n.ts: `t('Noch {count} im Topf', { count })`. Die englische Fassung steht in lib/en.ts. Fehlt sie, meldet das `npm run typecheck`.
+- `t()` erst beim Zeichnen aufrufen. In einer Konstante außerhalb einer Funktion bliebe der Text in der Sprache vom Start. Dort steht der deutsche Text vom Typ `Key`, und `t()` kommt beim Anzeigen dazu.
+- Was Leute selbst schreiben (Plädoyers, Kommentare, Notizen, Namen), wird nicht übersetzt.
+- Die Liste „Alle Screens“ im Testmenü bleibt deutsch, damit sie zum Design passt.
+
 ### Bewegung
 
 Neue Screens benutzen diese Bausteine aus `components/` statt eigener Animationen:
@@ -123,7 +132,8 @@ Screens und Bausteine holen ihre Daten nur aus `@/demo`, vor allem mit `useGroup
 ## Noch offen
 
 - Echte Fotos vom Essen, bis dahin gibt es unscharfe Platzhalter
-- Echte Rechtstexte und die Übersetzung ins Englische
+- Echte Rechtstexte
+- Endgültige englische Begriffe: Feast, Pot, Pick und Pitch sind Vorschläge
 - Push-Nachrichten, Kamera und Teilen in echt
 - Ein echter Kartendienst, denn die Bilder zeigen nur die Städte aus den Beispieldaten
 - App-Icon und Splash im Connoisseure-Design

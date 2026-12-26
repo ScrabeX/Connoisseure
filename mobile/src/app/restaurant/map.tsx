@@ -11,6 +11,7 @@ import { Text } from '@/components/text';
 import { MAX_WIDTH, useTheme } from '@/components/theme';
 import { leavesApp } from '@/demo/only';
 import { findRestaurant } from '@/demo/store';
+import { t } from '@/lib/i18n';
 import { hold } from '@/map/camera';
 import { Needle } from '@/map/pins';
 import { placeOf } from '@/map/still';
@@ -49,11 +50,11 @@ export default function PlaceMapScreen() {
               <Text v="labelL">{name}</Text>
               <Text v="bodyS" color="muted">{[street, area || city].filter(Boolean).join(' · ')}</Text>
             </Col>
-            <Button size={44} variant="soft" icon="pin" label="Route" onPress={() => leavesApp('die Karten-App')} />
+            <Button size={44} variant="soft" icon="pin" label={t('Route')} onPress={() => leavesApp(t('die Karten-App'))} />
           </Row>
         </Card>
       </View>
-      <RoundButton icon="close" look="surface" label="Karte schließen" onPress={back} style={{ position: 'absolute', left: 16, top: insets.top + 4 }} />
+      <RoundButton icon="close" look="surface" label={t('Karte schließen')} onPress={back} style={{ position: 'absolute', left: 16, top: insets.top + 4 }} />
     </View>
   );
 }

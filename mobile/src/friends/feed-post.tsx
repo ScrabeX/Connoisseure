@@ -9,8 +9,10 @@ import { Press } from '@/components/press';
 import { Text } from '@/components/text';
 import { MAX_WIDTH } from '@/components/theme';
 import { called, ME, person } from '@/demo/data';
+import { sampleText } from '@/demo/sample-text';
 import { isSaved, save, useDemo, type Post } from '@/demo/store';
 import { ScaledStory } from '@/feast/story-card';
+import { t } from '@/lib/i18n';
 import { forget } from '@/places/saved-card';
 
 /** Beitrag im Feed: wer und wann, darunter genau die geteilte Karte. Im Profil eines Freundes fehlt der Kopf (`plain`). */
@@ -31,7 +33,7 @@ export function FeedPost({ post: { id, by, occasion, story, hidden }, plain = fa
   return (
     <Col gap={12}>
       {plain ? (
-        <Text v="bodyS" color="muted">{occasion}</Text>
+        <Text v="bodyS" color="muted">{sampleText(occasion)}</Text>
       ) : (
         <Row gap={12}>
           <Avatar person={person(by)} />
@@ -39,15 +41,15 @@ export function FeedPost({ post: { id, by, occasion, story, hidden }, plain = fa
             <Text v="labelL">{called(by)}</Text>
             <Row gap={4}>
               {hidden && <Icon name="lock" size={12} color="muted" />}
-              <Text v="caption" color="muted">{occasion}{hidden && ' · nur für dich'}</Text>
+              <Text v="caption" color="muted">{sampleText(occasion)}{hidden && t(' · nur für dich')}</Text>
             </Row>
           </Col>
-          {by !== ME && <RoundButton icon="bookmark" color="primary" filled={saved} label={saved ? `${restaurant.name} von der Merkliste entfernen` : `${restaurant.name} merken`} onPress={toggle} />}
+          {by !== ME && <RoundButton icon="bookmark" color="primary" filled={saved} label={saved ? t('{name} von der Merkliste entfernen', { name: restaurant.name }) : t('{name} merken', { name: restaurant.name })} onPress={toggle} />}
         </Row>
       )}
       <Press
         accessibilityRole="button"
-        accessibilityLabel={`${restaurant.name}, öffnen`}
+        accessibilityLabel={t('{name}, öffnen', { name: restaurant.name })}
         onPress={() => router.push(special ? `/special/${id}` : `/restaurant/${restaurant.id}`)}
       >
         <ScaledStory width={width} format="feed" {...story} />

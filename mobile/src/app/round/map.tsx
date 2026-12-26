@@ -9,6 +9,7 @@ import { MAX_WIDTH } from '@/components/theme';
 import { useGroup } from '@/demo/store';
 import { feastsIn } from '@/home/rounds';
 import { PlacesMap, roundsCamera, showAll } from '@/home/rounds-map';
+import { t } from '@/lib/i18n';
 import { hold } from '@/map/camera';
 import { regions } from '@/map/tiles';
 import { fly, viewOf } from '@/map/view';
@@ -33,7 +34,7 @@ export default function RoundsMapScreen() {
   return (
     <View style={{ flex: 1 }}>
       <PlacesMap feasts={feasts} frame={frame} edges={edges} inset={{ side: 16, bottom: Math.max(insets.bottom, 16) }} />
-      <RoundButton icon="close" look="surface" label="Karte schließen" onPress={back} style={{ position: 'absolute', left: 16, top: insets.top + 4 }} />
+      <RoundButton icon="close" look="surface" label={t('Karte schließen')} onPress={back} style={{ position: 'absolute', left: 16, top: insets.top + 4 }} />
     </View>
   );
 }

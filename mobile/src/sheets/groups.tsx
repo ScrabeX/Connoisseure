@@ -9,6 +9,7 @@ import { closeOverlay, Sheet } from '@/components/overlay';
 import { Text } from '@/components/text';
 import { phaseLine } from '@/demo/phases';
 import { isAdmin, MAX_GROUPS, setDemo, useDemo } from '@/demo/store';
+import { t } from '@/lib/i18n';
 
 /** Wechselt zwischen den eigenen Gruppen. */
 export function GroupsSheet() {
@@ -22,13 +23,13 @@ export function GroupsSheet() {
   };
   return (
     <Sheet
-      title="Deine Gruppen"
-      trailing={full && <Text v="bodyS" color="muted">{groups.length} von {MAX_GROUPS}</Text>}
+      title={t('Deine Gruppen')}
+      trailing={full && <Text v="bodyS" color="muted">{t('{count} von {MAX_GROUPS}', { count: groups.length, MAX_GROUPS })}</Text>}
       footer={
         <>
-          {full && <Text v="bodyS" color="muted" center style={{ marginBottom: 4 }}>Mehr als {MAX_GROUPS} Gruppen gehen nicht. Verlass erst eine, dann ist wieder Platz.</Text>}
-          <Button size={48} variant="soft" icon="plus" label="Gruppe gründen" disabled={full} onPress={() => go(() => router.push('/new-group'))} />
-          <Button size={48} variant="outline" icon="qr" label="Einladungscode eingeben" disabled={full} onPress={() => go(() => router.push('/join'))} />
+          {full && <Text v="bodyS" color="muted" center style={{ marginBottom: 4 }}>{t('Mehr als {MAX_GROUPS} Gruppen gehen nicht. Verlass erst eine, dann ist wieder Platz.', { MAX_GROUPS })}</Text>}
+          <Button size={48} variant="soft" icon="plus" label={t('Gruppe gründen')} disabled={full} onPress={() => go(() => router.push('/new-group'))} />
+          <Button size={48} variant="outline" icon="qr" label={t('Einladungscode eingeben')} disabled={full} onPress={() => go(() => router.push('/join'))} />
         </>
       }
     >

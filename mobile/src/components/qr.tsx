@@ -1,5 +1,6 @@
 import Svg, { Path } from 'react-native-svg';
 
+import { t } from '@/lib/i18n';
 import { light } from './theme';
 
 // Beispiel-Code aus dem Design. Die echte App erzeugt ihn aus dem Link.
@@ -9,7 +10,7 @@ const CODE =
 /** Immer dunkel auf Weiß, sonst erkennen ihn manche Kameras nicht. */
 export function QrCode({ size }: { size: number }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 25 25" accessibilityLabel="QR-Code">
+    <Svg width={size} height={size} viewBox="0 0 25 25" accessibilityLabel={t('QR-Code')}>
       <Path d={CODE} fill={light.colors.text} />
     </Svg>
   );

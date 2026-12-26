@@ -11,8 +11,9 @@ import { Text } from '@/components/text';
 import { useTheme } from '@/components/theme';
 import { ME } from '@/demo/data';
 import { findRestaurant, openVeto, putBack, useGroup, vetoNeeds } from '@/demo/store';
+import { t, type Key } from '@/lib/i18n';
 
-const reasons = [
+const reasons: { id: string; title: Key; text: Key }[] = [
   { id: 'table', title: 'Kein Tisch oder Ruhetag', text: 'Dein Los kommt zurück in den Topf und setzt bei der nächsten Auslosung aus. Dann wird neu ausgelost.' },
   { id: 'gone', title: 'Gibt es nicht mehr', text: 'Geschlossen oder umgezogen. Du nennst gleich ein anderes Restaurant und bleibst dran.' },
   { id: 'me', title: 'Ich kann nicht', text: 'Du sagst ab. Dein Los kommt zurück in den Topf, und es wird neu ausgelost.' },
@@ -30,13 +31,13 @@ export function NotPossibleSheet() {
     if (reason === 'gone') return router.push('/propose?replace=1');
     putBack(reason === 'table');
     router.dismissTo('/');
-    showToast('Dein Los ist zurück im Topf.');
+    showToast(t('Dein Los ist zurück im Topf.'));
   };
 
   return (
-    <Sheet title="Geht nicht?" footer={<Button size={48} label={reason === 'gone' ? 'Ersatz nennen' : 'Melden und neu auslosen'} onPress={report} />}>
-      <Text color="muted">Was ist los mit {findRestaurant(drawn.restaurantId).name}? Du reservierst, deshalb gilt das sofort, ohne Abstimmung.</Text>
-      {reasons.map(({ id, title, text }) => <RadioRow key={id} title={title} subtitle={text} selected={id === reason} onPress={() => setReason(id)} />)}
+    <Sheet title={t('Geht nicht?')} footer={<Button size={48} label={reason === 'gone' ? t('Ersatz nennen') : t('Melden und neu auslosen')} onPress={report} />}>
+      <Text color="muted">{t('Was ist los mit {name}? Du reservierst, deshalb gilt das sofort, ohne Abstimmung.', { name: findRestaurant(drawn.restaurantId).name })}</Text>
+      {reasons.map(({ id, title, text }) => <RadioRow key={id} title={t(title)} subtitle={t(text)} selected={id === reason} onPress={() => setReason(id)} />)}
     </Sheet>
   );
 }
@@ -58,12 +59,12 @@ export function VetoSheet() {
   if (!drawn) return null;
   return (
     <Sheet
-      title="Veto einlegen?"
+      title={t('Veto einlegen?')}
       footer={
         <Button
           size={48}
           icon="flag"
-          label="Veto einlegen"
+          label={t('Veto einlegen')}
           onPress={() => {
             openVeto(ME);
             closeOverlay();
@@ -71,12 +72,10 @@ export function VetoSheet() {
         />
       }
     >
-      <Text color="muted">
-        Du willst wirklich nicht hin? {findRestaurant(drawn.restaurantId).name} war die Idee von {drawn.by}. Mit einem Veto bittet ihr um einen anderen Vorschlag, {drawn.by} bleibt dran.
-      </Text>
+      <Text color="muted">{t('Du willst wirklich nicht hin? {name} war die Idee von {by}. Mit einem Veto bittet ihr um einen anderen Vorschlag, {by} bleibt dran.', { name: findRestaurant(drawn.restaurantId).name, by: drawn.by })}</Text>
       <View style={{ gap: 8, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 20, backgroundColor: colors.sunken }}>
-        <Point icon="people" text={`Die Gruppe stimmt ab. Es gilt, wenn die Mehrheit zustimmt (${vetoNeeds(group)} von ${members.length}). Du kannst das Veto zurückziehen.`} />
-        <Point icon="phone" text={`Kein Tisch oder geschlossen? Das meldet ${drawn.by}, denn von dort kommt die Reservierung.`} />
+        <Point icon="people" text={t('Die Gruppe stimmt ab. Es gilt, wenn die Mehrheit zustimmt ({vetoNeeds} von {count}). Du kannst das Veto zurückziehen.', { vetoNeeds: vetoNeeds(group), count: members.length })} />
+        <Point icon="phone" text={t('Kein Tisch oder geschlossen? Das meldet {by}, denn von dort kommt die Reservierung.', { by: drawn.by })} />
       </View>
     </Sheet>
   );

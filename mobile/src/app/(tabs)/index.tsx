@@ -13,6 +13,7 @@ import { GroupHeader, groupSubtitle } from '@/home/group-header';
 import { NoGroup } from '@/home/no-group';
 import { Rounds } from '@/home/rounds';
 import { Stats } from '@/home/stats';
+import { t } from '@/lib/i18n';
 
 type GroupView = 'current' | 'rounds' | 'stats';
 
@@ -37,9 +38,9 @@ export default function GroupScreen() {
         value={view}
         onChange={go}
         options={[
-          { value: 'current', label: 'Aktuell', page: <Swap id={now} style={{ gap: 20, paddingTop: 6 }}><Current onStats={() => go('stats')} /></Swap> },
-          { value: 'rounds', label: 'Runden', page: <Swap id={now} style={{ gap: 16, paddingTop: 2 }}><Rounds onCurrent={() => go('current')} /></Swap> },
-          { value: 'stats', label: 'Statistik', page: <Swap id={now} style={{ gap: 16, paddingTop: 2 }}><Stats /></Swap> },
+          { value: 'current', label: t('Aktuell'), page: <Swap id={now} style={{ gap: 20, paddingTop: 6 }}><Current onStats={() => go('stats')} /></Swap> },
+          { value: 'rounds', label: t('Runden'), page: <Swap id={now} style={{ gap: 16, paddingTop: 2 }}><Rounds onCurrent={() => go('current')} /></Swap> },
+          { value: 'stats', label: t('Statistik'), page: <Swap id={now} style={{ gap: 16, paddingTop: 2 }}><Stats /></Swap> },
         ]}
       />
     </Screen>

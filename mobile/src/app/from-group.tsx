@@ -8,6 +8,7 @@ import { showToast } from '@/components/overlay';
 import { Screen } from '@/components/screen';
 import { listNames, ME, person } from '@/demo/data';
 import { acceptFriend, askFriend, useDemo } from '@/demo/store';
+import { t } from '@/lib/i18n';
 
 /** Leute aus einer gemeinsamen Gruppe anfragen, ganz ohne Code. */
 export default function FromGroupScreen() {
@@ -20,26 +21,26 @@ export default function FromGroupScreen() {
   const accept = (name: string) => {
     haptic('success');
     acceptFriend(name);
-    showToast(`Du und ${name} seid jetzt Freunde.`, { bottom: 16 });
+    showToast(t('Du und {name} seid jetzt Freunde.', { name }), { bottom: 16 });
   };
 
   return (
-    <Screen title={`Aus „${groupName}“`}>
-      <List inset={68} note={already.length === 0 ? undefined : already.length === 1 ? `Mit ${already[0]} bist du schon befreundet.` : `${listNames(already)} sind schon deine Freunde.`}>
+    <Screen title={t('Aus „{groupName}“', { groupName })}>
+      <List inset={68} note={already.length === 0 ? undefined : already.length === 1 ? t('Mit {v} bist du schon befreundet.', { v: already[0] }) : t('{names} sind schon deine Freunde.', { names: listNames(already) })}>
         {others.map((name) => (
           <ListRow
             key={name}
             strong
             leading={<Avatar person={person(name)} />}
             title={name}
-            subtitle={admins.includes(name) ? 'Admin' : 'Mitglied'}
+            subtitle={admins.includes(name) ? 'Admin' : t('Mitglied')}
             trailing={
               asked.includes(name) ? (
-                <Badge icon="clock" label="Angefragt" />
+                <Badge icon="clock" label={t('Angefragt')} />
               ) : requests.includes(name) ? (
-                <Button size={36} variant="soft" label="Annehmen" onPress={() => accept(name)} />
+                <Button size={36} variant="soft" label={t('Annehmen')} onPress={() => accept(name)} />
               ) : (
-                <Button size={36} variant="soft" label="Anfragen" onPress={() => askFriend(name)} />
+                <Button size={36} variant="soft" label={t('Anfragen|Knopf')} onPress={() => askFriend(name)} />
               )
             }
           />

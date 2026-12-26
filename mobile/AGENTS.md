@@ -43,4 +43,4 @@ Docs: https://docs.expo.dev/eas/index.md
 ## Project rules (Connoisseure)
 
 - Screens, components and hooks never import Supabase. All backend access goes through functions exported from `@/lib/api` (`src/lib/api/`); `npm run lint` enforces this.
-- UI text is German.
+- UI text is written in German inside `t()` (`src/lib/i18n.ts`); add the English version to `src/lib/en.ts`. Call `t()` while rendering, never in a module-level constant.

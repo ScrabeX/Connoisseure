@@ -7,6 +7,7 @@ import { Col } from '@/components/layout';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { initialDemo } from '@/demo/store';
+import { t } from '@/lib/i18n';
 
 const isComplete = (email: string) => /^\S+@\S+\.\S{2,}$/.test(email);
 
@@ -18,16 +19,16 @@ export default function EmailScreen() {
   const send = () => (isComplete(email) ? router.push({ pathname: '/login/code', params: { email } }) : setInvalid(true));
 
   return (
-    <Screen gap={28} footer={<Button label="Code senden" disabled={invalid || email === ''} onPress={send} />}>
+    <Screen gap={28} footer={<Button label={t('Code senden')} disabled={invalid || email === ''} onPress={send} />}>
       <Col gap={10}>
-        <Text v="titleL" accessibilityRole="header">Wie lautet deine E-Mail?</Text>
-        <Text v="bodyL" color="muted">Wir schicken dir einen 6-stelligen Code. Ein Passwort brauchst du nicht.</Text>
+        <Text v="titleL" accessibilityRole="header">{t('Wie lautet deine E-Mail?')}</Text>
+        <Text v="bodyL" color="muted">{t('Wir schicken dir einen 6-stelligen Code. Ein Passwort brauchst du nicht.')}</Text>
       </Col>
       <TextField
-        label="E-Mail"
+        label={t('E-Mail')}
         icon="mail"
-        hint="Nur für den Anmeldecode. Sieht niemand sonst."
-        error={invalid ? 'Da fehlt noch etwas, zum Beispiel „.de“.' : undefined}
+        hint={t('Nur für den Anmeldecode. Sieht niemand sonst.')}
+        error={invalid ? t('Da fehlt noch etwas, zum Beispiel „.de“.') : undefined}
         autoFocus
         autoCapitalize="none"
         autoComplete="email"

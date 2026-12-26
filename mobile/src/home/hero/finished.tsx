@@ -11,6 +11,7 @@ import { useTheme } from '@/components/theme';
 import { byWhom, called, ME } from '@/demo/data';
 import { findRestaurant, isAdmin, type Group } from '@/demo/store';
 import { formatScore, inWords } from '@/lib/format';
+import { t } from '@/lib/i18n';
 import { LotBack } from './back';
 import { HeroCard } from './card';
 
@@ -71,24 +72,24 @@ export function Finished({ group }: { group: Group }) {
   const [best, last] = [feasts[0], feasts[feasts.length - 1]];
   const evenings = inWords(feasts.length);
   return (
-    <HeroCard look="copper" pill={`Runde ${group.round} · durch`} back={<LotBack group={group} />}>
+    <HeroCard look="copper" pill={t('Runde {round} · durch', { round: group.round })} back={<LotBack group={group} />}>
       <Col gap={8}>
         <Row gap={12} justify="space-between">
-          <Text v="display" color="onDark" accessibilityRole="header" style={{ flex: 1 }}>Der Topf ist leer.</Text>
+          <Text v="display" color="onDark" accessibilityRole="header" style={{ flex: 1 }}>{t('Der Topf ist leer.')}</Text>
           <View style={{ width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface }}><Pott mood="partying" size={80} /></View>
         </Row>
-        <Text v="voice" color="onDark">{evenings[0].toUpperCase() + evenings.slice(1)} {feasts.length === 1 ? 'Abend' : 'Abende'}, ein Urteil. Die Auszeichnungen gehen an:</Text>
+        <Text v="voice" color="onDark">{t('{n} {x}, ein Urteil. Die Auszeichnungen gehen an:', { n: evenings[0].toUpperCase() + evenings.slice(1), x: feasts.length === 1 ? t('Abend') : t('Abende') })}</Text>
       </Col>
       <Col gap={10}>
-        <Award picture={<Medal />} name="Bestes Festmahl" title={findRestaurant(best.restaurantId).name} text={`vorgeschlagen ${byWhom(best.by)}`} score={best.score} />
-        {last !== best && <Award picture={<RedLight />} name="Schlusslicht" title={findRestaurant(last.restaurantId).name} text={`vorgeschlagen ${byWhom(last.by)}`} score={last.score} />}
-        <Award picture={<Monocle />} name="Strengste Kritik" title={called(strictest.name)} text={strictest.name === ME ? 'vergibst im Schnitt' : 'vergibt im Schnitt'} score={strictest.score} />
+        <Award picture={<Medal />} name={t('Bestes Festmahl')} title={findRestaurant(best.restaurantId).name} text={t('vorgeschlagen {by}', { by: byWhom(best.by) })} score={best.score} />
+        {last !== best && <Award picture={<RedLight />} name={t('Schlusslicht')} title={findRestaurant(last.restaurantId).name} text={t('vorgeschlagen {by}', { by: byWhom(last.by) })} score={last.score} />}
+        <Award picture={<Monocle />} name={t('Strengste Kritik')} title={called(strictest.name)} text={strictest.name === ME ? t('vergibst im Schnitt') : t('vergibt im Schnitt')} score={strictest.score} />
       </Col>
       <Col gap={8}>
-        {isAdmin(group) && <Button variant="ink" icon="play" label={`Runde ${group.round + 1} starten`} onPress={() => router.push('/round/new')} />}
+        {isAdmin(group) && <Button variant="ink" icon="play" label={t('Runde {n} starten', { n: group.round + 1 })} onPress={() => router.push('/round/new')} />}
         {isAdmin(group)
-          ? <Button size={48} variant="textLight" label="Alle Ergebnisse" onPress={() => router.push(`/round/${group.round}`)} />
-          : <Button variant="ink" label="Alle Ergebnisse" onPress={() => router.push(`/round/${group.round}`)} />}
+          ? <Button size={48} variant="textLight" label={t('Alle Ergebnisse')} onPress={() => router.push(`/round/${group.round}`)} />
+          : <Button variant="ink" label={t('Alle Ergebnisse')} onPress={() => router.push(`/round/${group.round}`)} />}
       </Col>
     </HeroCard>
   );

@@ -5,6 +5,7 @@ import { Col, Row } from './layout';
 import { Text } from './text';
 import { useTheme } from './theme';
 import { whereIs, type Restaurant } from '@/demo/data';
+import { t } from '@/lib/i18n';
 import { MapThumb } from '@/map/still';
 
 /** „Marienstraße · Hannover“. Der Punkt rutscht aus dem Bild, wenn der Ort in die nächste Zeile muss. */
@@ -35,7 +36,7 @@ export function PlaceCard({ restaurant, note, children }: PlaceProps & { note?: 
         <Col gap={2}>
           <Text v="titleS">{restaurant.name}</Text>
           <Where restaurant={restaurant} />
-          {!!note && <Text v="voiceS" style={{ marginTop: 4 }}>„{note}“</Text>}
+          {!!note && <Text v="voiceS" style={{ marginTop: 4 }}>{t('„{text}“', { text: note })}</Text>}
         </Col>
         {children}
       </Col>

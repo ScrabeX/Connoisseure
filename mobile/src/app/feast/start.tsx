@@ -13,6 +13,7 @@ import { Text } from '@/components/text';
 import { person } from '@/demo/data';
 import { clock } from '@/demo/dates';
 import { findRestaurant, startFeast, useGroup } from '@/demo/store';
+import { t } from '@/lib/i18n';
 import { GuestSheet } from '@/sheets/guest';
 
 export default function StartFeastScreen() {
@@ -43,42 +44,40 @@ export default function StartFeastScreen() {
       top={16}
       footer={
         <>
-          {lacking > 0 && <Text v="bodyS" color="muted" center>Noch {lacking} mehr aus der Gruppe, dann kann es losgehen.</Text>}
-          <Button icon="meal" label="Festmahl beginnen" disabled={lacking > 0} onPress={start} />
+          {lacking > 0 && <Text v="bodyS" color="muted" center>{t('Noch {lacking} mehr aus der Gruppe, dann kann es losgehen.', { lacking })}</Text>}
+          <Button icon="meal" label={t('Festmahl beginnen')} disabled={lacking > 0} onPress={start} />
         </>
       }
     >
       <Col gap={8}>
-        <Text v="titleL" accessibilityRole="header">Festmahl {done.length + 1} beginnen</Text>
-        <Text v="bodyL" color="muted">
-          {findRestaurant(drawn.restaurantId).name} · heute, {clock(date)}. Mindestens {rules.minimum} aus der Gruppe müssen dabei sein.
-        </Text>
+        <Text v="titleL" accessibilityRole="header">{t('Festmahl {n} beginnen', { n: done.length + 1 })}</Text>
+        <Text v="bodyL" color="muted">{t('{name} · heute, {time}. Mindestens {minimum} aus der Gruppe müssen dabei sein.', { name: findRestaurant(drawn.restaurantId).name, time: clock(date), minimum: rules.minimum })}</Text>
       </Col>
-      <List title={`Wer ist dabei? · ${there.length} von ${members.length}`} inset={68} note="Wer nicht dabei ist, sieht die Noten erst nach dem Abschluss.">
+      <List title={t('Wer ist dabei? · {count} von {count2}', { count: there.length, count2: members.length })} inset={68} note={t('Wer nicht dabei ist, sieht die Noten erst nach dem Abschluss.')}>
         {sorted.map((name) => (
           <ListRow
             key={name}
             strong
             leading={<Avatar person={person(name)} />}
             title={name}
-            subtitle={name === drawn.by ? 'Ausgelost · organisiert' : no.includes(name) ? 'Hat abgesagt' : admins.includes(name) ? 'Admin' : undefined}
+            subtitle={name === drawn.by ? t('Ausgelost · organisiert') : no.includes(name) ? t('Hat abgesagt') : admins.includes(name) ? 'Admin' : undefined}
             trailing={<Checkbox checked={there.includes(name)} />}
             onPress={() => toggle(name)}
           />
         ))}
       </List>
-      <List title="Gäste" inset={guests.length > 0 ? 68 : 56} note="Gäste brauchen kein Konto. Ihre Note zählt fürs Restaurant, nicht in eurer Statistik.">
+      <List title={t('Gäste')} inset={guests.length > 0 ? 68 : 56} note={t('Gäste brauchen kein Konto. Ihre Note zählt fürs Restaurant, nicht in eurer Statistik.')}>
         {guests.map((name) => (
           <ListRow
             key={name}
             strong
             leading={<Tile icon="person" tone="quiet" size={40} round />}
             title={name}
-            subtitle="Gast · bewertet per Link"
-            trailing={<RoundButton icon="close" look="plain" label={`${name} entfernen`} onPress={() => setGuests(guests.filter((other) => other !== name))} />}
+            subtitle={t('Gast · bewertet per Link')}
+            trailing={<RoundButton icon="close" look="plain" label={t('{name} entfernen', { name })} onPress={() => setGuests(guests.filter((other) => other !== name))} />}
           />
         ))}
-        <ListRow icon="plus" tone="primary" title="Gast hinzufügen" trailing={null} onPress={() => openOverlay(<GuestSheet taken={[...members, ...guests]} onAdd={(name) => setGuests([...guests, name])} />)} />
+        <ListRow icon="plus" tone="primary" title={t('Gast hinzufügen')} trailing={null} onPress={() => openOverlay(<GuestSheet taken={[...members, ...guests]} onAdd={(name) => setGuests([...guests, name])} />)} />
       </List>
     </Screen>
   );

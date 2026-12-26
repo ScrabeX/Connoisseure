@@ -15,6 +15,7 @@ import { Name, Text } from '@/components/text';
 import { useTheme } from '@/components/theme';
 import { ScrollUnderClock, TopEdge } from '@/components/top-edge';
 import type { Restaurant, Scores } from '@/demo/data';
+import { t } from '@/lib/i18n';
 
 type DetailScreenProps = {
   over: string;
@@ -63,10 +64,10 @@ export function DetailScreen({ over, restaurant, line, scoreLabel, score, scores
           onLayout={({ nativeEvent }) => head.set(nativeEvent.layout.height)}
           style={{ gap: 20, paddingHorizontal: 16, paddingBottom: 24, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, backgroundColor: colors.dark }}
         >
-          <RoundButton icon="back" label="Zurück" look="dark" color="onDark" onPress={back} style={{ marginBottom: 8 }} />
+          <RoundButton icon="back" label={t('Zurück')} look="dark" color="onDark" onPress={back} style={{ marginBottom: 8 }} />
           <Col gap={2}>
             <Text v="over" color="accentOnDark">{over}</Text>
-            <Pressable accessibilityRole="link" accessibilityHint="Öffnet das Restaurant" onPress={() => router.push(`/restaurant/${restaurant.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}>
+            <Pressable accessibilityRole="link" accessibilityHint={t('Öffnet das Restaurant')} onPress={() => router.push(`/restaurant/${restaurant.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}>
               <Name v="display" room={(screen) => screen - 74} color="onDark" accessibilityRole="header" style={{ flexShrink: 1 }}>{restaurant.name}</Name>
               <View style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' }}><Icon name="chevron" color="onDark" /></View>
             </Pressable>
@@ -79,7 +80,7 @@ export function DetailScreen({ over, restaurant, line, scoreLabel, score, scores
       </ScrollUnderClock>
       <TopEdge over="dark" cut={end} />
       <TopEdge cut={end} />
-      {onShare && <Footer><Button icon="share" label="Teilen" onPress={onShare} /></Footer>}
+      {onShare && <Footer><Button icon="share" label={t('Teilen')} onPress={onShare} /></Footer>}
     </View>
   );
 }

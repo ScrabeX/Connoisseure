@@ -8,6 +8,7 @@ import { Where } from './place-card';
 import { Name, Text, textStyles } from './text';
 import { useTheme } from './theme';
 import { ME, person, type Restaurant } from '@/demo/data';
+import { t } from '@/lib/i18n';
 
 const PLEA_MAX = 280;
 const LINE = 32;
@@ -36,7 +37,7 @@ export function LotPaper({ round, restaurant, plea, onChange, swap, missing = fa
       <Col gap={6}>
         <Row gap={6}>
           <Icon name="lot" size={16} color="accent" />
-          <Text v="over" color="accent">Dein Los · Runde {round}</Text>
+          <Text v="over" color="accent">{t('Dein Los · Runde {round}', { round })}</Text>
         </Row>
         <Row gap={12}>
           <Col flex={1} gap={2}>
@@ -52,10 +53,10 @@ export function LotPaper({ round, restaurant, plea, onChange, swap, missing = fa
         ))}
         {onChange ? (
           <TextInput
-            accessibilityLabel="Dein Plädoyer"
+            accessibilityLabel={t('Dein Plädoyer')}
             multiline
             maxLength={PLEA_MAX}
-            placeholder="Mach uns Appetit!"
+            placeholder={t('Mach uns Appetit!')}
             placeholderTextColor={colors.muted}
             selectionColor={colors.primary}
             value={plea}

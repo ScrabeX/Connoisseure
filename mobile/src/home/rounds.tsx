@@ -17,8 +17,10 @@ import { Text } from '@/components/text';
 import { useTheme } from '@/components/theme';
 import { byWhom, people, person, type Feast, type Round } from '@/demo/data';
 import { allFeasts, feastDetails } from '@/demo/history';
+import { sampleText } from '@/demo/sample-text';
 import { average, findRestaurant, useDemo, useGroup, type Group } from '@/demo/store';
 import { formatScore, plural } from '@/lib/format';
+import { t } from '@/lib/i18n';
 import { RoundFilterSheet } from '@/sheets/round-filter';
 import { EmptyMap, RoundsMap } from './rounds-map';
 
@@ -45,9 +47,9 @@ export function Rounds({ onCurrent }: { onCurrent: () => void }) {
     return (
       <Card big style={{ alignItems: 'center', gap: 12, paddingVertical: 48 }}>
         <Tile icon="history" tone="primary" size={64} round />
-        <Text v="titleS" center>Noch keine Runden</Text>
-        <Text color="muted" center>Sobald eure erste Runde läuft, steht sie hier. Mit Sieger, Noten und allen Festmahlen.</Text>
-        <Button size={48} label="Zur aktuellen Runde" onPress={onCurrent} style={{ marginTop: 8 }} />
+        <Text v="titleS" center>{t('Noch keine Runden')}</Text>
+        <Text color="muted" center>{t('Sobald eure erste Runde läuft, steht sie hier. Mit Sieger, Noten und allen Festmahlen.')}</Text>
+        <Button size={48} label={t('Zur aktuellen Runde')} onPress={onCurrent} style={{ marginTop: 8 }} />
       </Card>
     );
   }
@@ -57,15 +59,15 @@ export function Rounds({ onCurrent }: { onCurrent: () => void }) {
     <>
       <Row gap={5}>
         {/* Ohne Symbole bleibt auf schmalen Handys Platz für „Alle Runden“. */}
-        {views.map((option) => <Chip key={option.value} label={option.label} icon={narrow ? undefined : option.icon} selected={show === option.value} onPress={() => router.setParams({ show: option.value })} />)}
+        {views.map((option) => <Chip key={option.value} label={t(option.label)} icon={narrow ? undefined : option.icon} selected={show === option.value} onPress={() => router.setParams({ show: option.value })} />)}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Runde wählen"
+          accessibilityLabel={t('Runde wählen')}
           onPress={() => openOverlay(<RoundFilterSheet value={filter} onApply={(next) => router.setParams({ round: next === null ? undefined : String(next) })} />)}
           style={{ flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4 }}
         >
           <Icon name="filter" size={18} color="link" />
-          <Text v="labelS" color="link" numberOfLines={1}>{filter === null ? 'Alle Runden' : `Runde ${filter}`}</Text>
+          <Text v="labelS" color="link" numberOfLines={1}>{filter === null ? t('Alle Runden') : t('Runde {filter}', { filter })}</Text>
         </Pressable>
       </Row>
       <Swap id={`${show}-${filter}`} at={views.findIndex(({ value }) => value === show)} style={{ gap: 16 }}>
@@ -83,15 +85,15 @@ function RoundCards({ onCurrent }: { onCurrent: () => void }) {
     <Col gap={12}>
       {phase !== 'finished' && (
         <Card gap={14} onPress={onCurrent}>
-          <RoundHead title={`Runde ${round}`} dates={group.id === 'dc' && round === 4 ? 'seit 20. November 2026' : 'läuft gerade'} badge={<Badge icon="play" label={phase === 'paused' ? 'Pausiert' : 'Läuft'} tone="accent" />} />
+          <RoundHead title={t('Runde {round}', { round })} dates={group.id === 'dc' && round === 4 ? t('seit {n}', { n: sampleText('20. November 2026') }) : t('läuft gerade')} badge={<Badge icon="play" label={phase === 'paused' ? t('Pausiert') : t('Läuft')} tone="accent" />} />
           <Col gap={8}>
             <Row justify="space-between" align="flex-end">
-              <Text v="label">Festmahle</Text>
-              <Text v="numberM">{done.length} von {members.length}</Text>
+              <Text v="label">{t('Festmahle')}</Text>
+              <Text v="numberM">{t('{count} von {count2}', { count: done.length, count2: members.length })}</Text>
             </Row>
             <Progress value={done.length / members.length} />
           </Col>
-          <RoundFoot names={done.map((feast) => feast.by)} text={group.lots.length ? `Noch ${plural(group.lots.length, 'Los', 'Lose')} im Topf` : 'Der Topf ist leer'} />
+          <RoundFoot names={done.map((feast) => feast.by)} text={group.lots.length ? t('Noch {count} im Topf', { count: plural(group.lots.length, t('Los'), t('Lose')) }) : t('Der Topf ist leer')} />
         </Card>
       )}
       {group.rounds.map((item) => <FinishedRound key={item.no} round={item} onPress={() => router.push(`/round/${item.no}`)} />)}
@@ -104,19 +106,19 @@ function FinishedRound({ round, onPress }: { round: Round; onPress: () => void }
   const [winner] = round.feasts;
   return (
     <Card gap={14} onPress={onPress}>
-      <RoundHead title={`Runde ${round.no}`} dates={round.dates} badge={<Badge icon="check" label="Abgeschlossen" tone="primary" />} />
+      <RoundHead title={t('Runde {no}', { no: round.no })} dates={sampleText(round.dates)} badge={<Badge icon="check" label={t('Abgeschlossen')} tone="primary" />} />
       <Row gap={12} style={{ padding: 12, borderRadius: 16, backgroundColor: colors.sunken }}>
         <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary }}>
           <Icon name="star" size={20} color="starOnPrimary" filled />
         </View>
         <Col gap={2} flex={1}>
-          <Text v="over" color="muted">Sieger der Runde</Text>
+          <Text v="over" color="muted">{t('Sieger der Runde')}</Text>
           <Text v="labelL">{findRestaurant(winner.restaurantId).name}</Text>
-          <Text v="bodyS" color="muted">ausgesucht {byWhom(winner.by)}</Text>
+          <Text v="bodyS" color="muted">{t('ausgesucht {by}', { by: byWhom(winner.by) })}</Text>
         </Col>
         <Score value={winner.score} />
       </Row>
-      <RoundFoot names={round.feasts.map((feast) => feast.by)} text={`${plural(round.feasts.length, 'Festmahl', 'Festmahle')} · Ø\u00A0${formatScore(average(round.feasts.map((feast) => feast.score)))}`} />
+      <RoundFoot names={round.feasts.map((feast) => feast.by)} text={`${plural(round.feasts.length, t('Festmahl'), t('Festmahle'))} · ${t('Ø')}\u00A0${formatScore(average(round.feasts.map((feast) => feast.score)))}`} />
     </Card>
   );
 }
@@ -146,14 +148,14 @@ function RoundFoot({ names, text }: { names: string[]; text: string }) {
 function FeastList({ feasts, running }: { feasts: Feast[]; running: boolean }) {
   const router = useRouter();
   return (
-    <List title={`Runde ${feasts[0].round}${running ? ' · läuft' : ''}`} inset={68}>
+    <List title={t('Runde {round}{x}', { round: feasts[0].round, x: running ? t(' · läuft') : '' })} inset={68}>
       {feasts.map((feast) => (
         <ListRow
           key={feast.id}
           strong
           leading={<Avatar person={person(feast.by)} />}
           title={findRestaurant(feast.restaurantId).name}
-          subtitle={`Festmahl ${feast.no} · Runde ${feast.round} · ${feast.date}`}
+          subtitle={t('Festmahl {no} · Runde {round} · {date}', { no: feast.no, round: feast.round, date: sampleText(feast.date) })}
           trailing={<Score value={feast.score} />}
           onPress={() => router.push(`/feast/${feast.id}`)}
         />
@@ -166,10 +168,10 @@ function FeastPhotos({ feasts }: { feasts: Feast[] }) {
   const router = useRouter();
   const group = useGroup();
   const albums = feasts.map((feast) => ({ feast, photos: feastDetails(group, feast.id)?.photos ?? [] })).filter(({ photos }) => photos.length > 0);
-  if (albums.length === 0) return <Text color="muted" center style={{ paddingVertical: 24 }}>Noch keine Fotos. Sie kommen mit dem ersten Festmahl.</Text>;
+  if (albums.length === 0) return <Text color="muted" center style={{ paddingVertical: 24 }}>{t('Noch keine Fotos. Sie kommen mit dem ersten Festmahl.')}</Text>;
   return albums.slice(0, 6).map(({ feast, photos }, i) => (
     <Col key={feast.id} gap={8}>
-      <Text v="over" color="muted">{findRestaurant(feast.restaurantId).name} · {feast.date}</Text>
+      <Text v="over" color="muted">{findRestaurant(feast.restaurantId).name} · {sampleText(feast.date)}</Text>
       <PhotoGrid photos={photos.slice(0, i === 0 ? 6 : 3)} onOpen={(index) => router.push(`/feast/photos?feast=${feast.id}&start=${index}`)} />
     </Col>
   ));

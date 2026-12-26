@@ -6,9 +6,11 @@ import { Photo } from './photo';
 import { Press } from './press';
 import { Text } from './text';
 import { useTheme } from './theme';
-import { byWhom, type Feast } from '@/demo/data';
+import { byWhom, nameOf, type Feast } from '@/demo/data';
+import { sampleText } from '@/demo/sample-text';
 import { findRestaurant } from '@/demo/store';
 import { formatScore } from '@/lib/format';
+import { t } from '@/lib/i18n';
 
 /** Letztes Festmahl mit Foto, Note und einem Zitat. */
 export function FeastCard({ feast, round, onPress }: { feast: Feast; round: boolean; onPress: () => void }) {
@@ -28,9 +30,9 @@ export function FeastCard({ feast, round, onPress }: { feast: Feast; round: bool
             <Text v="numberM">{formatScore(feast.score)}</Text>
           </Row>
         </Row>
-        <Text v="bodyS" color="muted">{round ? `Runde ${feast.round} · ` : ''}{feast.date} · {byWhom(feast.by)}</Text>
+        <Text v="bodyS" color="muted">{round ? t('Runde {round} · ', { round: feast.round }) : ''}{sampleText(feast.date)} · {byWhom(feast.by)}</Text>
         {feast.quote && (
-          <Text v="voiceS" numberOfLines={2}>„{feast.quote.text}“ <Text v="caption" color="muted">{feast.quote.by}</Text></Text>
+          <Text v="voiceS" numberOfLines={2}>{t('„{text}“', { text: feast.quote.text })} <Text v="caption" color="muted">{nameOf(feast.quote.by)}</Text></Text>
         )}
       </Col>
     </Press>

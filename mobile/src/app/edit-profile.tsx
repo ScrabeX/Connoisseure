@@ -8,6 +8,7 @@ import { openOverlay, showToast } from '@/components/overlay';
 import { HeaderAction, Screen, useBack } from '@/components/screen';
 import { ME, person } from '@/demo/data';
 import { setDemo, useDemo } from '@/demo/store';
+import { t } from '@/lib/i18n';
 import { isNameOk, ProfileFields } from '@/profile/fields';
 import { PictureSheet } from '@/sheets/picture';
 
@@ -22,14 +23,14 @@ export default function EditProfileScreen() {
     haptic('light');
     setDemo({ profile: { ...profile, name: name.trim(), city: city.trim(), picture } });
     back();
-    showToast('Dein Profil ist gesichert.');
+    showToast(t('Dein Profil ist gesichert.'));
   };
 
   return (
-    <Screen left="close" title="Profil bearbeiten" top={24} right={<HeaderAction label="Sichern" disabled={!isNameOk(name)} onPress={save} />}>
+    <Screen left="close" title={t('Profil bearbeiten')} top={24} right={<HeaderAction label={t('Sichern')} disabled={!isNameOk(name)} onPress={save} />}>
       <Col gap={8} align="center">
         <Portrait name={name.trim() || '?'} color={person(ME).color} picture={picture} size={96} />
-        <Button size={36} variant="text" icon="camera" label="Bild ändern" onPress={() => openOverlay(<PictureSheet of="profile" onPick={setPicture} />)} />
+        <Button size={36} variant="text" icon="camera" label={t('Bild ändern')} onPress={() => openOverlay(<PictureSheet of="profile" onPick={setPicture} />)} />
       </Col>
       <ProfileFields name={name} city={city} onName={setName} onCity={setCity} />
     </Screen>

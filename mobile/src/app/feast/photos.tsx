@@ -12,6 +12,7 @@ import { Text } from '@/components/text';
 import { light, MAX_WIDTH, ThemeContext } from '@/components/theme';
 import { feastDetails } from '@/demo/history';
 import { useGroup } from '@/demo/store';
+import { t } from '@/lib/i18n';
 
 // Eine dunkle Bühne, in beiden Darstellungen dieselbe.
 const { colors } = light;
@@ -32,8 +33,8 @@ export default function PhotosScreen() {
       <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 16) + 12, backgroundColor: colors.dark }}>
         <StatusBar style="light" />
         <Row justify="space-between" style={{ height: 52, paddingHorizontal: 16 }}>
-          <RoundButton icon="close" label="Schließen" look="dark" color="onDark" onPress={back} />
-          <Text v="label" color="onDark">{index + 1} von {photos.length}</Text>
+          <RoundButton icon="close" label={t('Schließen')} look="dark" color="onDark" onPress={back} />
+          <Text v="label" color="onDark">{t('{n} von {count}', { n: index + 1, count: photos.length })}</Text>
           <View style={{ width: 44 }} />
         </Row>
         <ScrollView
@@ -48,7 +49,7 @@ export default function PhotosScreen() {
           {photos.map((item, i) => (
             <Pressable
               key={i}
-              accessibilityLabel={`Foto ${i + 1} von ${photos.length}`}
+              accessibilityLabel={t('Foto {n} von {count}', { n: i + 1, count: photos.length })}
               onPress={({ nativeEvent }) => go(i + (nativeEvent.locationX > width / 2 ? 1 : -1))}
               style={{ width, height: '100%', justifyContent: 'center' }}
             >

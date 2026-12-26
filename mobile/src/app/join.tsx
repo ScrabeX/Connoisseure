@@ -8,6 +8,7 @@ import { Screen } from '@/components/screen';
 import { isUnknownCode } from '@/demo/only';
 import { useDemo } from '@/demo/store';
 import { formatCode } from '@/lib/format';
+import { t } from '@/lib/i18n';
 
 export default function JoinScreen() {
   const router = useRouter();
@@ -18,13 +19,13 @@ export default function JoinScreen() {
   const next = () => (isUnknownCode(code) ? setUnknown(true) : router.push(member ? '/invite/member' : '/invite/open'));
 
   return (
-    <Screen left="close" footer={<Button label="Weiter" disabled={code.length < 9 || unknown} onPress={next} />}>
-      <PottTitle title="Hast du einen Einladungscode?" text="Er steht in deiner Einladung. Mit einem Link geht es auch direkt." mood={unknown ? 'skeptical' : 'expecting'} />
+    <Screen left="close" footer={<Button label={t('Weiter')} disabled={code.length < 9 || unknown} onPress={next} />}>
+      <PottTitle title={t('Hast du einen Einladungscode?')} text={t('Er steht in deiner Einladung. Mit einem Link geht es auch direkt.')} mood={unknown ? 'skeptical' : 'expecting'} />
       <TextField
-        label="Code aus der Einladung"
+        label={t('Code aus der Einladung')}
         placeholder="K7M2 Q9XA"
-        hint="8 Zeichen. Groß- und Kleinschreibung ist egal."
-        error={unknown ? 'Diesen Code gibt es nicht. Prüf die Schreibweise oder frag nach einem neuen Link.' : undefined}
+        hint={t('8 Zeichen. Groß- und Kleinschreibung ist egal.')}
+        error={unknown ? t('Diesen Code gibt es nicht. Prüf die Schreibweise oder frag nach einem neuen Link.') : undefined}
         autoFocus
         autoCapitalize="characters"
         autoCorrect={false}
@@ -34,7 +35,7 @@ export default function JoinScreen() {
           setUnknown(false);
         }}
       />
-      <Button size={48} variant="outline" icon="qr" label="QR-Code scannen" onPress={() => router.push('/scan?for=group')} />
+      <Button size={48} variant="outline" icon="qr" label={t('QR-Code scannen')} onPress={() => router.push('/scan?for=group')} />
     </Screen>
   );
 }

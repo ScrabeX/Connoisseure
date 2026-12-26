@@ -1,3 +1,5 @@
+import type { Key } from '@/lib/i18n';
+
 /** Worüber es Nachrichten aufs Handy gibt. */
 export const topicNames = {
   roundStarts: 'Runde startet',
@@ -17,7 +19,7 @@ export const topicNames = {
 
 export type Topic = keyof typeof topicNames;
 
-export const sections: [title: string, topics: Topic[]][] = [
+export const sections: [title: Key, topics: Topic[]][] = [
   ['Runde', ['roundStarts', 'deadline', 'potClosed', 'date']],
   ['Festmahl', ['drawn', 'table', 'feastDay', 'feastStarts', 'feastClosed', 'ratingMissing']],
   ['In der Gruppe', ['notPossible', 'nudged']],

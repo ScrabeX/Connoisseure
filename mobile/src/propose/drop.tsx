@@ -15,6 +15,7 @@ import { useTheme } from '@/components/theme';
 import { ME, person } from '@/demo/data';
 import { dayAndClock } from '@/demo/dates';
 import { findRestaurant, useGroup, type Lot } from '@/demo/store';
+import { t } from '@/lib/i18n';
 
 const LIFTED = 500;
 const LANDED = 975;
@@ -107,7 +108,7 @@ export function Drop({ lot }: { lot: Lot }) {
   }, [router]);
 
   return (
-    <Pressable accessibilityLabel="Zur Startseite" onPress={() => router.dismissTo('/')} style={{ flex: 1, overflow: 'hidden', backgroundColor: colors.bg }}>
+    <Pressable accessibilityLabel={t('Zur Startseite')} onPress={() => router.dismissTo('/')} style={{ flex: 1, overflow: 'hidden', backgroundColor: colors.bg }}>
       <Animated.View style={[{ position: 'absolute', top: insets.top + 150, alignSelf: 'center' }, animated(potRises)]}>
         <Animated.View style={[{ transformOrigin: '50% 100%' }, animated(potSquash)]}>
           <Pott mood={shut ? 'full' : 'expecting'} size={250} />
@@ -129,7 +130,7 @@ export function Drop({ lot }: { lot: Lot }) {
       )}
 
       <View style={{ position: 'absolute', top: insets.top + 434, left: 16, right: 16, gap: 24, alignItems: 'center' }}>
-        <Animated.View style={animated(title)}><Text v="display" center accessibilityRole="header">Dein Los ist drin.</Text></Animated.View>
+        <Animated.View style={animated(title)}><Text v="display" center accessibilityRole="header">{t('Dein Los ist drin.')}</Text></Animated.View>
         <Animated.View style={[{ gap: 16, alignItems: 'center' }, animated(details)]}>
           <Row gap={8} style={{ flexWrap: 'wrap', justifyContent: 'center' }}>
             {[...inside, ...group.members.filter((name) => !inside.includes(name))].map((name) =>
@@ -140,8 +141,8 @@ export function Drop({ lot }: { lot: Lot }) {
               ),
             )}
           </Row>
-          <Text v="bodyL"><Bold>{inside.length} von {group.members.length}</Bold> sind drin</Text>
-          <Text v="bodyS" color="muted">{group.phase === 'collecting' ? `Ändern kannst du es noch bis ${dayAndClock(group.deadline)}.` : 'Dein Goldenes Ticket ist eingelöst.'}</Text>
+          <Text v="bodyL"><Bold>{t('{count} von {count2}', { count: inside.length, count2: group.members.length })}</Bold>{t(' sind drin')}</Text>
+          <Text v="bodyS" color="muted">{group.phase === 'collecting' ? t('Ändern kannst du es noch bis {when}.', { when: dayAndClock(group.deadline) }) : t('Dein Goldenes Ticket ist eingelöst.')}</Text>
         </Animated.View>
       </View>
     </Pressable>

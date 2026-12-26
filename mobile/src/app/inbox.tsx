@@ -13,7 +13,9 @@ import { Text } from '@/components/text';
 import { useTheme } from '@/components/theme';
 import { person } from '@/demo/data';
 import { currentMessages, type Message } from '@/demo/inbox';
+import { sampleText } from '@/demo/sample-text';
 import { acceptFriend, declineFriend, setDemo, useDemo } from '@/demo/store';
+import { t } from '@/lib/i18n';
 
 const row: ViewStyle = { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12, paddingHorizontal: 16 };
 
@@ -21,7 +23,8 @@ function MessageRow({ message }: { message: Message }) {
   const { colors } = useTheme();
   const router = useRouter();
   const { unread, requests } = useDemo();
-  const { id, title, text, source, icon, by, groupId, href } = message;
+  const { id, text, source, icon, by, groupId, href } = message;
+  const title = t(message.title);
   const fresh = unread.includes(id);
   const asking = by !== undefined && id === 'request' && requests.includes(by);
   const open = () => {
@@ -33,19 +36,19 @@ function MessageRow({ message }: { message: Message }) {
     if (!by) return;
     haptic('success');
     acceptFriend(by);
-    showToast(`Du und ${by} seid jetzt Freunde.`, { bottom: 16 });
+    showToast(t('Du und {by} seid jetzt Freunde.', { by }), { bottom: 16 });
   };
   const content = (
     <>
       {by ? <Avatar person={person(by)} /> : icon && <Tile icon={icon[0]} tone={icon[1]} size={40} />}
       <Col gap={2} flex={1}>
         <Text v={fresh ? 'label' : 'body'}>{title}</Text>
-        {text && <Text v="bodyS" color="muted">{text}</Text>}
-        <Text v="caption" color="muted">{source}</Text>
+        {text && <Text v="bodyS" color="muted">{t(text)}</Text>}
+        <Text v="caption" color="muted">{sampleText(source)}</Text>
         {asking && (
           <Row gap={8} style={{ marginTop: 8 }}>
-            <Button size={36} variant="soft" label="Annehmen" onPress={accept} />
-            <Button size={36} variant="text" label="Ablehnen" onPress={() => declineFriend(by)} />
+            <Button size={36} variant="soft" label={t('Annehmen')} onPress={accept} />
+            <Button size={36} variant="text" label={t('Ablehnen')} onPress={() => declineFriend(by)} />
           </Row>
         )}
       </Col>
@@ -55,7 +58,7 @@ function MessageRow({ message }: { message: Message }) {
   // Eine offene Anfrage beantwortet man mit ihren zwei Knöpfen, nicht mit der Zeile.
   if (asking) return <View style={row}>{content}</View>;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={fresh ? `Ungelesen: ${title}` : title} onPress={open} style={({ pressed }) => [row, { opacity: pressed ? 0.6 : 1 }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={fresh ? t('Ungelesen: {title}', { title }) : title} onPress={open} style={({ pressed }) => [row, { opacity: pressed ? 0.6 : 1 }]}>
       {content}
     </Pressable>
   );
@@ -87,17 +90,17 @@ export default function InboxScreen() {
   const state = useDemo();
   const { condition, unread } = state;
   const shown = currentMessages(state);
-  const sections: [string, Message[]][] = [['Heute', shown.filter(({ today }) => today)], ['Diese Woche', shown.filter(({ today }) => !today)]];
+  const sections: [string, Message[]][] = [[t('Heute'), shown.filter(({ today }) => today)], [t('Diese Woche'), shown.filter(({ today }) => !today)]];
 
   if (condition !== 'loading' && shown.length === 0) {
     return (
-      <Screen title="Postfach" centered contentStyle={{ paddingBottom: 140 }}>
-        <EmptyState bare mood="sleeping" title="Noch keine Nachrichten" text="Hier landet, was in deinen Gruppen passiert: neue Runden, Auslosungen, Termine und wer dich angestupst hat." />
+      <Screen title={t('Postfach')} centered contentStyle={{ paddingBottom: 140 }}>
+        <EmptyState bare mood="sleeping" title={t('Noch keine Nachrichten')} text={t('Hier landet, was in deinen Gruppen passiert: neue Runden, Auslosungen, Termine und wer dich angestupst hat.')} />
       </Screen>
     );
   }
   return (
-    <Screen title="Postfach" gap={condition === 'loading' ? 12 : 10} right={condition === 'ok' && unread.length > 0 && <Button size={36} variant="text" label="Alle gelesen" onPress={() => setDemo({ unread: [] })} />}>
+    <Screen title={t('Postfach')} gap={condition === 'loading' ? 12 : 10} right={condition === 'ok' && unread.length > 0 && <Button size={36} variant="text" label={t('Alle gelesen')} onPress={() => setDemo({ unread: [] })} />}>
       {condition === 'loading' ? (
         <Loading />
       ) : (
@@ -105,7 +108,7 @@ export default function InboxScreen() {
           {condition === 'offline' && (
             <Row gap={10} style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: 16, backgroundColor: colors.infoSoft }}>
               <Icon name="offline" color="info" />
-              <Text v="bodyS">Offline · zuletzt aktualisiert 18:42</Text>
+              <Text v="bodyS">{t('Offline · zuletzt aktualisiert 18:42')}</Text>
             </Row>
           )}
           {sections.map(([title, items]) => items.length > 0 && <List key={title} title={title} inset={68}>{items.map((message) => <MessageRow key={message.id} message={message} />)}</List>)}

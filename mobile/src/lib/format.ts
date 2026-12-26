@@ -1,13 +1,21 @@
+import { language, locale } from './i18n.ts';
+
 export function formatScore(score: number) {
-  return score.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return score.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
-/** „1 Los“, „3 Lose“ */
-export const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+/** „1 Los“, „3 Lose“. Auf Englisch klein, nur das Golden Ticket ist ein Name. */
+export function plural(count: number, one: string, many: string) {
+  const word = count === 1 ? one : many;
+  return `${count} ${language() === 'en' && !word.startsWith('Golden') ? word.toLowerCase() : word}`;
+}
 
-const words = ['null', 'ein', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben'];
+const words = {
+  de: ['null', 'ein', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben'],
+  en: ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'],
+};
 /** „drei“, ab acht in Ziffern */
-export const inWords = (count: number) => words[count] ?? String(count);
+export const inWords = (count: number) => words[language()][count] ?? String(count);
 
 /** „nel321qx“ wird zu „NEL3 21QX“. */
 export function formatCode(text: string) {

@@ -5,6 +5,7 @@ import Animated, { FadeInDown, FadeOut, FadeOutDown, ZoomIn } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
 
+import { t } from '@/lib/i18n';
 import { Grab, GRIP, Panel, PanelGrip, PanelScroll, Stage } from './bottom-sheet';
 import { Button, type ButtonProps } from './button';
 import { Tile, type Tone } from './card';
@@ -130,7 +131,7 @@ type DialogProps = {
 };
 
 /** Nur vor Endgültigem. Die sichere Wahl steht unten und schließt nur. Anders als ein Blatt fängt ein Dialog den Tipp daneben ab und bleibt stehen. */
-export function Dialog({ title, text, icon, tone = 'danger', picture, children, confirm, cancel = 'Abbrechen' }: DialogProps) {
+export function Dialog({ title, text, icon, tone = 'danger', picture, children, confirm, cancel = t('Abbrechen') }: DialogProps) {
   const theme = useTheme();
   const { colors, shadows } = theme;
   return (

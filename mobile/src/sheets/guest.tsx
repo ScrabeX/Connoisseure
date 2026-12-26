@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Button } from '@/components/button';
 import { TextField } from '@/components/field';
 import { closeOverlay, Sheet } from '@/components/overlay';
+import { t } from '@/lib/i18n';
 
 export function GuestSheet({ taken, onAdd }: { taken: string[]; onAdd: (name: string) => void }) {
   const [value, setValue] = useState('');
@@ -13,11 +14,11 @@ export function GuestSheet({ taken, onAdd }: { taken: string[]; onAdd: (name: st
     onAdd(name);
   };
   return (
-    <Sheet title="Gast hinzufügen" footer={<Button size={48} label="Hinzufügen" disabled={!name || twice} onPress={add} />}>
+    <Sheet title={t('Gast hinzufügen')} footer={<Button size={48} label={t('Hinzufügen')} disabled={!name || twice} onPress={add} />}>
       <TextField
         label="Name"
-        hint="Nur der Vorname, damit ihr wisst, wer wie bewertet hat."
-        error={twice ? `${name} ist schon dabei.` : undefined}
+        hint={t('Nur der Vorname, damit ihr wisst, wer wie bewertet hat.')}
+        error={twice ? t('{name} ist schon dabei.', { name }) : undefined}
         value={value}
         onChangeText={setValue}
         autoFocus

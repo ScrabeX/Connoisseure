@@ -7,6 +7,7 @@ import { closeOverlay, Sheet } from '@/components/overlay';
 import { Text, textStyles } from '@/components/text';
 import { useTheme } from '@/components/theme';
 import { setNote, useDemo } from '@/demo/store';
+import { t } from '@/lib/i18n';
 
 const MAX = 140;
 
@@ -21,7 +22,7 @@ export function NoteInput({ value, onChange, tall = false, autoFocus }: { value:
   const thick = focused ? 2 : 1;
   return (
     <TextInput
-      accessibilityLabel="Deine Notiz"
+      accessibilityLabel={t('Deine Notiz')}
       value={value}
       onChangeText={onChange}
       autoFocus={autoFocus}
@@ -51,10 +52,10 @@ export function NoteSheet({ restaurantId }: { restaurantId: string }) {
     closeOverlay();
   };
   return (
-    <Sheet title="Deine Notiz" footer={<Button label="Sichern" onPress={save} />}>
+    <Sheet title={t('Deine Notiz')} footer={<Button label={t('Sichern')} onPress={save} />}>
       <NoteInput tall value={note} onChange={setText} />
       <Row gap={16} align="flex-start" style={{ marginTop: -8 }}>
-        <Text v="bodyS" color="muted" style={{ flex: 1 }}>Siehst nur du. Beim Vorschlagen steht sie schon drin.</Text>
+        <Text v="bodyS" color="muted" style={{ flex: 1 }}>{t('Siehst nur du. Beim Vorschlagen steht sie schon drin.')}</Text>
         <NoteCounter note={note} />
       </Row>
     </Sheet>

@@ -9,6 +9,7 @@ import { useGlide } from './motion';
 import { Text } from './text';
 import { type Color, useTheme } from './theme';
 import { formatScore } from '@/lib/format';
+import { t } from '@/lib/i18n';
 
 const STAR = 'M12 2.8l2.8 5.7 6.3.9-4.55 4.45 1.07 6.25L12 17.1l-5.62 2.95 1.07-6.25L2.9 9.4l6.3-.9z';
 /** Linke Hälfte, zur Mitte hin ohne Strich. */
@@ -93,7 +94,7 @@ export function StarInput({ value, onChange, label }: { value: number; onChange:
       accessible
       accessibilityRole="adjustable"
       accessibilityLabel={label}
-      accessibilityValue={{ text: value ? `${formatScore(value)} Sterne` : 'noch nicht bewertet' }}
+      accessibilityValue={{ text: value ? `${formatScore(value)} Sterne` : t('noch nicht bewertet') }}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
       onAccessibilityAction={step}
       style={{ alignSelf: 'flex-start', marginLeft: -4 }}
@@ -116,7 +117,7 @@ export function Score({ value, size = 'M', plain = false }: { value: number; siz
     <Row
       gap={4}
       accessible
-      accessibilityLabel={`Note ${formatScore(value)}`}
+      accessibilityLabel={t('Note {score}', { score: formatScore(value) })}
       style={{ height: s.height, alignSelf: 'center', paddingHorizontal: s.pad, borderRadius: 999, backgroundColor: colors[bg] }}
     >
       {!plain && <Icon name="star" size={s.icon} color={star} filled />}

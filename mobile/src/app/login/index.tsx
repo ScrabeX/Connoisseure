@@ -11,6 +11,7 @@ import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { useTheme, type Theme } from '@/components/theme';
 import { setDemo, useDemo, type Brand } from '@/demo/store';
+import { t } from '@/lib/i18n';
 import { enterApp } from '@/start/enter';
 
 /** So schreiben Apple und Google ihre Knöpfe vor, für helle und dunkle Seiten. */
@@ -34,7 +35,7 @@ function BrandButton({ brand, onPress }: { brand: Brand; onPress: () => void }) 
       style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 56, borderRadius: 999 }, button]}
     >
       <BrandLogo brand={brand} color={text.color} />
-      <Text v="labelL" style={text}>Mit {brand} anmelden</Text>
+      <Text v="labelL" style={text}>{t('Mit {brand} anmelden', { brand })}</Text>
     </Press>
   );
 }
@@ -57,12 +58,12 @@ export default function LoginScreen() {
       gap={offline ? 12 : 24}
       footer={
         <>
-          {offline && <Banner tone="danger" icon="offline" title="Keine Verbindung" text="Anmelden geht nur mit Internet. Prüf WLAN oder mobile Daten und versuch es noch mal." />}
+          {offline && <Banner tone="danger" icon="offline" title={t('Keine Verbindung')} text={t('Anmelden geht nur mit Internet. Prüf WLAN oder mobile Daten und versuch es noch mal.')} />}
           {phone !== 'android' && <BrandButton brand="Apple" onPress={signIn('Apple')} />}
           <BrandButton brand="Google" onPress={signIn('Google')} />
-          <Button variant="outline" icon="mail" label="Mit E-Mail weiter" onPress={() => router.push('/login/email')} />
+          <Button variant="outline" icon="mail" label={t('Mit E-Mail weiter')} onPress={() => router.push('/login/email')} />
           <Text v="caption" color="muted" center style={{ marginTop: 4 }}>
-            Mit dem Anmelden stimmst du den {legal('Nutzungsbedingungen', '/legal/terms')} und dem {legal('Datenschutz', '/legal/privacy')} zu.
+            {t('Mit dem Anmelden stimmst du den ')}{legal(t('Nutzungsbedingungen'), '/legal/terms')}{t(' und dem ')}{legal(t('Datenschutz'), '/legal/privacy')}{t(' zu.')}
           </Text>
         </>
       }
@@ -70,7 +71,7 @@ export default function LoginScreen() {
       <Col align="center"><Pott mood="content" size={offline ? 136 : 208} /></Col>
       <Col gap={10}>
         <Text v="display" center accessibilityRole="header" style={{ fontSize: 46, lineHeight: 48, letterSpacing: -1.2 }}>Connoisseure</Text>
-        <Text v="bodyL" color="muted" center>Gemeinsam essen gehen.{'\n'}Fair ausgelost, ehrlich bewertet.</Text>
+        <Text v="bodyL" color="muted" center>{t('Gemeinsam essen gehen.\nFair ausgelost, ehrlich bewertet.')}</Text>
       </Col>
     </Screen>
   );

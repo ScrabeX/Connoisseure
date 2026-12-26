@@ -17,6 +17,7 @@ import { leavesApp } from '@/demo/only';
 import { findRestaurant, useGroup, type Rating } from '@/demo/store';
 import { broyhan } from '@/demo/stage';
 import { formatScore } from '@/lib/format';
+import { t } from '@/lib/i18n';
 import { CategoryStars, CommentField, emptyRating, ScoreBox, SubmitRating } from '@/rating/fields';
 
 /** Gäste bewerten ohne App. Deshalb sieht alles hier wie eine Webseite aus. */
@@ -57,7 +58,7 @@ function News({ mood, title, text, big = false }: { mood: PottMood; title: strin
   );
 }
 
-const getApp = () => leavesApp('der App Store');
+const getApp = () => leavesApp(t('der App Store'));
 
 export default function GuestScreen() {
   const router = useRouter();
@@ -72,32 +73,32 @@ export default function GuestScreen() {
 
   if (step === 'hello') {
     return (
-      <WebPage footer={<Button variant="accent" icon="star" label="Jetzt bewerten" onPress={() => router.replace('/guest/rate')} />}>
+      <WebPage footer={<Button variant="accent" icon="star" label={t('Jetzt bewerten')} onPress={() => router.replace('/guest/rate')} />}>
         <Row justify="center"><Pott mood="hungry" size={128} /></Row>
         <Col gap={8}>
-          <Text v="display" accessibilityRole="header">Hallo {guest}!</Text>
-          <Text v="bodyL" color="muted">{by} hat dich zum Festmahl der Gruppe „{group.name}“ mitgenommen. Wie war es im {restaurant.name}?</Text>
+          <Text v="display" accessibilityRole="header">{t('Hallo {guest}!', { guest })}</Text>
+          <Text v="bodyL" color="muted">{t('{by} hat dich zum Festmahl der Gruppe „{name}“ mitgenommen. Wie war es im {name2}?', { by, name: group.name, name2: restaurant.name })}</Text>
         </Col>
         <Card>
           <Row gap={12}>
             <Tile icon="restaurant" tone="primary" size={40} />
             <Col gap={2} flex={1}>
               <Text v="labelL">{restaurant.name}</Text>
-              <Text v="bodyS" color="muted">Heute, {clock(group.date)} · {restaurant.city}</Text>
+              <Text v="bodyS" color="muted">{t('Heute, {time} · {city}', { time: clock(group.date), city: restaurant.city })}</Text>
             </Col>
           </Row>
         </Card>
-        <Text v="bodyS" color="muted">Ohne Konto, ohne App. Deine Note zählt fürs Restaurant.</Text>
+        <Text v="bodyS" color="muted">{t('Ohne Konto, ohne App. Deine Note zählt fürs Restaurant.')}</Text>
       </WebPage>
     );
   }
 
   if (step === 'rate') {
     return (
-      <WebPage logo={false} footer={<SubmitRating rating={rating} label="Bewertung abgeben" note="Danach kannst du sie nicht mehr ändern." onPress={() => router.setParams({ step: 'thanks' })} />}>
+      <WebPage logo={false} footer={<SubmitRating rating={rating} label={t('Bewertung abgeben')} note={t('Danach kannst du sie nicht mehr ändern.')} onPress={() => router.setParams({ step: 'thanks' })} />}>
         <Col gap={4}>
-          <Name v="titleL" room={(screen) => screen - 32} accessibilityRole="header">{`${restaurant.name} bewerten`}</Name>
-          <Text v="bodyS" color="muted">Als Gast von {by} · Festmahl {group.done.length + 1}</Text>
+          <Name v="titleL" room={(screen) => screen - 32} accessibilityRole="header">{t('{name} bewerten', { name: restaurant.name })}</Name>
+          <Text v="bodyS" color="muted">{t('Als Gast von {by} · Festmahl {n}', { by, n: group.done.length + 1 })}</Text>
         </Col>
         <ScoreBox scores={rating.scores} weights={weights} />
         <CategoryStars scores={rating.scores} weights={weights} onChange={(scores) => setRating({ ...rating, scores })} />
@@ -111,25 +112,25 @@ export default function GuestScreen() {
       <WebPage
         footer={
           <>
-            <Button label="Hol dir die App" onPress={getApp} />
-            <Button size={48} variant="text" label="Fenster schließen" onPress={() => router.dismissTo('/')} />
+            <Button label={t('Hol dir die App')} onPress={getApp} />
+            <Button size={48} variant="text" label={t('Fenster schließen')} onPress={() => router.dismissTo('/')} />
           </>
         }
       >
-        <News big mood="thrilled" title={`Danke, ${guest}!`} text={`Deine ${formatScore(totalScore(rating.scores, weights))} ist drin. Die Gruppe sieht sie, sobald sie selbst bewertet hat.`} />
+        <News big mood="thrilled" title={t('Danke, {guest}!', { guest })} text={t('Deine {score} ist drin. Die Gruppe sieht sie, sobald sie selbst bewertet hat.', { score: formatScore(totalScore(rating.scores, weights)) })} />
         <Card gap={6}>
-          <Text v="titleS">Selbst eine Runde starten?</Text>
-          <Text v="bodyS" color="muted">Mit der App sammelt ihr Vorschläge in einem Topf, Pott lost aus, ihr esst und bewertet zusammen.</Text>
+          <Text v="titleS">{t('Selbst eine Runde starten?')}</Text>
+          <Text v="bodyS" color="muted">{t('Mit der App sammelt ihr Vorschläge in einem Topf, Pott lost aus, ihr esst und bewertet zusammen.')}</Text>
         </Card>
       </WebPage>
     );
   }
 
   return (
-    <WebPage footer={<Button variant="soft" label="Hol dir die App" onPress={getApp} />}>
+    <WebPage footer={<Button variant="soft" label={t('Hol dir die App')} onPress={getApp} />}>
       {step === 'expired'
-        ? <News mood="sleeping" title="Der Link ist abgelaufen" text={`Gast-Links gelten bis zum Tag nach dem Festmahl, 12:00. Frag ${by} nach einem neuen.`} />
-        : <News mood="skeptical" title="Schon bewertet" text="Mit diesem Link wurde schon eine Bewertung abgegeben. Jeder Gast-Link geht nur einmal." />}
+        ? <News mood="sleeping" title={t('Der Link ist abgelaufen')} text={t('Gast-Links gelten bis zum Tag nach dem Festmahl, 12:00. Frag {by} nach einem neuen.', { by })} />
+        : <News mood="skeptical" title={t('Schon bewertet')} text={t('Mit diesem Link wurde schon eine Bewertung abgegeben. Jeder Gast-Link geht nur einmal.')} />}
       <View style={{ height: insets.bottom }} />
     </WebPage>
   );

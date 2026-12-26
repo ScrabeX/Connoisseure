@@ -11,6 +11,7 @@ import { Text } from '@/components/text';
 import { useWhen } from '@/components/when';
 import { addDays, clock, shortDay, wheelDay, withTime } from '@/demo/dates';
 import { changeFeastDate, setFeastDate, useGroup } from '@/demo/store';
+import { locale, t } from '@/lib/i18n';
 
 /** Legt den Termin fest. Wird schon darüber abgestimmt, ändert er sich hier, und alle sind noch mal gefragt. */
 export default function FeastDateScreen() {
@@ -28,28 +29,28 @@ export default function FeastDateScreen() {
   };
   const when = useWhen(
     [
-      { label: 'Datum', kind: 'day', value: date, onChange: pickDay },
-      { label: 'Uhrzeit', kind: 'time', value: date, onChange: setDate },
+      { label: t('Datum'), kind: 'day', value: date, onChange: pickDay },
+      { label: t('Uhrzeit'), kind: 'time', value: date, onChange: setDate },
       {
-        label: 'Antworten bis', kind: 'day', icon: 'bell', value: answerBy, onChange: setAnswerBy,
-        text: `${answerBy.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'short' })}, ${clock(answerBy)}`, hint: 'Wer bis dahin nicht antwortet, wird nicht ausgelost.',
+        label: t('Antworten bis'), kind: 'day', icon: 'bell', value: answerBy, onChange: setAnswerBy,
+        text: `${answerBy.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'short' })}, ${clock(answerBy)}`, hint: t('Wer bis dahin nicht antwortet, wird nicht ausgelost.'),
       },
     ],
-    'Datum',
+    t('Datum'),
   );
   const save = () => {
     if (change) {
       changeFeastDate(date, answerBy);
       router.back();
-      showToast('Alle wissen Bescheid.');
+      showToast(t('Alle wissen Bescheid.'));
     } else {
       setFeastDate(date, answerBy);
       router.dismissTo('/');
-      showToast(`Alle sind gefragt. Antwort bis ${shortDay(answerBy)}`);
+      showToast(t('Alle sind gefragt. Antwort bis {day}', { day: shortDay(answerBy) }));
     }
   };
 
-  const label = change ? 'Termin ändern' : 'Termin festlegen';
+  const label = change ? t('Termin ändern') : t('Termin festlegen');
   const lost = before.yes.length;
   return (
     <Screen
@@ -63,8 +64,8 @@ export default function FeastDateScreen() {
               <Banner
                 tone="warning"
                 icon="warning"
-                title="Alle müssen neu zusagen"
-                text={`${lost === 0 ? '' : lost === 1 ? 'Die Zusage von bisher zählt dann nicht mehr. ' : `Die ${lost} Zusagen von bisher zählen dann nicht mehr. `}Alle bekommen Bescheid.`}
+                title={t('Alle müssen neu zusagen')}
+                text={t('{x}Alle bekommen Bescheid.', { x: lost === 0 ? '' : lost === 1 ? t('Die Zusage von bisher zählt dann nicht mehr. ') : t('Die {lost} Zusagen von bisher zählen dann nicht mehr. ', { lost }) })}
               />
             </Slot>
           )}
@@ -74,8 +75,8 @@ export default function FeastDateScreen() {
       }
     >
       <Col gap={8}>
-        <Text v="titleL" accessibilityRole="header">{change ? label : 'Wann ist das Festmahl?'}</Text>
-        <Text v="bodyL" color="muted">{change ? `Bisher ${wheelDay(before.date)}, ${clock(before.date)}.` : 'Danach sagen alle zu oder ab. Ausgelost wird nur unter denen, die können.'}</Text>
+        <Text v="titleL" accessibilityRole="header">{change ? label : t('Wann ist das Festmahl?')}</Text>
+        <Text v="bodyL" color="muted">{change ? t('Bisher {day}, {time}.', { day: wheelDay(before.date), time: clock(before.date) }) : t('Danach sagen alle zu oder ab. Ausgelost wird nur unter denen, die können.')}</Text>
       </Col>
       {when.fields}
     </Screen>
