@@ -175,7 +175,7 @@ export function Segments<T extends string>({ options, value, onChange, small = f
       {/* Die helle Kapsel gleitet hinter den Feldern her. Ein Schritt ist ein Feld samt Abstand. */}
       <View pointerEvents="none" style={{ position: 'absolute', top: 4, bottom: 4, left: 4, right: 0 }}>
         <Animated.View style={[{ width: `${100 / options.length}%`, height: '100%', paddingRight: 4 }, position ? follow : { transform: [{ translateX: `${at * 100}%` }], ...glide }]}>
-          <View style={{ flex: 1, borderRadius: 999, backgroundColor: colors.segment, boxShadow: shadows.card }} />
+          <View style={{ flex: 1, borderRadius: 999, backgroundColor: colors.segment, boxShadow: shadows.button }} />
         </Animated.View>
       </View>
       {options.map((option) => {

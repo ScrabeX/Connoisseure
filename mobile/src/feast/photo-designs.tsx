@@ -9,7 +9,7 @@ import { formatScore } from '@/lib/format';
 import { Receipt } from './receipt';
 import type { StoryColor } from './story';
 import {
-  air, atBottom, Bars, CardPhoto, CardStars, Digits, FREE, INK, Label, Name, On, OnPaper, Place, PLEA, PleaLabel, Quote, RATING, ScoreColumns, ScoreLine, textStep, Type, useCard, Words,
+  air, atBottom, Bars, CardPhoto, CardStars, Digits, FREE, INK, Label, Name, On, OnPaper, Place, PLEA, PleaLabel, Quote, RATING, ScoreColumns, ScoreLine, smooth, textStep, Type, useCard, Words,
 } from './story-parts';
 
 // Acht Designs für Karten mit Foto. Sie liegen unten auf dem Foto, das selbst nie anders aussieht.
@@ -81,13 +81,13 @@ export function Lot() {
     <OnPaper>
       <View style={{ position: 'absolute', left: 15, width: PAPER, bottom: story ? FREE - 7 : 24, transform: [{ rotate: '-1.6deg' }] }}>
         <View style={{ position: 'absolute', left: 6, right: 6, top: FOLD + 6, bottom: 0, borderRadius: 12, boxShadow: '0 1px 2px rgba(20,16,18,0.3), 0 12px 24px rgba(20,16,18,0.42)' }} />
-        <View style={{ position: 'absolute', left: 0, right: 0, top: FOLD, bottom: 0, borderBottomLeftRadius: 12, borderBottomRightRadius: 12, backgroundColor: '#FFFFFF' }} />
-        {/* Der obere Teil mit der umgeknickten Ecke. Er liegt zwei Punkte über dem Rest, sonst sieht man beim schrägen Zettel die Naht. */}
-        <Svg width={PAPER} height={FOLD + 2} style={{ position: 'absolute' }}>
+        <View style={{ position: 'absolute', left: 0, right: 0, top: FOLD, bottom: 0, borderRadius: 12, backgroundColor: '#FFFFFF', ...smooth }} />
+        {/* Der obere Teil mit der umgeknickten Ecke. Er verdeckt die oberen Rundungen vom Rest. */}
+        <Svg width={PAPER} height={FOLD + 14} style={{ position: 'absolute', ...smooth }}>
           <Defs>
             <LinearGradient id="fold" x1="0" y1="1" x2="0.5" y2="0.5"><Stop offset="0" stopColor={INK} stopOpacity={0.22} /><Stop offset="0.9" stopColor={INK} stopOpacity={0} /></LinearGradient>
           </Defs>
-          <Path d={`M12 0H${PAPER - FOLD}l${FOLD} ${FOLD}v2H0V12A12 12 0 0 1 12 0z`} fill="#FFFFFF" />
+          <Path d={`M12 0H${PAPER - FOLD}l${FOLD} ${FOLD}v14H0V12A12 12 0 0 1 12 0z`} fill="#FFFFFF" />
           {[strong, 'url(#fold)'].map((fill) => <Path key={fill} d={`M${PAPER - FOLD} 0l${FOLD} ${FOLD}h-19a9 9 0 0 1 -9 -9z`} fill={fill} />)}
         </Svg>
         <Col style={{ paddingTop: 15, paddingHorizontal: 17, paddingBottom: 13 }}>
@@ -98,7 +98,7 @@ export function Lot() {
             <View style={{ borderTopWidth: 1, borderColor: '#E6E0DB' }}>{categories.map((name, i) => <ScoreLine key={name} index={i} style={{ paddingTop: 3, paddingBottom: 2, borderBottomWidth: 1, borderColor: '#E6E0DB' }} />)}</View>
           ) : (
             <View style={{ borderTopWidth: 1, borderColor: '#E6E0DB', overflow: 'hidden' }}>
-              {Array.from({ length: 14 }, (_, i) => <View key={i} style={{ position: 'absolute', left: 0, right: 0, top: (i + 1) * line - 1, height: 1, backgroundColor: '#E6E0DB' }} />)}
+              {Array.from({ length: 14 }, (_, i) => <View key={i} style={{ position: 'absolute', left: 0, right: 0, top: (i + 1) * line - 1, height: 1, backgroundColor: '#E6E0DB', ...smooth }} />)}
               <Words step={step} line={line} />
             </View>
           )}
@@ -248,7 +248,7 @@ export function Sticker() {
           {detail ? (
             <Row gap={6} style={{ flexWrap: 'wrap' }}>
               {categories.map((name, i) => (
-                <Row key={name} gap={6} align="baseline" style={{ paddingVertical: 5, paddingHorizontal: 8, borderRadius: 8, backgroundColor: chips[i][1] }}>
+                <Row key={name} gap={6} style={{ paddingVertical: 5, paddingHorizontal: 8, borderRadius: 8, backgroundColor: chips[i][1] }}>
                   <Type face="Inter-SemiBold" size={12} line={16} color={chips[i][0]}>{name}</Type>
                   <Type face="Bricolage-Number" size={15} line={16} color={chips[i][0]}>{formatScore(scores[i])}</Type>
                 </Row>

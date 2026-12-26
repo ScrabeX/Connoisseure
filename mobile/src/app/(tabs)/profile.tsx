@@ -117,7 +117,7 @@ export default function ProfileScreen() {
   const router = useRouter();
   const { profile, groups, condition } = useDemo();
   const capsule = (
-    <Row style={{ borderRadius: 22, borderWidth: 1, borderColor: colors.glassLine, backgroundColor: colors.glass, boxShadow: shadows.card }}>
+    <Row style={{ borderRadius: 22, borderWidth: 1, borderColor: colors.glassLine, backgroundColor: colors.glass, boxShadow: shadows.button }}>
       <InboxButton plain />
       <RoundButton look="plain" icon="settings" label="Einstellungen" onPress={() => router.push('/settings')} />
     </Row>

@@ -28,7 +28,7 @@ export default function RoundScreen() {
   ];
   return (
     <Screen title={`Runde ${round.no}`} top={4}>
-      <View style={{ gap: 28, paddingTop: 24, paddingHorizontal: 20, borderRadius: 28, backgroundColor: colors.heroCopper, boxShadow: shadows.hero }}>
+      <View style={{ gap: 28, paddingTop: 24, paddingHorizontal: 20, borderRadius: 28, overflow: 'hidden', backgroundColor: colors.heroCopper, boxShadow: shadows.hero }}>
         <Row gap={12} justify="space-between">
           <Col gap={6} flex={1}>
             <Name v="titleL" room={(screen) => screen - 180} color="onDark" accessibilityRole="header">{`${findRestaurant(round.feasts[0].restaurantId).name} holt Runde ${round.no}`}</Name>

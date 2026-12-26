@@ -4,7 +4,7 @@ import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 
 import { Photo } from '@/components/photo';
 import { Pott } from '@/components/pott';
-import { light, ThemeContext } from '@/components/theme';
+import { light, ThemeContext, useTheme } from '@/components/theme';
 import { formatScore } from '@/lib/format';
 import { barsOf, paneOf, paperOf, WAVE } from './photo-designs';
 import { Checks } from './plain-designs';
@@ -88,12 +88,13 @@ const plain: Partial<Record<StoryDesign, (color: StoryColor) => ReactNode>> = {
 
 /** Vorschau eines Designs: die eigene Karte in klein, der untere Teil nur angedeutet. */
 export function DesignTile({ design, color, photo, score }: StoryStyle & { photo?: number; score: number }) {
+  const { scheme, colors } = useTheme();
   const withPhoto = photo !== undefined;
   const { ground, mark } = palettes[color];
   // Bei diesen beiden wird das Foto unten dunkler oder farbig, damit man die Schrift lesen kann.
   const dim = design === 'pure' ? ground : design === 'seal' ? '#141012' : undefined;
   return (
-    <View style={{ ...TILE, overflow: 'hidden', backgroundColor: ground }}>
+    <View style={{ ...TILE, overflow: 'hidden', backgroundColor: ground, boxShadow: scheme === 'dark' ? `0 0 0 1px ${colors.glassLine}` : undefined }}>
       {withPhoto && <Photo index={photo} />}
       {withPhoto && dim && <View style={{ position: 'absolute', left: 0, right: 0, top: 22, bottom: 0, backgroundImage: `linear-gradient(${dim}00, ${dim}D6 18px)` }} />}
       <Svg width={TILE.width} height={TILE.height} style={{ position: 'absolute' }}>{(withPhoto ? onPhoto : plain)[design]?.(color)}</Svg>

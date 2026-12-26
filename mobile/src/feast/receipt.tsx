@@ -4,7 +4,7 @@ import Svg, { Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 import { Col, Row } from '@/components/layout';
 import { categories } from '@/demo/data';
 import { formatScore } from '@/lib/format';
-import { CardStars, Digits, INK, Name, On, PLEA, Type, useCard } from './story-parts';
+import { CardStars, Digits, INK, Name, On, PLEA, smooth, Type, useCard } from './story-parts';
 
 type Size = readonly [size: number, line: number];
 type ReceiptProps = {
@@ -35,12 +35,12 @@ export function Receipt({ width, paper: [middle, edge], name, type: [size, line]
   const mono = { face: 'DMMono-Regular', size, line } as const;
   // Im Browser gelten Namen von Verläufen für die ganze Seite, deshalb hat jede Papierfarbe ihren eigenen.
   const fill = `paper${middle.slice(1)}`;
-  const rule = <Svg width="100%" height={1} style={{ marginVertical: gap }}><Line x2="100%" y1={0.5} y2={0.5} stroke={INK} strokeDasharray="4 3" /></Svg>;
+  const rule = <Svg width="100%" height={1} style={{ marginVertical: gap, ...smooth }}><Line x2="100%" y1={0.5} y2={0.5} stroke={INK} strokeDasharray="4 3" /></Svg>;
   return (
     <On ink={INK} accent={INK}>
       <View style={[{ position: 'absolute', bottom: -8, width, transformOrigin: '50% 100%' }, style]}>
         <View style={{ position: 'absolute', left: 6, right: 6, top: 14, bottom: 0, boxShadow: '0 6px 24px rgba(20,16,18,0.5)' }} />
-        <Svg width={width} height={LENGTH} style={{ position: 'absolute' }}>
+        <Svg width={width} height={LENGTH} style={{ position: 'absolute', ...smooth }}>
           <Defs>
             <LinearGradient id={fill} x1="0" y1="0" x2="1" y2="0">
               <Stop offset="0" stopColor={edge} /><Stop offset="0.12" stopColor={middle} /><Stop offset="0.88" stopColor={middle} /><Stop offset="1" stopColor={edge} />
@@ -63,7 +63,7 @@ export function Receipt({ width, paper: [middle, edge], name, type: [size, line]
               <Digits size={total} height={34} />
             </Row>
           )}
-          {story && <Svg width={130} height={26} style={{ alignSelf: 'center', marginTop: 13 }}><Line x2={130} y1={13} y2={13} stroke={INK} strokeWidth={26} strokeDasharray={code} /></Svg>}
+          {story && <Svg width={130} height={26} style={{ alignSelf: 'center', marginTop: 13, ...smooth }}><Line x2={130} y1={13} y2={13} stroke={INK} strokeWidth={26} strokeDasharray={code} /></Svg>}
         </Col>
       </View>
     </On>
