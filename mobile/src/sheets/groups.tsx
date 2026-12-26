@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { usePathname, useRouter } from 'expo-router';
 
 import { GroupBadge } from '@/components/avatar';
 import { Button } from '@/components/button';
@@ -13,6 +13,7 @@ import { isAdmin, MAX_GROUPS, setDemo, useDemo } from '@/demo/store';
 /** Wechselt zwischen den eigenen Gruppen. */
 export function GroupsSheet() {
   const router = useRouter();
+  const path = usePathname();
   const { groups, groupId } = useDemo();
   const full = groups.length >= MAX_GROUPS;
   const go = (action: () => void) => {
@@ -43,7 +44,10 @@ export function GroupsSheet() {
               subtitle={text}
               dot={dot}
               trailing={current ? <Icon name="check" size={22} color="primary" /> : isAdmin(group) ? <Badge icon="crown" label="Admin" tone="primaryFull" /> : null}
-              onPress={() => go(() => setDemo({ groupId: group.id }))}
+              onPress={() => go(() => {
+                setDemo({ groupId: group.id });
+                if (path !== '/') router.navigate('/');
+              })}
             />
           );
         })}

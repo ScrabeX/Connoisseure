@@ -37,6 +37,7 @@ export default function ManageGroupScreen() {
       <List>
         {rows.map(([icon, title, subtitle, href]) => <ListRow key={title} icon={icon} tone="primary" title={title} subtitle={subtitle} onPress={() => router.push(href)} />)}
       </List>
+      <List title="Für dich"><ListRow icon="person" tone="primary" title="Deine Einstellungen" subtitle="Sprache, Darstellung, Konto" onPress={() => router.push('/settings')} /></List>
       <List><ListRow icon="logout" danger title="Gruppe verlassen" onPress={() => openOverlay(<LeaveDialog />)} /></List>
     </Screen>
   );

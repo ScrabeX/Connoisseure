@@ -20,7 +20,7 @@ import { allFeasts, feastDetails } from '@/demo/history';
 import { average, findRestaurant, useDemo, useGroup, type Group } from '@/demo/store';
 import { formatScore, plural } from '@/lib/format';
 import { RoundFilterSheet } from '@/sheets/round-filter';
-import { RoundsMap } from './rounds-map';
+import { EmptyMap, RoundsMap } from './rounds-map';
 
 const views = [{ value: 'list', label: 'Liste', icon: undefined }, { value: 'map', label: 'Karte', icon: 'map' }, { value: 'photos', label: 'Fotos', icon: 'image' }] as const;
 type RoundsView = (typeof views)[number]['value'];
@@ -69,7 +69,7 @@ export function Rounds({ onCurrent }: { onCurrent: () => void }) {
         </Pressable>
       </Row>
       <Swap id={`${show}-${filter}`} at={views.findIndex(({ value }) => value === show)} style={{ gap: 16 }}>
-        {show === 'map' ? <RoundsMap feasts={feasts} round={round} /> : show === 'photos' ? <FeastPhotos feasts={feasts} /> : filter === null ? <RoundCards onCurrent={onCurrent} /> : <FeastList feasts={feasts} running={filter === group.round && group.done.length > 0} />}
+        {show === 'map' ? (feasts.length > 0 ? <RoundsMap feasts={feasts} round={round} /> : <EmptyMap onCurrent={onCurrent} />) : show === 'photos' ? <FeastPhotos feasts={feasts} /> : filter === null ? <RoundCards onCurrent={onCurrent} /> : <FeastList feasts={feasts} running={filter === group.round && group.done.length > 0} />}
       </Swap>
     </>
   );

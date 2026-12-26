@@ -103,7 +103,7 @@ Oben bleibt nirgends eine Leiste stehen: Der Kopf einer Seite und der Titel eine
 
 ### Stadtplan
 
-Der Plan besteht aus fertigen Bildern in `assets/demo/map/`: Hannover in vier Zoomstufen, dazu ein Stück Celle und Berlin. Gezeichnet sind sie aus freien Daten von OpenStreetMap (Lizenz ODbL, bezogen über Overture Maps). Deshalb steht auf jeder größeren Karte „© OpenStreetMap“. Die Bilder zeigt `expo-image`: Es behält sie im Speicher, darum steht die Karte im Vollbild sofort. Tippen wertet die Karte selbst aus: Es zählt das Restaurant, das dem Finger am nächsten ist.
+Der Plan besteht aus fertigen Bildern in `assets/demo/map/`: Hannover in vier Zoomstufen, dazu ein Stück Celle und Berlin. Gezeichnet sind sie aus freien Daten von OpenStreetMap (Lizenz ODbL, bezogen über Overture Maps). Deshalb steht auf jeder größeren Karte „© OpenStreetMap“. Die Bilder zeigt `expo-image`: Es behält sie im Speicher, darum steht die Karte im Vollbild sofort. Tippen wertet die Karte selbst aus: Es zählt das Restaurant, das dem Finger am nächsten ist. Ein kleiner Ausschnitt (`MapStill`) ist ein Bild. Mit `onOpen` lässt er sich wischen und zoomen, und ein Tipp öffnet ihn im Vollbild.
 
 ### Absturz-Reports
 

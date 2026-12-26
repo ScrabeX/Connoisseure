@@ -20,6 +20,7 @@ export function GroupMenuSheet() {
         <ListRow icon="link" tone="primary" title="Leute einladen" onPress={go('/group/invite')} />
         {admin && <ListRow icon="crown" tone="primary" title="Gruppe verwalten" onPress={go('/group/manage')} />}
         <ListRow icon="bell" tone="primary" title="Benachrichtigungen der Gruppe" onPress={go(`/settings/notifications/${group.id}`)} />
+        <ListRow icon="person" tone="primary" title="Deine Einstellungen" subtitle="Sprache, Darstellung, Konto" onPress={go('/settings')} />
         <ListRow icon="logout" danger title="Gruppe verlassen" onPress={() => openOverlay(<LeaveDialog />)} />
       </List>
     </Sheet>

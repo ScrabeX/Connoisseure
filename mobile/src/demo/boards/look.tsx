@@ -17,6 +17,7 @@ export const lookAreas: Area[] = [
       at('B5.01f', 'Runden laden', '/?view=rounds', () => stage('ready', {}, { condition: 'loading' })),
       at('B5.01g', 'Nur eine Runde', '/?view=rounds&round=4', () => stage('ready')),
       at('B5.01h', 'Karte im Vollbild', '/round/map', () => stage('ready')),
+      at('B5.01i', 'Karte, noch nirgends gegessen', '/?view=rounds&show=map', () => stage('collecting', { round: 1, rounds: [] })),
       at('B5.03', 'Statistik', '/?view=stats', () => stage('ready')),
       at('B5.03b', 'Statistik, noch leer', '/?view=stats', () => stage('new')),
     ],
