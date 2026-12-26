@@ -7,6 +7,7 @@ import { Tile } from '@/components/card';
 import { Col, Row } from '@/components/layout';
 import { openOverlay } from '@/components/overlay';
 import { BigScore, CategoryBars, OwnScore } from '@/components/score-board';
+import { Swap } from '@/components/swap';
 import { Bold, Name, Text } from '@/components/text';
 import { useTheme } from '@/components/theme';
 import { byWhom, ME, people, person, totalScore, whoIsMissing } from '@/demo/data';
@@ -16,6 +17,7 @@ import { formatScore } from '@/lib/format';
 import { FinishDialog } from '@/sheets/finish-dialog';
 import { ContactBack } from './back';
 import { HeroCard } from './card';
+import { PlateRound } from './plate-round';
 
 /** Das Festmahl läuft: Wer hat bewertet, und wie steht es? Es endet, sobald alle bewertet haben. */
 export function Running({ group }: { group: Group }) {
@@ -27,6 +29,9 @@ export function Running({ group }: { group: Group }) {
   const restaurant = findRestaurant(drawn.restaurantId);
   const there = attending.includes(ME);
   const own = ownPhotos(group.photos);
+  // Erst das Foto vom eigenen Teller, dann geht es ans Bewerten.
+  const plateMissing = there && !myRating && own.length === 0;
+  const shoot = () => addPhoto(nextPhoto(own));
   const missing = attending.filter((name) => !rated.includes(name));
   const reviews = currentReviews(group);
   const stand = average(reviews.map((review) => totalScore(review.scores, weights)));
@@ -75,33 +80,38 @@ export function Running({ group }: { group: Group }) {
           )}
         </>
       ) : (
-        <View style={box}>
-          <Row gap={16}>
-            <View style={{ width: 110, height: 80, alignItems: 'center', justifyContent: 'center' }}>
-              <Image source={require('@/assets/demo/hidden-score.png')} style={{ position: 'absolute', width: 130, height: 100 }} />
-              <Tile icon="lock" tone="accentFull" size={40} round />
-            </View>
-            <Col gap={4} flex={1}>
-              <Text v="voice" color="onDark">{there ? 'Erst bewerten, dann gucken.' : 'Du warst nicht dabei.'}</Text>
-              <Text v="bodyS" color="onDarkMuted">
-                {there ? 'Die Noten der anderen bleiben verdeckt, bis du selbst bewertet hast.' : 'Noten und Kommentare siehst du, sobald das Festmahl abgeschlossen ist.'}
-              </Text>
-            </Col>
-          </Row>
-          <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.10)' }} />
-          <Row gap={12}>
-            <AvatarStack people={people(attending.filter((name) => rated.includes(name)))} missing={people(missing)} size={28} onDark />
-            <Text v="bodyS" color="onDark" style={{ flex: 1 }}><Bold>{rated.length} von {attending.length}</Bold> {rated.length === 1 ? 'hat' : 'haben'} bewertet</Text>
-          </Row>
-        </View>
+        <Swap id={String(plateMissing)} style={box}>
+          {plateMissing ? <PlateRound names={attending} photos={group.photos} /> : (
+            <>
+              <Row gap={16}>
+                <View style={{ width: 110, height: 80, alignItems: 'center', justifyContent: 'center' }}>
+                  <Image source={require('@/assets/demo/hidden-score.png')} style={{ position: 'absolute', width: 130, height: 100 }} />
+                  <Tile icon="lock" tone="accentFull" size={40} round />
+                </View>
+                <Col gap={4} flex={1}>
+                  <Text v="voice" color="onDark">{there ? 'Erst bewerten, dann gucken.' : 'Du warst nicht dabei.'}</Text>
+                  <Text v="bodyS" color="onDarkMuted">
+                    {there ? 'Die Noten der anderen bleiben verdeckt, bis du selbst bewertet hast.' : 'Noten und Kommentare siehst du, sobald das Festmahl abgeschlossen ist.'}
+                  </Text>
+                </Col>
+              </Row>
+              <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.10)' }} />
+              <Row gap={12}>
+                <AvatarStack people={people(attending.filter((name) => rated.includes(name)))} missing={people(missing)} size={28} onDark />
+                <Text v="bodyS" color="onDark" style={{ flex: 1 }}><Bold>{rated.length} von {attending.length}</Bold> {rated.length === 1 ? 'hat' : 'haben'} bewertet</Text>
+              </Row>
+            </>
+          )}
+        </Swap>
       )}
 
       <Col gap={8}>
-        {there && !myRating && <Button variant="accent" icon="star" label="Jetzt bewerten" onPress={() => router.push('/feast/rate')} />}
+        {plateMissing && <Button variant="accent" icon="camera" label="Teller fotografieren" onPress={shoot} />}
+        {there && !myRating && <Button variant={plateMissing ? 'outlineDark' : 'accent'} icon="star" label="Jetzt bewerten" onPress={() => router.push('/feast/rate')} />}
         {myRating && (reviews.length > 1
           ? <Button variant="accent" icon="eye" label="Alle Bewertungen ansehen" onPress={() => router.push('/feast/current')} />
           : <Button variant="accent" icon="share" label="Deine Bewertung teilen" onPress={() => router.push('/feast/share')} />)}
-        {there && own.length < MAX_PHOTOS && <Button variant="outlineDark" icon="camera" label="Foto hochladen" onPress={() => addPhoto(nextPhoto(own))} />}
+        {there && !plateMissing && own.length < MAX_PHOTOS && <Button variant="outlineDark" icon="camera" label={own.length > 0 ? 'Noch ein Foto' : 'Foto hochladen'} onPress={shoot} />}
         {closable && (
           <>
             <Button variant="outlineDark" icon="check" label="Festmahl abschließen" onPress={() => openOverlay(<FinishDialog missing={missing} />)} />

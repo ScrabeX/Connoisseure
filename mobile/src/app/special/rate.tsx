@@ -9,7 +9,8 @@ import { whereIs } from '@/demo/data';
 import { daysUntil } from '@/demo/dates';
 import { findRestaurant, saveSpecial, useDemo } from '@/demo/store';
 import { useDraft } from '@/rating/draft';
-import { CategoryStars, CommentField, PhotoPicker, ScoreBox, SubmitRating } from '@/rating/fields';
+import { CategoryStars, CommentField, ScoreBox, SubmitRating } from '@/rating/fields';
+import { PhotoPicker } from '@/rating/photo-picker';
 
 /** Sonderfestmahl bewerten oder, mit `id`, ein gesichertes bearbeiten. */
 export default function RateSpecialScreen() {
@@ -59,12 +60,12 @@ export default function RateSpecialScreen() {
         )
       }
     >
+      <PhotoPicker photos={rating.photos} onChange={(photos) => change({ ...rating, photos })} />
       <ScoreBox scores={rating.scores} />
       {when.fields}
       {when.wheel}
       <CategoryStars scores={rating.scores} onChange={(scores) => change({ ...rating, scores })} />
       <CommentField value={rating.comment} onChange={(comment) => change({ ...rating, comment })} />
-      <PhotoPicker photos={rating.photos} onChange={(photos) => change({ ...rating, photos })} />
     </TallSheet>
   );
 }

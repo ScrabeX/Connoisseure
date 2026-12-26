@@ -141,7 +141,7 @@ export default function ShareScreen() {
   const take = (photo: number, photoBy?: string) => setCard({ photo, photoBy, design: card?.photo === undefined ? 'lot' : card.design });
   const shoot = () => {
     const photo = nextPhoto(own);
-    if (special) saveSpecial({ ...special, rating: { ...special.rating, photos: [...own, photo] } });
+    if (special) saveSpecial({ ...special, rating: { ...special.rating, photos: [photo, ...own] } });
     else addPhoto(photo, id);
     take(photo);
   };

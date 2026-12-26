@@ -8,8 +8,8 @@ registerHooks({ resolve: (name, context, next) => next(withEnding(name), context
 const { ME, othersLots } = await import('./data.ts');
 const { addDays } = await import('./dates.ts');
 const {
-  answerDate, bookTable, changeFeastDate, changeRules, closePot, drawLot, finishDraw, getGroup, initialDemo, nextDeadline, nextPhoto, openVeto, othersRate, rateFeast, readyToDraw, removeMember, saveSpecial, setDemo,
-  setFeastDate, startFeast, startRound, updateGroup, useDemo, vetoNeeds,
+  addPhoto, answerDate, bookTable, changeFeastDate, changeRules, closePot, drawLot, finishDraw, getGroup, initialDemo, nextDeadline, nextPhoto, openVeto, othersRate, photo, rateFeast, readyToDraw, removeMember, saveSpecial,
+  setDemo, setFeastDate, setOwnPhotos, startFeast, startRound, updateGroup, useDemo, vetoNeeds,
 } = await import('./store.ts');
 
 const [connoisseure] = initialDemo.groups;
@@ -81,6 +81,15 @@ test('a feast ends with the last missing rating, or when the last person missing
   begin('dc', { ...running, rated: ['Lucas', ME], myRating: { scores: [4, 3, 5, 4], comment: 'Gut', photos: [] } });
   removeMember('Bea');
   assert.equal(getGroup().done.length, 1);
+});
+
+test('photos taken before rating stay with the feast, next to those of the others', () => {
+  begin('dc', { phase: 'running', drawn: { ...othersLots.Lucas, by: 'Lucas' }, attending: ['Lucas', 'Bea', ME], rated: ['Lucas'], photos: [photo(5, 'Lucas')] });
+  addPhoto(0);
+  addPhoto(1);
+  setOwnPhotos([1]);
+  rateFeast({ scores: [4, 3, 5, 4], comment: 'Gut', photos: [] });
+  assert.deepEqual(getGroup().photos.map((item) => [item.photo, item.by.name]), [[1, ME], [5, 'Lucas']]);
 });
 
 test('a new date asks everyone again, a new deadline alone does not', () => {

@@ -1,16 +1,15 @@
 import { View } from 'react-native';
 
-import { Button, RoundButton, type ButtonProps } from '@/components/button';
+import { Button, type ButtonProps } from '@/components/button';
 import { TextField } from '@/components/field';
 import { Col, Row } from '@/components/layout';
-import { AddPhoto, Photo } from '@/components/photo';
 import { Pott, type PottMood } from '@/components/pott';
 import { WeightBadge } from '@/components/score-board';
 import { StarInput } from '@/components/stars';
 import { Text } from '@/components/text';
 import { useTheme } from '@/components/theme';
 import { categories, defaultWeights, totalScore, type Scores } from '@/demo/data';
-import { MAX_PHOTOS, nextPhoto, type Rating } from '@/demo/store';
+import type { Rating } from '@/demo/store';
 import { formatScore } from '@/lib/format';
 
 export const emptyRating: Rating = { scores: [0, 0, 0, 0], comment: '', photos: [] };
@@ -62,38 +61,6 @@ export function CommentField({ value, onChange }: { value: string; onChange: (co
       value={value}
       onChangeText={onChange}
     />
-  );
-}
-
-const tile = { width: 96, height: 96, borderRadius: 12 };
-
-/** Eigene Fotos. Statt der Kamera kommt im Prototyp der nächste Platzhalter dazu. */
-export function PhotoPicker({ photos, onChange, note }: { photos: number[]; onChange: (photos: number[]) => void; note?: string }) {
-  const { colors } = useTheme();
-  return (
-    <Col gap={12}>
-      <Row justify="space-between" gap={8}>
-        <Text v="titleS" accessibilityRole="header">Fotos</Text>
-        {note && <Text v="bodyS" color="muted">{note}</Text>}
-      </Row>
-      <Row gap={12} style={{ flexWrap: 'wrap' }}>
-        {photos.map((photo, i) => (
-          <View key={i} style={tile}>
-            <Photo index={photo} style={{ borderRadius: tile.borderRadius }} />
-            <RoundButton
-              icon="close"
-              label={`Foto ${i + 1} entfernen`}
-              size={28}
-              iconSize={16}
-              color="onDark"
-              onPress={() => onChange(photos.filter((_, k) => k !== i))}
-              style={{ position: 'absolute', top: 4, right: 4, borderWidth: 0, backgroundColor: colors.dark }}
-            />
-          </View>
-        ))}
-        {photos.length < MAX_PHOTOS && <AddPhoto count={photos.length} style={tile} onPress={() => onChange([...photos, nextPhoto(photos)])} />}
-      </Row>
-    </Col>
   );
 }
 

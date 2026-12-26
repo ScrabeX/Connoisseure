@@ -32,6 +32,7 @@ const looks = {
   glassDark: { bg: 'darkButton', text: 'onDark' },
   textLight: { bg: 'transparent', text: 'onDark' },
   white: { bg: 'surface', text: 'text' },
+  onSoft: { bg: 'surface', text: 'onAccentSoft' },
 } satisfies Record<string, Look>;
 
 const sizes = {

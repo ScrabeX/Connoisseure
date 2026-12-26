@@ -191,7 +191,7 @@ export const initialDemo: Demo = {
   shared: [],
   specials: [],
   drafts: {},
-  unread: ['drawn', 'deadline', 'request'],
+  unread: ['drawn', 'plates', 'deadline', 'request'],
   nextDrawn: ME,
   testButton: true,
 };
@@ -483,8 +483,7 @@ export const othersRate = (names: string[]) => {
 export const rateFeast = (myRating: Rating) => {
   // Während man selbst schreibt, sind drei andere schon fertig.
   if (getGroup().rated.length === 0) othersRate(getGroup().attending.filter((name) => name !== ME).slice(0, 3));
-  const { rated, photos } = getGroup();
-  updateGroup({ myRating, rated: [...rated, ME], photos: [...myRating.photos.map((index) => photo(index, ME)), ...photos] });
+  updateGroup({ myRating, rated: [...getGroup().rated, ME] });
   return endWhenAllRated();
 };
 
@@ -588,11 +587,13 @@ export function nextPhoto(own: number[]) {
   while (own.includes(next)) next++;
   return next;
 }
-/** Ein eigenes Foto, beim laufenden Festmahl oder mit `id` zu einem früheren. */
+/** Die eigenen Fotos vom laufenden Festmahl, neueste zuerst. Alle am Tisch sehen sie gleich, nicht erst mit der Bewertung. */
+export const setOwnPhotos = (own: number[]) => updateGroup({ photos: [...own.map((index) => photo(index, ME)), ...getGroup().photos.filter(({ by }) => by.name !== ME)] });
+/** Noch ein eigenes Foto, beim laufenden Festmahl oder mit `id` zu einem früheren. */
 export const addPhoto = (index: number, id = 'current') => {
   const { photos, laterPhotos } = getGroup();
-  const added = photo(index, ME);
-  updateGroup(id === 'current' ? { photos: [added, ...photos] } : { laterPhotos: { ...laterPhotos, [id]: [added, ...(laterPhotos[id] ?? [])] } });
+  if (id === 'current') return setOwnPhotos([index, ...ownPhotos(photos)]);
+  updateGroup({ laterPhotos: { ...laterPhotos, [id]: [photo(index, ME), ...(laterPhotos[id] ?? [])] } });
 };
 
 /** Verlässt die aktuelle Gruppe und landet in der nächsten. */

@@ -87,7 +87,7 @@ export default function FeastScreen() {
             {photos.length > 0 && <Pressable accessibilityRole="button" hitSlop={12} onPress={() => router.push(`/feast/photos?feast=${id}`)}><Text v="labelS" color="link">Alle {photos.length}</Text></Pressable>}
           </Row>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
-            {canAdd && <AddPhoto count={own.length} label="Foto dazu" style={tile} onPress={() => addPhoto(nextPhoto(own), id)} />}
+            {canAdd && <AddPhoto count={own.length} style={tile} onPress={() => addPhoto(nextPhoto(own), id)} />}
             <LayoutAnimationConfig skipEntering>
               {photos.map((item, i) => (
                 <Slot key={photos.length - i}>

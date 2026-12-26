@@ -1,9 +1,8 @@
 import { StyleSheet, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
-import { Icon } from '@/components/icon';
 import { Col, Row } from '@/components/layout';
-import { Photo, type TablePhoto } from '@/components/photo';
+import { CameraRing, Photo, type TablePhoto } from '@/components/photo';
 import { Press } from '@/components/press';
 import { Text } from '@/components/text';
 import { useTheme } from '@/components/theme';
@@ -15,9 +14,7 @@ export function MissingPhoto({ others, onTake }: { others: TablePhoto[]; onTake:
   const growth = { maxFontSizeMultiplier: 1.2 };
   return (
     <Col align="center" style={[StyleSheet.absoluteFill, { paddingTop: 20, backgroundColor: colors.fill }]}>
-      <View style={{ width: 58, height: 58, borderRadius: 29, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name="camera" size={26} color="accent" />
-      </View>
+      <CameraRing />
       <Text v="titleS" center {...growth} style={{ paddingTop: 9 }}>Hier fehlt dein Foto</Text>
       <Text v="bodyS" color="muted" center textBreakStrategy="balanced" {...growth} style={{ paddingTop: 1, paddingHorizontal: 24 }}>Damit bekommt deine Karte im Feed viel mehr Platz.</Text>
       {others.length > 0 && (

@@ -15,8 +15,18 @@ export function Photo({ index, style }: { index: number; style?: StyleProp<Image
   return <Image source={source} contentPosition={{ top: `${middle * 100}%` }} accessibilityLabel="Foto vom Festmahl" style={[{ width: '100%', height: '100%' }, style]} />;
 }
 
+/** Gestrichelter Kreis mit Kamera: Hier fehlt noch ein Foto. */
+export function CameraRing() {
+  const { colors } = useTheme();
+  return (
+    <View style={{ width: 58, height: 58, borderRadius: 29, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name="camera" size={26} color="accent" />
+    </View>
+  );
+}
+
 /** Gestrichelte Kachel für noch ein eigenes Foto. `count` sind schon da. */
-export function AddPhoto({ count, label, style, onPress }: { count: number; label?: string; style: ViewStyle; onPress: () => void }) {
+export function AddPhoto({ count, style, onPress }: { count: number; style: ViewStyle; onPress: () => void }) {
   const { colors } = useTheme();
   return (
     <Press
@@ -26,7 +36,7 @@ export function AddPhoto({ count, label, style, onPress }: { count: number; labe
       style={[{ gap: 4, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.control }, style]}
     >
       <Icon name="camera" size={22} color="muted" />
-      {label && <Text v="labelS">{label}</Text>}
+      <Text v="labelS">Foto dazu</Text>
       <Text v="caption" color="muted">{count} von {MAX_PHOTOS}</Text>
     </Press>
   );

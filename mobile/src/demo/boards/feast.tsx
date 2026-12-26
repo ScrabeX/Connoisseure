@@ -7,10 +7,11 @@ import { eveningPhotos, finishFeast, photo, type Demo, type Group, type Rating }
 import { at, home, type Area } from './board';
 
 const half: Rating = { scores: [4.5, 0, 4, 0], comment: '', photos: [] };
-const full: Rating = { scores: myReview.scores, comment: myReview.comment, photos: [0, 1, 2] };
+const full: Rating = { scores: myReview.scores, comment: myReview.comment, photos: [] };
 const guest = JSON.stringify({ scores: [4, 4, 4.5, 4.5], comment: 'Danke fürs Mitnehmen!', photos: [] } satisfies Rating);
+const photographed: Partial<Group> = { photos: [photo(0, ME), photo(1, ME), photo(2, ME), ...eveningPhotos] };
 /** Dein Vorschlag, du hast bewertet und drei Fotos gemacht. */
-const shared: Partial<Group> = { ...drawnMe, ...iRated, photos: [photo(0, ME), photo(1, ME), photo(2, ME), ...eveningPhotos] };
+const shared: Partial<Group> = { ...drawnMe, ...iRated, ...photographed };
 const running = (patch: Partial<Group> = {}, demo?: Partial<Demo>) => () => stage('running', patch, demo);
 const nothing = () => {};
 /** Gerade zu Ende gegangen, alle sechs und ein Gast haben bewertet. */
@@ -33,8 +34,8 @@ export const feastArea: Area = {
     home('B4.04d', 'Abschließen, obwohl jemand fehlt', 'running', { ...drawnMe, rated: ['Lucas', 'Cerell', ME], myRating: full }, <FinishDialog missing={['Bea', 'Peer']} />),
     at('B4.05', 'Bewerten', '/feast/rate', running(asMember)),
     at('B4.05b', 'Bewerten, halb fertig', '/feast/rate', running(asMember, { drafts: { 'dc broyhan': half } })),
-    at('B4.05c', 'Bewerten, fertig', '/feast/rate', running(asMember, { drafts: { 'dc broyhan': full } })),
-    at('B4.05e', 'Bewerten ohne Netz (auf „Bewertung abgeben“ tippen)', '/feast/rate', running(asMember, { drafts: { 'dc broyhan': full }, condition: 'offline' })),
+    at('B4.05c', 'Bewerten, fertig', '/feast/rate', running({ ...asMember, ...photographed }, { drafts: { 'dc broyhan': full } })),
+    at('B4.05e', 'Bewerten ohne Netz (auf „Bewertung abgeben“ tippen)', '/feast/rate', running({ ...asMember, ...photographed }, { drafts: { 'dc broyhan': full }, condition: 'offline' })),
     at('B4.06', 'Noten aufdecken', '/feast/reveal', running({ ...asMember, ...iRated })),
     at('B4.06c', 'Du legst vor', '/feast/reveal', running({ ...asMember, ...iRated, rated: [ME] })),
     at('B4.06d', 'Alle haben bewertet', '/feast/reveal?feast=dc-4-3', over),

@@ -104,7 +104,7 @@ export function AvatarStack({ people, missing = [], size = 32, max = 7, onDark =
         </View>
       )}
       {missing.map((p, i) => (
-        <View key={i} style={[ringed(false), i === 0 && people.length > 0 && { marginLeft: -2 }]}><Avatar person={p} size={size} missing onDark={onDark} /></View>
+        <View key={i} style={ringed(i === 0)}><Avatar person={p} size={size} missing onDark={onDark} /></View>
       ))}
     </Row>
   );
