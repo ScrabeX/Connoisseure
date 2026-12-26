@@ -24,6 +24,7 @@ const looks = {
   outline: { bg: 'surface', text: 'text', border: 'lineStrong' },
   fill: { bg: 'fill', text: 'text' },
   text: { bg: 'transparent', text: 'link' },
+  quiet: { bg: 'transparent', text: 'muted' },
   danger: { bg: 'danger', pressed: 'dangerPressed', text: 'onDanger' },
   dangerSoft: { bg: 'dangerSoft', text: 'danger' },
   ink: { bg: 'dark', text: 'onDark' },

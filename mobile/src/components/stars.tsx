@@ -17,28 +17,35 @@ const STARS = [0, 1, 2, 3, 4];
 
 const outline = { strokeWidth: 1.4, strokeLinejoin: 'round' } as const;
 
-type StarsProps = { value: number; size?: number; gap?: number; color?: Color; line?: Color; empty?: Color };
+type StarRowProps = { value: number; size?: number; gap?: number; color: string; line?: string; empty?: string };
 
 /** Fünf Sterne in halben Schritten, abgerundet. */
-export function Stars({ value, size = 16, gap = 0.7, color = 'star', line = 'starLine', empty = 'starEmpty' }: StarsProps) {
-  const { colors } = useTheme();
+export function StarRow({ value, size = 16, gap = 0.7, color, line = color, empty = color }: StarRowProps) {
   const step = 24 + (gap / size) * 24;
   return (
     <Svg width={size * 5 + gap * 4} height={size} viewBox={`0 0 ${step * 4 + 24} 24`}>
       {STARS.map((i) => (
         <G key={i} x={i * step}>
           {value >= i + 1 ? (
-            <Path d={STAR} fill={colors[color]} stroke={colors[line]} {...outline} />
+            <Path d={STAR} fill={color} stroke={line} {...outline} />
           ) : (
             <>
-              <Path d={STAR} fill="none" stroke={colors[empty]} {...outline} />
-              {value >= i + 0.5 && <Path d={HALF} fill={colors[color]} stroke={colors[line]} {...outline} />}
+              <Path d={STAR} fill="none" stroke={empty} {...outline} />
+              {value >= i + 0.5 && <Path d={HALF} fill={color} stroke={line} {...outline} />}
             </>
           )}
         </G>
       ))}
     </Svg>
   );
+}
+
+type StarsProps = Pick<StarRowProps, 'value' | 'size' | 'gap'> & { color?: Color; line?: Color; empty?: Color };
+
+/** Dieselben in den Farben der App. */
+export function Stars({ color = 'star', line = 'starLine', empty = 'starEmpty', ...props }: StarsProps) {
+  const { colors } = useTheme();
+  return <StarRow {...props} color={colors[color]} line={colors[line]} empty={colors[empty]} />;
 }
 
 const BIG = 44;

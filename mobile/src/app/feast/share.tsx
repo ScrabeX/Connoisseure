@@ -1,43 +1,40 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
-import Animated, {
-  clamp, FadeIn, FadeOut, useAnimatedReaction, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue,
-} from 'react-native-reanimated';
+import Animated, { clamp, useAnimatedReaction, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { haptic, RoundButton } from '@/components/button';
+import { Button, haptic, RoundButton } from '@/components/button';
 import { Segments } from '@/components/field';
 import { Icon } from '@/components/icon';
 import { Col, Row } from '@/components/layout';
-import { curve, once, useGlide } from '@/components/motion';
+import { curve, once } from '@/components/motion';
 import { hideToast, showToast } from '@/components/overlay';
 import { Press } from '@/components/press';
 import { Screen, useBack } from '@/components/screen';
 import { Text } from '@/components/text';
-import { light, MAX_WIDTH, ThemeContext, useTheme } from '@/components/theme';
+import { MAX_WIDTH, useTheme } from '@/components/theme';
 import { web } from '@/components/wheel';
-import { ME, totalScore } from '@/demo/data';
+import { FORMER, ME, totalScore } from '@/demo/data';
 import { feastDetails } from '@/demo/history';
-import { findRestaurant, saveSpecial, sharePost, unsharePost, useDemo, useGroup } from '@/demo/store';
-import { ScaledStory, STORY_RATIO, type StoryContent, type StoryLook } from '@/feast/story-card';
+import { addPhoto, findRestaurant, nextPhoto, ownPhotos, saveSpecial, sharePost, unsharePost, useDemo, useGroup } from '@/demo/store';
+import { DesignPicker, PhotoTile } from '@/feast/design-picker';
+import { MissingPhoto } from '@/feast/missing-photo';
+import { possibleStyle, type Story, type StoryColor, type StoryContent, type StoryDesign } from '@/feast/story';
+import { ScaledStory, STORY_RATIO } from '@/feast/story-card';
 import { formatScore } from '@/lib/format';
 import { ShareRow } from '@/sheets/share';
 
 const GAP = 12;
-/** Kopf, Kreise, Knopf und Ziele samt Abständen. Was darüber hinaus an Höhe da ist, bekommt die Karte. */
-const AROUND = 286;
+/** Kopf, Kacheln, Knopf und Ziele samt Abständen. Was darüber hinaus an Höhe da ist, bekommt die Karte. */
+const AROUND = 315;
+/** Kleiner wird sie nicht, dann scrollt der Bildschirm. */
+const SMALLEST = 176;
 /** So viel kleiner sind die Karten daneben. */
 const SHRINK = 0.08;
-const SPOT = 44;
 
 const contentNames: Record<StoryContent, string> = { rating: 'Bewertung', detail: 'Im Detail', plea: 'Plädoyer' };
-const looks: [StoryLook, string, string][] = [
-  ['green', 'Grün', '#2E6650'], ['dark', 'Dunkel', light.colors.dark], ['copper', 'Kupfer', light.colors.accent], ['gingham', 'Karo', light.colors.accentFaint], ['photo', 'Nur Foto', light.colors.fill],
-];
-const firstLooks: Record<StoryContent, StoryLook> = { rating: 'green', detail: 'dark', plea: 'copper' };
 
 const flyAway = once({
   from: { opacity: 1, transform: [{ translateY: 0 }], animationTimingFunction: curve(0.5, 0, 0.75, 0) },
@@ -76,18 +73,6 @@ function FeedButton({ shared, onPress }: { shared: boolean; onPress: () => void 
   );
 }
 
-function LookButton({ look, name, color, selected, onPress }: { look: StoryLook; name: string; color: string; selected: boolean; onPress: () => void }) {
-  const { colors } = useTheme();
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected }} onPress={onPress} style={{ width: SPOT, height: SPOT, alignItems: 'center', justifyContent: 'center' }}>
-      <View style={{ width: 28, height: 28, borderRadius: 14, borderWidth: 1, borderColor: colors.lineStrong, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: color }}>
-        {look === 'gingham' && <Svg width={28} height={28} style={{ position: 'absolute' }}><Path d="M0 0h7v28H0zM14 0h7v28h-7z" fill="rgba(184,80,47,0.45)" /><Path d="M0 0h28v7H0zM0 14h28v7H0z" fill="rgba(184,80,47,0.45)" /></Svg>}
-        {look === 'photo' && <ThemeContext value={light}><Icon name="image" size={16} color="muted" /></ThemeContext>}
-      </View>
-    </Pressable>
-  );
-}
-
 /** Die Karten daneben liegen etwas kleiner und wachsen auf dem Weg in die Mitte. */
 function Slide({ index, position, width, children }: { index: number; position: SharedValue<number>; width: number; children: ReactNode }) {
   const style = useAnimatedStyle(() => {
@@ -97,9 +82,8 @@ function Slide({ index, position, width, children }: { index: number; position: 
   return <Animated.View style={[style, web({ scrollSnapAlign: 'center' })]}>{children}</Animated.View>;
 }
 
-/** Eigene Bewertung als Bild. Die Reiter oben wechseln, was darauf steht, die Kreise das Design. */
+/** Eigene Bewertung als Bild. Die Reiter oben wechseln, was darauf steht, die Kacheln darunter Foto, Design und Farbe. */
 export default function ShareScreen() {
-  const { colors, shadows } = useTheme();
   const back = useBack();
   const still = useReducedMotion();
   const insets = useSafeAreaInsets();
@@ -110,7 +94,7 @@ export default function ShareScreen() {
   const feast = special ? undefined : feastDetails(group, id);
   const screen = Math.min(window.width, MAX_WIDTH);
   const bottom = Math.max(insets.bottom, 16);
-  const width = Math.min(0.76 * screen, STORY_RATIO * (window.height - insets.top - bottom - AROUND));
+  const width = Math.max(SMALLEST, Math.min(0.76 * screen, STORY_RATIO * (window.height - insets.top - bottom - AROUND)));
 
   const pager = useAnimatedRef<Animated.ScrollView>();
   const position = useSharedValue(0);
@@ -124,29 +108,56 @@ export default function ShareScreen() {
       if (was !== null && now !== was) scheduleOnRN(setIndex, now);
     },
   );
-  const [chosen, setChosen] = useState(firstLooks);
-  const glide = useGlide('transform');
+
+  const postId = special?.id ?? `own-${feast?.id}`;
+  const post = useDemo((state) => state.shared.find((other) => other.id === postId && !other.hidden));
+  const own = special ? special.rating.photos : ownPhotos(feast?.photos ?? []);
+  // Was gerade auf der Karte ist. Ohne Foto und ohne Design ist sie noch leer.
+  const [card, setCard] = useState<Pick<Story, 'photo' | 'photoBy' | 'design'> | undefined>(() => {
+    if (post) return { photo: post.story.photo, photoBy: post.story.photoBy, design: post.story.design };
+    return own.length ? { photo: own[0], design: 'lot' } : undefined;
+  });
+  const [colors, setColors] = useState<Partial<Record<StoryDesign, StoryColor>>>(post ? { [post.story.design]: post.story.color } : {});
 
   const mine = special?.rating ?? feast?.reviews.find((review) => review.by === ME);
-  const postId = special?.id ?? `own-${feast?.id}`;
-  const shared = useDemo((state) => state.shared.some((post) => post.id === postId && !post.hidden));
   if (!mine) return null;
 
   const restaurant = findRestaurant((special ?? feast)?.restaurantId ?? '');
-  const photo = special ? special.rating.photos[0] : feast?.photos.find((item) => item.by.name === ME)?.photo;
+  const score = totalScore(mine.scores, feast?.weights);
   // Das Plädoyer teilt man nur, wenn es das eigene ist.
   const plea = feast?.by === ME ? feast.plea : undefined;
-  const contents: StoryContent[] = ['rating', 'detail', ...(plea ? ['plea' as const] : [])];
+  const contents: StoryContent[] = card ? ['rating', 'detail', ...(plea ? ['plea' as const] : [])] : ['rating'];
   const content = contents[Math.min(index, contents.length - 1)];
-  const storyOf = (which: StoryContent) => ({ content: which, look: chosen[which], restaurant, scores: mine.scores, weights: feast?.weights, text: which === 'plea' ? (plea ?? '') : mine.comment, photo });
-  const spots = looks.filter(([look]) => look !== 'photo' || photo !== undefined);
+  const storyOf = (which: StoryContent): Story => ({
+    content: which, restaurant, scores: mine.scores, weights: feast?.weights, text: which === 'plea' ? (plea ?? '') : mine.comment,
+    ...card, ...(card ? possibleStyle({ design: card.design, color: colors[card.design] }, card.photo !== undefined) : { design: 'band', color: 'green' }),
+  });
   // Beim laufenden Festmahl haben noch nicht alle bewertet, am Tisch sitzen sie trotzdem.
   const atTable = id && id !== 'current' ? feast?.reviews.filter((review) => !review.guest).length : group.attending.length;
-  const show = (which: StoryContent) => pager.current?.scrollTo({ x: contents.indexOf(which) * (width + GAP), animated: !still });
+  const show = (which: StoryContent, animated = !still) => pager.current?.scrollTo({ x: contents.indexOf(which) * (width + GAP), animated });
+
+  /** Von allen anderen am Tisch das neueste Foto. */
+  const others = (feast?.photos ?? []).filter(({ by }, i, all) => by.name !== ME && by.name !== FORMER && all.findIndex((other) => other.by.name === by.name) === i).slice(0, 3);
+  const take = (photo: number, photoBy?: string) => setCard({ photo, photoBy, design: card?.photo === undefined ? 'lot' : card.design });
+  const shoot = () => {
+    const photo = nextPhoto(own);
+    if (special) saveSpecial({ ...special, rating: { ...special.rating, photos: [...own, photo] } });
+    else addPhoto(photo, id);
+    take(photo);
+  };
+  // Ein Tipp auf die Kachel blättert durch die eigenen Fotos, nach dem letzten kommen die Karten ohne Foto.
+  const at = card?.photo === undefined || card.photoBy ? -1 : own.indexOf(card.photo);
+  const next = own[at + 1];
+  const turn = () => {
+    if (next !== undefined) return take(next);
+    if (at >= 0) return setCard({ design: 'words' });
+    show('rating', false);
+    setCard(undefined);
+  };
 
   const takeBack = () => (special ? saveSpecial({ ...special, forFriends: false }) : unsharePost(postId));
   const toFeed = () => {
-    if (shared) {
+    if (post) {
       hideToast();
       takeBack();
       return;
@@ -155,7 +166,7 @@ export default function ShareScreen() {
     const story = storyOf(content);
     if (special) saveSpecial({ ...special, forFriends: true }, story);
     else sharePost({ id: postId, by: ME, occasion: `Festmahl mit ${atTable} Leuten · gerade eben`, story });
-    // Liegt über den Kreisen, damit Knopf und Ziele frei bleiben.
+    // Liegt über den Kacheln, damit Knopf und Ziele frei bleiben.
     showToast('Für Freunde sichtbar.', { bottom: 158 + bottom - insets.bottom, action: { label: 'Zurücknehmen', onPress: takeBack } });
   };
 
@@ -164,18 +175,52 @@ export default function ShareScreen() {
       header={
         <Row gap={12} style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
           <RoundButton icon="close" label="Schließen" onPress={back} />
-          <View style={{ flex: 1 }}><Segments small options={contents.map((value) => ({ value, label: contentNames[value] }))} value={content} position={position} onChange={show} /></View>
+          {card
+            ? <View style={{ flex: 1 }}><Segments small options={contents.map((value) => ({ value, label: contentNames[value] }))} value={content} position={position} onChange={(value) => show(value)} /></View>
+            : <Text v="labelL" center accessibilityRole="header" style={{ flex: 1, paddingRight: 56 }}>Deine Karte</Text>}
         </Row>
       }
-      gap={12}
-      top={12}
+      top={8}
       centered
-      contentStyle={{ paddingHorizontal: 0, paddingBottom: 4 }}
+      contentStyle={{ paddingHorizontal: 0, paddingBottom: 16 }}
       footer={
-        <Col gap={16}>
-          <FeedButton shared={shared} onPress={toFeed} />
-          <ShareRow title={`${restaurant.name} · ${formatScore(totalScore(mine.scores, feast?.weights))}`} subtitle="Bild für deine Story" picture={<View style={{ borderRadius: 8, overflow: 'hidden' }}><ScaledStory width={36} {...storyOf(content)} /></View>} />
-        </Col>
+        <>
+          <DesignPicker
+            design={card?.design}
+            photo={card?.photo}
+            colors={colors}
+            score={score}
+            onPick={({ design, color }) => {
+              haptic('select');
+              setCard({ ...card, design });
+              setColors({ ...colors, [design]: color });
+            }}
+          >
+            <PhotoTile
+              photo={card?.photo}
+              caption={card?.photo === undefined ? 'Foto' : (card.photoBy ?? (own.length > 1 ? `${at + 1} von ${own.length}` : 'Dein Foto'))}
+              label={next !== undefined ? 'Nächstes Foto' : at >= 0 ? 'Ohne Foto' : 'Foto hinzufügen'}
+              urgent={!card}
+              onPress={turn}
+            />
+          </DesignPicker>
+          <Col gap={14} style={{ minHeight: 144 }}>
+            {card ? (
+              <>
+                <FeedButton shared={!!post} onPress={toFeed} />
+                <ShareRow title={`${restaurant.name} · ${formatScore(score)}`} subtitle="Bild für deine Story" picture={<View style={{ borderRadius: 8, overflow: 'hidden' }}><ScaledStory width={36} {...storyOf(content)} /></View>} />
+              </>
+            ) : (
+              <>
+                <Button icon="camera" label="Foto machen" onPress={shoot} />
+                <Row gap={8}>
+                  <Button variant="soft" size={48} label="Aus Fotos wählen" onPress={shoot} style={{ flex: 1, paddingHorizontal: 8 }} />
+                  <Button variant="quiet" size={48} label="Ohne Foto teilen" onPress={() => setCard({ design: 'words' })} style={{ flex: 1, paddingHorizontal: 8 }} />
+                </Row>
+              </>
+            )}
+          </Col>
+        </>
       }
     >
       <Animated.ScrollView
@@ -190,18 +235,12 @@ export default function ShareScreen() {
       >
         {contents.map((which, i) => (
           <Slide key={which} index={i} position={position} width={width}>
-            <Pressable accessibilityLabel={`${contentNames[which]}, Karte ${i + 1} von ${contents.length}`} onPress={() => show(which)}>
-              <Animated.View key={chosen[which]} entering={FadeIn.duration(220)} exiting={FadeOut.duration(220)}><ScaledStory width={width} {...storyOf(which)} /></Animated.View>
+            <Pressable accessible={!!card} accessibilityLabel={card && `${contentNames[which]}, Karte ${i + 1} von ${contents.length}`} onPress={card && (() => show(which))}>
+              <ScaledStory width={width} {...storyOf(which)}>{!card && <MissingPhoto others={others} onTake={({ photo, by }) => take(photo, by.name)} />}</ScaledStory>
             </Pressable>
           </Slide>
         ))}
       </Animated.ScrollView>
-      <Row style={{ alignSelf: 'center', paddingHorizontal: 4, borderRadius: 999, backgroundColor: colors.surface, boxShadow: shadows.card }}>
-        <Animated.View style={[{ position: 'absolute', left: 4 + (SPOT - 36) / 2, width: 36, height: 36, borderRadius: 18, borderWidth: 2, borderColor: colors.primary, transform: [{ translateX: spots.findIndex(([look]) => look === chosen[content]) * SPOT }] }, glide]} />
-        {spots.map(([look, name, color]) => (
-          <LookButton key={look} look={look} name={name} color={color} selected={chosen[content] === look} onPress={() => setChosen({ ...chosen, [content]: look })} />
-        ))}
-      </Row>
     </Screen>
   );
 }

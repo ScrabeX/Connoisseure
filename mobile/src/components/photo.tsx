@@ -1,6 +1,7 @@
-import { Image, View, type ImageStyle, type StyleProp, type ViewStyle } from 'react-native';
+import { Image, type ImageStyle } from 'expo-image';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { photoSource } from '@/demo/photos';
+import { foodPhoto } from '@/demo/photos';
 import { MAX_PHOTOS } from '@/demo/store';
 import { Avatar, type Person } from './avatar';
 import { Icon } from './icon';
@@ -8,8 +9,10 @@ import { Press } from './press';
 import { Text } from './text';
 import { useTheme } from './theme';
 
+/** Füllt seine Fläche. Was nicht passt, wird so abgeschnitten, dass der Teller im Bild bleibt. */
 export function Photo({ index, style }: { index: number; style?: StyleProp<ImageStyle> }) {
-  return <Image source={photoSource(index)} accessibilityLabel="Foto vom Festmahl" resizeMode="cover" style={[{ width: '100%', height: '100%' }, style]} />;
+  const { source, middle } = foodPhoto(index);
+  return <Image source={source} contentPosition={{ top: `${middle * 100}%` }} accessibilityLabel="Foto vom Festmahl" style={[{ width: '100%', height: '100%' }, style]} />;
 }
 
 /** Gestrichelte Kachel für noch ein eigenes Foto. `count` sind schon da. */

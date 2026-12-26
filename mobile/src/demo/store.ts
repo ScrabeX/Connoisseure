@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 import type { TablePhoto } from '@/components/photo';
-import type { Story } from '@/feast/story-card';
+import { firstStyle, possibleStyle, type Story } from '@/feast/story';
 import { defaultWeights, feast, finishedRounds, FORMER, initialsOf, inventReview, lindenRound, ME, othersLots, person, restaurants, reviews, totalScore, type Feast, type Restaurant, type Review, type Round, type Scores } from './data';
 import { addDays, dayMonth, withoutWeekday, withTime } from './dates';
 import { formatCode, relativeTime } from '@/lib/format';
@@ -135,7 +135,8 @@ export const FEAST_DATE = new Date(2026, 11, 18, 19, 30);
 const DEADLINE = new Date(2026, 10, 15, 20, 0);
 
 export const photo = (index: number, by: string): TablePhoto => ({ photo: index, by: person(by) });
-export const eveningPhotos = [photo(0, 'Cerell'), photo(1, 'Lucas'), photo(3, 'Bea'), photo(2, 'Lucas'), photo(1, 'Bea')];
+/** Was die anderen beim laufenden Festmahl schon fotografiert haben. */
+export const eveningPhotos = [photo(5, 'Cerell'), photo(6, 'Bea'), photo(7, 'Lucas')];
 
 const HOUR = 60 * 60 * 1000;
 /** Der Moment so viele Stunden vor `date`. */
@@ -347,19 +348,27 @@ export const sharePost = (post: Post) =>
   setDemo(({ shared }) => ({ shared: shared.some(({ id }) => id === post.id) ? shared.map((other) => (other.id === post.id ? post : other)) : [post, ...shared] }));
 export const unsharePost = (id: string) => setDemo((state) => ({ shared: state.shared.filter((post) => post.id !== id) }));
 
-/** Sichert ein Sonderfestmahl. Im eigenen Feed steht es gleich, für Freunde erst mit `forFriends`. Ohne `design` im zuletzt benutzten. */
-export function saveSpecial(special: SpecialFeast, design?: Pick<Story, 'content' | 'look'>) {
-  const { shared } = useDemo.getState();
-  const last = shared.find((post) => post.story.content === 'rating')?.story.look ?? 'green';
-  const { content, look } = design ?? shared.find((post) => post.id === special.id)?.story ?? { content: 'rating', look: last };
+/**
+ * Sichert ein Sonderfestmahl. Im eigenen Feed steht es gleich, für Freunde erst mit `forFriends`. Ohne `card` bleibt die Karte, wie sie
+ * war, eine neue sieht aus wie die zuletzt geteilte Bewertung.
+ */
+export function saveSpecial(special: SpecialFeast, card?: Pick<Story, 'content' | 'design' | 'color' | 'photo'>) {
+  const { shared, specials } = useDemo.getState();
   const { scores, comment, photos } = special.rating;
+  const old = shared.find(({ id }) => id === special.id)?.story;
+  // Hat man sich gegen ein Foto entschieden, bleibt es dabei, auch wenn man später etwas ändert.
+  const hadPhotos = !!specials.find(({ id }) => id === special.id)?.rating.photos.length;
+  const keep = old && hadPhotos && (old.photo === undefined || photos.includes(old.photo));
+  const { photo } = card ?? (keep ? old : { photo: photos[0] });
+  const withPhoto = photo !== undefined;
+  const look = card ?? old ?? shared.find((post) => post.story.content === 'rating')?.story ?? firstStyle(withPhoto);
   setDemo((state) => ({ specials: [special, ...state.specials.filter(({ id }) => id !== special.id)] }));
   sharePost({
     id: special.id,
     by: ME,
     occasion: `Sonderfestmahl · ${relativeTime(special.date.toISOString())}`,
     hidden: !special.forFriends,
-    story: { content, look, restaurant: findRestaurant(special.restaurantId), scores, text: comment, photo: photos[0] },
+    story: { content: (card ?? old)?.content ?? 'rating', ...possibleStyle(look, withPhoto), restaurant: findRestaurant(special.restaurantId), scores, text: comment, photo },
   });
 }
 export const removeSpecial = (id: string) => {
@@ -466,8 +475,9 @@ function endWhenAllRated() {
 }
 /** Andere bewerten und laden je ein Foto hoch. */
 export const othersRate = (names: string[]) => {
-  const { rated, photos } = getGroup();
-  updateGroup({ rated: [...rated, ...names], photos: [...names.map((name, i) => photo(photos.length + i, name)), ...photos] });
+  const { rated, photos, members } = getGroup();
+  // Ab fünf, damit die ersten eigenen Fotos andere Teller zeigen.
+  updateGroup({ rated: [...rated, ...names], photos: [...names.map((name) => photo(5 + members.indexOf(name), name)), ...photos] });
   return endWhenAllRated();
 };
 export const rateFeast = (myRating: Rating) => {
@@ -571,12 +581,18 @@ export const pauseRound = (pausedUntil: Date | null) => updateGroup({ pausedFrom
 export const resumeRound = () => updateGroup({ phase: getGroup().pausedFrom ?? 'collecting' });
 export const sitOut = () => updateGroup({ sittingOut: true });
 export const MAX_PHOTOS = 6;
-export const countOwn = (photos: TablePhoto[]) => photos.filter(({ by }) => by.name === ME).length;
-/** Ein eigenes Foto, beim laufenden Festmahl oder mit `id` zu einem früheren. Statt der Kamera kommt der nächste Platzhalter dazu. */
-export const addPhoto = (id = 'current') => {
+export const ownPhotos = (photos: TablePhoto[]) => photos.filter(({ by }) => by.name === ME).map((item) => item.photo);
+/** Statt der Kamera kommt im Prototyp der erste Platzhalter, den man noch nicht hat. */
+export function nextPhoto(own: number[]) {
+  let next = 0;
+  while (own.includes(next)) next++;
+  return next;
+}
+/** Ein eigenes Foto, beim laufenden Festmahl oder mit `id` zu einem früheren. */
+export const addPhoto = (index: number, id = 'current') => {
   const { photos, laterPhotos } = getGroup();
-  const later = laterPhotos[id] ?? [];
-  updateGroup(id === 'current' ? { photos: [photo(photos.length, ME), ...photos] } : { laterPhotos: { ...laterPhotos, [id]: [photo(later.length, ME), ...later] } });
+  const added = photo(index, ME);
+  updateGroup(id === 'current' ? { photos: [added, ...photos] } : { laterPhotos: { ...laterPhotos, [id]: [added, ...(laterPhotos[id] ?? [])] } });
 };
 
 /** Verlässt die aktuelle Gruppe und landet in der nächsten. */

@@ -121,7 +121,7 @@ export const feast = (restaurantId: string, by: string, round: number, no: numbe
 /** Die ersten Festmahle der laufenden Runde. */
 export const markthalle = feast('markthalle', 'Bea', 4, 1, '12. Nov.', 'Do', 4.3, 1, { text: 'Die Ravioli waren hauchdünn.', by: 'Sophie' });
 export const saigon = feast('saigon', 'Cerell', 4, 2, '29. Nov.', 'So', 3.9, 0, { text: 'Die Sommerrollen allein waren den Abend wert.', by: 'Lucas' });
-export const gino = feast('gino', 'Lucas', 3, 7, '8. Nov.', 'So', 4.1, 2, { text: 'Beste Trüffelpasta der Stadt, Service etwas langsam.', by: 'Peer' });
+export const gino = feast('gino', 'Lucas', 3, 7, '8. Nov.', 'So', 4.1, 3, { text: 'Beste Trüffelpasta der Stadt, Service etwas langsam.', by: 'Peer' });
 
 export type Round = {
   no: number;
@@ -141,12 +141,12 @@ export const fourthRound: Round = {
   longDates: '12. November bis 15. Januar 2027',
   feasts: [
     feast('jante', 'Bea', 4, 1, '12. Nov.', 'Do', 4.6, 3, { text: 'Kleine Karte, großes Kino.', by: 'Lucas' }),
-    feast('broyhan', ME, 4, 4, '11. Dez.', 'Fr', 4.4, 1, { text: 'Die Ente! Wie bei Oma, nur knuspriger.', by: 'Lucas' }),
+    feast('broyhan', ME, 4, 4, '11. Dez.', 'Fr', 4.4, 0, { text: 'Die Ente! Wie bei Oma, nur knuspriger.', by: 'Lucas' }),
     feast('ramen', 'Daniel', 4, 7, '15. Jan.', 'Fr', 4.2, 1, { text: 'Brühe zum Reinlegen.', by: 'Peer' }),
     feast('hanoi', 'Peer', 4, 5, '18. Dez.', 'Fr', 4.1, 0, { text: 'Die Pho hat die Kälte vertrieben.', by: 'Bea' }),
-    feast('weinloft', 'Sophie', 4, 6, '8. Jan.', 'Fr', 4.0, 3, { text: 'Kerzen, Käse, keine Eile.', by: 'Cerell' }),
+    feast('weinloft', 'Sophie', 4, 6, '8. Jan.', 'Fr', 4.0, 4, { text: 'Kerzen, Käse, keine Eile.', by: 'Cerell' }),
     feast('saigon', 'Cerell', 4, 2, '29. Nov.', 'So', 3.9, 0, { text: 'Die Sommerrollen allein waren den Abend wert.', by: 'Lucas' }),
-    feast('baron', 'Lucas', 4, 3, '4. Dez.', 'Fr', 2.9, 2, { text: 'Die Pommes haben den Abend gerettet.', by: 'Sophie' }),
+    feast('baron', 'Lucas', 4, 3, '4. Dez.', 'Fr', 2.9, 5, { text: 'Die Pommes haben den Abend gerettet.', by: 'Sophie' }),
   ],
   strictest: { name: 'Peer', score: 3.2 },
   photos: { name: 'Lucas', count: 12 },

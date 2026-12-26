@@ -11,7 +11,7 @@ import { Bold, Name, Text } from '@/components/text';
 import { useTheme } from '@/components/theme';
 import { byWhom, ME, people, person, totalScore, whoIsMissing } from '@/demo/data';
 import { averageScores } from '@/demo/history';
-import { addPhoto, average, countOwn, currentReviews, findRestaurant, isAdmin, MAX_PHOTOS, type Group } from '@/demo/store';
+import { addPhoto, average, currentReviews, findRestaurant, isAdmin, MAX_PHOTOS, nextPhoto, ownPhotos, type Group } from '@/demo/store';
 import { formatScore } from '@/lib/format';
 import { FinishDialog } from '@/sheets/finish-dialog';
 import { ContactBack } from './back';
@@ -26,6 +26,7 @@ export function Running({ group }: { group: Group }) {
   const mine = drawn.by === ME;
   const restaurant = findRestaurant(drawn.restaurantId);
   const there = attending.includes(ME);
+  const own = ownPhotos(group.photos);
   const missing = attending.filter((name) => !rated.includes(name));
   const reviews = currentReviews(group);
   const stand = average(reviews.map((review) => totalScore(review.scores, weights)));
@@ -100,7 +101,7 @@ export function Running({ group }: { group: Group }) {
         {myRating && (reviews.length > 1
           ? <Button variant="accent" icon="eye" label="Alle Bewertungen ansehen" onPress={() => router.push('/feast/current')} />
           : <Button variant="accent" icon="share" label="Deine Bewertung teilen" onPress={() => router.push('/feast/share')} />)}
-        {there && countOwn(group.photos) < MAX_PHOTOS && <Button variant="outlineDark" icon="camera" label="Foto hochladen" onPress={() => addPhoto()} />}
+        {there && own.length < MAX_PHOTOS && <Button variant="outlineDark" icon="camera" label="Foto hochladen" onPress={() => addPhoto(nextPhoto(own))} />}
         {closable && (
           <>
             <Button variant="outlineDark" icon="check" label="Festmahl abschließen" onPress={() => openOverlay(<FinishDialog missing={missing} />)} />

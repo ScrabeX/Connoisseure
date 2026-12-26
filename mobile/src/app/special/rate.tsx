@@ -33,8 +33,8 @@ export default function RateSpecialScreen() {
     router.dismissTo('/friends');
     router.push(`/special/${facts.id}`);
     router.push(`/feast/share?feast=${facts.id}`);
-    // Liegt auf dem unteren Ende der Karte, damit Kreise und Knöpfe frei bleiben.
-    showToast('Sonderfestmahl gesichert.', { bottom: 222 });
+    // Liegt auf dem unteren Ende der Karte, damit Kacheln und Knöpfe frei bleiben.
+    showToast('Sonderfestmahl gesichert.', { bottom: 240 });
   };
 
   return (

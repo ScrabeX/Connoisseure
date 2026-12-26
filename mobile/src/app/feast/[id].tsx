@@ -13,7 +13,7 @@ import { Text } from '@/components/text';
 import { useTheme } from '@/components/theme';
 import { categories, howManyRated, ME, people, person, totalScore, type Review, type Scores } from '@/demo/data';
 import { averageScores, feastDetails } from '@/demo/history';
-import { addPhoto, countOwn, findRestaurant, MAX_PHOTOS, useGroup } from '@/demo/store';
+import { addPhoto, findRestaurant, MAX_PHOTOS, nextPhoto, ownPhotos, useGroup } from '@/demo/store';
 import { DetailScreen } from '@/feast/detail-screen';
 import { formatScore } from '@/lib/format';
 
@@ -56,8 +56,8 @@ export default function FeastScreen() {
   const mine = reviews.find((review) => review.by === ME);
   const guests = reviews.filter((review) => review.guest).length;
   const members = reviews.filter((review) => !review.guest).map((review) => review.by);
-  const own = countOwn(photos);
-  const canAdd = feast.there && own < MAX_PHOTOS;
+  const own = ownPhotos(photos);
+  const canAdd = feast.there && own.length < MAX_PHOTOS;
 
   return (
     <DetailScreen
@@ -87,7 +87,7 @@ export default function FeastScreen() {
             {photos.length > 0 && <Pressable accessibilityRole="button" hitSlop={12} onPress={() => router.push(`/feast/photos?feast=${id}`)}><Text v="labelS" color="link">Alle {photos.length}</Text></Pressable>}
           </Row>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
-            {canAdd && <AddPhoto count={own} label="Foto dazu" style={tile} onPress={() => addPhoto(id)} />}
+            {canAdd && <AddPhoto count={own.length} label="Foto dazu" style={tile} onPress={() => addPhoto(nextPhoto(own), id)} />}
             <LayoutAnimationConfig skipEntering>
               {photos.map((item, i) => (
                 <Slot key={photos.length - i}>

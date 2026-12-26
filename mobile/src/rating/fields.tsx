@@ -10,7 +10,7 @@ import { StarInput } from '@/components/stars';
 import { Text } from '@/components/text';
 import { useTheme } from '@/components/theme';
 import { categories, defaultWeights, totalScore, type Scores } from '@/demo/data';
-import { MAX_PHOTOS, type Rating } from '@/demo/store';
+import { MAX_PHOTOS, nextPhoto, type Rating } from '@/demo/store';
 import { formatScore } from '@/lib/format';
 
 export const emptyRating: Rating = { scores: [0, 0, 0, 0], comment: '', photos: [] };
@@ -91,7 +91,7 @@ export function PhotoPicker({ photos, onChange, note }: { photos: number[]; onCh
             />
           </View>
         ))}
-        {photos.length < MAX_PHOTOS && <AddPhoto count={photos.length} style={tile} onPress={() => onChange([...photos, ((photos.at(-1) ?? 2) + 1) % 4])} />}
+        {photos.length < MAX_PHOTOS && <AddPhoto count={photos.length} style={tile} onPress={() => onChange([...photos, nextPhoto(photos)])} />}
       </Row>
     </Col>
   );
