@@ -1,6 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { ActivityIndicator, Platform, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { t } from '@/lib/i18n';
 import { Icon, type IconName } from './icon';
 import { Press, type PressProps } from './press';
 import { Pop } from './swap';
@@ -111,7 +112,7 @@ export function RoundButton({ icon, label, look = 'glass', color = 'text', size 
   return (
     <Press
       accessibilityRole="button"
-      accessibilityLabel={badge ? `${label}, ${badge} neu` : label}
+      accessibilityLabel={badge ? t('{label}, {badge} neu', { label, badge }) : label}
       hitSlop={Math.max(0, (44 - size) / 2)}
       {...props}
       pressedStyle={{ opacity: 0.6 }}

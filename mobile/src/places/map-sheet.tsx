@@ -11,6 +11,7 @@ import { useBack } from '@/components/screen';
 import { MAX_WIDTH, useTheme } from '@/components/theme';
 import { ScrollUnderClock, TopEdge } from '@/components/top-edge';
 import type { Restaurant } from '@/demo/data';
+import { t } from '@/lib/i18n';
 import { Needle } from '@/map/pins';
 import { placeOf } from '@/map/still';
 import { fly, MapCanvas, MapCredit, MapTouch, OnMap, useCamera } from '@/map/view';
@@ -134,20 +135,20 @@ export function MapSheet({ restaurant, children }: { restaurant: Restaurant; chi
           : { onScroll })}
       >
         <GestureDetector gesture={spread}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Karte: ${restaurant.street}, groß zeigen`} disabled={full} onPress={() => go(0)} style={{ height: open - insets.top }} />
+          <Pressable accessibilityRole="button" accessibilityLabel={t('Karte: {street}, groß zeigen', { street: restaurant.street })} disabled={full} onPress={() => go(0)} style={{ height: open - insets.top }} />
         </GestureDetector>
         <View style={{ minHeight: height - REST, gap: 24, paddingTop: 24, paddingHorizontal: 16, paddingBottom: Math.max(insets.bottom, 24), borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: colors.bg, boxShadow: shadows.raised }}>
           {/* Unter dem Ende des Blatts läge sonst die Karte frei, sobald man weiter zieht. */}
           {!WEB && <View style={{ position: 'absolute', top: '100%', left: 0, right: 0, height, backgroundColor: colors.bg }} />}
           <View style={{ position: 'absolute', top: 8, alignSelf: 'center', width: 36, height: 5, borderRadius: 3, backgroundColor: colors.lineStrong }} />
           <LayoutAnimationConfig skipEntering>{children}</LayoutAnimationConfig>
-          {full && <Pressable accessibilityRole="button" accessibilityLabel="Karte wieder klein" onPress={() => go(rest)} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: peek }} />}
+          {full && <Pressable accessibilityRole="button" accessibilityLabel={t('Karte wieder klein')} onPress={() => go(rest)} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: peek }} />}
         </View>
       </ScrollUnderClock>
       {full && <MapTouch region={region} camera={camera} frame={frame} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: open }} />}
       <TopEdge cut={edge} />
       <Animated.View style={[{ position: 'absolute', left: 16, top: insets.top + 4 }, pushed]}>
-        <RoundButton icon={full ? 'close' : 'back'} look="surface" label={full ? 'Karte schließen' : 'Zurück'} onPress={full ? () => go(rest) : back} />
+        <RoundButton icon={full ? 'close' : 'back'} look="surface" label={full ? t('Karte schließen') : t('Zurück')} onPress={full ? () => go(rest) : back} />
       </Animated.View>
     </View>
   );

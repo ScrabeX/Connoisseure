@@ -1,5 +1,6 @@
 import { setDemo, type Demo } from '@/demo/store';
 import { plural } from '@/lib/format';
+import { t } from '@/lib/i18n';
 import { groupTopics, type Topic } from './topics';
 
 export const isMuted = ({ push }: Demo, groupId: string) => push.groups[groupId]?.muted ?? false;
@@ -16,15 +17,15 @@ export const setGroupTopic = (demo: Demo, groupId: string, topic: Topic, on: boo
 
 /** „Für 2 Gruppen an“ */
 export function pushSummary(demo: Demo) {
-  if (!demo.push.on || !demo.push.allowed) return 'Aus';
+  if (!demo.push.on || !demo.push.allowed) return t('Aus');
   const loud = demo.groups.filter(({ id }) => !isMuted(demo, id)).length;
-  if (loud === 0) return 'An';
-  return `Für ${plural(loud, 'Gruppe', 'Gruppen')} an`;
+  if (loud === 0) return t('An');
+  return t('Für {count} an', { count: plural(loud, t('Gruppe'), t('Gruppen')) });
 }
 
 /** „Alle Themen an“, „2 Themen aus“ oder „Stumm“ */
 export function groupPushSummary(demo: Demo, groupId: string) {
-  if (isMuted(demo, groupId)) return 'Stumm';
+  if (isMuted(demo, groupId)) return t('Stumm');
   const off = groupTopics.filter((topic) => !groupTopicOn(demo, groupId, topic)).length;
-  return off === 0 ? 'Alle Themen an' : `${plural(off, 'Thema', 'Themen')} aus`;
+  return off === 0 ? t('Alle Themen an') : t('{count} aus', { count: plural(off, t('Thema'), t('Themen')) });
 }

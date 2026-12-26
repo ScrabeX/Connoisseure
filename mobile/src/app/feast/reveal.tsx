@@ -15,6 +15,7 @@ import { howManyRated, ME, person, totalScore } from '@/demo/data';
 import { feastDetails } from '@/demo/history';
 import { findRestaurant, useGroup } from '@/demo/store';
 import { formatScore } from '@/lib/format';
+import { t } from '@/lib/i18n';
 
 // Eine dunkle Bühne, in beiden Darstellungen dieselbe.
 const { colors } = light;
@@ -87,7 +88,7 @@ export default function RevealScreen() {
 
   return (
     <ThemeContext value={light}>
-      <Pressable accessibilityLabel="Überspringen" onPress={() => setStep('leave')} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+      <Pressable accessibilityLabel={t('Überspringen')} onPress={() => setStep('leave')} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
         <StatusBar style="light" />
         <Animated.View style={[{ position: 'absolute', width: '100%', height: '100%', backgroundColor: '#121A16' }, leaving ? vanish : appear]} />
         <View style={{ width: WIDTH, height: HEIGHT, transform: [{ scale }] }}>
@@ -95,7 +96,7 @@ export default function RevealScreen() {
             <View style={{ position: 'absolute', left: 55, top: 360, width: 280, height: 280, backgroundImage: 'radial-gradient(140px 140px at 50% 50%, rgba(242,169,139,0.26), rgba(242,169,139,0))' }} />
             {(step === 'score' || leaving) && (
               <Animated.View accessibilityRole="alert" style={[{ position: 'absolute', left: 16, right: 16, top: first ? 180 : 100, gap: 4, alignItems: 'center' }, rise]}>
-                <Text v="over" color="onDarkMuted" center>{findRestaurant(feast.restaurantId).name} · {id ? 'Gruppennote' : 'Zwischenstand'}</Text>
+                <Text v="over" color="onDarkMuted" center>{findRestaurant(feast.restaurantId).name} · {id ? t('Gruppennote') : t('Zwischenstand')}</Text>
                 <Text v="number80" color="accentOnDark" maxFontSizeMultiplier={1} style={{ fontSize: 104, lineHeight: 94 }}>{formatScore(feast.score)}</Text>
                 <Text color="onDarkMuted">{howManyRated(members.length, feast.attending?.length ?? members.length)}</Text>
               </Animated.View>
@@ -112,7 +113,7 @@ export default function RevealScreen() {
             {open && (
               <Animated.View style={[{ position: 'absolute', left: 286, top: 500, maxWidth: 96, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 16, backgroundColor: colors.surface, transformOrigin: '12px 100%' }, pop]}>
                 <View style={{ position: 'absolute', left: -4, top: 14, width: 10, height: 10, backgroundColor: colors.surface, transform: [{ rotate: '45deg' }] }} />
-                <Text v="voiceS">{first ? '„Du legst vor!“' : '„Voilà!“'}</Text>
+                <Text v="voiceS">{first ? t('„Du legst vor!“') : t('„Voilà!“')}</Text>
               </Animated.View>
             )}
           </Animated.View>

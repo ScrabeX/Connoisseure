@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Platform, View, type ViewStyle } from 'react-nati
 import Animated, { LayoutAnimationConfig, useAnimatedRef, type AnimatedRef } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { t } from '@/lib/i18n';
 import { Button, RoundButton } from './button';
 import { Row } from './layout';
 import { Text } from './text';
@@ -29,7 +30,7 @@ export function Header({ title, left = 'back', onLeft, right }: HeaderProps) {
   return (
     <Row style={{ minHeight: 56, paddingHorizontal: 16, paddingBottom: 4 }} gap={8}>
       <View style={{ flex: 1, minWidth: 44, alignItems: 'flex-start' }}>
-        {left !== 'none' && <RoundButton icon={left === 'close' ? 'close' : 'back'} label={left === 'close' ? 'Schließen' : 'Zurück'} onPress={onLeft ?? back} />}
+        {left !== 'none' && <RoundButton icon={left === 'close' ? 'close' : 'back'} label={left === 'close' ? t('Schließen') : t('Zurück')} onPress={onLeft ?? back} />}
       </View>
       <Text v="labelL" center numberOfLines={1} accessibilityRole="header" style={{ flexShrink: 1 }}>{title}</Text>
       <View style={{ flex: 1, minWidth: 44, alignItems: 'flex-end' }}>{right}</View>

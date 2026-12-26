@@ -9,6 +9,7 @@ import { Col, Row } from '@/components/layout';
 import { curve, once, startOf } from '@/components/motion';
 import { Text } from '@/components/text';
 import { light } from '@/components/theme';
+import { t } from '@/lib/i18n';
 
 const { colors } = light;
 
@@ -163,7 +164,7 @@ export function GoldenTicket({ round, purpose, torn, onTear }: { round: number; 
         <Animated.View key={i} style={[{ position: 'absolute', left: TEAR - 4, top: 91, width: 8, height: 8, borderRadius: 1, backgroundColor: color }, motion]} />
       ))}
       <Animated.View
-        accessibilityLabel={`Goldenes Ticket, Runde ${round}, gilt einmal`}
+        accessibilityLabel={t('Goldenes Ticket, Runde {round}, gilt einmal', { round })}
         onStartShouldSetResponder={() => !torn}
         onResponderTerminationRequest={() => false}
         onResponderGrant={grab}
@@ -181,9 +182,9 @@ export function GoldenTicket({ round, purpose, torn, onTear }: { round: number; 
                 </View>
               )}
               <Col justify="space-between" style={{ position: 'absolute', left: 30, top: 28, width: 190, bottom: 26 }}>
-                <Text v="over" style={{ fontSize: 10, letterSpacing: 2.2 }}>Runde {round}</Text>
-                <Text v="voiceL" maxFontSizeMultiplier={1} style={{ fontSize: 36, lineHeight: 36, letterSpacing: -0.36 }}>Goldenes{'\n'}Ticket</Text>
-                <Text v="caption" maxFontSizeMultiplier={1}>Gilt einmal: {purpose}</Text>
+                <Text v="over" style={{ fontSize: 10, letterSpacing: 2.2 }}>{t('Runde {round}', { round })}</Text>
+                <Text v="voiceL" maxFontSizeMultiplier={1} style={{ fontSize: 36, lineHeight: 36, letterSpacing: -0.36 }}>{t('Goldenes\nTicket')}</Text>
+                <Text v="caption" maxFontSizeMultiplier={1}>{t('Gilt einmal: {purpose}', { purpose })}</Text>
               </Col>
             </Paper>
           </Animated.View>
@@ -212,7 +213,7 @@ export function GoldenTicket({ round, purpose, torn, onTear }: { round: number; 
         <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: -20, right: -20, top: HEIGHT + 24, alignItems: 'center' }, !reduced && fadeIn]}>
           <Row gap={8} style={{ minHeight: 34, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 17, backgroundColor: '#33261F' }}>
             <Icon name="down" size={16} color="accentOnDark" />
-            <Text v="labelS" color="accentOnDark">Mit dem Finger am Riss entlang wischen</Text>
+            <Text v="labelS" color="accentOnDark">{t('Mit dem Finger am Riss entlang wischen')}</Text>
           </Row>
         </Animated.View>
       )}

@@ -7,7 +7,9 @@ import { Text } from '@/components/text';
 import { leavesApp } from '@/demo/only';
 import { useDemo } from '@/demo/store';
 import { TestMenu } from '@/demo/test-menu';
+import { language, t } from '@/lib/i18n';
 import { appearances, useAppearance } from '@/settings/appearance';
+import { languages } from '@/settings/language';
 import { pushSummary } from '@/settings/push';
 
 export default function SettingsScreen() {
@@ -16,22 +18,22 @@ export default function SettingsScreen() {
   const choice = useAppearance((state) => state.choice);
   const go = (href: Href) => () => router.push(href);
   return (
-    <Screen title="Einstellungen">
+    <Screen title={t('Einstellungen')}>
       <List title="App">
-        <ListRow icon="language" title="Sprache" value="Deutsch" onPress={go('/settings/language')} />
-        <ListRow icon="contrast" title="Darstellung" value={appearances[choice]} onPress={go('/settings/appearance')} />
-        <ListRow icon="bell" title="Benachrichtigungen" subtitle={pushSummary(demo)} onPress={go('/settings/notifications')} />
+        <ListRow icon="language" title={t('Sprache')} value={languages[language()]} onPress={go('/settings/language')} />
+        <ListRow icon="contrast" title={t('Darstellung')} value={t(appearances[choice])} onPress={go('/settings/appearance')} />
+        <ListRow icon="bell" title={t('Benachrichtigungen')} subtitle={pushSummary(demo)} onPress={go('/settings/notifications')} />
       </List>
-      <List title="Konto">
-        <ListRow icon="person" title="Konto" subtitle={demo.profile.email} onPress={go('/settings/account')} />
+      <List title={t('Konto')}>
+        <ListRow icon="person" title={t('Konto')} subtitle={demo.profile.email} onPress={go('/settings/account')} />
       </List>
-      <List title="Hilfe">
-        <ListRow icon="help" title="Hilfe & Regeln" onPress={go('/settings/help')} />
-        <ListRow icon="flag" title="Idee oder Fehler melden" onPress={() => leavesApp('eine neue Mail')} />
-        <ListRow icon="document" title="Rechtliches" onPress={go('/legal')} />
+      <List title={t('Hilfe')}>
+        <ListRow icon="help" title={t('Hilfe & Regeln')} onPress={go('/settings/help')} />
+        <ListRow icon="flag" title={t('Idee oder Fehler melden')} onPress={() => leavesApp(t('eine neue Mail'))} />
+        <ListRow icon="document" title={t('Rechtliches')} onPress={go('/legal')} />
       </List>
-      <List title="Nur im Prototyp">
-        <ListRow icon="shuffle" title="Testmenü" subtitle="Phasen, Mitglieder spielen, alle Screens" onPress={() => openOverlay(<TestMenu />)} />
+      <List title={t('Nur im Prototyp')}>
+        <ListRow icon="shuffle" title={t('Testmenü')} subtitle={t('Phasen, Mitglieder spielen, alle Screens')} onPress={() => openOverlay(<TestMenu />)} />
       </List>
       <Text v="caption" color="muted" center>Connoisseure 1.0.0 (Build 42)</Text>
     </Screen>

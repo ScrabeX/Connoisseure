@@ -5,6 +5,7 @@ import type { Story } from '@/feast/story-card';
 import { defaultWeights, feast, finishedRounds, FORMER, initialsOf, inventReview, lindenRound, ME, othersLots, person, restaurants, reviews, totalScore, type Feast, type Restaurant, type Review, type Round, type Scores } from './data';
 import { addDays, dayMonth, withoutWeekday, withTime } from './dates';
 import { formatCode, relativeTime } from '@/lib/format';
+import type { Key } from '@/lib/i18n';
 import type { Topic } from '@/settings/topics';
 
 // Der ganze Zustand des Prototyps liegt im Speicher. Beim Neuladen fängt alles von vorne an.
@@ -21,7 +22,7 @@ export type Rules = {
   days: number;
   time: string;
   weights: Scores;
-  reminders: string[];
+  reminders: Key[];
 };
 
 /** `limit: 0` heißt: beliebig oft. */
@@ -233,7 +234,7 @@ export const isFull = ({ members }: Group) => members.length >= MAX_MEMBERS;
 
 /** Heute, für alles rund um Einladungen. */
 const TODAY = new Date(2026, 11, 15);
-export const untilIn = (days: number) => dayMonth(addDays(TODAY, days));
+export const untilIn = (days: number) => dayMonth(addDays(TODAY, days), 'de-DE');
 
 export const changeNewGroup = (patch: Partial<Demo['newGroup']>) => setDemo(({ newGroup }) => ({ newGroup: { ...newGroup, ...patch } }));
 /** Gründet die Gruppe aus den Angaben in `newGroup` und wechselt hinein. */

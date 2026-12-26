@@ -1,3 +1,4 @@
+import { t } from '@/lib/i18n';
 import { FinishDialog } from '@/sheets/finish-dialog';
 import { GuestSheet } from '@/sheets/guest';
 import { ShareSheet } from '@/sheets/share';
@@ -13,6 +14,7 @@ const guest = JSON.stringify({ scores: [4, 4, 4.5, 4.5], comment: 'Danke fürs M
 const shared: Partial<Group> = { ...drawnMe, ...iRated, photos: [photo(2, ME)] };
 const running = (patch: Partial<Group> = {}, demo?: Partial<Demo>) => () => stage('running', patch, demo);
 const nothing = () => {};
+const GuestLinkShare = () => <ShareSheet title={t('Gast-Link für {guest}', { guest: 'Jana' })} />;
 /** Gerade zu Ende gegangen, alle sechs und ein Gast haben bewertet. */
 const over = () => {
   stage('running', {
@@ -29,7 +31,7 @@ export const feastArea: Area = {
     at('B4.01b', 'Zu wenige sind da', '/feast/start', () => stage('today', { yes: ['Cerell', 'Bea', 'Lucas'] })),
     at('B4.02', 'Gast hinzufügen', '/feast/start', () => stage('today'), <GuestSheet taken={[]} onAdd={nothing} />),
     at('B4.03', 'Gast-Link', '/feast/guest-link', running({ guests: ['Jana'] })),
-    at('B4.03b', 'Gast-Link teilen', '/feast/guest-link', running({ guests: ['Jana'] }), <ShareSheet title="Gast-Link für Jana" />),
+    at('B4.03b', 'Gast-Link teilen', '/feast/guest-link', running({ guests: ['Jana'] }), <GuestLinkShare />),
     home('B4.04d', 'Abschließen, obwohl jemand fehlt', 'running', { ...drawnMe, rated: ['Lucas', 'Cerell', ME], myRating: full }, <FinishDialog missing={['Bea', 'Peer']} />),
     at('B4.05', 'Bewerten', '/feast/rate', running(asMember)),
     at('B4.05b', 'Bewerten, halb fertig', '/feast/rate', running(asMember, { drafts: { 'dc broyhan': half } })),

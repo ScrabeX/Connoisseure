@@ -13,6 +13,7 @@ import { useWhen } from '@/components/when';
 import { called, person } from '@/demo/data';
 import { nextDeadline, nextRound, startRound, useGroup } from '@/demo/store';
 import { plural } from '@/lib/format';
+import { t } from '@/lib/i18n';
 
 export default function NewRoundScreen() {
   const router = useRouter();
@@ -20,30 +21,30 @@ export default function NewRoundScreen() {
   const { rules, members, admins } = group;
   const [deadline, setDeadline] = useState(() => nextDeadline(group));
   const when = useWhen([
-    { label: 'Topf schließt am', kind: 'day', value: deadline, onChange: setDeadline, hint: `Standard: ${plural(rules.days, 'Tag', 'Tage')} nach Start` },
-    { label: 'Uhrzeit', kind: 'time', value: deadline, onChange: setDeadline },
+    { label: t('Topf schließt am'), kind: 'day', value: deadline, onChange: setDeadline, hint: t('Standard: {count} nach Start', { count: plural(rules.days, t('Tag'), t('Tage')) }) },
+    { label: t('Uhrzeit'), kind: 'time', value: deadline, onChange: setDeadline },
   ]);
   const round = nextRound(group);
-  const again = round > 1 ? 'wieder ' : '';
+  const tickets = { count: plural(rules.tickets, t('Goldenes Ticket'), t('Goldene Tickets')) };
   const start = () => {
     startRound(deadline);
     router.dismissTo('/');
-    showToast(`Runde ${round} läuft. Alle wissen Bescheid.`);
+    showToast(t('Runde {round} läuft. Alle wissen Bescheid.', { round }));
   };
 
   return (
-    <Screen left="close" top={16} gap={20} footer={<><Button icon="play" label={`Runde ${round} starten`} onPress={start} />{when.wheel}</>}>
+    <Screen left="close" top={16} gap={20} footer={<><Button icon="play" label={t('Runde {round} starten', { round })} onPress={start} />{when.wheel}</>}>
       <Col gap={8}>
-        <Text v="titleL" accessibilityRole="header">Runde {round} starten</Text>
+        <Text v="titleL" accessibilityRole="header">{t('Runde {round} starten', { round })}</Text>
         <Text v="bodyL" color="muted">
-          Alle bekommen eine Nachricht und können sofort vorschlagen.
-          {rules.tickets > 0 && ` Jede:r hat ${again}${plural(rules.tickets, 'Goldenes Ticket', 'Goldene Tickets')}.`}
+          {t('Alle bekommen eine Nachricht und können sofort vorschlagen.')}
+          {rules.tickets > 0 && (round > 1 ? t(' Jede:r hat wieder {count}.', tickets) : t(' Jede:r hat {count}.', tickets))}
         </Text>
       </Col>
       {when.fields}
-      <List title={`Wer mitmacht · ${members.length} von ${members.length}`} inset={68}>
+      <List title={t('Wer mitmacht · {count} von {count}', { count: members.length })} inset={68}>
         {members.map((name) => (
-          <ListRow key={name} strong leading={<Avatar person={person(name)} />} title={called(name)} subtitle={admins.includes(name) ? 'Admin' : 'Mitglied'} trailing={<Badge tone="success" dot label="Dabei" />} />
+          <ListRow key={name} strong leading={<Avatar person={person(name)} />} title={called(name)} subtitle={admins.includes(name) ? 'Admin' : t('Mitglied')} trailing={<Badge tone="success" dot label={t('Dabei')} />} />
         ))}
       </List>
     </Screen>

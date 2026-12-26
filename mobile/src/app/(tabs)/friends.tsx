@@ -8,6 +8,7 @@ import { useAboveTabBar } from '@/components/tab-bar';
 import { friendPosts } from '@/demo/friends';
 import { useDemo } from '@/demo/store';
 import { FeedPost } from '@/friends/feed-post';
+import { t } from '@/lib/i18n';
 
 /** Nur der Feed. Freunde und Anfragen stehen im Profil. */
 export default function FriendsScreen() {
@@ -22,9 +23,9 @@ export default function FriendsScreen() {
       tabs
       gap={28}
       top={0}
-      header={<TabHeader title="Freunde" right={<InboxButton />} />}
+      header={<TabHeader title={t('Freunde')} right={<InboxButton />} />}
       contentStyle={posts.length > 0 ? { paddingBottom: above + 72 } : undefined}
-      floating={posts.length > 0 && <FloatingButton icon="plus" label="Sonderfestmahl" bottom={above} onPress={addSpecial} />}
+      floating={posts.length > 0 && <FloatingButton icon="plus" label={t('Sonderfestmahl')} bottom={above} onPress={addSpecial} />}
     >
       {posts.map((post) => <FeedPost key={post.id} post={post} />)}
       {posts.length === 0 &&
@@ -32,17 +33,17 @@ export default function FriendsScreen() {
           <EmptyList
             shape="person"
             mood="curious"
-            title="Noch keine Freunde"
-            text="Sobald ihr befreundet seid, seht ihr hier gegenseitig, wo ihr esst und wie es war."
-            action={{ label: 'Freund hinzufügen', onPress: () => router.push('/add-friend') }}
+            title={t('Noch keine Freunde')}
+            text={t('Sobald ihr befreundet seid, seht ihr hier gegenseitig, wo ihr esst und wie es war.')}
+            action={{ label: t('Freund hinzufügen'), onPress: () => router.push('/add-friend') }}
           />
         ) : (
           <EmptyList
             shape="person"
             mood="curious"
-            title="Noch nichts geteilt"
-            text="Sobald jemand von euch ein Festmahl teilt, steht es hier."
-            action={{ label: 'Sonderfestmahl', onPress: addSpecial }}
+            title={t('Noch nichts geteilt')}
+            text={t('Sobald jemand von euch ein Festmahl teilt, steht es hier.')}
+            action={{ label: t('Sonderfestmahl'), onPress: addSpecial }}
           />
         ))}
     </Screen>

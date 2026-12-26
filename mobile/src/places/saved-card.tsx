@@ -10,6 +10,7 @@ import { Text } from '@/components/text';
 import { useTheme } from '@/components/theme';
 import type { Restaurant } from '@/demo/data';
 import { setDemo, unsave, useDemo } from '@/demo/store';
+import { t } from '@/lib/i18n';
 import { MapThumb } from '@/map/still';
 
 /** Nimmt ein Restaurant von der Merkliste. „Rückgängig“ holt es mit Notiz an dieselbe Stelle zurück. */
@@ -17,7 +18,7 @@ export function forget({ id, name }: Restaurant) {
   const { saved } = useDemo.getState();
   haptic('light');
   unsave(id);
-  showToast(`${name} entfernt.`, { icon: 'trash', action: { label: 'Rückgängig', onPress: () => setDemo({ saved }) } });
+  showToast(t('{name} entfernt.', { name }), { icon: 'trash', action: { label: t('Rückgängig'), onPress: () => setDemo({ saved }) } });
 }
 
 /** Gemerktes Restaurant. Ein Tipp auf das Lesezeichen nimmt es herunter. */
@@ -32,10 +33,10 @@ export function SavedCard({ restaurant, note, onPress, children }: { restaurant:
             <Text v="titleS">{restaurant.name}</Text>
             <Where restaurant={restaurant} />
           </Col>
-          {!!note && <Text v="voiceS">„{note}“</Text>}
+          {!!note && <Text v="voiceS">{t('„{text}“', { text: note })}</Text>}
         </Col>
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${restaurant.name} von der Merkliste entfernen`} onPress={() => forget(restaurant)} style={{ position: 'absolute', top: 0, right: 8, width: 44, height: 48, alignItems: 'center' }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('{name} von der Merkliste entfernen', { name: restaurant.name })} onPress={() => forget(restaurant)} style={{ position: 'absolute', top: 0, right: 8, width: 44, height: 48, alignItems: 'center' }}>
         <Ribbon />
       </Pressable>
       {children && <Col gap={8} style={{ paddingTop: 14, paddingHorizontal: 16, paddingBottom: 16, borderTopWidth: 1, borderColor: colors.line }}>{children}</Col>}

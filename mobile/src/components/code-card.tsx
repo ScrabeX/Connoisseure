@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
+import { t } from '@/lib/i18n';
 import { RoundButton } from './button';
 import { Card } from './card';
 import { Col, Row } from './layout';
@@ -24,7 +25,7 @@ export function CodeCard({ picture, title, subtitle, code, note, qrSize = 184, c
       <View style={{ padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: '#FFFFFF' }}><QrCode size={qrSize} /></View>
       <Row gap={4}>
         <Text v="numberL" selectable maxFontSizeMultiplier={1.2} style={{ letterSpacing: 2.24 }}>{code}</Text>
-        <RoundButton icon="copy" look="plain" label="Code kopieren" onPress={() => showToast('Code kopiert.')} />
+        <RoundButton icon="copy" look="plain" label={t('Code kopieren')} onPress={() => showToast(t('Code kopiert.'))} />
       </Row>
       <Text v="bodyS" color="muted" center style={{ marginTop: -8 }}>{note}</Text>
       {children && <View style={{ alignSelf: 'stretch' }}>{children}</View>}

@@ -16,6 +16,7 @@ import { dark, MAX_WIDTH, ThemeContext } from '@/components/theme';
 import { TestButton } from '@/demo/test-button';
 import { reportsErrors } from '@/lib/crash-reports';
 import { useAppearance, useChosenTheme } from '@/settings/appearance';
+import { useLanguage } from '@/settings/language';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -34,7 +35,9 @@ function WebScreen({ options, children }: { options: { presentation?: string }; 
 }
 
 export default function RootLayout() {
-  const { choice, ready } = useAppearance();
+  const { choice, ready: themeReady } = useAppearance();
+  const { choice: language, ready: languageReady } = useLanguage();
+  const ready = themeReady && languageReady;
   const theme = useChosenTheme();
   const { colors } = theme;
   const [loaded] = useFonts({
@@ -63,11 +66,12 @@ export default function RootLayout() {
 
   if (!loaded || !ready) return null;
 
+  // Mit der neuen Sprache baut sich alles neu auf, denn `t()` liest sie nur beim Zeichnen. Wo man in der App ist, bleibt.
   // Im Browser bleibt die App so schmal wie ein Handy, und Expo Router kennt dort die Ränder des Bildschirms nicht.
   return (
     <ThemeContext value={theme}>
       <StatusBar style={theme === dark ? 'light' : 'dark'} />
-      <GestureHandlerRootView style={{ flex: 1, alignItems: 'center', backgroundColor: colors.fill }}>
+      <GestureHandlerRootView key={language} style={{ flex: 1, alignItems: 'center', backgroundColor: colors.fill }}>
         <SafeAreaProvider style={{ width: '100%', maxWidth: MAX_WIDTH, overflow: 'hidden', backgroundColor: colors.bg }}>
           <ThemeProvider value={behind}>
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} screenLayout={Platform.OS === 'web' ? WebScreen : undefined}>

@@ -1,6 +1,7 @@
 import type { ErrorBoundaryProps } from 'expo-router';
 import { View } from 'react-native';
 
+import { t } from '@/lib/i18n';
 import { useChosenTheme } from '@/settings/appearance';
 import { Button } from './button';
 import { Col } from './layout';
@@ -23,10 +24,10 @@ export function CrashScreen({ retry }: ErrorBoundaryProps) {
         <Col flex={1} align="center" justify="center" gap={24} style={{ width: '100%', maxWidth: MAX_WIDTH, paddingHorizontal: 24 }}>
           <Pott mood="shocked" size={132} />
           <Col gap={8}>
-            <Text v="titleM" center accessibilityRole="header">Da ist etwas angebrannt</Text>
-            <Text color="muted" center>Das lag an der App, nicht an dir. Versuch es einfach nochmal.</Text>
+            <Text v="titleM" center accessibilityRole="header">{t('Da ist etwas angebrannt')}</Text>
+            <Text color="muted" center>{t('Das lag an der App, nicht an dir. Versuch es einfach nochmal.')}</Text>
           </Col>
-          <Button label="Nochmal versuchen" onPress={again} />
+          <Button label={t('Nochmal versuchen')} onPress={again} />
         </Col>
       </View>
     </ThemeContext>

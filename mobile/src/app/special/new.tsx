@@ -9,6 +9,7 @@ import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { whereIs } from '@/demo/data';
 import { findRestaurant, useDemo, useSearch } from '@/demo/store';
+import { t } from '@/lib/i18n';
 
 /** Erster Schritt zum Sonderfestmahl: das Restaurant. */
 export default function NewSpecialScreen() {
@@ -24,10 +25,10 @@ export default function NewSpecialScreen() {
   return (
     <Screen left="close" gap={20} top={16}>
       <Col gap={8}>
-        <Text v="titleL" accessibilityRole="header">Wo warst du?</Text>
-        <Text v="bodyL" color="muted">Ein Sonderfestmahl ist ein Essen außerhalb deiner Gruppen, zum Beispiel mit Familie oder Kollegen.</Text>
+        <Text v="titleL" accessibilityRole="header">{t('Wo warst du?')}</Text>
+        <Text v="bodyL" color="muted">{t('Ein Sonderfestmahl ist ein Essen außerhalb deiner Gruppen, zum Beispiel mit Familie oder Kollegen.')}</Text>
       </Col>
-      <Row><SearchField value={query} onChangeText={setQuery} placeholder="Restaurant suchen" /></Row>
+      <Row><SearchField value={query} onChangeText={setQuery} placeholder={t('Restaurant suchen')} /></Row>
       {!!name && (
         <List inset={68}>
           {hits.map((restaurant) => (
@@ -35,20 +36,20 @@ export default function NewSpecialScreen() {
           ))}
           <ListRow
             leading={<Row justify="center" style={{ width: 40 }}><Tile icon="plus" tone="primary" /></Row>}
-            title={`„${name}“ von Hand anlegen`}
+            title={t('„{name}“ von Hand anlegen', { name })}
             onPress={() => router.push({ pathname: '/propose/create', params: { name, then: 'rate' } })}
           />
         </List>
       )}
       {remembered.length > 0 && (
-        <List title="Aus deiner Merkliste" inset={68}>
+        <List title={t('Aus deiner Merkliste')} inset={68}>
           {remembered.map(({ restaurant, note }) => (
             <ListRow
               key={restaurant.id}
               strong
               leading={<Tile icon="bookmark" size={40} />}
               title={restaurant.name}
-              subtitle={note ? `${whereIs(restaurant)[0]} · „${note}“` : whereIs(restaurant).join(' · ')}
+              subtitle={note ? `${whereIs(restaurant)[0]} · ${t('„{text}“', { text: note })}` : whereIs(restaurant).join(' · ')}
               onPress={() => pick(restaurant.id)}
             />
           ))}

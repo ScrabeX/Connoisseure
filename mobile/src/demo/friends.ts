@@ -1,5 +1,6 @@
 import type { Story } from '@/feast/story-card';
 import { findRestaurant, type Post } from './store';
+import { t } from '@/lib/i18n';
 
 export const cityOf = (name: string) => (name === 'Mo' ? 'Berlin' : 'Hannover');
 
@@ -24,4 +25,4 @@ export const friendPosts: Post[] = [
 
 export const postsBy = (name: string) => friendPosts.filter((shared) => shared.by === name);
 /** „3 geteilt“ */
-export const sharedCount = (name: string) => (postsBy(name).length ? `${postsBy(name).length} geteilt` : 'noch nichts geteilt');
+export const sharedCount = (name: string) => (postsBy(name).length ? t('{count} geteilt', { count: postsBy(name).length }) : t('noch nichts geteilt'));

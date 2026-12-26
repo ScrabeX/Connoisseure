@@ -15,8 +15,11 @@ import { Swap } from '@/components/swap';
 import { Bold, Text } from '@/components/text';
 import { useTheme } from '@/components/theme';
 import { byWhom, listNames, ME, person } from '@/demo/data';
+import { dayMonth } from '@/demo/dates';
+import { sampleText } from '@/demo/sample-text';
 import { findRestaurant, waitingFor, type Group } from '@/demo/store';
 import { inWords } from '@/lib/format';
+import { t } from '@/lib/i18n';
 
 /** Ein Zettel im Topf: versiegelt, der eigene mit Rand, wer fehlt gestrichelt. */
 function LotTile({ name, inPot, onPress }: { name: string; inPot: boolean; onPress?: () => void }) {
@@ -28,7 +31,7 @@ function LotTile({ name, inPot, onPress }: { name: string; inPot: boolean; onPre
       disabled={!onPress}
       onPress={onPress}
       accessibilityRole={onPress && 'button'}
-      accessibilityLabel={`${me ? 'Du' : name}: ${inPot ? 'versiegelt' : 'noch offen'}`}
+      accessibilityLabel={`${me ? t('Du') : name}: ${inPot ? t('versiegelt') : t('noch offen')}`}
       style={[
         { flexGrow: 1, flexBasis: '21%', maxWidth: '23.6%', height: 100, gap: 6, borderRadius: 14, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
         inPot ? { backgroundColor: colors.surface, boxShadow: shadows.card } : { borderWidth: 1.5, borderStyle: 'dashed', borderColor: me ? colors.primary : colors.lineStrong, backgroundColor: me ? colors.primarySoft : 'transparent' },
@@ -43,8 +46,8 @@ function LotTile({ name, inPot, onPress }: { name: string; inPot: boolean; onPre
       ) : (
         <Avatar person={person(name)} size={32} />
       )}
-      <Text v="labelS" color={open ? (me ? 'onPrimarySoft' : 'muted') : 'text'} numberOfLines={1} maxFontSizeMultiplier={1.3}>{me ? 'Du' : name}</Text>
-      <Text v="caption" color={open && me ? 'onPrimarySoft' : 'muted'} numberOfLines={1} maxFontSizeMultiplier={1.2}>{inPot ? 'versiegelt' : me ? 'fehlst noch' : 'noch offen'}</Text>
+      <Text v="labelS" color={open ? (me ? 'onPrimarySoft' : 'muted') : 'text'} numberOfLines={1} maxFontSizeMultiplier={1.3}>{me ? t('Du') : name}</Text>
+      <Text v="caption" color={open && me ? 'onPrimarySoft' : 'muted'} numberOfLines={1} maxFontSizeMultiplier={1.2}>{inPot ? t('versiegelt') : me ? t('fehlst noch') : t('noch offen')}</Text>
     </Press>
   );
 }
@@ -52,9 +55,9 @@ function LotTile({ name, inPot, onPress }: { name: string; inPot: boolean; onPre
 function potHead(group: Group): { mood: PottMood; line: string } | null {
   if (group.phase === 'collecting' && !group.lots.includes(ME)) {
     const count = group.lots.length;
-    return { mood: 'hungry', line: count ? `Mmh, ${inWords(count)} ${count === 1 ? 'Los' : 'Lose'} drin. Mehr!` : 'Leer. Ich habe Hunger!' };
+    return { mood: 'hungry', line: count ? t(count === 1 ? 'Mmh, ein Los drin. Mehr!' : 'Mmh, {count} Lose drin. Mehr!', { count: inWords(count) }) : t('Leer. Ich habe Hunger!') };
   }
-  if (group.phase === 'drawn' && group.drawn?.by === ME && !group.veto) return { mood: 'phoning', line: 'Ruf schnell an!' };
+  if (group.phase === 'drawn' && group.drawn?.by === ME && !group.veto) return { mood: 'phoning', line: t('Ruf schnell an!') };
   return null;
 }
 
@@ -74,20 +77,20 @@ export function PotSection({ group }: { group: Group }) {
       <Row gap={10}>
         {head && <Pott mood={head.mood} size={64} />}
         <Col gap={4} flex={1}>
-          <Text v="titleM" accessibilityRole="header">Der Topf</Text>
-          {head && <Text v="voiceS" color="muted">„{head.line}“</Text>}
+          <Text v="titleM" accessibilityRole="header">{t('Der Topf')}</Text>
+          {head && <Text v="voiceS" color="muted">{t('„{text}“', { text: head.line })}</Text>}
         </Col>
       </Row>
       <Segments
         small
         value={tab}
         onChange={setTab}
-        options={[{ value: 'pot', label: `Im Topf · ${group.lots.length}` }, { value: 'drawn', label: `Ausgelost · ${group.done.length + (current ? 1 : 0)}` }]}
+        options={[{ value: 'pot', label: t('Im Topf · {count}', { count: group.lots.length }) }, { value: 'drawn', label: t('Ausgelost · {n}', { n: group.done.length + (current ? 1 : 0) }) }]}
       />
       <Swap id={tab} at={tab === 'pot' ? 0 : 1} style={{ gap: tab === 'pot' ? 12 : 8 }}>
         {tab === 'pot' ? (
           <>
-            <Text v="bodyS" color="muted">{group.lots.length || collecting ? 'Alles verdeckt, bis ausgelost wird.' : 'Der Topf ist leer.'}</Text>
+            <Text v="bodyS" color="muted">{group.lots.length || collecting ? t('Alles verdeckt, bis ausgelost wird.') : t('Der Topf ist leer.')}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
               {tiles.map((name) => {
                 const inPot = group.lots.includes(name);
@@ -97,14 +100,14 @@ export function PotSection({ group }: { group: Group }) {
             </View>
             {collecting && others.length > 0 && (
               <Row gap={12} style={{ minHeight: 44 }}>
-                <Text v="bodyS" color="muted" style={{ flex: 1 }}><Bold style={{ color: colors.text }}>{listNames(others)}</Bold> {others.length === 1 ? 'fehlt' : 'fehlen'} noch.</Text>
-                <Button size={36} style={{ minHeight: 44 }} variant="outline" icon="bell" label="Anstupsen" onPress={() => showToast(`${listNames(others)} ${others.length === 1 ? 'wurde' : 'wurden'} angestupst.`, { icon: 'nudge' })} />
+                <Text v="bodyS" color="muted" style={{ flex: 1 }}><Bold style={{ color: colors.text }}>{listNames(others)}</Bold>{others.length === 1 ? t(' fehlt noch.') : t(' fehlen noch.')}</Text>
+                <Button size={36} style={{ minHeight: 44 }} variant="outline" icon="bell" label={t('Anstupsen')} onPress={() => showToast(t(others.length === 1 ? '{names} wurde angestupst.' : '{names} wurden angestupst.', { names: listNames(others) }), { icon: 'nudge' })} />
               </Row>
             )}
           </>
         ) : (
           <>
-            {group.done.length === 0 && !current && <Text v="bodyS" color="muted">In dieser Runde wurde noch nichts ausgelost.</Text>}
+            {group.done.length === 0 && !current && <Text v="bodyS" color="muted">{t('In dieser Runde wurde noch nichts ausgelost.')}</Text>}
             {group.done.map((feast, i) => (
               <Press
                 key={feast.id}
@@ -115,7 +118,7 @@ export function PotSection({ group }: { group: Group }) {
                 <Position value={i + 1} />
                 <Col flex={1} gap={2}>
                   <Text v="labelL" numberOfLines={1}>{findRestaurant(feast.restaurantId).name}</Text>
-                  <Text v="bodyS" color="muted">{byWhom(feast.by)} · {feast.date}</Text>
+                  <Text v="bodyS" color="muted">{byWhom(feast.by)} · {sampleText(feast.date)}</Text>
                 </Col>
                 <Score value={feast.score} />
               </Press>
@@ -125,9 +128,9 @@ export function PotSection({ group }: { group: Group }) {
                 <Position value={group.done.length + 1} active />
                 <Col flex={1} gap={2}>
                   <Text v="labelL" numberOfLines={1}>{findRestaurant(current.restaurantId).name}</Text>
-                  <Text v="bodyS" color="muted">{byWhom(current.by)} · {group.phase === 'drawn' ? 'Termin offen' : group.date.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}</Text>
+                  <Text v="bodyS" color="muted">{byWhom(current.by)} · {group.phase === 'drawn' ? t('Termin offen') : dayMonth(group.date)}</Text>
                 </Col>
-                <OverPill label="Dran" bg="accent" color="onAccent" />
+                <OverPill label={t('Dran')} bg="accent" color="onAccent" />
               </Row>
             )}
           </>

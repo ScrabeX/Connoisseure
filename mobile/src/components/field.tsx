@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, TextInput, View, type TextInputProps } from 'react-native';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 
+import { t } from '@/lib/i18n';
 import { haptic, RoundButton } from './button';
 import { Icon, type IconName } from './icon';
 import { Col, Row } from './layout';
@@ -94,7 +95,7 @@ export function SearchField({ value, onChangeText, placeholder, onFocus, autoFoc
         autoFocus={autoFocus}
         style={[textStyles.bodyL, { flex: 1, minWidth: 0, height: 44, padding: 0, color: colors.text, lineHeight: undefined }]}
       />
-      {value !== '' && <RoundButton icon="close" label="Suche leeren" look="plain" size={28} iconSize={18} color="muted" onPress={() => onChangeText('')} />}
+      {value !== '' && <RoundButton icon="close" label={t('Suche leeren')} look="plain" size={28} iconSize={18} color="muted" onPress={() => onChangeText('')} />}
     </Row>
   );
 }
@@ -119,7 +120,7 @@ export function CodeInput({ value, onChange, state = 'open' }: { value: string; 
   const { colors } = useTheme();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   return (
-    <Pressable accessibilityLabel="Sechsstelliger Code" onPress={() => input.current?.focus()} style={{ flexDirection: 'row', gap: 8, justifyContent: 'center' }}>
+    <Pressable accessibilityLabel={t('Sechsstelliger Code')} onPress={() => input.current?.focus()} style={{ flexDirection: 'row', gap: 8, justifyContent: 'center' }}>
       {Array.from({ length: DIGITS }, (_, i) => {
         const active = state === 'open' && i === value.length;
         return (

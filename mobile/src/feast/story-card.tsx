@@ -10,6 +10,7 @@ import { Name, Text } from '@/components/text';
 import { type Color, light, ThemeContext } from '@/components/theme';
 import { categories, totalScore, type Restaurant, type Scores } from '@/demo/data';
 import { formatScore } from '@/lib/format';
+import { t } from '@/lib/i18n';
 import { moodFor } from '@/rating/fields';
 
 // Ein geteiltes Bild sieht für alle gleich aus, egal welche Darstellung sie gewählt haben.
@@ -108,11 +109,11 @@ function StoryCard({ content, look, restaurant, scores, weights, text, photo, fo
             full && { paddingTop: 64, backgroundImage: 'linear-gradient(rgba(20,16,18,0), rgba(20,16,18,0.78) 56px, rgba(20,16,18,0.92))' },
           ]}
         >
-          {content === 'plea' && <Text v="over" color={color} style={{ opacity: 0.8 }}>Mein Plädoyer</Text>}
+          {content === 'plea' && <Text v="over" color={color} style={{ opacity: 0.8 }}>{t('Mein Plädoyer')}</Text>}
           <Name v="titleM" room={() => STORY_WIDTH - 36} color={color} maxFontSizeMultiplier={1}>{restaurant.name}</Name>
           {!story && <Text v="caption" color={color} maxFontSizeMultiplier={1} style={{ marginTop: -4, opacity: 0.8 }}>{[restaurant.city, restaurant.area].filter(Boolean).join(' · ')}</Text>}
           {content !== 'plea' && (
-            <Row gap={8} accessible accessibilityLabel={`${formatScore(score)} von 5 Sternen`}>
+            <Row gap={8} accessible accessibilityLabel={t('{score} von 5 Sternen', { score: formatScore(score) })}>
               <Text v="numberL" color={accent} maxFontSizeMultiplier={1}>{formatScore(score)}</Text>
               <Stars value={score} gap={2} color={accent} line={accent} empty={accent} />
             </Row>
@@ -121,7 +122,7 @@ function StoryCard({ content, look, restaurant, scores, weights, text, photo, fo
             <Col gap={8} style={{ paddingTop: 4 }}>
               {categories.map((name, i) => (
                 <Row key={name} gap={10}>
-                  <Text v="caption" color={color} maxFontSizeMultiplier={1} style={{ width: 84 }}>{name}</Text>
+                  <Text v="caption" color={color} maxFontSizeMultiplier={1} style={{ width: 84 }}>{t(name)}</Text>
                   <View style={{ flex: 1, height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: track }}>
                     <View style={{ width: `${scores[i] * 20}%`, height: 6, borderRadius: 3, backgroundColor: colors[accent] }} />
                   </View>
@@ -130,7 +131,7 @@ function StoryCard({ content, look, restaurant, scores, weights, text, photo, fo
               ))}
             </Col>
           ) : (
-            <Text v={content === 'plea' ? 'voice' : 'voiceS'} color={color} maxFontSizeMultiplier={1} numberOfLines={6}>„{text}“</Text>
+            <Text v={content === 'plea' ? 'voice' : 'voiceS'} color={color} maxFontSizeMultiplier={1} numberOfLines={6}>{t('„{text}“', { text })}</Text>
           )}
         </Col>
         {story && <Text v="tab" color={color} maxFontSizeMultiplier={1} center style={{ position: 'absolute', left: 0, right: 0, bottom: 30, fontFamily: 'Inter-Medium', opacity: 0.65 }}>Connoisseure</Text>}

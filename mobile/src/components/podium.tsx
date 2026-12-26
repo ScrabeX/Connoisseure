@@ -7,9 +7,10 @@ import { once, softCurve } from './motion';
 import { Press } from './press';
 import { Bold, Name, Text } from './text';
 import { useTheme } from './theme';
-import { byWhom, type Feast } from '@/demo/data';
+import { byWhom, nameOf, type Feast } from '@/demo/data';
 import { findRestaurant } from '@/demo/store';
 import { formatScore } from '@/lib/format';
+import { t } from '@/lib/i18n';
 
 const rising = { ...once({ from: { transform: [{ translateY: '100%' }] }, to: { transform: [{ translateY: '0%' }] } }, '0.7s'), animationTimingFunction: softCurve };
 
@@ -26,7 +27,7 @@ export function Podium({ feasts, small = false, onOpen }: { feasts: Feast[]; sma
         const { name } = findRestaurant(feast.restaurantId);
         return (
           <Animated.View key={feast.id} style={[{ flex: 1 }, !still && { ...rising, animationDelay: (3 - rank) * 120 }]}>
-            <Press accessibilityRole="button" accessibilityLabel={`Platz ${rank}: ${name}, ${formatScore(feast.score)}, ${byWhom(feast.by)}`} onPress={() => onOpen(feast)}>
+            <Press accessibilityRole="button" accessibilityLabel={t('Platz {rank}: {name}, {score}, {by}', { rank, name, score: formatScore(feast.score), by: byWhom(feast.by) })} onPress={() => onOpen(feast)}>
               <Step name={name} feast={feast} rank={rank} />
             </Press>
           </Animated.View>
@@ -55,7 +56,7 @@ function BigStep({ name, feast, rank }: StepProps) {
           backgroundColor: winner ? colors.surface : colors.heroCopperDeep,
         }}
       >
-        <Text v="caption" color={winner ? 'onAccentSoft' : 'onDark'}>Platz {rank}</Text>
+        <Text v="caption" color={winner ? 'onAccentSoft' : 'onDark'}>{t('Platz {rank}', { rank })}</Text>
         <Text v="numberL" color={winner ? 'onAccentSoft' : 'onDark'}>{formatScore(feast.score)}</Text>
       </Col>
     </Col>
@@ -78,7 +79,7 @@ function SmallStep({ name, feast, rank }: StepProps) {
         <Name v={winner ? 'label' : 'labelS'} room={(screen) => (screen - 72) / 3} center numberOfLines={2}>{name}</Name>
         <Row gap={3}>
           <Icon name="star" size={11} color="star" filled />
-          <Text v="caption" color="muted" center style={{ flexShrink: 1 }}><Bold style={{ color: colors.text }}>{formatScore(feast.score)}</Bold> · {feast.by}</Text>
+          <Text v="caption" color="muted" center style={{ flexShrink: 1 }}><Bold style={{ color: colors.text }}>{formatScore(feast.score)}</Bold> · {nameOf(feast.by)}</Text>
         </Row>
       </Col>
       <Col gap={3} align="center" style={{ height, paddingTop: 8, borderTopLeftRadius: 10, borderTopRightRadius: 10, backgroundColor: colors[bg] }}>

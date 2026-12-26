@@ -1,4 +1,5 @@
 import { TextField } from '@/components/field';
+import { t } from '@/lib/i18n';
 
 const MAX_NAME = 30;
 
@@ -11,15 +12,15 @@ export function ProfileFields({ name, city, onName, onCity }: { name: string; ci
     <>
       <TextField
         label="Name"
-        placeholder="Wie nennen dich die anderen?"
-        hint="So sehen dich deine Gruppen und Freunde."
-        error={tooLong ? 'Höchstens 30 Zeichen. Kürze ihn ein wenig.' : name.trim() === '' ? 'Ohne Namen weiß deine Gruppe nicht, wer du bist.' : undefined}
+        placeholder={t('Wie nennen dich die anderen?')}
+        hint={t('So sehen dich deine Gruppen und Freunde.')}
+        error={tooLong ? t('Höchstens 30 Zeichen. Kürze ihn ein wenig.') : name.trim() === '' ? t('Ohne Namen weiß deine Gruppe nicht, wer du bist.') : undefined}
         max={tooLong ? MAX_NAME : undefined}
         autoComplete="given-name"
         value={name}
         onChangeText={onName}
       />
-      <TextField label="Heimatstadt" icon="pin" placeholder="Zum Beispiel Hannover" hint="Hilft bei der Restaurantsuche." value={city} onChangeText={onCity} />
+      <TextField label={t('Heimatstadt')} icon="pin" placeholder={t('Zum Beispiel Hannover')} hint={t('Hilft bei der Restaurantsuche.')} value={city} onChangeText={onCity} />
     </>
   );
 }

@@ -1,6 +1,6 @@
 import { Image, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { ME } from '@/demo/data';
+import { ME, nameOf } from '@/demo/data';
 import { photoSource } from '@/demo/photos';
 import { useDemo, type Group } from '@/demo/store';
 import { Icon } from './icon';
@@ -60,7 +60,7 @@ export function Avatar({ person, size = 40, missing = false, onDark = false, rin
     <Portrait name={name} color={person.color} picture={me?.picture} size={size} />
   );
   return (
-    <View accessible accessibilityLabel={name} style={[ring && { padding: 2, borderWidth: 2, borderColor: colors.accent, borderRadius: size }, style]}>
+    <View accessible accessibilityLabel={nameOf(name)} style={[ring && { padding: 2, borderWidth: 2, borderColor: colors.accent, borderRadius: size }, style]}>
       {circle}
       {badge && (
         <View
@@ -94,7 +94,7 @@ export function AvatarStack({ people, missing = [], size = 32, max = 7, onDark =
   const rest = people.length - shown.length;
   const ringed = (first: boolean): ViewStyle => ({ borderWidth: 2, borderColor: rim, backgroundColor: rim, borderRadius: size, marginLeft: first ? -2 : -size / 4 - 4 });
   return (
-    <Row accessible accessibilityLabel={[...people, ...missing].map((p) => p.name).join(', ')}>
+    <Row accessible accessibilityLabel={[...people, ...missing].map((p) => nameOf(p.name)).join(', ')}>
       {shown.map((p, i) => <View key={i} style={ringed(i === 0)}><Avatar person={p} size={size} /></View>)}
       {rest > 0 && (
         <View style={ringed(false)}>

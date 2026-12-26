@@ -11,6 +11,7 @@ import { Text, useFit } from '@/components/text';
 import { useTheme } from '@/components/theme';
 import { isAdmin, useGroup } from '@/demo/store';
 import { plural } from '@/lib/format';
+import { t } from '@/lib/i18n';
 import { GroupMenuSheet } from '@/sheets/group-menu';
 import { GroupsSheet } from '@/sheets/groups';
 
@@ -26,7 +27,7 @@ export function GroupHeader() {
     <Row gap={12} style={{ minHeight: 44, paddingHorizontal: 16, paddingTop: 4 }}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${group.name}, Gruppe wechseln`}
+        accessibilityLabel={t('{name}, Gruppe wechseln', { name: group.name })}
         onPress={() => openOverlay(<GroupsSheet />)}
         style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 }}
       >
@@ -35,12 +36,12 @@ export function GroupHeader() {
       </Pressable>
       <View style={{ flexDirection: 'row', borderRadius: 22, borderWidth: 1, borderColor: colors.glassLine, backgroundColor: colors.glass, boxShadow: shadows.card }}>
         <InboxButton plain />
-        <RoundButton look="plain" icon="settings" label="Gruppe verwalten" onPress={() => (isAdmin(group) ? router.push('/group/manage') : openOverlay(<GroupMenuSheet />))} />
+        <RoundButton look="plain" icon="settings" label={t('Gruppe verwalten')} onPress={() => (isAdmin(group) ? router.push('/group/manage') : openOverlay(<GroupMenuSheet />))} />
       </View>
     </Row>
   );
 }
 
 export function groupSubtitle({ members, phase, round }: ReturnType<typeof useGroup>) {
-  return `${plural(members.length, 'Mitglied', 'Mitglieder')} · ${phase === 'new' ? 'noch keine Runde' : `Runde ${round}`}`;
+  return `${plural(members.length, t('Mitglied'), t('Mitglieder'))} · ${phase === 'new' ? t('noch keine Runde') : t('Runde {round}', { round })}`;
 }

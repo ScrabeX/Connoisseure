@@ -1,0 +1,1508 @@
+/**
+ * Die englischen Texte, je deutscher Text aus dem Code. Fehlt einer, meldet es `npm run typecheck`.
+ * {Platzhalter} bleiben, wie sie sind, ihre Reihenfolge darf sich ändern. Sortiert nach der Datei, die einen Text zuerst benutzt.
+ * Begriffe: Festmahl = Feast, Topf = Pot, Los = Pick, Plädoyer = Pitch, Auslosung = Draw, Anstupsen = Nudge, Merkliste = Saved.
+ */
+export const en = {
+  // app/(tabs)/friends.tsx
+  Freunde: 'Friends',
+  Sonderfestmahl: 'Special feast',
+  'Noch keine Freunde': 'No friends yet',
+  'Sobald ihr befreundet seid, seht ihr hier gegenseitig, wo ihr esst und wie es war.': 'Once you’re friends, you’ll see where each other eats and how it was.',
+  'Freund hinzufügen': 'Add a friend',
+  'Noch nichts geteilt': 'Nothing shared yet',
+  'Sobald jemand von euch ein Festmahl teilt, steht es hier.': 'As soon as one of you shares a feast, it shows up here.',
+
+  // app/(tabs)/index.tsx
+  Aktuell: 'Current',
+  Runden: 'Rounds',
+  Statistik: 'Stats',
+
+  // app/(tabs)/profile.tsx
+  'Dann seht ihr gegenseitig, wo ihr esst': 'Then you’ll see where each other eats',
+  Freund: 'Friend',
+  Anfrage: 'Request',
+  Anfragen: 'Requests',
+  'Dein Freundescode': 'Your friend code',
+  'Freundescode als QR zeigen': 'Show friend code as QR',
+  'Freundescode teilen': 'Share friend code',
+  'Freundescode {MY_CODE}': 'Friend code {MY_CODE}',
+  'Meine Gruppen': 'My groups',
+  'Du bist noch in keiner Gruppe.': 'You’re not in a group yet.',
+  'Einladungscode eingeben': 'Enter an invite code',
+  'Gruppe gründen': 'Start a group',
+  'Gruppe gründen oder beitreten': 'Start or join a group',
+  'Mehr als {MAX_GROUPS} gehen nicht. Verlass erst eine.': '{MAX_GROUPS} is the limit. Leave one first.',
+  Einstellungen: 'Settings',
+  Profil: 'Profile',
+  Bearbeiten: 'Edit',
+  'Über alle Gruppen': 'Across all groups',
+  Besuche: 'Visits',
+  'Deine Ø-Note': 'Your avg. score',
+  'Dein Vorschlag ausgelost': 'Your pick drawn',
+  'Deine Statistik': 'Your stats',
+  'Nach deinem ersten Festmahl steht hier, wie oft du dabei warst und wie du bewertest.': 'After your first feast, you’ll see here how often you joined in and how you rate.',
+
+  // app/(tabs)/saved.tsx
+  Merkliste: 'Saved',
+  '{count}, nur für dich': '{count}, only visible to you',
+  Merken: 'Save',
+  'Noch nichts gemerkt': 'Nothing saved yet',
+  'Merk dir Restaurants, von denen du hörst. Beim Vorschlagen stehen sie dann schon bereit.': 'Save restaurants you hear about. They’ll be ready and waiting when it’s time to suggest one.',
+  'Restaurant merken': 'Save a restaurant',
+
+  // app/add-friend.tsx
+  'Anfrage an Nele gesendet.': 'Request sent to Nele.',
+  'Gib den Code ein, den dein Freund im Profil findet.': 'Enter the code your friend finds in their profile.',
+  Freundescode: 'Friend code',
+  'Diesen Code gibt es nicht. Vertippt?': 'This code doesn’t exist. A typo, maybe?',
+  'Anfrage senden': 'Send request',
+  'Andere Wege': 'Other ways',
+  'Code scannen': 'Scan code',
+  'QR-Code eines Freundes': 'A friend’s QR code',
+  'Meinen Code zeigen': 'Show my code',
+  'Aus „{name}“': 'From “{name}”',
+  '1 Mitglied ist noch nicht mit dir befreundet': '1 member isn’t your friend yet',
+  '{others} Mitglieder sind noch keine Freunde': '{others} members aren’t your friends yet',
+
+  // app/create-profile.tsx
+  Weiter: 'Continue',
+  'Wie sollen dich die anderen sehen?': 'How should the others see you?',
+  'Bild wählen': 'Choose a picture',
+
+  // app/delete-account/admin.tsx
+  'einer Gruppe': 'one group',
+  'zwei Gruppen': 'two groups',
+  'drei Gruppen': 'three groups',
+  'vier Gruppen': 'four groups',
+  'Weiter zum Löschen': 'Continue to delete',
+  Abbrechen: 'Cancel',
+  'In {n} bist du der einzige Admin': 'You’re the only admin in {n}',
+  Gruppe: 'Group',
+  Gruppen: 'Groups',
+  'Das hält dich nicht auf. Nach dem Löschen übernimmt dort automatisch das Mitglied, das am längsten dabei ist.': 'That won’t stop you. After you delete your account, the longest-standing member takes over automatically.',
+  '{heir} wird automatisch Admin und bekommt eine Nachricht': '{heir} automatically becomes admin and gets a message',
+  'Du bist allein drin, die Gruppe wird mit gelöscht': 'You’re the only one in it, so the group is deleted too',
+  'Willst du selbst bestimmen, wer übernimmt? Dann mach vorher jemanden in der Gruppe zum Admin.': 'Want to decide who takes over? Then make someone in the group an admin first.',
+
+  // app/delete-account/index.tsx
+  'Konto löschen': 'Delete account',
+  'Bevor du gehst': 'Before you go',
+  'Das Löschen kann niemand rückgängig machen. So sieht es danach aus:': 'Deleting can’t be undone by anyone. This is what happens:',
+  'Wird gelöscht': 'Will be deleted',
+  'Profil, Bild, E-Mail und Freundescode': 'Profile, picture, email and friend code',
+  'Freundschaften und deine Merkliste': 'Friendships and your saved restaurants',
+  'Sonderfestmahle und geteilte Beiträge im Feed': 'Special feasts and posts you shared in the feed',
+  'Deine Lose in laufenden Runden': 'Your picks in rounds that are still running',
+  'Bleibt in deinen Gruppen': 'Stays in your groups',
+  'Bewertungen und Fotos aus gemeinsamen Festmählern, ohne Namen und Bild, als „Ehemaliges Mitglied“': 'Ratings and photos from shared feasts, without your name and picture, as “Former member”',
+  'Die Noten der Restaurants bleiben, wie sie sind': 'The restaurants’ scores stay as they are',
+
+  // app/edit-profile.tsx
+  'Dein Profil ist gesichert.': 'Your profile is saved.',
+  'Profil bearbeiten': 'Edit profile',
+  Sichern: 'Save',
+  'Bild ändern': 'Change picture',
+
+  // app/feast/[id].tsx
+  ' · Gast': ' · guest',
+  ' (du)': ' (you)',
+  '{name}: {score} von 5 Sternen': '{name}: {score} out of 5 stars',
+  '„{text}“': '“{text}”',
+  'Festmahl {no} · Runde {round}': 'Feast {no} · Round {round}',
+  Zwischenstand: 'Score so far',
+  Gruppennote: 'Group score',
+  Fotos: 'Photos',
+  'Alle {count}': 'All {count}',
+  'Foto dazu': 'Add photo',
+  'Foto {n} von {count}, von {name}': 'Photo {n} of {count}, by {name}',
+  Bewertungen: 'Ratings',
+
+  // app/feast/guest-link.tsx
+  'Gast-Link für {guest}': 'Guest link for {guest}',
+  'Weiter zu {next}': 'Continue to {next}',
+  'Weiter zum Festmahl': 'Continue to the feast',
+  '{guest} scannt den Code oder bekommt den Link und bewertet im Browser, ohne App.': '{guest} scans the code or gets the link and rates in the browser, no app needed.',
+  'Gast-Link · Festmahl {n}': 'Guest link · Feast {n}',
+  '{name} · heute': '{name} · today',
+  'Gilt bis morgen, 12:00 · einmal nutzbar': 'Valid until tomorrow, 12:00 · works once',
+
+  // app/feast/photos.tsx
+  Schließen: 'Close',
+  '{n} von {count}': '{n} of {count}',
+  'Foto {n} von {count}': 'Photo {n} of {count}',
+
+  // app/feast/rate.tsx
+  'Nicht gesendet – kein Netz. Deine Bewertung bleibt hier.': 'Not sent – no connection. Your rating is safe here.',
+  Nochmal: 'Retry',
+  '{name} bewerten': 'Rate {name}',
+  'Festmahl {n} · heute': 'Feast {n} · today',
+  'Bewertung abgeben': 'Submit rating',
+  'Danach kannst du sie nicht mehr ändern.': 'You can’t change it afterwards.',
+  'freiwillig, bis 6': 'optional, up to 6',
+
+  // app/feast/reveal.tsx
+  Überspringen: 'Skip',
+  '„Du legst vor!“': '“You go first!”',
+  '„Voilà!“': '“Voilà!”',
+
+  // app/feast/share.tsx
+  Bewertung: 'Rating',
+  'Im Detail': 'In detail',
+  Plädoyer: 'Pitch',
+  Grün: 'Green',
+  Dunkel: 'Dark',
+  Kupfer: 'Copper',
+  Karo: 'Check',
+  'Nur Foto': 'Photo only',
+  'Im Feed geteilt': 'Shared in the feed',
+  'Im Feed teilen': 'Share in the feed',
+  'Für Freunde sichtbar.': 'Your friends can see it now.',
+  Zurücknehmen: 'Undo',
+  'Bild für deine Story': 'Picture for your story',
+  '{v}, Karte {n} von {count}': '{v}, card {n} of {count}',
+
+  // app/feast/start.tsx
+  'Noch {lacking} mehr aus der Gruppe, dann kann es losgehen.': '{lacking} more from the group and you can start.',
+  'Festmahl beginnen': 'Start the feast',
+  'Festmahl {n} beginnen': 'Start feast {n}',
+  '{name} · heute, {time}. Mindestens {minimum} aus der Gruppe müssen dabei sein.': '{name} · today, {time}. At least {minimum} from the group have to be there.',
+  'Wer ist dabei? · {count} von {count2}': 'Who’s here? · {count} of {count2}',
+  'Wer nicht dabei ist, sieht die Noten erst nach dem Abschluss.': 'Anyone who isn’t here only sees the scores once the feast is closed.',
+  'Ausgelost · organisiert': 'Drawn · organising',
+  'Hat abgesagt': 'Can’t make it',
+  Gäste: 'Guests',
+  'Gäste brauchen kein Konto. Ihre Note zählt fürs Restaurant, nicht in eurer Statistik.': 'Guests don’t need an account. Their score counts for the restaurant, but not in your stats.',
+  'Gast · bewertet per Link': 'Guest · rates via link',
+  '{name} entfernen': 'Remove {name}',
+  'Gast hinzufügen': 'Add a guest',
+
+  // app/friend/[name].tsx
+  'Mehr zu {name}': 'More about {name}',
+  Geteilt: 'Shared',
+  'Ø Note': 'Avg. score',
+  'Gemeinsame Gruppe': 'Group in common',
+  'Gemeinsame Gruppen': 'Groups in common',
+  'Geteilte Bewertungen': 'Shared ratings',
+  '{name} hat noch nichts geteilt.': '{name} hasn’t shared anything yet.',
+
+  // app/from-group.tsx
+  'Du und {name} seid jetzt Freunde.': 'You and {name} are friends now.',
+  'Aus „{groupName}“': 'From “{groupName}”',
+  'Mit {v} bist du schon befreundet.': 'You’re already friends with {v}.',
+  '{names} sind schon deine Freunde.': '{names} are already your friends.',
+  Mitglied: 'Member',
+  Angefragt: 'Requested',
+  Annehmen: 'Accept',
+  'Anfragen|Knopf': 'Add',
+
+  // app/goodbye.tsx
+  'Zum Start': 'Back to start',
+  'Dein Konto ist gelöscht': 'Your account is deleted',
+  'Danke fürs Mitessen. Wenn du wiederkommst, legst du einfach ein neues Konto an.': 'Thanks for eating with us. If you come back, just create a new account.',
+
+  // app/group/deadlines.tsx
+  '3 Tage': '3 days',
+  '2 Tage': '2 days',
+  '1 Tag': '1 day',
+  '6 Std.': '6 h',
+  '2 Std.': '2 h',
+  '1 Std.': '1 h',
+  '30 Min.': '30 min',
+  'Gesichert. Alle bekommen Bescheid.': 'Saved. Everyone will be notified.',
+  Fristen: 'Deadlines',
+  Mitmachen: 'Taking part',
+  'Start ab': 'Minimum',
+  'Leute, die dabei sind': 'people who have to be in',
+  'Goldene Tickets': 'Golden Tickets',
+  'pro Person und Runde': 'per person and round',
+  Frist: 'Deadline',
+  'Topf offen': 'Pot open for',
+  'Tag nach dem Start': 'day after the start',
+  'Tage nach dem Start': 'days after the start',
+  Uhrzeit: 'Time',
+  'Uhrzeit ändern, jetzt {time}': 'Change time, currently {time}',
+  'Erinnern vor der Frist': 'Reminders before the deadline',
+  'Nur wer noch keinen Vorschlag hat, wird erinnert.': 'Only people who haven’t suggested anything yet are reminded.',
+
+  // app/group/invite.tsx
+  Einladung: 'Invite',
+  'Einladung zu „{name}“': 'Invite to “{name}”',
+  'Gerade gilt keine Einladung': 'There’s no active invite',
+  'Neue legen nur Admins an. Frag {v}, dann kannst du Link und Code hier teilen.': 'Only admins can create new ones. Ask {v}, then you can share the link and code here.',
+
+  // app/group/invites.tsx
+  'Die Gruppe ist voll, mehr als {MAX_MEMBERS} gehen nicht.': 'The group is full, {MAX_MEMBERS} is the limit.',
+  Einladungen: 'Invites',
+  'Neue Einladung': 'New invite',
+  Aktiv: 'Active',
+  'Gilt bis {until} · {x} genutzt': 'Valid until {until} · {x} used',
+  '{used} von {limit}': '{used} of {limit}',
+  Widerrufen: 'Revoke',
+  'Keine aktive Einladung': 'No active invite',
+  'Erstell eine Einladung mit Link, Code und QR. Du legst fest, wie lange sie gilt und wie oft sie genutzt werden kann.': 'Create an invite with a link, code and QR. You decide how long it’s valid and how often it can be used.',
+  Vorbei: 'Past',
+  '{x} am {until} · {used} genutzt': '{x} on {until} · {used} used',
+  'Widerrufen|Zustand': 'Revoked',
+  Abgelaufen: 'Expired',
+
+  // app/group/manage.tsx
+  'Gruppe einrichten': 'Set up the group',
+  'Name und Bild': 'Name and picture',
+  '{count} aktiv': '{count} active',
+  'Keine aktiv': 'None active',
+  Mitglieder: 'Members',
+  Regeln: 'Rules',
+  'Mind. {minimum} · {count} · {count2}': 'Min. {minimum} · {count} · {count2}',
+  'Goldenes Ticket': 'Golden Ticket',
+  Tag: 'Day',
+  Tage: 'Days',
+  'Runde verwalten': 'Manage round',
+  'Runde {round} · {v}': 'Round {round} · {v}',
+  'Gruppe verwalten': 'Manage group',
+  'Du bist Admin': 'You’re an admin',
+  'Für dich': 'For you',
+  'Deine Einstellungen': 'Your settings',
+  'Sprache, Darstellung, Konto': 'Language, appearance, account',
+  'Gruppe verlassen': 'Leave group',
+
+  // app/group/members.tsx
+  'Aktionen für {name}': 'Actions for {name}',
+  'Einladen können alle. Admins legen neue Einladungen an, ändern Regeln und verwalten Runden. Geht der letzte Admin, übernimmt das Mitglied, das am längsten dabei ist.': 'Everyone can invite people. Admins create new invites, change the rules and manage rounds. If the last admin leaves, the longest-standing member takes over.',
+  'Leute einladen': 'Invite people',
+
+  // app/group/new-invite.tsx
+  'Einladung erstellen': 'Create invite',
+  'Alle mit dem Link oder Code können beitreten, solange die Einladung gilt. In eine Gruppe passen höchstens {MAX_MEMBERS} Leute.': 'Anyone with the link or code can join as long as the invite is valid. A group can have up to {MAX_MEMBERS} people.',
+  'Gültig für': 'Valid for',
+  'Tage, 1 bis 90': 'days, 1 to 90',
+  'Nutzungen begrenzen': 'Limit uses',
+  Höchstens: 'At most',
+  Mal: 'times',
+
+  // app/group/rules.tsx
+  'Änderungen gelten sofort. Alle bekommen Bescheid.': 'Changes apply right away. Everyone will be notified.',
+  Planung: 'Planning',
+  '{tickets} pro Runde': '{tickets} per round',
+  Erinnerungen: 'Reminders',
+  Gewichtung: 'Weighting',
+
+  // app/group/setup.tsx
+  'Gesichert. Alle sehen es sofort.': 'Saved. Everyone sees it right away.',
+  'Alle Mitglieder sehen Namen und Bild. Ohne Bild zeigen wir die Anfangsbuchstaben.': 'All members see the name and picture. Without a picture, we show the initials.',
+
+  // app/group/weights.tsx
+  Gewichte: 'Weights',
+  'Je höher die Zahl, desto mehr zählt es. 0 heißt: zählt nicht.': 'The higher the number, the more it counts. 0 means it doesn’t count.',
+  Beispiel: 'Example',
+  'Mindestens eine Kategorie muss zählen.': 'At least one category has to count.',
+  '{names} → Gesamtnote {score}': '{names} → total score {score}',
+  'Gilt sofort, auch für ein laufendes Festmahl. Fertige Festmahle behalten ihre Note.': 'Applies right away, even to a feast in progress. Finished feasts keep their score.',
+
+  // app/guest/[step].tsx
+  'der App Store': 'the App Store',
+  'Jetzt bewerten': 'Rate now',
+  'Hallo {guest}!': 'Hi {guest}!',
+  '{by} hat dich zum Festmahl der Gruppe „{name}“ mitgenommen. Wie war es im {name2}?': '{by} brought you along to the feast of “{name}”. How was it at {name2}?',
+  'Heute, {time} · {city}': 'Today, {time} · {city}',
+  'Ohne Konto, ohne App. Deine Note zählt fürs Restaurant.': 'No account, no app. Your score counts for the restaurant.',
+  'Als Gast von {by} · Festmahl {n}': 'As a guest of {by} · Feast {n}',
+  'Hol dir die App': 'Get the app',
+  'Fenster schließen': 'Close window',
+  'Danke, {guest}!': 'Thanks, {guest}!',
+  'Deine {score} ist drin. Die Gruppe sieht sie, sobald sie selbst bewertet hat.': 'Your {score} is in. The group will see it once they’ve rated too.',
+  'Selbst eine Runde starten?': 'Start a round of your own?',
+  'Mit der App sammelt ihr Vorschläge in einem Topf, Pott lost aus, ihr esst und bewertet zusammen.': 'With the app, you collect suggestions in a pot, Pott draws one, and you eat and rate together.',
+  'Der Link ist abgelaufen': 'This link has expired',
+  'Gast-Links gelten bis zum Tag nach dem Festmahl, 12:00. Frag {by} nach einem neuen.': 'Guest links are valid until 12:00 on the day after the feast. Ask {by} for a new one.',
+  'Schon bewertet': 'Already rated',
+  'Mit diesem Link wurde schon eine Bewertung abgegeben. Jeder Gast-Link geht nur einmal.': 'This link has already been used for a rating. Every guest link works only once.',
+
+  // app/inbox.tsx
+  'Du und {by} seid jetzt Freunde.': 'You and {by} are friends now.',
+  Ablehnen: 'Decline',
+  'Ungelesen: {title}': 'Unread: {title}',
+  Heute: 'Today',
+  'Diese Woche': 'This week',
+  Postfach: 'Inbox',
+  'Noch keine Nachrichten': 'No messages yet',
+  'Hier landet, was in deinen Gruppen passiert: neue Runden, Auslosungen, Termine und wer dich angestupst hat.': 'This is where you’ll find what’s happening in your groups: new rounds, draws, dates and who nudged you.',
+  'Alle gelesen': 'Mark all read',
+  'Offline · zuletzt aktualisiert 18:42': 'Offline · last updated 18:42',
+
+  // app/invite/[state].tsx
+  'Willkommen in „{name}“.': 'Welcome to “{name}”.',
+  Beitreten: 'Join',
+  'Meine Gruppen ansehen': 'View my groups',
+  'Du bist schon\nin {MAX_GROUPS} Gruppen': 'You’re already\nin {MAX_GROUPS} groups',
+  'Mehr gehen nicht. Verlass erst eine Gruppe, dann kannst du hier beitreten.': 'That’s the limit. Leave a group first, then you can join here.',
+  'Nicht jetzt': 'Not now',
+  'Einladung von {inviter}': 'Invited by {inviter}',
+  'Gilt bis {day}': 'Valid until {day}',
+  'Diese Einladung\nist abgelaufen': 'This invite\nhas expired',
+  'Die Einladung zu „{name}“ galt bis {day} Frag in der Gruppe nach einem neuen Link.': 'The invite to “{name}” was valid until {day}. Ask the group for a new link.',
+  'Diese Einladung\ngilt nicht mehr': 'This invite is\nno longer valid',
+  'Ein Admin hat sie zurückgezogen. Frag in der Gruppe nach einem neuen Link.': 'An admin revoked it. Ask the group for a new link.',
+  'Diese Einladung\nist aufgebraucht': 'This invite\nis used up',
+  'Sie war für 5 Leute gedacht, und alle Plätze sind vergeben. Frag nach einem neuen Link.': 'It was meant for 5 people, and every spot is taken. Ask for a new link.',
+  'Diese Gruppe ist voll': 'This group is full',
+  '„{name}“ hat schon {MAX_MEMBERS} Mitglieder, mehr gehen nicht. Wird ein Platz frei, versuch es noch mal mit dem Link.': '“{name}” already has {MAX_MEMBERS} members, and that’s the limit. If a spot opens up, try the link again.',
+  'Du bist schon dabei': 'You’re already in',
+  'Du bist bereits Mitglied in „{name}“.': 'You’re already a member of “{name}”.',
+  'Zur Gruppe': 'Go to group',
+  'Anderen Code eingeben': 'Enter another code',
+
+  // app/join.tsx
+  'Hast du einen Einladungscode?': 'Got an invite code?',
+  'Er steht in deiner Einladung. Mit einem Link geht es auch direkt.': 'You’ll find it in your invite. If you have a link, just open that.',
+  'Code aus der Einladung': 'Code from the invite',
+  '8 Zeichen. Groß- und Kleinschreibung ist egal.': '8 characters. Upper or lower case doesn’t matter.',
+  'Diesen Code gibt es nicht. Prüf die Schreibweise oder frag nach einem neuen Link.': 'This code doesn’t exist. Check the spelling or ask for a new link.',
+  'QR-Code scannen': 'Scan QR code',
+
+  // app/legal/[text].tsx
+  Datenschutz: 'Privacy policy',
+  Datenschutzerklärung: 'Privacy policy',
+  '1. Wer verantwortlich ist': '1. Who is responsible',
+  '[PLATZHALTER: Name und Anschrift der verantwortlichen Stelle.]': '[PLACEHOLDER: name and address of the controller.]',
+  '2. Welche Daten wir speichern': '2. What data we store',
+  '[PLATZHALTER: Profil (Name, Bild, Heimatstadt, Sprache, Freundescode), E-Mail für den Anmeldecode, Gruppen, Vorschläge, Bewertungen und Fotos.]': '[PLACEHOLDER: profile (name, picture, home town, language, friend code), email for the login code, groups, suggestions, ratings and photos.]',
+  '3. Wer was sieht': '3. Who sees what',
+  '[PLATZHALTER: Bewertungen standardmäßig nur die Gruppe; geteilte Bewertungen und Sonderfestmahle die Freunde.]': '[PLACEHOLDER: by default only the group sees ratings; friends see shared ratings and special feasts.]',
+  '4. Löschen': '4. Deletion',
+  '[PLATZHALTER: Was beim Löschen des Kontos passiert und was als „Ehemaliges Mitglied“ bleibt.]': '[PLACEHOLDER: what happens when an account is deleted and what stays as “Former member”.]',
+  Nutzungsbedingungen: 'Terms of use',
+  '1. Worum es geht': '1. What this is about',
+  '[PLATZHALTER: Was die App bietet und für wen sie gedacht ist.]': '[PLACEHOLDER: what the app offers and who it is for.]',
+  '2. Was nicht geht': '2. What’s not allowed',
+  '[PLATZHALTER: Regeln für Bewertungen, Fotos und Einladungen.]': '[PLACEHOLDER: rules for ratings, photos and invites.]',
+  Impressum: 'Legal notice',
+  'Angaben zum Anbieter': 'Provider details',
+  '[PLATZHALTER: Name, Anschrift und Kontakt.]': '[PLACEHOLDER: name, address and contact.]',
+  Lizenzen: 'Licences',
+  'Offene Software': 'Open source software',
+  'Was wir benutzen': 'What we use',
+  '[PLATZHALTER: Liste der offenen Pakete mit ihren Lizenzen.]': '[PLACEHOLDER: list of open source packages and their licences.]',
+  'Stand: [DATUM]': 'Last updated: [DATE]',
+
+  // app/legal/index.tsx
+  Rechtliches: 'Legal',
+  'Offene Software, die wir benutzen': 'Open source software we use',
+
+  // app/login/code.tsx
+  'Ein neuer Code ist unterwegs.': 'A new code is on its way.',
+  'Neuen Code senden': 'Send a new code',
+  'Code eingeben': 'Enter code',
+  'Wir haben ihn an ': 'We sent it to ',
+  ' geschickt. Er gilt 10 Minuten.': '. It’s valid for 10 minutes.',
+  'Sobald alle sechs Ziffern da sind, geht es von selbst weiter.': 'Once all six digits are in, we’ll carry on automatically.',
+  'Wird geprüft …': 'Checking …',
+  'Der Code stimmt nicht. Noch {count}.': 'That code isn’t right. {count} left.',
+  Versuch: 'Try',
+  Versuche: 'Tries',
+  'Dieser Code ist abgelaufen': 'This code has expired',
+  'Codes gelten 10 Minuten oder drei Versuche lang. Hol dir einfach einen neuen.': 'Codes last 10 minutes or three tries. Just get a new one.',
+  'Neuen Code senden (0:{n})': 'Send a new code (0:{n})',
+  'E-Mail ändern': 'Change email',
+
+  // app/login/email.tsx
+  'Code senden': 'Send code',
+  'Wie lautet deine E-Mail?': 'What’s your email?',
+  'Wir schicken dir einen 6-stelligen Code. Ein Passwort brauchst du nicht.': 'We’ll send you a 6-digit code. You don’t need a password.',
+  'E-Mail': 'Email',
+  'Nur für den Anmeldecode. Sieht niemand sonst.': 'Only for the login code. Nobody else sees it.',
+  'Da fehlt noch etwas, zum Beispiel „.de“.': 'Something’s missing, maybe “.com”.',
+
+  // app/login/index.tsx
+  'Mit {brand} anmelden': 'Sign in with {brand}',
+  'Keine Verbindung': 'No connection',
+  'Anmelden geht nur mit Internet. Prüf WLAN oder mobile Daten und versuch es noch mal.': 'You need the internet to sign in. Check your Wi-Fi or mobile data and try again.',
+  'Mit E-Mail weiter': 'Continue with email',
+  'Mit dem Anmelden stimmst du den ': 'By signing in, you agree to the ',
+  ' und dem ': ' and the ',
+  ' zu.': '.',
+  'Gemeinsam essen gehen.\nFair ausgelost, ehrlich bewertet.': 'Eat out together.\nFairly drawn, honestly rated.',
+
+  // app/my-code.tsx
+  'Mein Freundescode': 'My friend code',
+  'Wer den Code scannt, schickt dir eine Anfrage.': 'Anyone who scans the code sends you a request.',
+
+  // app/my-friends.tsx
+  'Anfrage abgelehnt.': 'Request declined.',
+  Rückgängig: 'Undo',
+  ' · aus „{name}“': ' · from “{name}”',
+  'Meine Freunde': 'My friends',
+  Hinzufügen: 'Add',
+  'Noch keine Freunde. Frag jemanden nach dem Freundescode.': 'No friends yet. Ask someone for their friend code.',
+
+  // app/new-group/adjust.tsx
+  'Pott empfiehlt: ': 'Pott recommends: ',
+  'Regeln anpassen': 'Adjust the rules',
+  Fertig: 'Done',
+  'Erst zusagen, dann auslosen.': 'Say yes first, then draw.',
+  'Erst auslosen, dann einen Abend suchen.': 'Draw first, then find an evening.',
+  '„Mit Termin“ bei vollen Kalendern.': '“Fixed date” if your calendars are full.',
+  'Mit Termin': 'Fixed date',
+  Spontan: 'Spontaneous',
+  'So viele müssen dabei sein.': 'This many people have to be in.',
+  '4 Leute. Dann ist der Tisch voll.': '4 people. That fills a table.',
+  Mindestens: 'At least',
+  'Zum Tauschen oder Nachreichen.': 'For swapping or suggesting late.',
+  '1 Ticket. Das bleibt fair.': '1 ticket. That keeps it fair.',
+  'Pro Person': 'Per person',
+  'Frist zum Vorschlagen': 'Deadline for suggestions',
+  'So lange ist der Topf nach dem Start offen.': 'How long the pot stays open after the start.',
+  '7 Tage. Kürzer wird es hektisch.': '7 days. Any shorter gets hectic.',
+  'Gewichtung der Noten': 'Score weighting',
+  'So viel zählt jede Kategorie.': 'How much each category counts.',
+  'Essen dreifach. Darum geht es ja.': 'Food counts triple. That’s what it’s about, after all.',
+
+  // app/new-group/index.tsx
+  'Neue Gruppe': 'New group',
+  'Wie heißt eure Gruppe?': 'What’s your group called?',
+  'Sehen alle Mitglieder.': 'All members can see this.',
+  Gruppenbild: 'Group picture',
+  'Ohne Bild nehmen wir die Anfangsbuchstaben.': 'Without a picture, we use the initials.',
+
+  // app/new-group/invite.tsx
+  'Beliebig oft': 'Unlimited',
+  '{limit}-mal': '{limit} times',
+  'Eure Gruppe steht!': 'Your group is ready!',
+  'Link schicken oder Code scannen lassen.': 'Send the link or let people scan the code.',
+  Gültig: 'Valid for',
+  'Wie lange gilt die Einladung?': 'How long is the invite valid?',
+  'Wie oft': 'How often',
+  'Wie oft gilt die Einladung?': 'How often can the invite be used?',
+
+  // app/new-group/rules.tsx
+  Anpassen: 'Adjust',
+  'Eure Regeln': 'Your rules',
+  'Bewährte Werte zum Loslegen. Ändern könnt ihr sie jederzeit.': 'Tried and tested to get you going. You can change them any time.',
+  'Von Pott empfohlen': 'Recommended by Pott',
+  'Von dir angepasst': 'Adjusted by you',
+  'Erst zusagen, dann auslosen': 'Say yes first, then draw',
+  'Erst auslosen, dann Abend suchen': 'Draw first, then find an evening',
+  'So viele müssen dabei sein': 'This many people have to be in',
+  'Pro Person und Runde': 'Per person and round',
+  'Dann schließt der Topf': 'When the pot closes',
+  'Der Rest zählt einfach': 'The rest counts once',
+
+  // app/propose/create.tsx
+  'Restaurant anlegen': 'Add a restaurant',
+  'Wie heißt es?': 'What’s it called?',
+  Adresse: 'Address',
+  'Straße und Nummer': 'Street and number',
+  Stadt: 'City',
+  Freiwillig: 'Optional',
+  Telefon: 'Phone',
+
+  // app/propose/index.tsx
+  Karte: 'Map',
+  'Was dann?': 'What instead?',
+  'Was schlägst du vor?': 'What do you suggest?',
+  'Restaurant suchen': 'Search restaurants',
+  'Aus deiner Merkliste': 'From your saved places',
+  Vorschlagen: 'Suggest',
+
+  // app/propose/map.tsx
+  Liste: 'List',
+
+  // app/propose/plea.tsx
+  '{name} ist der neue Vorschlag.': '{name} is the new suggestion.',
+  'Dein Vorschlag ist geändert.': 'Your suggestion has been changed.',
+  'Anderes wählen': 'Choose another',
+  Ändern: 'Change',
+  'Vorschlag ändern': 'Change suggestion',
+  'Ändern geht, bis der Topf zu ist ({when}). {x}': 'You can change it until the pot closes ({when}). {x}',
+  'Danach nur noch mit Goldenem Ticket.': 'After that, only with a Golden Ticket.',
+  'Danach steht er fest.': 'After that, it’s final.',
+  'Als Ersatz nennen': 'Name as replacement',
+  'In den Topf werfen': 'Drop it in the pot',
+  'Warum dieses Restaurant?': 'Why this restaurant?',
+  'Ein Satz reicht – aber ohne Plädoyer kommt kein Los in den Topf.': 'One sentence is enough – but no pick goes in the pot without a pitch.',
+  'Bleibt verdeckt, bis dein Los gezogen wird.': 'Stays hidden until your pick is drawn.',
+
+  // app/propose/search.tsx
+  'Nichts gefunden': 'Nothing found',
+  'Wir kennen „{text}“ nicht. Leg es einfach selbst an.': 'We don’t know “{text}”. Just add it yourself.',
+  'Von Hand anlegen': 'Add it yourself',
+  Treffer: 'Results',
+  'Nicht dabei?': 'Not listed?',
+  '„{text}“ von Hand anlegen': 'Add “{text}” yourself',
+
+  // app/restaurant/[id].tsx
+  Anrufen: 'Call',
+  'die Telefon-App': 'the phone app',
+  'die Website': 'the website',
+  Route: 'Directions',
+  'die Karten-App': 'the maps app',
+  Entfernen: 'Remove',
+  'Von der Merkliste entfernen': 'Remove from saved',
+  'Deine Notiz bearbeiten': 'Edit your note',
+  'Deine Notiz': 'Your note',
+  'Noch leer. Was willst du dir merken?': 'Still empty. What do you want to remember?',
+  'Note der Gruppe': 'Group score',
+  Besuch: 'Visit',
+  'Eure Besuche': 'Your visits',
+  'Noch nie besucht': 'Never been here',
+  'Note und Besuche stehen hier nach eurem ersten Festmahl.': 'You’ll see the score and visits here after your first feast.',
+  'Von Hand angelegt, deshalb ohne Telefon, Website und Öffnungszeiten.': 'Added by hand, so there’s no phone number, website or opening hours.',
+
+  // app/restaurant/map.tsx
+  'Karte schließen': 'Close map',
+
+  // app/round/[no].tsx
+  Schnitt: 'Average',
+  Festmahl: 'Feast',
+  Festmahle: 'Feasts',
+  'Strengste Kritik': 'Toughest critic',
+  'Meiste Fotos': 'Most photos',
+  'Runde {no}': 'Round {no}',
+  '{name} holt Runde {no}': '{name} wins round {no}',
+  'Sonst noch': 'Also in this round',
+
+  // app/round/date-status.tsx
+  Dabei: 'In',
+  'Kann nicht': 'Can’t make it',
+  Offen: 'No answer yet',
+  'Termin · {day}': 'Date · {day}',
+
+  // app/round/date.tsx
+  Datum: 'Date',
+  'Antworten bis': 'Answer by',
+  'Wer bis dahin nicht antwortet, wird nicht ausgelost.': 'Anyone who hasn’t answered by then won’t be drawn.',
+  'Alle wissen Bescheid.': 'Everyone has been notified.',
+  'Alle sind gefragt. Antwort bis {day}': 'Everyone’s been asked. Answers by {day}.',
+  'Termin ändern': 'Change date',
+  'Termin festlegen': 'Set the date',
+  'Alle müssen neu zusagen': 'Everyone has to confirm again',
+  '{x}Alle bekommen Bescheid.': '{x}Everyone will be notified.',
+  'Die Zusage von bisher zählt dann nicht mehr. ': 'The confirmation so far will no longer count. ',
+  'Die {lost} Zusagen von bisher zählen dann nicht mehr. ': 'The {lost} confirmations so far will no longer count. ',
+  'Wann ist das Festmahl?': 'When’s the feast?',
+  'Bisher {day}, {time}.': 'Currently {day}, {time}.',
+  'Danach sagen alle zu oder ab. Ausgelost wird nur unter denen, die können.': 'Then everyone says yes or no. Only people who can make it are in the draw.',
+
+  // app/round/draw.tsx
+  '{x} setzt diesmal aus. ': '{x} sits this one out. ',
+  'Dein Los': 'Your pick',
+  'Das Los von {by}': '{by}’s pick',
+  'Runde {round} · Festmahl {n}': 'Round {round} · Feast {n}',
+  '{whoWaits}{paused}Im Spiel: {names}.': '{whoWaits}{paused}In play: {names}.',
+  du: 'you',
+  'Du kannst am {day}. nicht, dein Los wartet. ': 'You can’t make it that day, so your pick waits. ',
+  '{name} kann am {day}. nicht, das Los wartet. ': '{name} can’t make it that day, so that pick waits. ',
+  '{names} können am {day}. nicht, die Lose warten. ': '{names} can’t make it that day, so their picks wait. ',
+  '{names} könnt am {day}. nicht, die Lose warten. ': '{names} can’t make it that day, so your picks wait. ',
+  Du: 'You',
+  'Die Lose drehen sich': 'The picks are spinning',
+  '{count} im Topf.': '{count} in the pot.',
+  Los: 'Pick',
+  Lose: 'Picks',
+  'Wer ist dran?': 'Who’s up?',
+  'Es wird gerührt …': 'Stirring …',
+  'Du bist dran!': 'You’re up!',
+  '{by} ist dran!': '{by} is up!',
+  'bist dran!': 'are up!',
+  'ist dran!': 'is up!',
+  AUSGELOST: 'DRAWN',
+  '{x} Vorschlag': '{x} suggestion',
+  Dein: 'Your',
+  Der: 'The',
+  'Jetzt auslosen': 'Draw now',
+
+  // app/round/drawn.tsx
+  'Festmahl {n}': 'Feast {n}',
+  'Tisch bestätigen': 'Confirm the table',
+  'Ich kann nicht': 'I can’t make it',
+  'Du bist dran · {title}': 'You’re up · {title}',
+  'Alle Dabei-Leute haben für {day}, {time} zugesagt. Reservier für {guests}.': 'Everyone who’s in has said yes to {day}, {time}. Book a table for {guests}.',
+  'Such einen Abend aus, an dem mindestens {minimum} können, und reservier für {guests}.': 'Find an evening that works for at least {minimum} people and book a table for {guests}.',
+  Öffnungszeiten: 'Opening hours',
+  'In Karten öffnen': 'Open in maps',
+  'Dein Plädoyer': 'Your pitch',
+
+  // app/round/manage.tsx
+  'Topf jetzt schließen': 'Close the pot now',
+  'Noch ist kein Los drin': 'There’s no pick in it yet',
+  '{who} noch': '{who}',
+  'Alle Lose sind drin': 'All picks are in',
+  'Runde {nextRound} starten': 'Start round {nextRound}',
+  'Runde fortsetzen': 'Resume round',
+  'Es geht weiter.': 'We’re back on.',
+  'Runde pausieren': 'Pause round',
+  'Lose im Topf · {count}': 'Picks in the pot · {count}',
+  'Die Restaurants bleiben auch für dich verdeckt.': 'The restaurants stay hidden from you too.',
+  'Los ist drin': 'Pick is in',
+  'Los von {name}': '{name}’s pick',
+
+  // app/round/new.tsx
+  'Topf schließt am': 'Pot closes on',
+  'Standard: {count} nach Start': 'Default: {count} after the start',
+  'Runde {round} läuft. Alle wissen Bescheid.': 'Round {round} is on. Everyone has been notified.',
+  'Runde {round} starten': 'Start round {round}',
+  'Alle bekommen eine Nachricht und können sofort vorschlagen.': 'Everyone gets a message and can suggest right away.',
+  ' Jede:r hat wieder {count}.': ' Everyone has {count} again.',
+  ' Jede:r hat {count}.': ' Everyone has {count}.',
+  'Wer mitmacht · {count} von {count}': 'Who’s taking part · {count} of {count}',
+
+  // app/save-restaurant.tsx
+  'Tipp den Namen ein. Kennen wir das Restaurant noch nicht, legst du es selbst an.': 'Type in the name. If we don’t know the restaurant yet, you can add it yourself.',
+  'Notiz, wenn du magst': 'A note, if you like',
+  '{name} merken': 'Save {name}',
+  '„{text}“ als eigenes Restaurant anlegen': 'Add “{text}” as your own restaurant',
+
+  // app/scan.tsx
+  'Licht aus': 'Light off',
+  'Licht an': 'Light on',
+  'QR-Code im Bild': 'QR code in the picture',
+  'Halte die Kamera auf den QR-Code {x}.': 'Point the camera at the QR code {x}.',
+  'der Einladung': 'on the invite',
+  'deines Freundes': 'from your friend',
+  'Code lieber eintippen': 'Type in the code instead',
+
+  // app/settings/account.tsx
+  'Du bist abgemeldet.': 'You’re signed out.',
+  Konto: 'Account',
+  'Anmeldung mit {via}': 'Signed in with {via}',
+  'Anmeldung per E-Mail': 'Signed in by email',
+  'Wird über {via} verwaltet.': 'Managed by {via}.',
+  'Hier kommt dein Anmeldecode an.': 'This is where we send your login code.',
+  'Auf diesem Handy abmelden': 'Sign out on this phone',
+  'Auf anderen Geräten bleibst du angemeldet.': 'You’ll stay signed in on other devices.',
+
+  // app/settings/appearance.tsx
+  'Wie dein Handy, auch wenn es abends von selbst wechselt': 'Same as your phone, even when it switches at night',
+  Darstellung: 'Appearance',
+  'Gilt nur auf diesem Handy. Bilder, die du teilst, sehen immer gleich aus.': 'Only applies to this phone. Pictures you share always look the same.',
+
+  // app/settings/help.tsx
+  Sammeln: 'Collecting',
+  'Jede:r wirft ein Restaurant mit Plädoyer in den Topf, bis die Frist abläuft.': 'Everyone drops a restaurant with a pitch into the pot until the deadline.',
+  Termin: 'Date',
+  'Nur „Mit Termin“: Ein Admin legt den Termin fest, alle sagen zu oder ab.': 'Only with “Fixed date”: an admin sets the date, everyone says yes or no.',
+  Auslosung: 'The Draw',
+  'Pott lost ein Restaurant aus. Wer es vorgeschlagen hat, bestätigt den Tisch.': 'Pott draws a restaurant. Whoever suggested it confirms the table.',
+  'Ihr esst zusammen und bewertet verdeckt: Essen, Service, Ambiente, Preis-Leistung.': 'You eat together and rate in secret: food, service, ambience, value for money.',
+  Aufdecken: 'The reveal',
+  'Wer bewertet hat, sieht die Noten der anderen. Ist die Runde durch, startet die nächste.': 'Once you’ve rated, you see everyone else’s scores. When the round is over, the next one starts.',
+  'Was ist das Goldene Ticket?': 'What’s the Golden Ticket?',
+  'Ist der Topf zu, kostet jede Änderung ein Goldenes Ticket. Damit tauschst du deinen Vorschlag oder reichst einen nach. Wie viele es pro Runde gibt, steht in den Regeln der Gruppe.': 'Once the pot is closed, every change costs a Golden Ticket. Use it to swap your suggestion or to hand one in late. The group’s rules say how many you get per round.',
+  'Was passiert bei „Geht nicht?“': 'What does “Can’t make it?” do?',
+  'Wer ausgelost ist, meldet damit: kein Tisch, geschlossen oder keine Zeit. Das gilt sofort. Entweder kommt ein anderes Restaurant dran, oder das Los geht zurück in den Topf und Pott lost neu aus. Alle anderen können ein Veto einlegen, darüber stimmt die Gruppe ab.': 'If you’ve been drawn, you use it to report: no table, closed or no time. It takes effect right away. Either another restaurant takes its place, or the pick goes back in the pot and Pott draws again. Everyone else can veto, and then the group votes.',
+  'Wer sieht meine Bewertung?': 'Who sees my rating?',
+  'Wer selbst bewertet hat, sofort. Alle anderen in der Gruppe, sobald das Festmahl abgeschlossen ist. Deine Freunde sehen sie nur, wenn du sie im Feed teilst.': 'Anyone who has rated too, right away. Everyone else in the group, once the feast is closed. Your friends only see it if you share it in the feed.',
+  'Was ist ein Sonderfestmahl?': 'What’s a special feast?',
+  'Ein Essen außerhalb deiner Gruppen, zum Beispiel mit Familie oder Kollegen. Du bewertest es wie jedes andere und entscheidest, ob deine Freunde es sehen.': 'A meal outside your groups, for example with family or colleagues. You rate it like any other and decide whether your friends see it.',
+  'Was dürfen Admins?': 'What can admins do?',
+  'Neue Einladungen anlegen, Mitglieder entfernen, Regeln ändern und Runden starten, pausieren und verwalten. Eine gültige Einladung teilen können alle. Es kann mehrere Admins geben. Geht der letzte, übernimmt das Mitglied, das am längsten dabei ist.': 'Create new invites, remove members, change the rules, and start, pause and manage rounds. Everyone can share a valid invite. There can be several admins. If the last one leaves, the longest-standing member takes over.',
+  'Hilfe & Regeln': 'Help & rules',
+  'So läuft eine Runde': 'How a round works',
+  'Häufige Fragen': 'Frequently asked questions',
+  'Einführung noch mal ansehen': 'See the intro again',
+  'Schreib uns': 'Write to us',
+  'eine neue Mail': 'a new email',
+
+  // app/settings/index.tsx
+  Sprache: 'Language',
+  Benachrichtigungen: 'Notifications',
+  Hilfe: 'Help',
+  'Idee oder Fehler melden': 'Share an idea or report a bug',
+  'Nur im Prototyp': 'Prototype only',
+  Testmenü: 'Test menu',
+  'Phasen, Mitglieder spielen, alle Screens': 'Phases, playing the other members, all screens',
+
+  // app/settings/language.tsx
+  'Gilt für die ganze App und für E-Mails. Bewertungen und Plädoyers bleiben, wie sie geschrieben wurden.': 'Applies to the whole app and to emails. Ratings and pitches stay the way they were written.',
+
+  // app/settings/notifications/[group].tsx
+  'Stumm heißt: keine Push-Nachrichten aus dieser Gruppe. Die App zeigt trotzdem alles.': 'Muted means no push messages from this group. The app still shows everything.',
+  'Gruppe stummschalten': 'Mute group',
+  'Themen in dieser Gruppe': 'Topics in this group',
+  'Freundes-Nachrichten gelten für alle Gruppen und stehen auf der Seite davor.': 'Messages about friends apply to all groups and can be found on the previous page.',
+
+  // app/settings/notifications/index.tsx
+  'Was dir aufs Handy geschickt wird. Im Postfach landet immer alles.': 'What gets sent to your phone. Everything always lands in your inbox.',
+  'Push ist aus': 'Push is off',
+  'Du bekommst keine Nachrichten aufs Handy. Im Postfach siehst du trotzdem alles.': 'You won’t get messages on your phone. You’ll still find everything in your inbox.',
+  'In den Einstellungen erlauben': 'Allow in settings',
+  'Alle Benachrichtigungen': 'All notifications',
+  'Einzelne Themen stellst du unten ein.': 'Choose individual topics below.',
+  'Aus. Deine Auswahl bleibt gespeichert.': 'Off. Your selection is kept.',
+  'Pro Gruppe': 'Per group',
+  'Pro Gruppe kannst du Themen abschalten oder die ganze Gruppe stumm stellen.': 'For each group, you can turn off topics or mute the whole group.',
+
+  // app/special/[id].tsx
+  'Deine Note': 'Your score',
+  'Für Freunde': 'For friends',
+  'Nur für dich': 'Only for you',
+  Foto: 'Photo',
+  Löschen: 'Delete',
+
+  // app/special/new.tsx
+  'Wo warst du?': 'Where did you eat?',
+  'Ein Sonderfestmahl ist ein Essen außerhalb deiner Gruppen, zum Beispiel mit Familie oder Kollegen.': 'A special feast is a meal outside your groups, for example with family or colleagues.',
+  '„{name}“ von Hand anlegen': 'Add “{name}” yourself',
+
+  // app/special/rate.tsx
+  Wann: 'When',
+  'Sonderfestmahl gesichert.': 'Special feast saved.',
+  '{name} bearbeiten': 'Edit {name}',
+  'Sonderfestmahl · {v}': 'Special feast · {v}',
+  'Änderungen sichern': 'Save changes',
+  'Änderungen gesichert.': 'Changes saved.',
+  'Sonderfestmahl speichern': 'Save special feast',
+
+  // app/test.tsx
+  'Alle Screens': 'All screens',
+  'Nummer oder Name': 'Number or name',
+
+  // app/ticket.tsx
+  'Vorschlag tauschen': 'Swap suggestion',
+  'Vorschlag nachreichen': 'Suggest late',
+  'Zerrissen. Neues Glück.': 'Torn. Try your luck again.',
+  'Jetzt such dir etwas aus, das es wirklich verdient. ': 'Now choose something that really deserves it. ',
+  ' fliegt aus dem Topf, sobald du den neuen Vorschlag speicherst.': ' leaves the pot as soon as you save the new suggestion.',
+  'Dein Los liegt im Topf, sobald du den Vorschlag speicherst.': 'Your pick goes in the pot as soon as you save the suggestion.',
+  'Neuen Vorschlag wählen': 'Choose a new suggestion',
+  'Das war dein letztes Ticket. Neue gibt’s in Runde {n}.': 'That was your last ticket. You’ll get new ones in round {n}.',
+  'Du hast danach noch {n} von {tickets} Tickets.': 'You’ll have {n} of {tickets} tickets left after this.',
+  'Ticket zerreißen?': 'Tear the ticket?',
+  'Du hast noch {ticketsLeft} von {tickets} in dieser Runde. Wisch mit dem Finger am Riss entlang, dann ': 'You have {ticketsLeft} of {tickets} left this round. Swipe along the tear line, then ',
+  'tauschst du ': 'you’ll swap ',
+  ' gegen einen neuen Vorschlag. Danach bleibt er fix, bis du dran bist.': ' for a new suggestion. After that, it stays fixed until it’s your turn.',
+  'reichst du deinen Vorschlag noch nach.': 'you can still hand in your suggestion.',
+  'Doch nicht': 'Never mind',
+  'Ohne Wischen einlösen': 'Redeem without swiping',
+
+  // app/welcome.tsx
+  'Schritt {n} von {count}': 'Step {n} of {count}',
+  'Los geht’s': 'Let’s go',
+
+  // components/button.tsx
+  '{label}, {badge} neu': '{label}, {badge} new',
+
+  // components/code-card.tsx
+  'Code kopieren': 'Copy code',
+  'Code kopiert.': 'Code copied.',
+
+  // components/crash-screen.tsx
+  'Da ist etwas angebrannt': 'Something got burnt',
+  'Das lag an der App, nicht an dir. Versuch es einfach nochmal.': 'That was the app’s fault, not yours. Just try again.',
+  'Nochmal versuchen': 'Try again',
+
+  // components/feast-card.tsx
+  'Runde {round} · ': 'Round {round} · ',
+
+  // components/field.tsx
+  'Suche leeren': 'Clear search',
+  'Sechsstelliger Code': 'Six-digit code',
+
+  // components/lot-paper.tsx
+  'Dein Los · Runde {round}': 'Your pick · Round {round}',
+  'Mach uns Appetit!': 'Make us hungry!',
+
+  // components/photo.tsx
+  'Foto vom Festmahl': 'Photo from the feast',
+  'Foto hinzufügen, {count} von {MAX_PHOTOS}': 'Add photo, {count} of {MAX_PHOTOS}',
+  '{count} von {MAX_PHOTOS}': '{count} of {MAX_PHOTOS}',
+
+  // components/podium.tsx
+  'Platz {rank}: {name}, {score}, {by}': 'Place {rank}: {name}, {score}, {by}',
+  'Platz {rank}': 'Place {rank}',
+
+  // components/qr.tsx
+  'QR-Code': 'QR code',
+
+  // components/score-board.tsx
+  'zählt nicht': 'doesn’t count',
+  nicht: 'off',
+  'zählt ×{weight}': 'counts ×{weight}',
+  '{score} von 5': '{score} out of 5',
+  'von 5': 'out of 5',
+  '{name}: {score} von 5': '{name}: {score} out of 5',
+
+  // components/screen.tsx
+  Zurück: 'Back',
+
+  // components/stars.tsx
+  'noch nicht bewertet': 'not rated yet',
+  'Note {score}': 'Score {score}',
+
+  // components/tab-bar.tsx
+  'Gedrückt halten, um die Gruppe zu wechseln': 'Press and hold to switch groups',
+
+  // feast/detail-screen.tsx
+  'Öffnet das Restaurant': 'Opens the restaurant',
+  Teilen: 'Share',
+
+  // feast/story-card.tsx
+  'Mein Plädoyer': 'My pitch',
+  '{score} von 5 Sternen': '{score} out of 5 stars',
+
+  // friends/delete-special.tsx
+  'Sonderfestmahl gelöscht.': 'Special feast deleted.',
+  'Sonderfestmahl löschen?': 'Delete special feast?',
+  'Note, Kommentar und Fotos sind dann weg, auch bei deinen Freunden.': 'The score, comment and photos will be gone, for your friends too.',
+
+  // friends/end-dialog.tsx
+  'Freundschaft mit {name} beendet.': 'Friendship with {name} ended.',
+  'Freundschaft mit {name} beenden?': 'End friendship with {name}?',
+  'Ihr seht dann gegenseitig keine Sonderfestmahle und geteilten Bewertungen mehr. In der Gruppe bleibt alles, wie es ist.': 'You’ll no longer see each other’s special feasts and shared ratings. In the group, everything stays as it is.',
+  Beenden: 'End friendship',
+
+  // friends/feed-post.tsx
+  ' · nur für dich': ' · only for you',
+  '{name} von der Merkliste entfernen': 'Remove {name} from saved',
+  '{name}, öffnen': '{name}, open',
+
+  // groups/invite-card.tsx
+  'Einladung in die Gruppe': 'Invite to the group',
+  'Gilt bis {until} · {x}': 'Valid until {until} · {x}',
+  'beliebig oft': 'unlimited uses',
+  'noch {n} von {limit} Mal': '{n} of {limit} uses left',
+
+  // groups/member-sheet.tsx
+  'hat die Gruppe gegründet': 'started the group',
+  'dabei seit {n}': 'in since {n}',
+  '{name} zum Admin machen?': 'Make {name} an admin?',
+  '{name} kann dann neue Einladungen anlegen, Regeln ändern, Runden verwalten und andere zu Admins machen. Die Gruppe bekommt eine Nachricht im Postfach.': '{name} will be able to create new invites, change the rules, manage rounds and make others admins. The group gets a message in the inbox.',
+  'Zum Admin machen': 'Make admin',
+  '{name} ist jetzt Admin.': '{name} is now an admin.',
+  '{name} als Admin entfernen?': 'Remove {name} as admin?',
+  '{name} bleibt in der Gruppe und ist dann Mitglied. Das kannst du jederzeit wieder ändern.': '{name} stays in the group as a member. You can change that again at any time.',
+  'Als Admin entfernen': 'Remove as admin',
+  '{name} ist jetzt Mitglied.': '{name} is now a member.',
+  '{name} aus der Gruppe entfernen?': 'Remove {name} from the group?',
+  '{whose} Los verlässt den Topf. Die Bewertungen bleiben in der Historie, dann als „Ehemaliges Mitglied“.': '{whose} pick leaves the pot. The ratings stay in the history, shown as “Former member”.',
+  '{name} ist nicht mehr dabei.': '{name} is no longer in the group.',
+  'Als Admin zurücktreten?': 'Step down as admin?',
+  'Du bleibst in der Gruppe und bist dann Mitglied. Wieder Admin wirst du nur, wenn dich jemand dazu macht.': 'You’ll stay in the group as a member. You can only become admin again if someone makes you one.',
+  Zurücktreten: 'Step down',
+  'Du bist jetzt Mitglied.': 'You’re now a member.',
+  'Einziger Admin': 'Only admin',
+  'Mitglied · {sinceWhen}': 'Member · {sinceWhen}',
+  'Als Admin zurücktreten': 'Step down as admin',
+  'Gesperrt: die Gruppe hätte sonst keinen Admin': 'Locked: the group would have no admin',
+  'Du bleibst Mitglied': 'You’ll stay a member',
+  '{name} bleibt Mitglied': '{name} stays a member',
+  '{name} kann dann alles, was du auch kannst.': '{name} will be able to do everything you can.',
+  'Aus der Gruppe entfernen': 'Remove from group',
+  'Erst jemand anderen zum Admin machen': 'Make someone else an admin first',
+  'Mach zuerst ein anderes Mitglied zum Admin. Danach kannst du zurücktreten.': 'First make another member an admin. Then you can step down.',
+
+  // groups/name-field.tsx
+  'Name der Gruppe': 'Group name',
+  'Zum Beispiel Die Connoisseure': 'For example Die Connoisseure',
+
+  // groups/planning-sheet.tsx
+  'Du legst Datum und Uhrzeit fest, alle sagen zu oder ab. Ausgelost wird nur unter Zusagen.': 'You set the date and time, everyone says yes or no. Only people who said yes are in the draw.',
+  'Erst auslosen. Wer dran ist, sucht dann einen Abend, der passt.': 'Draw first. Whoever is up then finds an evening that works.',
+
+  // groups/revoke-dialog.tsx
+  'Einladung {code} widerrufen?': 'Revoke invite {code}?',
+  'Link, Code und QR funktionieren dann sofort nicht mehr. Wer schon beigetreten ist, bleibt.': 'The link, code and QR stop working right away. Anyone who has already joined stays.',
+  'Einladung {code} gilt nicht mehr.': 'Invite {code} is no longer valid.',
+
+  // groups/rules.tsx
+  'Alles gleich': 'All equal',
+  Angepasst: 'Custom',
+  '{minimum} Leute': '{minimum} people',
+  Aus: 'Off',
+
+  // groups/step-bar.tsx
+  'Schritt {step} von {STEPS}': 'Step {step} of {STEPS}',
+
+  // home/countdown.tsx
+  Stunden: 'Hours',
+  Minuten: 'Minutes',
+  Sekunden: 'Seconds',
+  'Abgabe endet in': 'Time left to suggest',
+  '{x}, {time} Uhr – dann ist der Topf zu.': '{x}, {time} – then the pot closes.',
+
+  // home/current.tsx
+  'vorher {when}': 'was {when}',
+  'festgelegt {by}': 'set {by}',
+  'Du bist dabei.': 'You’re in.',
+  'Schade. Dein Los wartet auf das nächste Mal.': 'Too bad. Your pick will wait for next time.',
+  '{time} Uhr · {n}': '{time} · {n}',
+  dabei: 'in',
+  ' · 1 kann nicht': ' · 1 can’t',
+  ' · {count} können nicht': ' · {count} can’t',
+  ' · {count} offen': ' · {count} not answered',
+  'Bin dabei': 'I’m in',
+  'Antwort bis {day}, {time}. Ausgelost wird nur unter denen, die dabei sind.': 'Answer by {day}, {time}. Only people who are in take part in the draw.',
+  'Noch offen: {names}.': 'Still open: {names}.',
+  'Alle haben geantwortet.': 'Everyone has answered.',
+  'Dein Veto läuft': 'Your veto is open',
+  '{by} legt ein Veto ein': '{by} calls a veto',
+  '{name} · vor 2 Std. · läuft noch 22 Std.': '{name} · 2 h ago · 22 h left',
+  'von {needed} nötigen Stimmen': 'of {needed} votes needed',
+  '{count} dagegen': '{count} against',
+  'Meldung zurückziehen': 'Withdraw veto',
+  Unterstützen: 'Support',
+  Dagegen: 'Against',
+  'Anrufen und Tisch reservieren': 'Call and book a table',
+  'Datum und Uhrzeit eintragen': 'Enter the date and time',
+  'Alle bekommen Bescheid': 'Everyone gets notified',
+  'Automatisch, sobald der Tisch steht': 'Automatically, once the table is booked',
+  'So geht’s weiter': 'What happens next',
+  'Für {n} Personen, mindestens {minimum} müssen kommen': 'For {n} people, at least {minimum} have to come',
+  Alle: 'All',
+  'Das hat nicht geklappt': 'That didn’t work',
+  'Das Festmahl konnte nicht geladen werden.': 'The feast couldn’t be loaded.',
+  'Fehler melden': 'Report a problem',
+  'Danke, wir schauen uns das an.': 'Thanks, we’ll look into it.',
+  'Veto abgelehnt': 'Veto rejected',
+  'Nur {count} von {count2} haben das Veto unterstützt. {x} bleibt.': 'Only {count} of {count2} backed the veto. {x} stays.',
+  'Der Vorschlag': 'The suggestion',
+  'Goldenes Ticket einlösen': 'Redeem a Golden Ticket',
+  'Noch {ticketsLeft} von {tickets} · Vorschlag tauschen': '{ticketsLeft} of {tickets} left · swap your suggestion',
+  'Runde {round} verwalten': 'Manage round {round}',
+  'Frist ändern, Topf schließen, Vorschläge prüfen': 'Change the deadline, close the pot, check suggestions',
+  'Alle sind drin.': 'Everyone’s in.',
+  'Ihr müsst nicht bis {day} warten. Danach lassen sich die Vorschläge nicht mehr ändern.': 'You don’t have to wait until {day}. After that, suggestions can no longer be changed.',
+  'Fotos des Abends': 'Photos of the evening',
+  ' führt diese Runde mit {score}': ' leads this round with {score}',
+  'Letztes Festmahl': 'Last feast',
+
+  // home/group-header.tsx
+  '{name}, Gruppe wechseln': '{name}, switch group',
+  'noch keine Runde': 'no round yet',
+  'Runde {round}': 'Round {round}',
+
+  // home/hero/back.tsx
+  'Noch keine Idee?': 'No idea yet?',
+  'Das steht auf deiner Merkliste.': 'These are your saved places.',
+  'Was du dir merkst, steht dann hier.': 'Anything you save will show up here.',
+  'Zur Merkliste': 'Go to saved',
+  'Nachlese · letztes Festmahl': 'Looking back · last feast',
+  'Keins im Topf': 'None in the pot',
+  'Dein Vorschlag war in dieser Runde schon dran.': 'Your suggestion has already had its turn this round.',
+  'Diese Runde isst du ohne eigenen Vorschlag mit.': 'You’re joining this round without a suggestion of your own.',
+  'Runde {round} · {date}': 'Round {round} · {date}',
+  '{x} Plädoyer': '{x} pitch',
+
+  // home/hero/card.tsx
+  'Karte umdrehen': 'Flip the card',
+  Rückseite: 'Back',
+  'Zurück zur Vorderseite': 'Back to the front',
+
+  // home/hero/drawn.tsx
+  'Festmahl {n} von {count}': 'Feast {n} of {count}',
+  'Ausgelost · Ersatz nötig': 'Drawn · replacement needed',
+  '{name} ist raus.': '{name} is out.',
+  'Die Mehrheit sagt: {name} soll es nicht werden. Nenn ein anderes Restaurant, du organisierst weiter.': 'The majority says it won’t be {name}. Name another restaurant, you’re still organising.',
+  'Die Mehrheit unterstützt das Veto. {by} nennt jetzt einen anderen Vorschlag und bleibt dran.': 'The majority backs the veto. {by} now makes another suggestion and stays up.',
+  'Ersatz nennen': 'Name a replacement',
+  'Ausgelost · Abstimmung läuft': 'Drawn · vote in progress',
+  'Tisch steht · {number}': 'Table booked · {number}',
+  'Heute · {number}': 'Today · {number}',
+  'Ausgelost · {number}': 'Drawn · {number}',
+  'Heute ist es so weit.': 'Today’s the day.',
+  'Du hast reserviert.': 'You’ve booked.',
+  '{by} hat reserviert.': '{by} has booked.',
+  'Du bist dran.': 'You’re up.',
+  '{by} ist dran.': '{by} is up.',
+  'Schön, du bist wieder dabei.': 'Great, you’re back in.',
+  'Du bist abgemeldet. {by} weiß Bescheid.': 'You’re out this time. {by} has been told.',
+  '{by} kümmert sich um den Tisch.': '{by} is taking care of the table.',
+  'Sobald alles bestätigt ist, steht hier der Termin.': 'The date will appear here once everything is confirmed.',
+  'Geht nicht?': 'Can’t make it?',
+  '{time} Uhr · Tisch reserviert': '{time} · table booked',
+  'In den Kalender': 'Add to calendar',
+  'dein Kalender': 'your calendar',
+  'Ich kann doch': 'I can make it after all',
+  'Heute, {time} Uhr': 'Today, {time}',
+  '{n} sind dabei · Tisch auf {by}': '{n} are in · table under {by}',
+  Wegbeschreibung: 'Directions',
+  'Starten können {by} und alle Admins.': '{by} and all admins can start.',
+
+  // home/hero/finished.tsx
+  'Runde {round} · durch': 'Round {round} · finished',
+  'Der Topf ist leer.': 'The pot is empty.',
+  '{n} {x}, ein Urteil. Die Auszeichnungen gehen an:': '{n} {x}, one verdict. The awards go to:',
+  Abend: 'evening',
+  Abende: 'evenings',
+  'Bestes Festmahl': 'Best feast',
+  'vorgeschlagen {by}': 'suggested {by}',
+  Schlusslicht: 'Last place',
+  'vergibst im Schnitt': 'you give on average',
+  'vergibt im Schnitt': 'gives on average',
+  'Runde {n} starten': 'Start round {n}',
+  'Alle Ergebnisse': 'All results',
+
+  // home/hero/running.tsx
+  Läuft: 'In progress',
+  'Läuft · {count} von {count2} bewertet': 'In progress · {count} of {count2} rated',
+  'Läuft · Bewertung offen': 'In progress · rating open',
+  'Heute · {x}': 'Today · {x}',
+  'du hast organisiert': 'you organised',
+  'organisiert {by}': 'organised {by}',
+  '{by}: {score} von 5': '{by}: {score} out of 5',
+  '{by} · Essen {n} Sterne': '{by} · Food {n} stars',
+  'Erst bewerten, dann gucken.': 'Rate first, then peek.',
+  'Du warst nicht dabei.': 'You weren’t there.',
+  'Die Noten der anderen bleiben verdeckt, bis du selbst bewertet hast.': 'The others’ scores stay hidden until you’ve rated too.',
+  'Noten und Kommentare siehst du, sobald das Festmahl abgeschlossen ist.': 'You’ll see scores and comments once the feast is closed.',
+  '{count} von {count2}': '{count} of {count2}',
+  ' hat bewertet': ' has rated',
+  ' haben bewertet': ' have rated',
+  'Alle Bewertungen ansehen': 'View all ratings',
+  'Deine Bewertung teilen': 'Share your rating',
+  'Foto hochladen': 'Upload photo',
+  'Festmahl abschließen': 'Close the feast',
+  'Haben alle bewertet, deckt Pott von selbst auf.': 'Once everyone has rated, Pott reveals the scores.',
+
+  // home/hero/waiting.tsx
+  'Runde {round} · Sammeln': 'Round {round} · Collecting',
+  'Dein Los ist drin.': 'Your pick is in.',
+  'Nur noch heute!': 'Today only!',
+  'Der Topf schließt heute um {time}. {x}': 'The pot closes today at {time}. {x}',
+  'Danach geht nur noch was mit Goldenem Ticket.': 'After that, you’ll need a Golden Ticket.',
+  'Danach geht nichts mehr.': 'After that, it’s too late.',
+  'Was kommt in den Topf?': 'What’s going in the pot?',
+  'Reich ein Restaurant ein, das noch keiner von euch kennt – mit einem kurzen Plädoyer, warum es sein muss.': 'Suggest a restaurant none of you know yet – with a short pitch on why it has to be this one.',
+  '{count} von {total}': '{count} of {total}',
+  '– nur du fehlst': '– only you are missing',
+  'sind drin': 'are in',
+  'Vorschlag abgeben': 'Make a suggestion',
+  '1 Los ist drin.': '1 pick is in.',
+  '{count} Lose sind drin.': '{count} picks are in.',
+  'Willkommen am Tisch.': 'Welcome to the table.',
+  'Noch läuft keine Runde. Lad Leute ein und starte, sobald mindestens {minimum} dabei sind.': 'No round yet. Invite people and start once at least {minimum} are in.',
+  'Noch läuft keine Runde. Sobald {boss} sie startet, kannst du ein Restaurant in den Topf werfen.': 'No round yet. Once {boss} starts one, you can drop a restaurant in the pot.',
+  'Erste Runde starten': 'Start the first round',
+  'Ihr braucht mindestens {minimum} Leute. Lad noch jemanden ein.': 'You need at least {minimum} people. Invite someone else.',
+  'Runde {round} · pausiert': 'Round {round} · paused',
+  'Kleine Pause.': 'Short break.',
+  'Angehalten bis {until} Die Frist steht still und läuft weiter, sobald ihr fortsetzt.': 'On hold until {until}. The deadline is frozen and starts running again when you resume.',
+  'Angehalten. Die Frist steht still und läuft weiter, sobald ihr fortsetzt.': 'On hold. The deadline is frozen and starts running again when you resume.',
+  '{boss} hat die Runde bis {until} angehalten. Deine Lose bleiben im Topf, die Frist läuft danach weiter.': '{boss} paused the round until {until}. Your picks stay in the pot, and the deadline starts running again after that.',
+  '{boss} hat die Runde angehalten. Deine Lose bleiben im Topf, die Frist läuft danach weiter.': '{boss} paused the round. Your picks stay in the pot, and the deadline starts running again after that.',
+  'Runde {round} · {x}': 'Round {round} · {x}',
+  'Neuer Termin': 'New date',
+  'Topf zu': 'Pot closed',
+  'Alle sind noch mal gefragt.': 'Everyone’s been asked again.',
+  'Klappt es da auch?': 'Does that work too?',
+  'Du hast den Termin geändert. Die Zusagen von vorher zählen nicht mehr.': 'You changed the date. Earlier confirmations no longer count.',
+  '{by} hat den Termin geändert. Die Zusagen von vorher zählen nicht mehr.': '{by} changed the date. Earlier confirmations no longer count.',
+  'Bist du dabei?': 'Are you in?',
+  'Ausgelost wird nur unter denen, die zusagen.': 'Only people who say yes are in the draw.',
+  'Runde {round} · Topf zu': 'Round {round} · Pot closed',
+  'Zu spät? Fast.': 'Too late? Almost.',
+  'Die Frist ist vorbei. Mit deinem Goldenen Ticket kannst du noch nachreichen, solange nicht ausgelost ist.': 'The deadline has passed. With your Golden Ticket, you can still hand in a suggestion until the draw.',
+  'Mit Ticket nachreichen': 'Use a ticket',
+  'Der Topf ist zu.': 'The pot is closed.',
+  '{inPot} Leg den Termin fürs Festmahl fest, dann können alle zu- oder absagen.': '{inPot} Set the date for the feast, then everyone can say yes or no.',
+  '{inPot} Sobald {boss} den Termin festgelegt hat, sagt ihr zu oder ab. Ausgelost wird nur unter denen, die können.': '{inPot} Once {boss} has set the date, you say yes or no. Only people who can make it are in the draw.',
+  'Festmahl {n} · Abgesagt': 'Feast {n} · Cancelled',
+  '{restaurant} hat keinen Tisch.': '{restaurant} has no table.',
+  'Du hast abgesagt.': 'You cancelled.',
+  '{by} hat abgesagt.': '{by} cancelled.',
+  '{restaurant} fällt aus, {x} ist wieder im Topf. {x2}': '{restaurant} is off, {x} is back in the pot. {x2}',
+  'dein Los': 'your pick',
+  'das Los von {by}': '{by}’s pick',
+  'Jetzt wird neu ausgelost.': 'Now it’s time for a new draw.',
+  '{boss} lost neu aus.': '{boss} will draw again.',
+  'Neu auslosen': 'Draw again',
+  Bereit: 'Ready',
+  'Gleich wird ausgelost': 'Draw coming up',
+  'Alles bereit zur Auslosung.': 'All set for the draw.',
+  '{count}{x}. Die anderen schauen live zu.': '{count}{x}. The others are watching live.',
+  ' von allen, die {day} dabei sind': ' from everyone who’s in on {day}',
+  ' im Spiel': ' in play',
+  'Gleich geht’s los.': 'Here we go.',
+  'Alle Lose sind drin, {count} von {count2} haben für {day} zugesagt. {boss} startet die Auslosung.': 'All picks are in, {count} of {count2} said yes to {day}. {boss} will start the draw.',
+  ' dabei · {count} kann nicht': ' in · {count} can’t',
+  'Ohne Vorschlag mitessen': 'Join without a suggestion',
+  'Alles klar, du isst einfach mit.': 'All right, you’re just joining for the food.',
+
+  // home/no-group.tsx
+  'Noch keine Gruppe': 'No group yet',
+  'Mit einer Gruppe wird gesammelt, ausgelost, gegessen und bewertet. Tritt einer bei oder gründe deine eigene.': 'In a group, you collect, draw, eat and rate together. Join one or start your own.',
+  'Auch ohne Gruppe essen gewesen?': 'Been out without a group?',
+  'Halte es fest und zeig es deinen Freunden.': 'Keep a record and show it to your friends.',
+  'Freunde finden': 'Find friends',
+  'Mit deinem Freundescode TOM4 82KD.': 'With your friend code TOM4 82KD.',
+
+  // home/pot-section.tsx
+  versiegelt: 'sealed',
+  'noch offen': 'still open',
+  'fehlst noch': 'not in yet',
+  'Mmh, ein Los drin. Mehr!': 'Mmm, one pick in. More!',
+  'Mmh, {count} Lose drin. Mehr!': 'Mmm, {count} picks in. More!',
+  'Leer. Ich habe Hunger!': 'Empty. I’m hungry!',
+  'Ruf schnell an!': 'Quick, give them a call!',
+  'Der Topf': 'The Pot',
+  'Im Topf · {count}': 'In the pot · {count}',
+  'Ausgelost · {n}': 'Drawn · {n}',
+  'Alles verdeckt, bis ausgelost wird.': 'Everything stays hidden until the draw.',
+  ' fehlt noch.': ' is still missing.',
+  ' fehlen noch.': ' are still missing.',
+  Anstupsen: 'Nudge',
+  '{names} wurde angestupst.': '{names} was nudged.',
+  '{names} wurden angestupst.': '{names} were nudged.',
+  'In dieser Runde wurde noch nichts ausgelost.': 'Nothing has been drawn this round.',
+  'Termin offen': 'Date open',
+  Dran: 'Up now',
+
+  // home/rounds-map.tsx
+  'Hier wächst eure Karte': 'Your map grows here',
+  'Noch habt ihr nirgends gegessen. Nach jedem Festmahl steht hier ein Restaurant mehr, mit eurer Note.': 'You haven’t eaten anywhere yet. After every feast, another restaurant appears here with your score.',
+  'Zur aktuellen Runde': 'Go to the current round',
+  'Karte im Vollbild': 'Full-screen map',
+
+  // home/rounds.tsx
+  'Noch keine Runden': 'No rounds yet',
+  'Sobald eure erste Runde läuft, steht sie hier. Mit Sieger, Noten und allen Festmahlen.': 'Once your first round starts, it shows up here. With the winner, scores and every feast.',
+  'Runde wählen': 'Choose a round',
+  'Alle Runden': 'All rounds',
+  'Runde {filter}': 'Round {filter}',
+  'seit {n}': 'since {n}',
+  'läuft gerade': 'in progress',
+  Pausiert: 'Paused',
+  'Noch {count} im Topf': '{count} still in the pot',
+  'Der Topf ist leer': 'The pot is empty',
+  Abgeschlossen: 'Closed',
+  'Sieger der Runde': 'Winner of the round',
+  'ausgesucht {by}': 'picked {by}',
+  Ø: 'avg.',
+  'Runde {round}{x}': 'Round {round}{x}',
+  ' · läuft': ' · in progress',
+  'Festmahl {no} · Runde {round} · {date}': 'Feast {no} · Round {round} · {date}',
+  'Noch keine Fotos. Sie kommen mit dem ersten Festmahl.': 'No photos yet. They’ll come with your first feast.',
+
+  // home/stats.tsx
+  Zeitraum: 'Time period',
+  'Nur Runde {round}': 'Only round {round}',
+  'Noch keine Zahlen': 'No numbers yet',
+  'Die Statistik startet mit dem ersten abgeschlossenen Festmahl.': 'The stats start with your first finished feast.',
+  Gruppenschnitt: 'Group average',
+  '{place}.': '#{place}',
+  'Dein Platz': 'Your rank',
+  'Wer sucht am besten aus?': 'Who picks best?',
+  'Schnitt der Restaurants, die jemand vorgeschlagen hat und die ausgelost wurden.': 'Average of the restaurants someone suggested that were then drawn.',
+  'Wer bewertet wie streng?': 'Who’s the toughest critic?',
+  'Durchschnitt der Noten, die jede Person vergibt': 'Average of the scores each person gives',
+  '← streng': '← tough',
+  'gnädig →': 'generous →',
+
+  // places/map-sheet.tsx
+  'Karte: {street}, groß zeigen': 'Map: {street}, enlarge',
+  'Karte wieder klein': 'Shrink map',
+
+  // places/note.tsx
+  'Siehst nur du. Beim Vorschlagen steht sie schon drin.': 'Only you can see this. When you suggest the place, it’s already filled in.',
+
+  // places/saved-card.tsx
+  '{name} entfernt.': '{name} removed.',
+
+  // profile/delete-dialog.tsx
+  'Konto endgültig löschen?': 'Delete account for good?',
+  'Das kann niemand rückgängig machen. Deine Bewertungen bleiben ohne Namen in deinen Gruppen.': 'Nobody can undo this. Your ratings stay in your groups without your name.',
+  'Endgültig löschen': 'Delete for good',
+
+  // profile/fields.tsx
+  'Wie nennen dich die anderen?': 'What do the others call you?',
+  'So sehen dich deine Gruppen und Freunde.': 'This is how your groups and friends see you.',
+  'Höchstens 30 Zeichen. Kürze ihn ein wenig.': '30 characters at most. Shorten it a little.',
+  'Ohne Namen weiß deine Gruppe nicht, wer du bist.': 'Without a name, your group won’t know who you are.',
+  Heimatstadt: 'Home town',
+  'Zum Beispiel Hannover': 'For example Hannover',
+  'Hilft bei der Restaurantsuche.': 'Helps with finding restaurants.',
+
+  // propose/drop.tsx
+  'Zur Startseite': 'Go to the home page',
+  ' sind drin': ' are in',
+  'Ändern kannst du es noch bis {when}.': 'You can change it until {when}.',
+  'Dein Goldenes Ticket ist eingelöst.': 'Your Golden Ticket has been redeemed.',
+
+  // propose/golden-ticket.tsx
+  'Goldenes Ticket, Runde {round}, gilt einmal': 'Golden Ticket, round {round}, valid once',
+  'Goldenes\nTicket': 'Golden\nTicket',
+  'Gilt einmal: {purpose}': 'Valid once: {purpose}',
+  'Mit dem Finger am Riss entlang wischen': 'Swipe your finger along the tear line',
+
+  // rating/fields.tsx
+  Kommentar: 'Comment',
+  'Dein Kommentar': 'Your comment',
+  'Was bleibt dir von heute Abend?': 'What will you remember about tonight?',
+  'Pflicht. Ein Satz reicht.': 'Required. One sentence is enough.',
+  'Foto {n} entfernen': 'Remove photo {n}',
+  'Es fehlen noch: {names}': 'Still missing: {names}',
+
+  // settings/appearance.ts
+  Automatisch: 'Automatic',
+  Hell: 'Light',
+
+  // settings/push.ts
+  An: 'On',
+  'Für {count} an': 'On for {count}',
+  Stumm: 'Muted',
+  'Alle Themen an': 'All topics on',
+  '{count} aus': '{count} off',
+  Thema: 'Topic',
+  Themen: 'Topics',
+
+  // settings/topics.ts
+  'Runde startet': 'Round starts',
+  'Frist-Erinnerung': 'Deadline reminder',
+  Ausgelost: 'Drawn',
+  'Tisch steht': 'Table booked',
+  'Tag des Festmahls': 'Day of the feast',
+  'Festmahl startet': 'Feast starts',
+  'Festmahl abgeschlossen': 'Feast closed',
+  'Bewertung fehlt': 'Rating missing',
+  'Meldung „Geht nicht“': '“Can’t make it” reports',
+  Angestupst: 'Nudged',
+  'Anfragen und Feed': 'Requests and feed',
+  Runde: 'Round',
+  'In der Gruppe': 'In the group',
+
+  // sheets/add-group.tsx
+  'Noch eine Gruppe': 'Another group',
+  'Du lädst ein und bist Admin': 'You invite people and are the admin',
+  'Aus der Einladung einer anderen Gruppe': 'From another group’s invite',
+
+  // sheets/close-pot.tsx
+  'Danach lassen sich die Vorschläge nicht mehr ändern.': 'After that, suggestions can no longer be changed.',
+  '{who} noch. {x}': '{who}. {x}',
+  'Danach geht nachreichen nur noch mit einem Goldenen Ticket.': 'After that, late suggestions need a Golden Ticket.',
+  'Danach kann niemand mehr nachreichen.': 'After that, nobody can hand in a late suggestion.',
+  'Topf jetzt schließen?': 'Close the pot now?',
+  '{late} Alle bekommen Bescheid.': '{late} Everyone will be notified.',
+  'Topf schließen': 'Close the pot',
+
+  // sheets/deadline.tsx
+  'Der Topf schließt jetzt {when}.': 'The pot now closes {when}.',
+  'Frist ändern': 'Change deadline',
+  'Alle bekommen Bescheid. Erinnerungen verschieben sich mit.': 'Everyone will be notified. Reminders move along with it.',
+
+  // sheets/finish-dialog.tsx
+  'Nach dem Abschluss kann niemand mehr bewerten. Die Noten werden für alle aufgedeckt.': 'Once it’s closed, nobody can rate any more. The scores are revealed to everyone.',
+  'Trotzdem abschließen': 'Close anyway',
+  'Noch warten': 'Keep waiting',
+
+  // sheets/group-menu.tsx
+  '{count} Mitglieder · du bist {x}': '{count} members · your role: {x}',
+  'Benachrichtigungen der Gruppe': 'Group notifications',
+
+  // sheets/groups.tsx
+  'Deine Gruppen': 'Your groups',
+  '{count} von {MAX_GROUPS}': '{count} of {MAX_GROUPS}',
+  'Mehr als {MAX_GROUPS} Gruppen gehen nicht. Verlass erst eine, dann ist wieder Platz.': 'You can’t be in more than {MAX_GROUPS} groups. Leave one first to make room.',
+
+  // sheets/guest.tsx
+  'Nur der Vorname, damit ihr wisst, wer wie bewertet hat.': 'Just the first name, so you know who gave which rating.',
+  '{name} ist schon dabei.': '{name} is already in.',
+
+  // sheets/leave-group.tsx
+  'Du hast „{name}“ verlassen.': 'You’ve left “{name}”.',
+  'Gruppe verlassen?': 'Leave group?',
+  'Du bist der einzige Admin von „{name}“. Wenn du gehst, wird {heir} automatisch Admin, denn niemand sonst ist so lange dabei. Deine Bewertungen bleiben in der Gruppe.': 'You’re the only admin of “{name}”. If you leave, {heir} automatically becomes admin as the longest-standing member. Your ratings stay in the group.',
+  '„{name}“ verlassen?': 'Leave “{name}”?',
+  'Dein Los verlässt den Topf. Deine Bewertungen bleiben für die anderen in der Historie. Zurück kommst du nur mit neuer Einladung.': 'Your pick leaves the pot. The others keep your ratings in the history. You can only come back with a new invite.',
+  Verlassen: 'Leave',
+  Bleiben: 'Stay',
+
+  // sheets/no-ticket.tsx
+  Verstanden: 'Got it',
+  'Tausch oder Nachzügler': 'Swap or late entry',
+  '0 von {tickets}': '0 of {tickets}',
+  'In Runde {round} hast du {x} schon eingelöst. In der nächsten Runde gibt es wieder {count}.': 'You’ve already used {x} in round {round}. Next round you’ll get {count} again.',
+  'dein Ticket': 'your ticket',
+  'beide Tickets': 'both tickets',
+  'alle Tickets': 'all your tickets',
+
+  // sheets/not-possible.tsx
+  'Kein Tisch oder Ruhetag': 'No table or closed that day',
+  'Dein Los kommt zurück in den Topf und setzt bei der nächsten Auslosung aus. Dann wird neu ausgelost.': 'Your pick goes back in the pot and sits out the next draw. Then there’s a new draw.',
+  'Gibt es nicht mehr': 'It no longer exists',
+  'Geschlossen oder umgezogen. Du nennst gleich ein anderes Restaurant und bleibst dran.': 'Closed down or moved. You’ll name another restaurant and stay up.',
+  'Du sagst ab. Dein Los kommt zurück in den Topf, und es wird neu ausgelost.': 'You cancel. Your pick goes back in the pot, and there’s a new draw.',
+  'Dein Los ist zurück im Topf.': 'Your pick is back in the pot.',
+  'Melden und neu auslosen': 'Report and draw again',
+  'Was ist los mit {name}? Du reservierst, deshalb gilt das sofort, ohne Abstimmung.': 'What’s wrong with {name}? You’re booking, so this takes effect right away, without a vote.',
+  'Veto einlegen?': 'Call a veto?',
+  'Veto einlegen': 'Call a veto',
+  'Du willst wirklich nicht hin? {name} war die Idee von {by}. Mit einem Veto bittet ihr um einen anderen Vorschlag, {by} bleibt dran.': 'You really don’t want to go? {name} was {by}’s idea. With a veto, you ask for another suggestion; {by} stays up.',
+  'Die Gruppe stimmt ab. Es gilt, wenn die Mehrheit zustimmt ({vetoNeeds} von {count}). Du kannst das Veto zurückziehen.': 'The group votes. It passes if the majority agrees ({vetoNeeds} of {count}). You can withdraw the veto.',
+  'Kein Tisch oder geschlossen? Das meldet {by}, denn von dort kommt die Reservierung.': 'No table, or closed? {by} reports that, because {by} is making the booking.',
+
+  // sheets/pause.tsx
+  Bis: 'Until',
+  'Die Runde macht Pause.': 'The round is on a break.',
+  'Bis zu einem Datum': 'Until a certain date',
+  'Bis ich fortsetze': 'Until I resume it',
+  'Frist und Erinnerungen stehen still. Lose bleiben im Topf.': 'The deadline and reminders are on hold. Picks stay in the pot.',
+
+  // sheets/picture.tsx
+  'Foto aufnehmen': 'Take a photo',
+  'Aus der Mediathek': 'From your library',
+  'Bild entfernen': 'Remove picture',
+  Profilbild: 'Profile picture',
+  'Aus deinen Fotos wählen': 'Choose from your photos',
+  'Initiale behalten': 'Keep the initial',
+
+  // sheets/remove-lot.tsx
+  '{x} Los aus dem Topf nehmen?': '{x} pick: take it out of the pot?',
+  'Bis zur Frist kannst du neu vorschlagen.': 'You can make a new suggestion until the deadline.',
+  '{name} bekommt Bescheid und kann bis zur Frist neu vorschlagen. Das Restaurant bleibt für dich verdeckt.': '{name} will be notified and can make a new suggestion until the deadline. The restaurant stays hidden from you.',
+  'Aus dem Topf nehmen': 'Take it out',
+  '{x} Los ist raus.': '{x} pick is out.',
+
+  // sheets/round-filter.tsx
+  Anzeigen: 'Show',
+  'Runde {round} · läuft': 'Round {round} · in progress',
+
+  // sheets/share.tsx
+  Nachrichten: 'Messages',
+  Mail: 'Mail',
+  AirDrop: 'AirDrop',
+  Mehr: 'More',
+  WhatsApp: 'WhatsApp',
+  Instagram: 'Instagram',
+  'Link kopieren': 'Copy link',
+  'Link kopiert.': 'Link copied.',
+  'QR-Code sichern': 'Save QR code',
+  'Der QR-Code ist in deinen Fotos.': 'The QR code is in your photos.',
+  'Instagram-Story': 'Instagram Story',
+  'WhatsApp-Status': 'WhatsApp Status',
+  'Bild sichern': 'Save picture',
+  'Das Bild ist in deinen Fotos.': 'The picture is in your photos.',
+  'Bild kopieren': 'Copy picture',
+  'Bild kopiert.': 'Picture copied.',
+  Kopieren: 'Copy',
+
+  // sheets/table.tsx
+  'Uhrzeit der Reservierung': 'Time of the booking',
+  'Steht durch die Termin-Abstimmung fest.': 'Already settled by the vote on the date.',
+  'Der Tisch steht. Alle wissen Bescheid.': 'The table is booked. Everyone has been notified.',
+  'Alle bekommen sofort Bescheid und können den Termin in ihren Kalender holen.': 'Everyone is notified right away and can add the date to their calendar.',
+
+  // start/slides.tsx
+  'von {by}': 'by {by}',
+  'Alle werfen\nein Restaurant\nin den Topf.': 'Everyone drops\na restaurant\nin the pot.',
+  'Jede:r schlägt eins vor, das die anderen noch nicht kennen. Mit einem kurzen Plädoyer, warum.': 'Each of you suggests one the others don’t know yet. With a short pitch on why.',
+  'Dann wird ausgelost.': 'Then comes the draw.',
+  'Ist der Topf zu, rührt Pott um und lost ein Restaurant aus. Wer es vorgeschlagen hat, kümmert sich um den Tisch.': 'Once the pot is closed, Pott gives it a stir and draws a restaurant. Whoever suggested it takes care of the table.',
+  '{by} ist dran': '{by} is up',
+  'Essen, bewerten,\naufdecken.': 'Eat, rate,\nreveal.',
+  'Alle bewerten verdeckt. Sobald deine Note steht, siehst du, was die anderen vergeben haben.': 'Everyone rates in secret. Once your score is in, you see what the others gave.',
+
+  // demo/data.ts
+  'Ehemaliges Mitglied': 'Former member',
+  'Keine Noten': 'No scores',
+  'Keine Fotos': 'No photos',
+  'von dir': 'by you',
+  'von einem ehemaligen Mitglied': 'by a former member',
+  '{names} und {name}': '{names} and {name}',
+  '{names} fehlen': '{names} are still missing',
+  '{names} fehlst': '{names} are still missing',
+  '{names} fehlt': '{names} is still missing',
+  'Alle {attending} haben bewertet': 'All {attending} have rated',
+  '1 von {attending} hat bewertet': '1 of {attending} has rated',
+  '{rated} von {attending} haben bewertet': '{rated} of {attending} have rated',
+  Essen: 'Food',
+  Service: 'Service',
+  Ambiente: 'Ambience',
+  'Preis-Leistung': 'Value',
+
+  // demo/friends.ts
+  '{count} geteilt': '{count} shared',
+  'noch nichts geteilt': 'nothing shared yet',
+
+  // demo/inbox.ts
+  'Jana ist ausgelost': 'Jana has been drawn',
+  'Von Jana kommt das nächste Festmahl: Trattoria Linden.': 'The next feast comes from Jana: Trattoria Linden.',
+  'Topf schließt in 2 Tagen': 'Pot closes in 2 days',
+  'Dein Vorschlag fehlt noch. Frist: So., 20:00.': 'Your suggestion is still missing. Deadline: Sun, 20:00.',
+  'Daniel möchte mit dir befreundet sein': 'Daniel wants to be friends',
+  'Bea hat dich angestupst': 'Bea nudged you',
+  'Du hast noch keinen Vorschlag im Topf.': 'You don’t have a suggestion in the pot yet.',
+  'Termin steht fest': 'The date is set',
+  'Fr., 18. Dez., 19:30. Du bist dabei.': 'Fri, 18 Dec, 19:30. You’re in.',
+  'Gasthaus Krone: Gruppennote 4,1. Die Noten sind aufgedeckt.': 'Gasthaus Krone: group score 4.1. The scores are out.',
+  'Runde 4 startet': 'Round 4 starts',
+  'Wirf bis So., 15. Nov., 20:00 ein Restaurant in den Topf.': 'Drop a restaurant in the pot by Sun, 15 Nov, 20:00.',
+
+  // demo/only.ts
+  'In der echten App öffnet sich hier {what}.': 'In the real app, this opens {what}.',
+
+  // demo/phases.ts
+  Bewerten: 'Rating',
+  Durch: 'Finished',
+  Pause: 'Paused',
+  'Noch keine Runde': 'No round yet',
+  'Sammeln · dein Los {x}': 'Collecting · your pick {x}',
+  'ist drin': 'is in',
+  fehlt: 'is missing',
+  'Topf zu · Termin fehlt': 'Pot closed · no date yet',
+  'Termin steht zur Wahl': 'Voting on the date',
+  'Bereit zur Auslosung': 'Ready for the draw',
+  'Du bist dran': 'You’re up',
+  'Der Tisch steht': 'The table’s booked',
+  'Heute ist Festmahl': 'Feast is today',
+  'Bewerten läuft': 'Rating in progress',
+  'Runde {round} ist durch': 'Round {round} is over',
+
+  // demo/steps.ts
+  '{names} treten bei': '{names} join',
+  '{names} wirft ein Los ein': '{names} drops in a pick',
+  '{names} werfen Lose ein': '{names} drop in their picks',
+  'Der letzte Tag bricht an': 'The last day begins',
+  'Die Frist läuft ab': 'The deadline passes',
+  '{by} legt den Termin fest': '{by} sets the date',
+  'Du legst den Termin fest': 'You set the date',
+  'Alle antworten': 'Everyone answers',
+  '{by} ändert den Termin': '{by} changes the date',
+  'Du änderst den Termin': 'You change the date',
+  '{by} startet die Auslosung': '{by} starts the draw',
+  'Du startest die Auslosung': 'You start the draw',
+  'Die Mehrheit unterstützt das Veto': 'The majority backs the veto',
+  'Das Veto wird abgelehnt': 'The veto is rejected',
+  'Du nennst einen Ersatz': 'You name a replacement',
+  '{by} nennt einen Ersatz': '{by} names a replacement',
+  'Der Tisch ist reserviert': 'The table is booked',
+  '{by} reserviert den Tisch': '{by} books the table',
+  '{name} legt ein Veto ein': '{name} calls a veto',
+  'Der Tag ist da': 'The day has come',
+  'Du sagst ab': 'You cancel',
+  '{by} sagt ab': '{by} cancels',
+  'Du beginnst das Festmahl': 'You start the feast',
+  '{by} beginnt das Festmahl': '{by} starts the feast',
+  '{name} bewertet': '{name} rates',
+  'Alle anderen bewerten': 'Everyone else rates',
+  '{name} öffnet den Gast-Link': '{name} opens the guest link',
+  '{by} schließt das Festmahl vorzeitig ab': '{by} closes the feast early',
+  'Du schließt das Festmahl vorzeitig ab': 'You close the feast early',
+  '{by} startet Runde {round}': '{by} starts round {round}',
+  'Du startest Runde {round}': 'You start round {round}',
+  'Die Runde geht weiter': 'The round continues',
+
+  // demo/test-button.tsx
+  'Testmenü öffnen': 'Open test menu',
+
+  // demo/test-menu.tsx
+  Normal: 'Normal',
+  Lädt: 'Loading',
+  Fehler: 'Error',
+  Offline: 'Offline',
+  'Nur im Prototyp. Alles sind Beispieldaten, nichts wird gespeichert.': 'Prototype only. It’s all sample data, nothing is saved.',
+  'Was als Nächstes passiert': 'What happens next',
+  'Zu einer Phase springen': 'Jump to a phase',
+  'Du bist': 'You are',
+  'Pott zieht als Nächstes': 'Pott draws next',
+  Dich: 'You',
+  'Jemand anderen': 'Someone else',
+  Verbindung: 'Connection',
+  'Alle Screens des Designs': 'All screens of the design',
+  'Jeden Screen direkt öffnen, nach Nummer sortiert': 'Open any screen directly, sorted by number',
+  'Von vorne anfangen': 'Start over',
+  'Zurück zum Willkommen, alles auf Anfang': 'Back to the welcome screen, everything reset',
+  'App abstürzen lassen': 'Crash the app',
+  'Zeigt die Seite, die bei einem Fehler erscheint': 'Shows the page that appears when something goes wrong',
+  'Test-Knopf am Rand': 'Test button at the edge',
+  'Ausgeblendet findest du das Menü in den Einstellungen': 'When hidden, you’ll find the menu in the settings',
+} as const;

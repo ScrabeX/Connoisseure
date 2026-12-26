@@ -10,7 +10,8 @@ import { Footer } from '@/components/screen';
 import { Text } from '@/components/text';
 import { MAX_WIDTH, useTheme } from '@/components/theme';
 import { useDemo } from '@/demo/store';
-import { slides, STAGE } from '@/start/slides';
+import { t } from '@/lib/i18n';
+import { makeSlides, STAGE } from '@/start/slides';
 
 /** Platz für Text und Knopf unter der Bühne. */
 const BELOW = 340;
@@ -27,6 +28,7 @@ export default function WelcomeScreen() {
   const width = Math.min(window.width, MAX_WIDTH);
   // Auf kleinen Handys schrumpft die Bühne, damit der Text ganz zu sehen bleibt.
   const scale = Math.min(1, Math.max(0.5, (window.height - insets.top - insets.bottom - BELOW) / STAGE.height));
+  const slides = makeSlides();
   const last = index === slides.length - 1;
   const go = (next: number, animated = true) => pager.current?.scrollTo({ x: next * width, animated });
   // Aus der Hilfe heraus schaut man die Einführung nur noch mal an.
@@ -55,9 +57,9 @@ export default function WelcomeScreen() {
           </View>
         ))}
       </ScrollView>
-      <Button size={36} variant="text" label={signedIn ? 'Schließen' : 'Überspringen'} onPress={finish} style={{ position: 'absolute', top: insets.top, right: 8, minHeight: 44 }} />
+      <Button size={36} variant="text" label={signedIn ? t('Schließen') : t('Überspringen')} onPress={finish} style={{ position: 'absolute', top: insets.top, right: 8, minHeight: 44 }} />
       <Footer>
-        <Row gap={6} justify="center" accessibilityLabel={`Schritt ${index + 1} von ${slides.length}`} style={{ paddingBottom: 8 }}>
+        <Row gap={6} justify="center" accessibilityLabel={t('Schritt {n} von {count}', { n: index + 1, count: slides.length })} style={{ paddingBottom: 8 }}>
           {slides.map(({ title }, i) => (
             <Animated.View
               key={title}
@@ -68,7 +70,7 @@ export default function WelcomeScreen() {
             />
           ))}
         </Row>
-        <Button label={last ? (signedIn ? 'Fertig' : 'Los geht’s') : 'Weiter'} onPress={() => (last ? finish() : go(index + 1))} />
+        <Button label={last ? (signedIn ? t('Fertig') : t('Los geht’s')) : t('Weiter')} onPress={() => (last ? finish() : go(index + 1))} />
       </Footer>
     </View>
   );

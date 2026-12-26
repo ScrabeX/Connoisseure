@@ -11,8 +11,9 @@ import { closeOverlay, openOverlay, showToast } from '@/components/overlay';
 import { Text } from '@/components/text';
 import { useTheme } from '@/components/theme';
 import { leavesApp } from '@/demo/only';
+import { t, type Key } from '@/lib/i18n';
 
-type App = { name: string; look: ViewStyle; size: number; path: string; line?: boolean };
+type App = { name: Key; look: ViewStyle; size: number; path: string; line?: boolean };
 
 const messages: App = { name: 'Nachrichten', look: { backgroundImage: 'linear-gradient(#5DF277, #0BBD29)' }, size: 36, path: 'M12 4C6.8 4 2.6 7.4 2.6 11.6c0 2.5 1.5 4.7 3.8 6.1-.2 1-.8 2-1.7 2.8 1.7.1 3.3-.5 4.5-1.5.9.2 1.8.3 2.8.3 5.2 0 9.4-3.4 9.4-7.7S17.2 4 12 4z' };
 const mail: App = { name: 'Mail', look: { backgroundImage: 'linear-gradient(#1E8BF5, #19C2FA)' }, size: 36, path: 'M4.5 6h15a1.5 1.5 0 0 1 1.3.8L12 13.2 3.2 6.8A1.5 1.5 0 0 1 4.5 6zM3 8.6l9 6.5 9-6.5v7.9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 16.5z' };
@@ -69,13 +70,13 @@ const TARGET = 52;
 /** Die häufigsten Ziele direkt auf der Seite. „Mehr“ öffnet das Menü des Handys. */
 export function ShareRow(props: ShareProps) {
   const [apps, own, icon, done] = props.picture
-    ? [[instagram, whatsApp], 'Sichern', 'image', 'Das Bild ist in deinen Fotos.'] as const
-    : [[messages, whatsApp], 'Kopieren', 'link', 'Link kopiert.'] as const;
+    ? [[instagram, whatsApp], t('Sichern'), 'image', t('Das Bild ist in deinen Fotos.')] as const
+    : [[messages, whatsApp], t('Kopieren'), 'link', t('Link kopiert.')] as const;
   return (
     <Row justify="space-between" align="flex-start">
-      {apps.map((app) => <Target key={app.name} label={app.name} onPress={() => leavesApp(app.name)}><AppIcon app={app} box={TARGET} /></Target>)}
+      {apps.map((app) => <Target key={app.name} label={t(app.name)} onPress={() => leavesApp(t(app.name))}><AppIcon app={app} box={TARGET} /></Target>)}
       <Target label={own} onPress={() => showToast(done)}><Tile icon={icon} tone="primary" size={TARGET} /></Target>
-      <Target label="Mehr" onPress={() => openOverlay(<ShareSheet {...props} />)}><Tile icon="more" size={TARGET} /></Target>
+      <Target label={t('Mehr')} onPress={() => openOverlay(<ShareSheet {...props} />)}><Tile icon="more" size={TARGET} /></Target>
     </Row>
   );
 }
@@ -98,11 +99,11 @@ export function ShareSheet({ title, subtitle = 'connoisseure.app', picture }: Sh
         <Grab>
           <View style={{ gap: 18, paddingTop: 18, paddingBottom: Math.max(insets.bottom, 24) }}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingHorizontal: 16 }}>
-              {apps.map((app) => <Target key={app.name} label={app.name} onPress={() => { closeOverlay(); leavesApp(app.name); }}><AppIcon app={app} /></Target>)}
+              {apps.map((app) => <Target key={app.name} label={t(app.name)} onPress={() => { closeOverlay(); leavesApp(t(app.name)); }}><AppIcon app={app} /></Target>)}
             </ScrollView>
             <View style={{ marginHorizontal: 16, borderRadius: 20, backgroundColor: menu[scheme].group }}>
               {actions.map(([label, icon, done], i) => (
-                <Action key={label} label={label} icon={icon} first={i === 0} onPress={() => { closeOverlay(); showToast(done); }} />
+                <Action key={label} label={t(label)} icon={icon} first={i === 0} onPress={() => { closeOverlay(); showToast(t(done)); }} />
               ))}
             </View>
           </View>

@@ -16,6 +16,7 @@ import { MAX_WIDTH, useTheme } from '@/components/theme';
 import type { Feast } from '@/demo/data';
 import { visits } from '@/demo/history';
 import { plural } from '@/lib/format';
+import { t } from '@/lib/i18n';
 import { fit, reveal, type Edges, type Frame } from '@/map/camera';
 import { usePins } from '@/map/pins';
 import { placeOf } from '@/map/still';
@@ -86,7 +87,7 @@ export function PlacesMap({ feasts, frame, edges, inset, onFree }: PlacesMapProp
                 <Tile icon="restaurant" tone="primary" size={40} />
                 <Col gap={2} flex={1}>
                   <Text v="labelL">{chosen.restaurant.name}</Text>
-                  <Text v="bodyS" color="muted">{chosen.restaurant.area} · {plural(chosen.feasts.length, 'Besuch', 'Besuche')}</Text>
+                  <Text v="bodyS" color="muted">{chosen.restaurant.area} · {plural(chosen.feasts.length, t('Besuch'), t('Besuche'))}</Text>
                 </Col>
                 <Score value={chosen.score} />
               </Row>
@@ -120,9 +121,9 @@ export function EmptyMap({ onCurrent }: { onCurrent: () => void }) {
       <View aria-hidden pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, opacity: 0.45 }}><MapCanvas region={region} camera={camera} frame={frame} /></View>
       <Card big gap={8} style={{ alignItems: 'center', boxShadow: shadows.raised }}>
         <Pott mood="hungry" size={96} />
-        <Text v="titleS" center accessibilityRole="header">Hier wächst eure Karte</Text>
-        <Text color="muted" center>Noch habt ihr nirgends gegessen. Nach jedem Festmahl steht hier ein Restaurant mehr, mit eurer Note.</Text>
-        <Button size={48} label="Zur aktuellen Runde" onPress={onCurrent} style={{ marginTop: 8 }} />
+        <Text v="titleS" center accessibilityRole="header">{t('Hier wächst eure Karte')}</Text>
+        <Text color="muted" center>{t('Noch habt ihr nirgends gegessen. Nach jedem Festmahl steht hier ein Restaurant mehr, mit eurer Note.')}</Text>
+        <Button size={48} label={t('Zur aktuellen Runde')} onPress={onCurrent} style={{ marginTop: 8 }} />
       </Card>
       <MapCredit style={{ position: 'absolute', left: 10, bottom: 10 }} />
       <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, borderRadius: 20, borderWidth: 1, borderColor: colors.line }} />
@@ -146,7 +147,7 @@ export function RoundsMap({ feasts, round }: { feasts: Feast[]; /** Nur diese Ru
   return (
     <View ref={box} collapsable={false} style={{ height, borderRadius: 20, overflow: 'hidden' }}>
       <PlacesMap feasts={feasts} frame={frame} edges={edges} inset={{ side: 10, bottom: 10 }} onFree={open} />
-      <RoundButton icon="expand" look="surface" size={40} iconSize={20} label="Karte im Vollbild" onPress={open} style={{ position: 'absolute', top: 10, right: 10 }} />
+      <RoundButton icon="expand" look="surface" size={40} iconSize={20} label={t('Karte im Vollbild')} onPress={open} style={{ position: 'absolute', top: 10, right: 10 }} />
       <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, borderRadius: 20, borderWidth: 1, borderColor: colors.line }} />
     </View>
   );

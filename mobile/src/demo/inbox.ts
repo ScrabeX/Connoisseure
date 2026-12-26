@@ -3,11 +3,12 @@ import type { Href } from 'expo-router';
 import type { Tone } from '@/components/card';
 import type { IconName } from '@/components/icon';
 import type { Demo } from './store';
+import type { Key } from '@/lib/i18n';
 
 export type Message = {
   id: string;
-  title: string;
-  text?: string;
+  title: Key;
+  text?: Key;
   /** „Die Connoisseure · gestern“ */
   source: string;
   today?: boolean;

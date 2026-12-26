@@ -8,6 +8,7 @@ import { Text } from './text';
 import { type Color, useTheme } from './theme';
 import { categories, defaultWeights, type Scores } from '@/demo/data';
 import { formatScore } from '@/lib/format';
+import { t } from '@/lib/i18n';
 
 /** „×3“ oder „zählt ×3“ neben einer Kategorie, die mehr oder weniger zählt als die anderen. */
 export function WeightBadge({ weight, long = false }: { weight: number; long?: boolean }) {
@@ -15,7 +16,7 @@ export function WeightBadge({ weight, long = false }: { weight: number; long?: b
   if (weight === 1) return null;
   return (
     <View style={{ height: 24, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 999, backgroundColor: colors.accentSoft }}>
-      <Text v="labelS" color="onAccentSoft">{long ? 'zählt ' : ''}{weight === 0 ? 'nicht' : `×${weight}`}</Text>
+      <Text v="labelS" color="onAccentSoft">{weight === 0 ? (long ? t('zählt nicht') : t('nicht')) : long ? t('zählt ×{weight}', { weight }) : `×${weight}`}</Text>
     </View>
   );
 }
@@ -25,9 +26,9 @@ export function BigScore({ label, value, color = 'accentOnDark', muted = 'onDark
     <Row align="flex-end" justify="space-between" gap={12}>
       <Col gap={4}>
         <Text v="over" color={muted}>{label}</Text>
-        <Row align="baseline" gap={6} accessible accessibilityLabel={`${formatScore(value)} von 5`}>
+        <Row align="baseline" gap={6} accessible accessibilityLabel={t('{score} von 5', { score: formatScore(value) })}>
           <Text v="number80" color={color} style={{ lineHeight: 72 }}>{formatScore(value)}</Text>
-          <Text color={muted}>von 5</Text>
+          <Text color={muted}>{t('von 5')}</Text>
         </Row>
       </Col>
       {children}
@@ -39,7 +40,7 @@ export function BigScore({ label, value, color = 'accentOnDark', muted = 'onDark
 export function OwnScore({ value }: { value: number }) {
   return (
     <Row gap={6} style={{ height: 34, paddingHorizontal: 12, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.10)' }}>
-      <Text v="bodyS" color="onDarkMuted">Deine Note</Text>
+      <Text v="bodyS" color="onDarkMuted">{t('Deine Note')}</Text>
       <Text v="numberM" color="onDark">{formatScore(value)}</Text>
     </Row>
   );
@@ -65,9 +66,9 @@ export function CategoryBars({ scores, weights = defaultWeights, onDark = false 
   return (
     <Col gap={10}>
       {categories.map((name, i) => (
-        <Row key={name} gap={12} style={{ minHeight: 28 }} accessible accessibilityLabel={`${name}: ${formatScore(scores[i])} von 5`}>
+        <Row key={name} gap={12} style={{ minHeight: 28 }} accessible accessibilityLabel={t('{name}: {score} von 5', { name: t(name), score: formatScore(scores[i]) })}>
           <Row gap={6} style={{ width: 112 }}>
-            <Text color={onDark ? 'onDark' : 'text'}>{name}</Text>
+            <Text color={onDark ? 'onDark' : 'text'}>{t(name)}</Text>
             <WeightBadge weight={weights[i]} />
           </Row>
           <View style={{ flex: 1, height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: onDark ? 'rgba(255,255,255,0.12)' : colors.fill }}>

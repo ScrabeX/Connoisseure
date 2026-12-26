@@ -9,6 +9,7 @@ import { called, person, whoIsMissing } from '@/demo/data';
 import { clock, shortDay } from '@/demo/dates';
 import { phaseNames } from '@/demo/phases';
 import { nextRound, resumeRound, useGroup, waitingFor } from '@/demo/store';
+import { t } from '@/lib/i18n';
 import { ClosePotDialog } from '@/sheets/close-pot';
 import { DeadlineSheet } from '@/sheets/deadline';
 import { PauseSheet } from '@/sheets/pause';
@@ -22,36 +23,36 @@ export default function ManageRoundScreen() {
   const idle = phase === 'new' || phase === 'finished';
 
   return (
-    <Screen title="Runde verwalten" gap={20}>
-      <List title={`Runde ${round} · ${phaseNames[phase]}`}>
-        {phase === 'collecting' && <ListRow icon="clock" title="Frist" subtitle={`${shortDay(deadline)}, ${clock(deadline)}`} value="Ändern" onPress={() => openOverlay(<DeadlineSheet />)} />}
+    <Screen title={t('Runde verwalten')} gap={20}>
+      <List title={t('Runde {round} · {v}', { round, v: t(phaseNames[phase]) })}>
+        {phase === 'collecting' && <ListRow icon="clock" title={t('Frist')} subtitle={`${shortDay(deadline)}, ${clock(deadline)}`} value={t('Ändern')} onPress={() => openOverlay(<DeadlineSheet />)} />}
         {phase === 'collecting' && (
           <ListRow
             icon="lock"
-            title="Topf jetzt schließen"
+            title={t('Topf jetzt schließen')}
             disabled={lots.length === 0}
-            subtitle={lots.length === 0 ? 'Noch ist kein Los drin' : missing.length > 0 ? `${whoIsMissing(missing)} noch` : 'Alle Lose sind drin'}
+            subtitle={lots.length === 0 ? t('Noch ist kein Los drin') : missing.length > 0 ? t('{who} noch', { who: whoIsMissing(missing) }) : t('Alle Lose sind drin')}
             onPress={() => openOverlay(<ClosePotDialog />)}
           />
         )}
         {idle ? (
-          <ListRow icon="play" title={`Runde ${nextRound(group)} starten`} onPress={() => router.push('/round/new')} />
+          <ListRow icon="play" title={t('Runde {nextRound} starten', { nextRound: nextRound(group) })} onPress={() => router.push('/round/new')} />
         ) : phase === 'paused' ? (
-          <ListRow icon="play" title="Runde fortsetzen" onPress={() => { resumeRound(); showToast('Es geht weiter.'); }} />
+          <ListRow icon="play" title={t('Runde fortsetzen')} onPress={() => { resumeRound(); showToast(t('Es geht weiter.')); }} />
         ) : (
-          <ListRow icon="pause" title="Runde pausieren" onPress={() => openOverlay(<PauseSheet />)} />
+          <ListRow icon="pause" title={t('Runde pausieren')} onPress={() => openOverlay(<PauseSheet />)} />
         )}
       </List>
       {lots.length > 0 && (
-        <List title={`Lose im Topf · ${lots.length}`} inset={68} note="Die Restaurants bleiben auch für dich verdeckt.">
+        <List title={t('Lose im Topf · {count}', { count: lots.length })} inset={68} note={t('Die Restaurants bleiben auch für dich verdeckt.')}>
           {lots.map((name) => (
             <ListRow
               key={name}
               strong
               leading={<Avatar person={person(name)} />}
               title={called(name)}
-              subtitle="Los ist drin"
-              trailing={phase === 'collecting' && <RoundButton icon="more" look="plain" label={`Los von ${name}`} onPress={() => openOverlay(<RemoveLotDialog name={name} />)} />}
+              subtitle={t('Los ist drin')}
+              trailing={phase === 'collecting' && <RoundButton icon="more" look="plain" label={t('Los von {name}', { name })} onPress={() => openOverlay(<RemoveLotDialog name={name} />)} />}
             />
           ))}
         </List>

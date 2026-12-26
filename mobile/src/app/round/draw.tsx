@@ -16,6 +16,7 @@ import { light, ThemeContext } from '@/components/theme';
 import { listNames, ME, person } from '@/demo/data';
 import { drawLot, findRestaurant, finishDraw, getGroup, inPlay, isAdmin } from '@/demo/store';
 import { plural } from '@/lib/format';
+import { t } from '@/lib/i18n';
 
 // Eine dunkle Bühne, in beiden Darstellungen dieselbe.
 const { colors, shadows } = light;
@@ -63,14 +64,14 @@ function prepare() {
   const players = inPlay(group);
   const by = group.cancelled?.by;
   const waiting = group.lots.filter((name) => !players.includes(name));
-  const paused = by && waiting.includes(by) ? `${by === ME ? 'Dein Los' : `Das Los von ${by}`} setzt diesmal aus. ` : '';
+  const paused = by && waiting.includes(by) ? t('{x} setzt diesmal aus. ', { x: by === ME ? t('Dein Los') : t('Das Los von {by}', { by }) }) : '';
   const start = players.indexOf(drawn.by) - TURNS + players.length * TURNS;
   return {
     drawn,
     names: Array.from({ length: TURNS + 1 }, (_, i) => players[(start + i) % players.length]),
-    title: `Runde ${group.round} · Festmahl ${group.done.length + 1}`,
+    title: t('Runde {round} · Festmahl {n}', { round: group.round, n: group.done.length + 1 }),
     lots: group.lots.length,
-    text: `${whoWaits(waiting.filter((name) => name !== by), group.date)}${paused}Im Spiel: ${players.map((name) => (name === ME ? 'du' : name)).join(', ')}.`,
+    text: t('{whoWaits}{paused}Im Spiel: {names}.', { whoWaits: whoWaits(waiting.filter((name) => name !== by), group.date), paused, names: players.map((name) => (name === ME ? t('du') : name)).join(', ') }),
     live: !isAdmin(group),
   };
 }
@@ -78,9 +79,10 @@ function prepare() {
 function whoWaits(names: string[], date: Date) {
   if (names.length === 0) return '';
   const me = names.includes(ME);
-  const verb = names.length > 1 ? (me ? 'könnt' : 'können') : me ? 'kannst' : 'kann';
-  const who = me && names.length === 1 ? 'Du' : listNames([...names.filter((name) => name !== ME), ...(me ? ['du'] : [])]);
-  return `${who} ${verb} am ${date.getDate()}. nicht, ${names.length > 1 ? 'die Lose warten' : `${me ? 'dein' : 'das'} Los wartet`}. `;
+  const day = date.getDate();
+  if (names.length === 1) return me ? t('Du kannst am {day}. nicht, dein Los wartet. ', { day }) : t('{name} kann am {day}. nicht, das Los wartet. ', { name: names[0], day });
+  if (!me) return t('{names} können am {day}. nicht, die Lose warten. ', { names: listNames(names), day });
+  return t('{names} könnt am {day}. nicht, die Lose warten. ', { names: listNames([...names.filter((name) => name !== ME), t('du')]), day });
 }
 
 /** Ein Name auf der Walze. Nur im Feld ist er zu sehen, zum Rand hin verschwindet er. */
@@ -92,7 +94,7 @@ function ReelName({ name, place, turn }: { name: string; place: number; turn: Sh
   return (
     <Animated.View style={[{ position: 'absolute', left: 0, right: 0, height: ROW, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 }, style]}>
       <Avatar person={person(name)} size={48} />
-      <Text v="display" color="onDark">{name === ME ? 'Du' : name}</Text>
+      <Text v="display" color="onDark">{name === ME ? t('Du') : name}</Text>
     </Animated.View>
   );
 }
@@ -102,7 +104,7 @@ function Reel({ names }: { names: string[] }) {
   const turn = useSharedValue(0);
   useEffect(() => turn.set(withTiming(names.length - 1, spin)), [turn, names]);
   return (
-    <View accessible accessibilityLabel="Die Lose drehen sich" style={{ alignSelf: 'stretch', height: ROW, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', backgroundColor: '#382F31', overflow: 'hidden' }}>
+    <View accessible accessibilityLabel={t('Die Lose drehen sich')} style={{ alignSelf: 'stretch', height: ROW, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', backgroundColor: '#382F31', overflow: 'hidden' }}>
       {names.map((name, i) => <ReelName key={i} name={name} place={i} turn={turn} />)}
     </View>
   );
@@ -132,23 +134,23 @@ export default function DrawScreen() {
     <ThemeContext value={light}>
       <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 16), overflow: 'hidden', backgroundColor: colors.dark, backgroundImage: 'radial-gradient(70% 40% at 50% 42%, rgba(242,169,139,0.16) 0%, rgba(242,169,139,0) 70%)' }}>
         <StatusBar style="light" />
-        {step === 'ready' && <RoundButton icon="close" label="Schließen" look="dark" color="onDark" onPress={back} style={{ position: 'absolute', zIndex: 1, top: insets.top, left: 16 }} />}
+        {step === 'ready' && <RoundButton icon="close" label={t('Schließen')} look="dark" color="onDark" onPress={back} style={{ position: 'absolute', zIndex: 1, top: insets.top, left: 16 }} />}
         <Col flex={1} gap={24} align="center" justify="center" style={{ paddingHorizontal: 24 }}>
           {step === 'ready' && (
             <>
               <Pott mood="curious" size={180} />
               <Text v="over" color="accentOnDark">{title}</Text>
-              <Text v="display" color="onDark" center accessibilityRole="header">{plural(lots, 'Los', 'Lose')} im Topf.</Text>
+              <Text v="display" color="onDark" center accessibilityRole="header">{t('{count} im Topf.', { count: plural(lots, t('Los'), t('Lose')) })}</Text>
               <Text color="onDark" center style={{ opacity: 0.85 }}>{text}</Text>
             </>
           )}
           {step === 'turning' && (
             <Animated.View entering={FadeIn.duration(220)} exiting={makeWay} style={{ alignSelf: 'stretch', alignItems: 'center', gap: 20 }}>
               <Text v="over" color="accentOnDark">{title}</Text>
-              <Text v="display" color="onDark" center accessibilityRole="header">Wer ist dran?</Text>
+              <Text v="display" color="onDark" center accessibilityRole="header">{t('Wer ist dran?')}</Text>
               <Reel names={names} />
               <Animated.View style={!reduced && stir}><Pott mood="stirring" size={160} /></Animated.View>
-              <Text v="voice" color="onDark" style={{ opacity: 0.85 }}>Es wird gerührt …</Text>
+              <Text v="voice" color="onDark" style={{ opacity: 0.85 }}>{t('Es wird gerührt …')}</Text>
             </Animated.View>
           )}
           {step === 'drawn' && (
@@ -159,31 +161,31 @@ export default function DrawScreen() {
               <Animated.View
                 accessible
                 accessibilityLiveRegion="polite"
-                accessibilityLabel={mine ? 'Du bist dran!' : `${drawn.by} ist dran!`}
+                accessibilityLabel={mine ? t('Du bist dran!') : t('{by} ist dran!', { by: drawn.by })}
                 style={[{ width: 272, gap: 10, paddingTop: 28, paddingBottom: 26, paddingHorizontal: 24, alignItems: 'center', borderRadius: 24, backgroundColor: colors.surface, boxShadow: '0 30px 60px -20px rgba(0,0,0,0.6)' }, reduced ? { transform: [{ rotate: '-2deg' }] } : flip]}
               >
                 <Avatar person={person(drawn.by)} size={64} />
-                <Text v="display" center numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 56, lineHeight: 58 }}>{mine ? 'Du' : drawn.by}</Text>
-                <Text v="voiceL" color="primary">{mine ? 'bist dran!' : 'ist dran!'}</Text>
+                <Text v="display" center numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 56, lineHeight: 58 }}>{mine ? t('Du') : drawn.by}</Text>
+                <Text v="voiceL" color="primary">{mine ? t('bist dran!') : t('ist dran!')}</Text>
                 <Animated.View style={[{ position: 'absolute', top: 18, right: -14, paddingVertical: 5, paddingHorizontal: 10, borderRadius: 6, backgroundColor: colors.accent, boxShadow: shadows.pin }, reduced ? { transform: [{ rotate: '10deg' }] } : stamp]}>
-                  <Text v="titleS" color="onAccent" style={{ fontSize: 14, lineHeight: 17, letterSpacing: 2 }}>AUSGELOST</Text>
+                  <Text v="titleS" color="onAccent" style={{ fontSize: 14, lineHeight: 17, letterSpacing: 2 }}>{t('AUSGELOST')}</Text>
                 </Animated.View>
               </Animated.View>
               <Animated.View style={[{ flexDirection: 'row', alignItems: 'center', gap: 14, alignSelf: 'stretch', maxWidth: 330 }, !reduced && rise]}>
                 <View style={{ width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.liveSoft }}><Pott mood="thrilled" size={76} /></View>
                 <Col gap={4} flex={1}>
-                  <Text v="over" color="accentOnDark">{mine ? 'Dein' : 'Der'} Vorschlag</Text>
+                  <Text v="over" color="accentOnDark">{t('{x} Vorschlag', { x: mine ? t('Dein') : t('Der') })}</Text>
                   <Name v="titleM" room={(screen) => Math.min(330, screen - 48) - 102} color="onDark">{findRestaurant(drawn.restaurantId).name}</Name>
-                  <Text v="voiceS" color="onDark" style={{ opacity: 0.85 }}>„{drawn.plea}“</Text>
+                  <Text v="voiceS" color="onDark" style={{ opacity: 0.85 }}>{t('„{text}“', { text: drawn.plea })}</Text>
                 </Col>
               </Animated.View>
             </Col>
           )}
         </Col>
         <View style={{ paddingTop: 12, paddingHorizontal: 16 }}>
-          {step === 'ready' && <Button variant="accent" icon="shuffle" label="Jetzt auslosen" onPress={() => setStep('turning')} />}
-          {step === 'turning' && <Button size={48} variant="textLight" label="Überspringen" onPress={() => setStep('drawn')} />}
-          {step === 'drawn' && <Button variant="accent" label="Weiter" onPress={() => router.dismissTo('/')} />}
+          {step === 'ready' && <Button variant="accent" icon="shuffle" label={t('Jetzt auslosen')} onPress={() => setStep('turning')} />}
+          {step === 'turning' && <Button size={48} variant="textLight" label={t('Überspringen')} onPress={() => setStep('drawn')} />}
+          {step === 'drawn' && <Button variant="accent" label={t('Weiter')} onPress={() => router.dismissTo('/')} />}
         </View>
       </View>
     </ThemeContext>

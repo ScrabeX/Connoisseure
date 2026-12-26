@@ -12,6 +12,7 @@ import { Name, Text } from '@/components/text';
 import { MAX_WIDTH, useTheme } from '@/components/theme';
 import { restaurants } from '@/demo/data';
 import { isSaved, useDemo } from '@/demo/store';
+import { t } from '@/lib/i18n';
 import { fit, reveal } from '@/map/camera';
 import { usePins } from '@/map/pins';
 import { placeOf } from '@/map/still';
@@ -72,20 +73,20 @@ export default function ProposeMapScreen() {
       </MapTouch>
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 130, backgroundImage: `linear-gradient(${colors.bg} 24%, ${colors.bg}00)` }} />
       <Row gap={8} style={{ marginTop: insets.top, height: 56, paddingHorizontal: 16, paddingBottom: 4 }}>
-        <RoundButton icon="close" label="Schließen" onPress={back} />
+        <RoundButton icon="close" label={t('Schließen')} onPress={back} />
         <Pressable
           accessibilityRole="search"
           onPress={() => router.replace({ pathname: '/propose/search', params })}
           style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, height: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: colors.glass, boxShadow: shadows.glass }}
         >
           <Icon name="search" color="muted" />
-          <Text v="bodyL" color="muted">Restaurant suchen</Text>
+          <Text v="bodyL" color="muted">{t('Restaurant suchen')}</Text>
         </Pressable>
       </Row>
       <View style={{ flex: 1 }} pointerEvents="none" />
       <Row justify="space-between" align="flex-end" style={{ marginHorizontal: 16, marginBottom: 12, pointerEvents: 'box-none' }}>
         <MapCredit style={{ alignSelf: 'flex-end' }} />
-        <Button size={48} variant="white" icon="list" label="Liste" onPress={back} style={{ boxShadow: shadows.raised }} />
+        <Button size={48} variant="white" icon="list" label={t('Liste')} onPress={back} style={{ boxShadow: shadows.raised }} />
       </Row>
       <ScrollView
         ref={cards}
@@ -107,7 +108,7 @@ export default function ProposeMapScreen() {
               <Name v="titleM" room={() => CARD - 36}>{restaurant.name}</Name>
               <Where restaurant={restaurant} />
             </Col>
-            <Button size={44} label="Vorschlagen" onPress={() => router.push({ pathname: '/propose/plea', params: { ...params, restaurant: restaurant.id } })} />
+            <Button size={44} label={t('Vorschlagen')} onPress={() => router.push({ pathname: '/propose/plea', params: { ...params, restaurant: restaurant.id } })} />
           </View>
         ))}
       </ScrollView>

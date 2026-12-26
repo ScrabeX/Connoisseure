@@ -2,6 +2,7 @@ import { showToast } from '@/components/overlay';
 import { MakeAdminDialog, MemberSheet, RemoveAdminDialog, RemoveMemberDialog } from '@/groups/member-sheet';
 import { PlanningSheet } from '@/groups/planning-sheet';
 import { RevokeDialog } from '@/groups/revoke-dialog';
+import { t } from '@/lib/i18n';
 import { ClosePotDialog } from '@/sheets/close-pot';
 import { GroupMenuSheet } from '@/sheets/group-menu';
 import { LeaveDialog } from '@/sheets/leave-group';
@@ -51,7 +52,7 @@ export const groupArea: Area = {
     at('B6.09c', 'Gruppe ist verlassen', '/', () => {
       stage('collecting');
       leaveGroup();
-      showToast('Du hast „Die Connoisseure“ verlassen.', { icon: 'logout' });
+      showToast(t('Du hast „{name}“ verlassen.', { name: 'Die Connoisseure' }), { icon: 'logout' });
     }),
   ],
 };

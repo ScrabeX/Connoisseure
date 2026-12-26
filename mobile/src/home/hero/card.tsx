@@ -6,6 +6,7 @@ import { haptic, RoundButton } from '@/components/button';
 import { Row } from '@/components/layout';
 import { OverPill } from '@/components/over-pill';
 import { type Color, useTheme } from '@/components/theme';
+import { t } from '@/lib/i18n';
 
 const looks = {
   light: { bg: 'surface', pill: 'accentSoft', pillText: 'onAccentSoft' },
@@ -58,7 +59,7 @@ export function HeroCard({ look, pill, live = false, back, children }: HeroCardP
       <Animated.View {...side(!flipped)} style={[card, { backgroundColor: colors[bg], boxShadow: shadows[look === 'dark' ? 'live' : 'hero'] }, front]}>
         <Row justify="space-between" gap={6} style={{ minHeight: 44 }}>
           <OverPill label={pill} bg={pillColor} color={pillText} leading={live && <LiveDot />} />
-          {back && <RoundButton icon="flip" iconSize={20} label="Karte umdrehen" look={onDark ? 'dark' : 'glass'} color={onDark ? 'onDark' : 'text'} onPress={turn} />}
+          {back && <RoundButton icon="flip" iconSize={20} label={t('Karte umdrehen')} look={onDark ? 'dark' : 'glass'} color={onDark ? 'onDark' : 'text'} onPress={turn} />}
         </Row>
         {children}
       </Animated.View>
@@ -66,8 +67,8 @@ export function HeroCard({ look, pill, live = false, back, children }: HeroCardP
         <Animated.View {...side(flipped)} style={[card, StyleSheet.absoluteFill, { gap: 16, backgroundColor: colors.paper, boxShadow: shadows.hero }, rear]}>
           <View style={{ position: 'absolute', top: 8, bottom: 8, left: 8, right: 8, borderRadius: 22, borderWidth: 1, borderColor: colors.primary, opacity: 0.22 }} />
           <Row justify="space-between" gap={6} style={{ minHeight: 44 }}>
-            <OverPill label="Rückseite" bg="primarySoft" color="onPrimarySoft" />
-            <RoundButton icon="flip" iconSize={20} label="Zurück zur Vorderseite" look="glass" color="text" onPress={turn} />
+            <OverPill label={t('Rückseite')} bg="primarySoft" color="onPrimarySoft" />
+            <RoundButton icon="flip" iconSize={20} label={t('Zurück zur Vorderseite')} look="glass" color="text" onPress={turn} />
           </Row>
           {back}
         </Animated.View>

@@ -8,6 +8,7 @@ import { useWhen } from '@/components/when';
 import { whereIs } from '@/demo/data';
 import { daysUntil } from '@/demo/dates';
 import { findRestaurant, saveSpecial, useDemo } from '@/demo/store';
+import { t } from '@/lib/i18n';
 import { useDraft } from '@/rating/draft';
 import { CategoryStars, CommentField, PhotoPicker, ScoreBox, SubmitRating } from '@/rating/fields';
 
@@ -19,7 +20,7 @@ export default function RateSpecialScreen() {
   const old = specials.find((special) => special.id === id);
   const [facts, setFacts] = useState(() => old ?? { id: `special-${Date.now()}`, restaurantId: picked, date: new Date(), forFriends: false });
   const { rating, change, forget } = useDraft(id ?? picked, old?.rating);
-  const when = useWhen([{ label: 'Wann', kind: 'day', value: facts.date, days: daysUntil(new Date()), onChange: (date) => setFacts({ ...facts, date }) }]);
+  const when = useWhen([{ label: t('Wann'), kind: 'day', value: facts.date, days: daysUntil(new Date()), onChange: (date) => setFacts({ ...facts, date }) }]);
   const restaurant = findRestaurant(facts.restaurantId);
 
   const save = () => {
@@ -34,28 +35,28 @@ export default function RateSpecialScreen() {
     router.push(`/special/${facts.id}`);
     router.push(`/feast/share?feast=${facts.id}`);
     // Liegt auf dem unteren Ende der Karte, damit Kreise und Knöpfe frei bleiben.
-    showToast('Sonderfestmahl gesichert.', { bottom: 222 });
+    showToast(t('Sonderfestmahl gesichert.'), { bottom: 222 });
   };
 
   return (
     <TallSheet
-      title={`${restaurant.name} ${old ? 'bearbeiten' : 'bewerten'}`}
-      subtitle={`Sonderfestmahl · ${whereIs(restaurant)[0]}`}
+      title={t(old ? '{name} bearbeiten' : '{name} bewerten', { name: restaurant.name })}
+      subtitle={t('Sonderfestmahl · {v}', { v: whereIs(restaurant)[0] })}
       footer={(close) =>
         old ? (
           <SubmitRating
             rating={rating}
             icon="check"
             variant="primary"
-            label="Änderungen sichern"
+            label={t('Änderungen sichern')}
             onPress={() => {
               save();
               close();
-              showToast('Änderungen gesichert.', { bottom: 16 });
+              showToast(t('Änderungen gesichert.'), { bottom: 16 });
             }}
           />
         ) : (
-          <SubmitRating rating={rating} label="Sonderfestmahl speichern" onPress={saveNew} />
+          <SubmitRating rating={rating} label={t('Sonderfestmahl speichern')} onPress={saveNew} />
         )
       }
     >

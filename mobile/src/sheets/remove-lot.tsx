@@ -1,6 +1,7 @@
 import { Dialog, showToast } from '@/components/overlay';
 import { ME, possessive } from '@/demo/data';
 import { removeLot } from '@/demo/store';
+import { t } from '@/lib/i18n';
 
 export function RemoveLotDialog({ name }: { name: string }) {
   const mine = name === ME;
@@ -8,14 +9,14 @@ export function RemoveLotDialog({ name }: { name: string }) {
     <Dialog
       icon="lot"
       tone="warning"
-      title={`${mine ? 'Dein' : possessive(name)} Los aus dem Topf nehmen?`}
-      text={mine ? 'Bis zur Frist kannst du neu vorschlagen.' : `${name} bekommt Bescheid und kann bis zur Frist neu vorschlagen. Das Restaurant bleibt für dich verdeckt.`}
+      title={t('{x} Los aus dem Topf nehmen?', { x: mine ? t('Dein') : possessive(name) })}
+      text={mine ? t('Bis zur Frist kannst du neu vorschlagen.') : t('{name} bekommt Bescheid und kann bis zur Frist neu vorschlagen. Das Restaurant bleibt für dich verdeckt.', { name })}
       confirm={{
-        label: 'Aus dem Topf nehmen',
+        label: t('Aus dem Topf nehmen'),
         variant: 'primary',
         onPress: () => {
           removeLot(name);
-          showToast(`${mine ? 'Dein' : possessive(name)} Los ist raus.`);
+          showToast(t('{x} Los ist raus.', { x: mine ? t('Dein') : possessive(name) }));
         },
       }}
     />
