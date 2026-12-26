@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import { Image, View, type ViewStyle } from 'react-native';
 
-import type { Frame } from './camera';
+import { hold, type Frame, type View as MapView } from './camera';
 import { Needle } from './pins';
 import { regions, spots } from './tiles';
-import { MapCanvas, MapCredit, OnMap, useCamera } from './view';
+import { MapCanvas, MapCredit, MapTouch, OnMap, useCamera, viewOf } from './view';
+import { RoundButton } from '@/components/button';
 import { useTheme } from '@/components/theme';
 import type { Restaurant } from '@/demo/data';
 
@@ -25,26 +26,40 @@ export function MapThumb({ restaurant, pin, style }: { restaurant: Restaurant; p
   );
 }
 
+type StillProps = {
+  restaurant: Pick<Restaurant, 'city' | 'x' | 'y'>;
+  pin: number;
+  style: ViewStyle;
+  /** Damit lässt sich der Ausschnitt wischen und zoomen, und ein Tipp öffnet das Vollbild. `middle` ist die Höhe auf dem Bildschirm, auf der die Stelle `view` liegt. */
+  onOpen?: (view: MapView, middle: number) => void;
+};
+
 /** Größerer Ausschnitt mit Straßennamen, füllt den Platz, den er bekommt. */
-export function MapStill({ restaurant, pin, style }: { restaurant: Pick<Restaurant, 'city' | 'x' | 'y'>; pin: number; style: ViewStyle }) {
+export function MapStill({ restaurant, pin, style, onOpen }: StillProps) {
   const { colors } = useTheme();
   const [size, setSize] = useState<{ width: number; height: number }>();
   const place = placeOf(restaurant);
   return (
     <View accessibilityLabel="Karte" onLayout={({ nativeEvent: { layout } }) => setSize({ width: Math.ceil(layout.width), height: Math.ceil(layout.height) })} style={[{ overflow: 'hidden', backgroundColor: colors.fill }, style]}>
-      {size && <Filled key={`${place.x} ${place.y}`} place={place} pin={pin} frame={{ ...size, ax: size.width / 2, ay: size.height / 2 + pin / 3 }} />}
+      {size && <Filled key={`${place.x} ${place.y}`} place={place} pin={pin} frame={{ ...size, ax: size.width / 2, ay: size.height / 2 + pin / 3 }} onOpen={onOpen} />}
     </View>
   );
 }
 
-function Filled({ place: { region, x, y }, pin, frame }: { place: ReturnType<typeof placeOf>; pin: number; frame: Frame }) {
-  const camera = useCamera({ x, y, m: 1.8 });
+function Filled({ place: { region, x, y }, pin, frame, onOpen }: { place: ReturnType<typeof placeOf>; frame: Frame } & Pick<StillProps, 'pin' | 'onOpen'>) {
+  const camera = useCamera(hold({ x, y, m: 1.8 }, region, frame));
+  const box = useRef<ComponentRef<typeof View>>(null);
+  const plan = (
+    <MapCanvas region={region} camera={camera} frame={frame}>
+      <OnMap at={{ x, y }} camera={camera}><Needle size={pin} /></OnMap>
+    </MapCanvas>
+  );
+  const open = () => box.current?.measureInWindow((_left, top) => onOpen?.(viewOf(camera), top + frame.ay));
   return (
-    <View style={{ position: 'absolute', top: 0, left: 0 }}>
-      <MapCanvas region={region} camera={camera} frame={frame}>
-        <OnMap at={{ x, y }} camera={camera}><Needle size={pin} /></OnMap>
-      </MapCanvas>
+    <View ref={box} collapsable={false} style={{ position: 'absolute', top: 0, left: 0 }}>
+      {onOpen ? <MapTouch region={region} camera={camera} frame={frame} onFree={open}>{plan}</MapTouch> : plan}
       {frame.height > 150 && <MapCredit style={{ position: 'absolute', left: 8, bottom: 8 }} />}
+      {onOpen && <RoundButton icon="expand" look="surface" size={36} iconSize={18} label="Karte im Vollbild" onPress={open} style={{ position: 'absolute', top: 8, right: 8 }} />}
     </View>
   );
 }

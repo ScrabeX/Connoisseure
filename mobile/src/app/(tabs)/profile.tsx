@@ -118,8 +118,8 @@ export default function ProfileScreen() {
   const { profile, groups, condition } = useDemo();
   const capsule = (
     <Row style={{ borderRadius: 22, borderWidth: 1, borderColor: colors.glassLine, backgroundColor: colors.glass, boxShadow: shadows.card }}>
-      <RoundButton look="plain" icon="settings" label="Einstellungen" onPress={() => router.push('/settings')} />
       <InboxButton plain />
+      <RoundButton look="plain" icon="settings" label="Einstellungen" onPress={() => router.push('/settings')} />
     </Row>
   );
   return (

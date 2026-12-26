@@ -106,6 +106,7 @@ export function LotBack({ group, low = false }: { group: Group; low?: boolean })
 /** Steht das Restaurant fest: wo es ist und wie man es erreicht, darunter das Plädoyer und die Nachlese. Die Karte füllt, was übrig bleibt. */
 export function ContactBack({ group }: { group: Group }) {
   const { colors } = useTheme();
+  const router = useRouter();
   if (!group.drawn) return null;
   const { by, plea, restaurantId } = group.drawn;
   const restaurant = findRestaurant(restaurantId);
@@ -123,7 +124,7 @@ export function ContactBack({ group }: { group: Group }) {
       <Row gap={8} style={{ ...full, flexWrap: 'wrap' }}>
         {ways.map(([icon, label, app]) => <Button key={label} size={36} variant="soft" icon={icon} label={label} onPress={() => leavesApp(app)} style={{ flexGrow: 1, minWidth: '30%', minHeight: 44, paddingHorizontal: 8 }} />)}
       </Row>
-      {!!street && <MapStill restaurant={restaurant} pin={36} style={{ ...full, flexGrow: 1, flexBasis: 64, borderRadius: 16 }} />}
+      {!!street && <MapStill restaurant={restaurant} pin={36} onOpen={({ x, y, m }, middle) => router.push({ pathname: '/restaurant/map', params: { id: restaurantId, x, y, m, middle } })} style={{ ...full, flexGrow: 1, flexBasis: 64, borderRadius: 16 }} />}
       {group.phase !== 'drawn' && (
         <Col gap={6} style={[under, { borderColor: colors.line }]}>
           <Text v="over" color="muted">{by === ME ? 'Dein' : possessive(by)} Plädoyer</Text>

@@ -4,9 +4,10 @@ import { useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
 
-import { haptic, RoundButton } from '@/components/button';
+import { Button, haptic, RoundButton } from '@/components/button';
 import { Card, Tile } from '@/components/card';
 import { Col, Row } from '@/components/layout';
+import { Pott } from '@/components/pott';
 import { Score } from '@/components/stars';
 import { Swap } from '@/components/swap';
 import { useAboveTabBar } from '@/components/tab-bar';
@@ -19,7 +20,7 @@ import { fit, reveal, type Edges, type Frame } from '@/map/camera';
 import { usePins } from '@/map/pins';
 import { placeOf } from '@/map/still';
 import { regions } from '@/map/tiles';
-import { createCamera, fly, MapCanvas, MapCredit, MapTouch, show, viewOf } from '@/map/view';
+import { createCamera, fly, MapCanvas, MapCredit, MapTouch, show, useCamera, viewOf } from '@/map/view';
 
 const region = regions.Hannover;
 const middle = { x: 5600, y: 7600, m: 8 };
@@ -100,17 +101,42 @@ export function PlacesMap({ feasts, frame, edges, inset, onFree }: PlacesMapProp
 /** So hoch ist alles, was auf der Runden-Seite über der Karte steht. */
 const ABOVE = 232;
 
+function useFrame(): Frame {
+  const insets = useSafeAreaInsets();
+  const window = useWindowDimensions();
+  const below = useAboveTabBar();
+  const width = Math.min(window.width, MAX_WIDTH) - 32;
+  const height = Math.max(300, window.height - insets.top - ABOVE - below);
+  return { width, height, ax: width / 2, ay: height / 2 };
+}
+
+/** Bevor die Gruppe irgendwo gegessen hat: der Stadtplan blass und ohne Bedienung, davor, was hier bald steht. */
+export function EmptyMap({ onCurrent }: { onCurrent: () => void }) {
+  const { colors, shadows } = useTheme();
+  const frame = useFrame();
+  const camera = useCamera(middle);
+  return (
+    <View style={{ height: frame.height, borderRadius: 20, overflow: 'hidden', justifyContent: 'center', padding: 24 }}>
+      <View aria-hidden pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, opacity: 0.45 }}><MapCanvas region={region} camera={camera} frame={frame} /></View>
+      <Card big gap={8} style={{ alignItems: 'center', boxShadow: shadows.raised }}>
+        <Pott mood="hungry" size={96} />
+        <Text v="titleS" center accessibilityRole="header">Hier wächst eure Karte</Text>
+        <Text color="muted" center>Noch habt ihr nirgends gegessen. Nach jedem Festmahl steht hier ein Restaurant mehr, mit eurer Note.</Text>
+        <Button size={48} label="Zur aktuellen Runde" onPress={onCurrent} style={{ marginTop: 8 }} />
+      </Card>
+      <MapCredit style={{ position: 'absolute', left: 10, bottom: 10 }} />
+      <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, borderRadius: 20, borderWidth: 1, borderColor: colors.line }} />
+    </View>
+  );
+}
+
 /** Karte aller Festmahle auf der Runden-Seite. Sie füllt den Platz bis zur Tab-Leiste, ein Tipp neben die Restaurants öffnet sie im Vollbild. */
 export function RoundsMap({ feasts, round }: { feasts: Feast[]; /** Nur diese Runde ist zu sehen. */ round?: string }) {
   const { colors } = useTheme();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
-  const window = useWindowDimensions();
-  const below = useAboveTabBar();
   const box = useRef<ComponentRef<typeof View>>(null);
-  const width = Math.min(window.width, MAX_WIDTH) - 32;
-  const height = Math.max(300, window.height - insets.top - ABOVE - below);
-  const frame = { width, height, ax: width / 2, ay: height / 2 };
+  const frame = useFrame();
+  const { height } = frame;
   const edges = { top: 62, bottom: 104, side: 44 };
   const ids = feasts.map((feast) => feast.id).join();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- Nur andere Festmahle rücken die Karte zurecht, nicht jede neue Größe.
