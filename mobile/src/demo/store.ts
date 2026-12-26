@@ -2,7 +2,7 @@ import { create } from 'zustand';
 
 import type { TablePhoto } from '@/components/photo';
 import { firstStyle, possibleStyle, type Story } from '@/feast/story';
-import { defaultWeights, feast, finishedRounds, FORMER, initialsOf, inventReview, lindenRound, ME, othersLots, person, restaurants, reviews, totalScore, type Feast, type Restaurant, type Review, type Round, type Scores } from './data';
+import { defaultWeights, feast, finishedRounds, firstReactions, FORMER, initialsOf, inventReview, lindenRound, ME, othersLots, person, restaurants, reviews, totalScore, type Feast, type Reactions, type Restaurant, type Review, type Round, type Scores } from './data';
 import { addDays, dayMonth, withoutWeekday, withTime } from './dates';
 import { formatCode, relativeTime } from '@/lib/format';
 import type { Topic } from '@/settings/topics';
@@ -115,8 +115,12 @@ export type Demo = {
   requests: string[];
   /** Wen man selbst gefragt hat. */
   asked: string[];
+  /** Mit ihnen sieht man im Feed nichts mehr voneinander. */
+  blocked: string[];
   /** Eigene Karten im Feed, neueste zuerst. */
   shared: Post[];
+  /** Likes und Kommentare, je Beitrag. */
+  reactions: Record<string, Reactions | undefined>;
   specials: SpecialFeast[];
   /** Angefangene Bewertungen, je Restaurant und bei Festmahlen auch je Gruppe. */
   drafts: Record<string, Rating | undefined>;
@@ -188,7 +192,9 @@ export const initialDemo: Demo = {
   friends: ['Bea', 'Lucas', 'Mo'],
   requests: ['Daniel'],
   asked: [],
+  blocked: [],
   shared: [],
+  reactions: firstReactions,
   specials: [],
   drafts: {},
   unread: ['drawn', 'plates', 'deadline', 'request'],
@@ -219,7 +225,7 @@ export function findRestaurant(id: string, own = useDemo.getState().ownRestauran
 
 /** Ein ganz neues Konto: noch ohne Gruppe, Freunde und Merkliste. */
 export const startFresh = (profile: Demo['profile']) =>
-  setDemo({ signedIn: true, profile, groups: [], groupId: null, friends: [], requests: [], asked: [], saved: [], shared: [], specials: [], drafts: {}, unread: [], push: { ...initialDemo.push, groups: {} } });
+  setDemo({ signedIn: true, profile, groups: [], groupId: null, friends: [], requests: [], asked: [], blocked: [], saved: [], shared: [], reactions: {}, specials: [], drafts: {}, unread: [], push: { ...initialDemo.push, groups: {} } });
 /** Alles auf Anfang, nur der Test-Knopf bleibt, wie er ist. */
 export const signOut = () => setDemo(({ testButton }) => ({ ...initialDemo, testButton }));
 
@@ -342,11 +348,19 @@ export const acceptFriend = (name: string) => setDemo((state) => ({ friends: [na
 export const declineFriend = (name: string) => setDemo((state) => ({ requests: without(state.requests, name), unread: without(state.unread, 'request') }));
 export const endFriendship = (name: string) => setDemo((state) => ({ friends: without(state.friends, name) }));
 export const askFriend = (name: string) => setDemo((state) => ({ asked: [...without(state.asked, name), name] }));
+/** Beendet auch die Freundschaft. Freigeben macht einen nicht wieder zu Freunden. */
+export const blockPerson = (name: string) => setDemo(({ friends, blocked }) => ({ friends: without(friends, name), blocked: [...blocked, name] }));
+export const unblockPerson = (name: string) => setDemo(({ blocked }) => ({ blocked: without(blocked, name) }));
 
 /** Neue Karten kommen nach oben, geänderte bleiben, wo sie sind. */
 export const sharePost = (post: Post) =>
   setDemo(({ shared }) => ({ shared: shared.some(({ id }) => id === post.id) ? shared.map((other) => (other.id === post.id ? post : other)) : [post, ...shared] }));
-export const unsharePost = (id: string) => setDemo((state) => ({ shared: state.shared.filter((post) => post.id !== id) }));
+/** Nimmt eine Karte aus dem Feed der Freunde, samt Likes und Kommentaren. Ein Sonderfestmahl bleibt im eigenen Feed stehen. */
+export const unsharePost = (id: string) => {
+  const special = useDemo.getState().specials.find((other) => other.id === id);
+  if (special) saveSpecial({ ...special, forFriends: false });
+  setDemo(({ shared, reactions }) => ({ ...(!special && { shared: shared.filter((post) => post.id !== id) }), reactions: { ...reactions, [id]: undefined } }));
+};
 
 /**
  * Sichert ein Sonderfestmahl. Im eigenen Feed steht es gleich, für Freunde erst mit `forFriends`. Ohne `card` bleibt die Karte, wie sie
@@ -375,6 +389,23 @@ export const removeSpecial = (id: string) => {
   setDemo((state) => ({ specials: state.specials.filter((special) => special.id !== id) }));
   unsharePost(id);
 };
+
+/* ---------- Likes und Kommentare ---------- */
+
+const none: Reactions = { likes: [], comments: [] };
+/** Was am Beitrag hängt, ohne die Leute, die man blockiert hat. */
+export function reactionsTo({ reactions, blocked }: Demo, postId: string): Reactions {
+  const { likes, comments } = reactions[postId] ?? none;
+  return { likes: likes.filter((name) => !blocked.includes(name)), comments: comments.filter(({ by }) => !blocked.includes(by)) };
+}
+const react = (postId: string, change: (now: Reactions) => Partial<Reactions>) =>
+  setDemo(({ reactions }) => {
+    const now = reactions[postId] ?? none;
+    return { reactions: { ...reactions, [postId]: { ...now, ...change(now) } } };
+  });
+export const toggleLike = (postId: string) => react(postId, ({ likes }) => ({ likes: likes.includes(ME) ? without(likes, ME) : [ME, ...likes] }));
+export const addComment = (postId: string, text: string) => react(postId, ({ comments }) => ({ comments: [...comments, { id: Date.now(), by: ME, when: 'gerade eben', text }] }));
+export const removeComment = (postId: string, id: number) => react(postId, ({ comments }) => ({ comments: comments.filter((comment) => comment.id !== id) }));
 
 /* ---------- Ablauf einer Runde ---------- */
 

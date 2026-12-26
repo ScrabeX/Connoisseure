@@ -40,7 +40,7 @@ Telefon, Karten, Website, Kamera und Teilen sind nur angedeutet, die App sagt da
 ```bash
 npm run typecheck   # TypeScript
 npm run lint        # ESLint, inklusive Architekturregel (siehe unten)
-npm test            # Logik-Tests (Ablauf einer Runde, Score, Aktivität, Datumsformat, Stadtplan, Karte der Restaurant-Seite, Karten zum Teilen, Herunterwischen der Blätter, Absturz-Reports ohne Persönliches) mit dem Test-Runner von Node
+npm test            # Logik-Tests (Ablauf einer Runde, Likes und Kommentare, Score, Aktivität, Datumsformat, Stadtplan, Karte der Restaurant-Seite, Karten zum Teilen, Herunterwischen der Blätter, Absturz-Reports ohne Persönliches) mit dem Test-Runner von Node
 ```
 
 ## Aufbau
@@ -48,7 +48,7 @@ npm test            # Logik-Tests (Ablauf einer Runde, Score, Aktivität, Datums
 ```
 src/
   app/          Screens. Jede Datei ist eine Route (Expo Router), _layout.tsx legt die Navigation fest.
-    (tabs)/       Tab-Leiste: index = Gruppe, saved = Merkliste, friends = Freunde, profile = Profil
+    (tabs)/       Tab-Leiste: index = Gruppe, saved = Merkliste, feed = Feed, profile = Profil
     test.tsx      Liste aller Screens, nur im Prototyp
   home/         Startseite der Gruppe: die Hauptkarte je Phase (hero/), der Topf, Runden und Statistik
   propose/      Vorschlagen und Goldenes Ticket
@@ -100,6 +100,10 @@ Oben bleibt nirgends eine Leiste stehen: Der Kopf einer Seite und der Titel eine
 - Alle Maße gelten für eine 270 breite Karte. `ScaledStory` macht sie so groß, wie sie sein soll.
 - Das Foto füllt immer die ganze Karte, ein Design ändert nur den unteren Teil. Ohne Foto ist die Karte im Feed ein Drittel niedriger.
 - Die Fotos vom Essen sind freie Bilder von Flickr (Lizenz CC BY 2.0). Wer sie gemacht hat, steht in `assets/demo/food/CREDITS.md`.
+
+### Feed
+
+`FeedPost` (friends/feed-post.tsx) ist ein Beitrag: wer und wann, die geteilte Karte, darunter Herz und Kommentare. Derselbe Baustein steht oben auf der Seite des Beitrags (`app/post/[id].tsx`). Likes und Kommentare liegen im Zustand je Beitrag (`reactions` in demo/store.ts), `reactionsTo` lässt dabei blockierte Leute weg. „Melden“ zeigt nur den Ablauf und verschickt nichts.
 
 ### Stadtplan
 

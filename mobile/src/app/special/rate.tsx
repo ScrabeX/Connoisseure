@@ -31,7 +31,7 @@ export default function RateSpecialScreen() {
   /** Erst teilen. Dahinter wartet schon die Seite des Festmahls. */
   const saveNew = () => {
     save();
-    router.dismissTo('/friends');
+    router.dismissTo('/feed');
     router.push(`/special/${facts.id}`);
     router.push(`/feast/share?feast=${facts.id}`);
     // Liegt auf dem unteren Ende der Karte, damit Kacheln und Knöpfe frei bleiben.

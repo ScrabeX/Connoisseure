@@ -12,6 +12,9 @@ const paths = {
   addFriend: 'M10 4.0a3.5 3.5 0 1 0 0 7.0a3.5 3.5 0 1 0 0-7.0zM3.5 20a6.5 6.5 0 0 1 13 0M19 8v6M16 11h6',
   removeFriend: 'M10 4.0a3.5 3.5 0 1 0 0 7.0a3.5 3.5 0 1 0 0-7.0zM3.5 20a6.5 6.5 0 0 1 13 0M16 11h6',
   feed: 'M5 4.5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1zM8 9h8M8 13h8M8 17h5',
+  feedOff: 'M5 4.5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1zM8 9h8M8 13h8M8 17h5M2.5 2.5l19 19',
+  heart: 'M12 20.3l-7.2-7.1a4.7 4.7 0 0 1 0-6.7 4.7 4.7 0 0 1 6.6 0l.6.6.6-.6a4.7 4.7 0 0 1 6.6 0 4.7 4.7 0 0 1 0 6.7z',
+  comment: 'M7 4.5h11a1 1 0 0 1 1 1V16a1 1 0 0 1-1 1h-8l-4 3.5v-15a1 1 0 0 1 1-1z',
   person: 'M12 3a4 4 0 1 0 0 8a4 4 0 1 0 0-8zM4.5 21a7.5 7.5 0 0 1 15 0',
   plus: 'M12 5v14M5 12h14',
   minus: 'M5 12h14',
@@ -77,6 +80,11 @@ const paths = {
 
 export type IconName = keyof typeof paths;
 
+/** Gefüllt gingen die Zeilen auf dem Blatt unter, deshalb sind sie hier ausgespart. */
+const solid: Partial<Record<IconName, string>> = {
+  feed: 'M5 4.5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1zM8 7.2a1.8 1.8 0 0 0 0 3.6h8a1.8 1.8 0 0 0 0-3.6zM8 11.2a1.8 1.8 0 0 0 0 3.6h8a1.8 1.8 0 0 0 0-3.6zM8 15.2a1.8 1.8 0 0 0 0 3.6h5a1.8 1.8 0 0 0 0-3.6z',
+};
+
 type IconProps = { name: IconName; size?: number; color?: Color; filled?: boolean };
 
 export function Icon({ name, size = 20, color = 'text', filled = false }: IconProps) {
@@ -84,7 +92,7 @@ export function Icon({ name, size = 20, color = 'text', filled = false }: IconPr
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
       <Path
-        d={paths[name]}
+        d={(filled && solid[name]) || paths[name]}
         fill={filled ? colors[color] : 'none'}
         stroke={colors[color]}
         strokeWidth={size <= 16 ? 2 : 1.8}

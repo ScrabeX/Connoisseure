@@ -1,5 +1,5 @@
 import type { Story } from '@/feast/story';
-import { findRestaurant, type Post } from './store';
+import { findRestaurant, useDemo, type Post } from './store';
 
 export const cityOf = (name: string) => (name === 'Mo' ? 'Berlin' : 'Hannover');
 
@@ -11,6 +11,7 @@ const post = (by: string, restaurantId: string, occasion: string, story: Omit<St
 
 /** Was die Freunde geteilt haben, neueste zuerst. */
 export const friendPosts: Post[] = [
+  post('Mo', 'clichy', 'Sonderfestmahl · vor 2 Std.', { content: 'rating', design: 'glass', color: 'copper', scores: [3.5, 4, 4.5, 2.5], text: 'Jeder Gang ein kleines Theater. Satt war ich danach nicht.', photo: 1 }),
   post('Bea', 'titus', 'Sonderfestmahl · gestern', { content: 'rating', design: 'receipt', color: 'mint', scores: [4.5, 4.5, 4, 5], text: 'Mittagsmenü für 19 Euro, unschlagbar.', photo: 6 }),
   post('Lucas', 'broyhan', 'Festmahl mit 6 Leuten · vor 2 Tagen', { content: 'detail', design: 'huge', color: 'green', scores: [5, 4.5, 4.5, 4.5], text: 'Die Ente! Wie bei Oma, nur knuspriger.' }),
   post('Mo', 'lotte', 'Festmahl mit 4 Leuten · vor 5 Tagen', { content: 'plea', design: 'cinema', color: 'copper', scores: [4, 4, 5, 4], text: 'Zwölf Plätze, Kerzen und eine Karte von Hand. Da müssen wir hin.', photo: 4 }),
@@ -22,6 +23,7 @@ export const friendPosts: Post[] = [
   post('Lucas', 'krone', 'Festmahl mit 5 Leuten · 21. Feb.', { content: 'rating', design: 'seal', color: 'copper', scores: [4.5, 4, 4.5, 4.5], text: 'Kruste wie gemalt.', photo: 0 }),
 ];
 
+export const findPost = (id: string) => [...useDemo.getState().shared, ...friendPosts].find((other) => other.id === id);
 export const postsBy = (name: string) => friendPosts.filter((shared) => shared.by === name);
 /** „3 geteilt“ */
 export const sharedCount = (name: string) => (postsBy(name).length ? `${postsBy(name).length} geteilt` : 'noch nichts geteilt');

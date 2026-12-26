@@ -30,6 +30,11 @@ export const byWhom = (name: string) => (name === ME ? 'von dir' : name === FORM
 export const possessive = (name: string) => (/[sßxz]$/.test(name) ? `${name}’` : `${name}s`);
 /** „Bea, Lucas und Peer“ */
 export const listNames = (names: string[]) => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} und ${names.at(-1)}`);
+/** „Gefällt Bea“, „Gefällt dir und Mo“, „Gefällt Bea und 3 weiteren“ */
+export function likedBy(names: string[]) {
+  const shown = names.map((name) => (name === ME ? 'dir' : name));
+  return `Gefällt ${shown.length > 2 ? `${shown[0]} und ${shown.length - 1} weiteren` : listNames(shown)}`;
+}
 /** „Bea und Lucas fehlen“, „Du fehlst“ */
 export const whoIsMissing = (names: string[]) => `${listNames(names.map(called))} ${names.length > 1 ? 'fehlen' : names[0] === ME ? 'fehlst' : 'fehlt'}`;
 /** „4 von 5 haben bewertet“, „Alle 5 haben bewertet“ */
@@ -279,4 +284,22 @@ export const othersLots: Record<string, { restaurantId: string; plea: string }> 
   Hanne: { restaurantId: 'krone', plea: 'Da haben wir uns verlobt.' },
   Rolf: { restaurantId: 'loewen', plea: 'Papa will Schnitzel.' },
   Nele: { restaurantId: 'pho', plea: 'Einmal ohne Schnitzel, bitte.' },
+};
+
+export type Comment = { id: number; by: string; /** „vor 1 Std.“ */ when: string; text: string };
+/** Was Freunde zu einem Beitrag im Feed sagen. Man selbst steht bei den Likes vorn, der neueste Kommentar hinten. */
+export type Reactions = { likes: string[]; comments: Comment[] };
+
+const talk = (...comments: [by: string, when: string, text: string][]): Comment[] => comments.map(([by, when, text], id) => ({ id, by, when, text }));
+
+/** Likes und Kommentare am Anfang, je Beitrag. */
+export const firstReactions: Record<string, Reactions> = {
+  'Mo-clichy': {
+    likes: ['Bea', 'Jana', 'Karl', 'Sophie'],
+    comments: talk(['Jana', 'vor 1 Std.', 'Und der Nachtisch?'], ['Mo', 'vor 1 Std.', 'Allein dafür würde ich wiederkommen.'], ['Bea', 'vor 20 Min.', 'Nur 3,6? Ich fand jeden Gang ein Gedicht.']),
+  },
+  'Bea-titus': { likes: ['Lucas', 'Mo'], comments: talk(['Lucas', 'gestern', 'Da muss ich auch mal hin.']) },
+  'Lucas-broyhan': { likes: ['Bea'], comments: [] },
+  'Mo-lotte': { likes: ['Bea', 'Karl'], comments: talk(['Bea', 'vor 5 Tagen', 'Wann fahren wir?'], [ME, 'vor 4 Tagen', 'Im März? Ich schau nach Zügen.'], ['Mo', 'vor 4 Tagen', 'Abgemacht, ich reserviere.']) },
+  'Bea-hiller': { likes: [ME, 'Lucas'], comments: [] },
 };

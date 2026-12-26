@@ -13,7 +13,7 @@ import { Slot } from '@/components/swap';
 import { Text } from '@/components/text';
 import { person } from '@/demo/data';
 import { cityOf, sharedCount } from '@/demo/friends';
-import { acceptFriend, declineFriend, setDemo, useDemo } from '@/demo/store';
+import { acceptFriend, declineFriend, setDemo, unblockPerson, useDemo } from '@/demo/store';
 import { plural } from '@/lib/format';
 
 const BOTTOM = 16;
@@ -51,7 +51,7 @@ function Request({ name }: { name: string }) {
 export default function MyFriendsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { friends, requests } = useDemo();
+  const { friends, requests, blocked } = useDemo();
   const add = () => router.push('/add-friend');
   return (
     <Screen
@@ -76,6 +76,15 @@ export default function MyFriendsScreen() {
         </Slot>
       ) : (
         <Text color="muted" center style={{ padding: 24 }}>Noch keine Freunde. Frag jemanden nach dem Freundescode.</Text>
+      )}
+      {blocked.length > 0 && (
+        <Slot>
+          <List title="Blockiert" note="Ihr seht euch nicht im Feed. Freigeben macht euch nicht wieder zu Freunden." inset={68}>
+            {blocked.map((name) => (
+              <ListRow key={name} strong leading={<Avatar person={person(name)} />} title={name} trailing={<Button size={36} variant="fill" label="Freigeben" onPress={() => unblockPerson(name)} />} />
+            ))}
+          </List>
+        </Slot>
       )}
     </Screen>
   );

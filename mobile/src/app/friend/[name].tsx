@@ -11,7 +11,7 @@ import { person, totalScore } from '@/demo/data';
 import { cityOf, postsBy } from '@/demo/friends';
 import { average, useDemo } from '@/demo/store';
 import { EndFriendshipDialog } from '@/friends/end-dialog';
-import { FeedPost } from '@/friends/feed-post';
+import { PostCard } from '@/friends/feed-post';
 import { formatScore } from '@/lib/format';
 
 export default function FriendScreen() {
@@ -30,7 +30,12 @@ export default function FriendScreen() {
       {posts.length > 0 ? (
         <>
           <Text v="titleS" accessibilityRole="header">Geteilte Bewertungen</Text>
-          {posts.map((post) => <FeedPost key={post.id} plain post={post} />)}
+          {posts.map((post) => (
+            <Col key={post.id} gap={12}>
+              <Text v="bodyS" color="muted">{post.occasion}</Text>
+              <PostCard post={post} />
+            </Col>
+          ))}
         </>
       ) : (
         <Text color="muted" center style={{ padding: 24 }}>{name} hat noch nichts geteilt.</Text>

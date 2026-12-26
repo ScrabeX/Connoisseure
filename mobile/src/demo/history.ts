@@ -1,5 +1,5 @@
-import { FORMER, gino, inventReview, ME, person, type Feast, type Review, type Scores } from './data';
-import { average, averages, currentFeast, findRestaurant, type Group } from './store';
+import { FORMER, gino, inventReview, ME, person, totalScore, type Feast, type Review, type Scores } from './data';
+import { average, averages, currentFeast, findRestaurant, type Demo, type Group } from './store';
 
 /** Alle abgeschlossenen Festmahle der Gruppe, neueste zuerst. */
 export const allFeasts = (group: Group): Feast[] => [...[...group.done].reverse(), ...group.rounds.flatMap((round) => [...round.feasts].sort((a, b) => b.no - a.no))];
@@ -45,6 +45,14 @@ export function feastDetails(group: Group, id: string | undefined) {
 /** Alle Besuche der Gruppe in einem Restaurant mit Bewertungen und Fotos, neueste zuerst. */
 export const visitsTo = (group: Group, restaurantId: string) =>
   withGino(group).filter((feast) => feast.restaurantId === restaurantId).flatMap((feast) => feastDetails(group, feast.id) ?? []);
+
+/** Die eigene Note für ein Restaurant, falls man schon dort war: aus dem Sonderfestmahl, sonst vom letzten Besuch mit einer Gruppe. */
+export function myScore({ specials, groups }: Demo, restaurantId: string): number | undefined {
+  const special = specials.find((other) => other.restaurantId === restaurantId);
+  if (special) return totalScore(special.rating.scores);
+  const [mine] = groups.flatMap((group) => visitsTo(group, restaurantId)).flatMap(({ reviews, weights }) => reviews.filter(({ by }) => by === ME).map(({ scores }) => totalScore(scores, weights)));
+  return mine;
+}
 
 /** Schnitt je Kategorie. */
 export const averageScores = (reviews: Review[]) => [0, 1, 2, 3].map((i) => average(reviews.map((review) => review.scores[i]))) as Scores;

@@ -23,6 +23,7 @@ import { DesignPicker, PhotoTile } from '@/feast/design-picker';
 import { MissingPhoto } from '@/feast/missing-photo';
 import { possibleStyle, type Story, type StoryColor, type StoryContent, type StoryDesign } from '@/feast/story';
 import { ScaledStory, STORY_RATIO } from '@/feast/story-card';
+import { stopSharing } from '@/friends/sheets';
 import { formatScore } from '@/lib/format';
 import { ShareRow } from '@/sheets/share';
 
@@ -155,19 +156,17 @@ export default function ShareScreen() {
     setCard(undefined);
   };
 
-  const takeBack = () => (special ? saveSpecial({ ...special, forFriends: false }) : unsharePost(postId));
   const toFeed = () => {
     if (post) {
       hideToast();
-      takeBack();
-      return;
+      return stopSharing(post);
     }
     haptic('success');
     const story = storyOf(content);
     if (special) saveSpecial({ ...special, forFriends: true }, story);
     else sharePost({ id: postId, by: ME, occasion: `Festmahl mit ${atTable} Leuten · gerade eben`, story });
     // Liegt über den Kacheln, damit Knopf und Ziele frei bleiben.
-    showToast('Für Freunde sichtbar.', { bottom: 158 + bottom - insets.bottom, action: { label: 'Zurücknehmen', onPress: takeBack } });
+    showToast('Für Freunde sichtbar.', { bottom: 158 + bottom - insets.bottom, action: { label: 'Zurücknehmen', onPress: () => unsharePost(postId) } });
   };
 
   return (

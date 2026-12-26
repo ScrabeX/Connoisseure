@@ -17,7 +17,7 @@ import { GroupsSheet } from '@/sheets/groups';
 const tabs: Record<string, { label: string; icon: IconName }> = {
   index: { label: 'Gruppe', icon: 'pot' },
   saved: { label: 'Merkliste', icon: 'bookmark' },
-  friends: { label: 'Freunde', icon: 'friends' },
+  feed: { label: 'Feed', icon: 'feed' },
   profile: { label: 'Profil', icon: 'person' },
 };
 
