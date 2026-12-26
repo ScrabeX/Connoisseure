@@ -105,7 +105,8 @@ const darkColors: Record<Color, string> = {
   ticket: '#E2A63B',
   onTicket: '#231A1D',
   star: '#E58A68',
-  starLine: '#F2A98B',
+  /** Wie die Füllung: Ein hellerer Rand leuchtet auf dunklem Grund. */
+  starLine: '#E58A68',
   starEmpty: '#8A7E81',
   success: '#8FD4B2',
   successSoft: '#173A2B',

@@ -7,9 +7,12 @@ import { haptic } from './button';
 import { Icon, type IconName } from './icon';
 import { Row } from './layout';
 import { useGlide } from './motion';
+import { openOverlay } from './overlay';
 import { Pop } from './swap';
 import { Text } from './text';
 import { useTheme } from './theme';
+import { useDemo } from '@/demo/store';
+import { GroupsSheet } from '@/sheets/groups';
 
 const tabs: Record<string, { label: string; icon: IconName }> = {
   index: { label: 'Gruppe', icon: 'pot' },
@@ -28,6 +31,7 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const { colors, shadows } = useTheme();
   const bottom = useBottom();
   const glide = useGlide('transform');
+  const hasGroup = useDemo((state) => state.groupId !== null);
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom }}>
       <Row accessibilityRole="tablist" style={{ height: HEIGHT, padding: 3, borderRadius: 31, borderWidth: 1, borderColor: colors.glassLine, backgroundColor: colors.tabBar, boxShadow: shadows.glass }}>
@@ -37,12 +41,18 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
         {state.routes.map((route, index) => {
           const { label, icon } = tabs[route.name];
           const active = index === state.index;
+          const switches = route.name === 'index' && hasGroup;
           return (
             <Pressable
               key={route.key}
               accessibilityRole="tab"
               accessibilityLabel={label}
               accessibilityState={{ selected: active }}
+              accessibilityHint={switches ? 'Gedrückt halten, um die Gruppe zu wechseln' : undefined}
+              onLongPress={switches ? () => {
+                haptic('medium');
+                openOverlay(<GroupsSheet />);
+              } : undefined}
               onPress={() => {
                 // Noch ein Tipp auf den eigenen Tab: zurück nach oben, zum Kopf der Seite.
                 if (active) return emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
