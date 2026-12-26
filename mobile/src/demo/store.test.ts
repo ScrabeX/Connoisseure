@@ -8,8 +8,8 @@ registerHooks({ resolve: (name, context, next) => next(withEnding(name), context
 const { ME, othersLots } = await import('./data.ts');
 const { addDays } = await import('./dates.ts');
 const {
-  answerDate, bookTable, changeFeastDate, changeRules, closePot, drawLot, finishDraw, getGroup, initialDemo, nextDeadline, openVeto, othersRate, rateFeast, readyToDraw, removeMember, setDemo, setFeastDate, startFeast,
-  startRound, updateGroup, vetoNeeds,
+  addPhoto, answerDate, bookTable, changeFeastDate, changeRules, closePot, drawLot, finishDraw, getGroup, initialDemo, nextDeadline, nextPhoto, openVeto, othersRate, photo, rateFeast, readyToDraw, removeMember, saveSpecial,
+  setDemo, setFeastDate, setOwnPhotos, startFeast, startRound, updateGroup, useDemo, vetoNeeds,
 } = await import('./store.ts');
 
 const [connoisseure] = initialDemo.groups;
@@ -83,6 +83,15 @@ test('a feast ends with the last missing rating, or when the last person missing
   assert.equal(getGroup().done.length, 1);
 });
 
+test('photos taken before rating stay with the feast, next to those of the others', () => {
+  begin('dc', { phase: 'running', drawn: { ...othersLots.Lucas, by: 'Lucas' }, attending: ['Lucas', 'Bea', ME], rated: ['Lucas'], photos: [photo(5, 'Lucas')] });
+  addPhoto(0);
+  addPhoto(1);
+  setOwnPhotos([1]);
+  rateFeast({ scores: [4, 3, 5, 4], comment: 'Gut', photos: [] });
+  assert.deepEqual(getGroup().photos.map((item) => [item.photo, item.by.name]), [[1, ME], [5, 'Lucas']]);
+});
+
 test('a new date asks everyone again, a new deadline alone does not', () => {
   begin('dc', { phase: 'closed' });
   const { date, answerBy } = getGroup();
@@ -112,4 +121,24 @@ test('switching between planned and spontaneous takes a sealed pot along', () =>
   assert.equal(getGroup().phase, 'ready');
   changeRules({ planned: true });
   assert.equal(getGroup().phase, 'closed');
+});
+
+test('the card of a special feast keeps the look someone chose for it', () => {
+  setDemo(initialDemo);
+  const save = (photos: number[], card?: Parameters<typeof saveSpecial>[1]) => {
+    saveSpecial({ id: 'special', restaurantId: 'titus', date: new Date(), forFriends: true, rating: { scores: [4, 4, 4, 4], comment: 'Gut', photos } }, card);
+    const [{ story }] = useDemo.getState().shared;
+    return [story.design, story.color, story.photo];
+  };
+  assert.deepEqual(save([]), ['words', 'copper', undefined]);
+  assert.deepEqual(save([3, 5]), ['lot', 'copper', 3], 'the first photo changes the card');
+  assert.deepEqual(save([3, 5], { content: 'detail', design: 'band', color: 'cream', photo: 5 }), ['band', 'cream', 5]);
+  assert.deepEqual(save([5]), ['band', 'cream', 5]);
+  assert.deepEqual(save([4]), ['band', 'cream', 4], 'a deleted photo is replaced');
+  assert.deepEqual(save([4], { content: 'rating', design: 'plate', color: 'green', photo: undefined }), ['plate', 'green', undefined]);
+  assert.deepEqual(save([4, 5]), ['plate', 'green', undefined], 'shared without a photo on purpose');
+});
+
+test('the next placeholder photo is always a new one', () => {
+  assert.deepEqual([nextPhoto([]), nextPhoto([0, 1]), nextPhoto([1, 0, 3])], [0, 2, 2]);
 });

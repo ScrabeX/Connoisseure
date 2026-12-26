@@ -3,10 +3,11 @@ import { useRouter } from 'expo-router';
 import { haptic } from '@/components/button';
 import { showToast } from '@/components/overlay';
 import { TallSheet } from '@/components/tall-sheet';
-import { findRestaurant, rateFeast, setDemo, useDemo, useGroup } from '@/demo/store';
+import { findRestaurant, ownPhotos, rateFeast, setDemo, setOwnPhotos, useDemo, useGroup } from '@/demo/store';
 import { reveal } from '@/feast/reveal';
 import { useDraft } from '@/rating/draft';
-import { CategoryStars, CommentField, PhotoPicker, ScoreBox, SubmitRating } from '@/rating/fields';
+import { CategoryStars, CommentField, ScoreBox, SubmitRating } from '@/rating/fields';
+import { PhotoPicker } from '@/rating/photo-picker';
 
 export default function RateScreen() {
   const router = useRouter();
@@ -42,10 +43,10 @@ export default function RateScreen() {
       subtitle={`Festmahl ${group.done.length + 1} · heute`}
       footer={() => <SubmitRating rating={rating} label="Bewertung abgeben" note="Danach kannst du sie nicht mehr ändern." onPress={submit} />}
     >
+      <PhotoPicker photos={ownPhotos(group.photos)} onChange={setOwnPhotos} />
       <ScoreBox scores={rating.scores} weights={group.rules.weights} />
       <CategoryStars scores={rating.scores} weights={group.rules.weights} onChange={(scores) => change({ ...rating, scores })} />
       <CommentField value={rating.comment} onChange={(comment) => change({ ...rating, comment })} />
-      <PhotoPicker photos={rating.photos} onChange={(photos) => change({ ...rating, photos })} note="freiwillig, bis 6" />
     </TallSheet>
   );
 }

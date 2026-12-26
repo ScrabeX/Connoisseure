@@ -33,7 +33,7 @@ export function GroupHeader() {
         <Swap id={group.id} style={{ flexShrink: 1 }}><Text v={title} numberOfLines={1} style={{ fontSize }}>{group.name}</Text></Swap>
         <View style={{ marginTop: 4 }}><Icon name="down" size={24} color="muted" /></View>
       </Pressable>
-      <View style={{ flexDirection: 'row', borderRadius: 22, borderWidth: 1, borderColor: colors.glassLine, backgroundColor: colors.glass, boxShadow: shadows.card }}>
+      <View style={{ flexDirection: 'row', borderRadius: 22, borderWidth: 1, borderColor: colors.glassLine, backgroundColor: colors.glass, boxShadow: shadows.button }}>
         <InboxButton plain />
         <RoundButton look="plain" icon="settings" label="Gruppe verwalten" onPress={() => (isAdmin(group) ? router.push('/group/manage') : openOverlay(<GroupMenuSheet />))} />
       </View>

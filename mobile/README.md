@@ -40,7 +40,7 @@ Telefon, Karten, Website, Kamera und Teilen sind nur angedeutet, die App sagt da
 ```bash
 npm run typecheck   # TypeScript
 npm run lint        # ESLint, inklusive Architekturregel (siehe unten)
-npm test            # Logik-Tests (Ablauf einer Runde, Score, Aktivität, Datumsformat, Stadtplan, Karte der Restaurant-Seite, Herunterwischen der Blätter, Absturz-Reports ohne Persönliches) mit dem Test-Runner von Node
+npm test            # Logik-Tests (Ablauf einer Runde, Score, Aktivität, Datumsformat, Stadtplan, Karte der Restaurant-Seite, Karten zum Teilen, Herunterwischen der Blätter, Absturz-Reports ohne Persönliches) mit dem Test-Runner von Node
 ```
 
 ## Aufbau
@@ -92,6 +92,17 @@ Mit „Bewegung reduzieren“ in den Einstellungen des Handys steht alles still.
 
 Oben bleibt nirgends eine Leiste stehen: Der Kopf einer Seite und der Titel eines Blatts gehören zum Inhalt und scrollen mit weg (`Screen` und `Sheet` machen das von selbst). Unter Uhr und Batterie liegt auch keine Fläche: `TopEdge` (top-edge.tsx) lässt den Inhalt dort weich auslaufen. Scroll-Listen fangen deshalb erst unter der Statusleiste an, sonst malt iOS dort seinen eigenen Rand.
 
+### Karten zum Teilen
+
+`ScaledStory` (feast/story-card.tsx) zeichnet eine geteilte Bewertung, als Bild für eine Story oder als Karte im Feed. Acht Designs sind für Karten mit Foto (photo-designs.tsx), fünf für Karten ohne (plain-designs.tsx), jedes gibt es in drei Farben.
+
+- Welche Designs und Farben es gibt und wie viel Text darauf passt, steht in feast/story.ts. Ein neues Design braucht dort eine Zeile, dazu seine Zeichnung und eine kleine Vorschau in design-tile.tsx.
+- Alle Maße gelten für eine 270 breite Karte. `ScaledStory` macht sie so groß, wie sie sein soll.
+- Ein Text bekommt nie einen Kasten, der niedriger ist als seine Zeile: Der Browser zeigt trotzdem alles, das iPhone schneidet ihn ab. Für große Ziffern gibt es `Digits`, für Schatten und schräge Schrift `air` (story-parts.tsx).
+- Flächen und Linien auf einem schrägen Zettel brauchen `smooth`, sonst haben ihre Kanten auf dem iPhone Treppchen. Wo zwei Flächen aneinanderstoßen, überlappen sie sich um 1, sonst bleibt dort eine feine Linie.
+- Das Foto füllt immer die ganze Karte, ein Design ändert nur den unteren Teil. Ohne Foto ist die Karte im Feed ein Drittel niedriger.
+- Die Fotos vom Essen sind freie Bilder von Flickr (Lizenz CC BY 2.0). Wer sie gemacht hat, steht in `assets/demo/food/CREDITS.md`.
+
 ### Stadtplan
 
 Der Plan besteht aus fertigen Bildern in `assets/demo/map/`: Hannover in vier Zoomstufen, dazu ein Stück Celle und Berlin. Gezeichnet sind sie aus freien Daten von OpenStreetMap (Lizenz ODbL, bezogen über Overture Maps). Deshalb steht auf jeder größeren Karte „© OpenStreetMap“. Die Bilder zeigt `expo-image`: Es behält sie im Speicher, darum steht die Karte im Vollbild sofort. Tippen wertet die Karte selbst aus: Es zählt das Restaurant, das dem Finger am nächsten ist. Ein kleiner Ausschnitt (`MapStill`) ist ein Bild. Mit `onOpen` lässt er sich wischen und zoomen, und ein Tipp öffnet ihn im Vollbild.
@@ -122,7 +133,7 @@ Screens und Bausteine holen ihre Daten nur aus `@/demo`, vor allem mit `useGroup
 
 ## Noch offen
 
-- Echte Fotos vom Essen, bis dahin gibt es unscharfe Platzhalter
+- Eigene Fotos vom Essen, bis dahin stehen dort acht freie Bilder
 - Echte Rechtstexte und die Übersetzung ins Englische
 - Push-Nachrichten, Kamera und Teilen in echt
 - Ein echter Kartendienst, denn die Bilder zeigen nur die Städte aus den Beispieldaten
