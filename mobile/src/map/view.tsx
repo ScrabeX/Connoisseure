@@ -112,8 +112,11 @@ type TouchProps = MapProps & {
 export function MapTouch({ region, camera, frame, onTap, onFree, style, children }: TouchProps) {
   const { x, y, m } = camera;
   const zoomedAt = useSharedValue(0);
+  /** Mehr als ein Finger lag auf. Kurz gezoomt sähe das sonst wie ein Tipp aus. */
+  const several = useSharedValue(false);
   const pan = usePanGesture({
     minDistance: 4,
+    onTouchesDown: ({ numberOfTouches }) => several.set(numberOfTouches > 1),
     onBegin: () => {
       cancelAnimation(x);
       cancelAnimation(y);
@@ -146,8 +149,18 @@ export function MapTouch({ region, camera, frame, onTap, onFree, style, children
   const free = () => {
     if (!met.current) onFree?.();
   };
-  const quick = useTapGesture({ maxDistance: 12, onActivate: (at) => scheduleOnRN(tap, { x: at.x, y: at.y }, viewOf(camera)) });
-  const alone = useTapGesture({ maxDistance: 12, onActivate: () => scheduleOnRN(free) });
+  const quick = useTapGesture({
+    maxDistance: 12,
+    onActivate: (at) => {
+      if (!several.get()) scheduleOnRN(tap, { x: at.x, y: at.y }, viewOf(camera));
+    },
+  });
+  const alone = useTapGesture({
+    maxDistance: 12,
+    onActivate: () => {
+      if (!several.get()) scheduleOnRN(free);
+    },
+  });
   return (
     <GestureDetector gesture={useSimultaneousGestures(pan, pinch, quick, useExclusiveGestures(double, alone))}>
       <View style={style}>{children}</View>

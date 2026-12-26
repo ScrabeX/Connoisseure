@@ -37,6 +37,7 @@ export const roundAreas: Area[] = [
       home('B3.04c', 'Der Tisch steht', 'booked', asMember),
       home('B3.04d', 'Tag des Festmahls', 'today', drawnMe),
       home('B3.04e', 'Tag des Festmahls als Admin', 'today'),
+      at('B3.04f', 'Restaurant-Karte im Vollbild', '/restaurant/map?id=broyhan&x=5390&y=8042&m=1.8&middle=500', () => stage('drawn')),
       home('B3.05a', 'Läuft, noch nicht bewertet', 'running', asMember),
       home('B3.05b', 'Läuft, du hast bewertet', 'running', { ...asMember, ...iRated }),
       home('B3.05c', 'Läuft, du kannst früher abschließen', 'running', { ...drawnMe, ...iRated }),

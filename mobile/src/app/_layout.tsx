@@ -1,8 +1,9 @@
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, type ReactNode } from 'react';
+import { setBackgroundColorAsync } from 'expo-system-ui';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import { Appearance, Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
@@ -56,6 +57,10 @@ export default function RootLayout() {
     if (ready && Platform.OS !== 'web') Appearance.setColorScheme(choice === 'auto' ? 'unspecified' : choice);
   }, [choice, ready]);
 
+  // Beim Zurückwischen liegt für einen Moment frei, was hinter den Screens ist. Ohne diese beiden wäre das auch im Dunkeln hell.
+  const behind = useMemo(() => ({ ...DefaultTheme, dark: theme === dark, colors: { ...DefaultTheme.colors, background: colors.bg } }), [theme, colors]);
+  useEffect(() => void setBackgroundColorAsync(colors.bg), [colors]);
+
   if (!loaded || !ready) return null;
 
   // Im Browser bleibt die App so schmal wie ein Handy, und Expo Router kennt dort die Ränder des Bildschirms nicht.
@@ -64,15 +69,18 @@ export default function RootLayout() {
       <StatusBar style={theme === dark ? 'light' : 'dark'} />
       <GestureHandlerRootView style={{ flex: 1, alignItems: 'center', backgroundColor: colors.fill }}>
         <SafeAreaProvider style={{ width: '100%', maxWidth: MAX_WIDTH, overflow: 'hidden', backgroundColor: colors.bg }}>
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} screenLayout={Platform.OS === 'web' ? WebScreen : undefined}>
-            <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
-            {/* Auf einer Karte bewegt der Finger die Karte, er wischt nicht zurück. Bei den Runden steht sie schon da, nur die Seite davor blendet aus. */}
-            <Stack.Screen name="round/map" options={{ animation: 'fade', animationDuration: SWITCH, gestureEnabled: false }} />
-            <Stack.Screen name="propose/map" options={{ gestureEnabled: false }} />
-            <Stack.Screen name="feast/rate" options={overPrevious} />
-            <Stack.Screen name="special/rate" options={overPrevious} />
-            <Stack.Screen name="feast/reveal" options={overPrevious} />
-          </Stack>
+          <ThemeProvider value={behind}>
+            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} screenLayout={Platform.OS === 'web' ? WebScreen : undefined}>
+              <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+              {/* Auf einer Karte bewegt der Finger die Karte, er wischt nicht zurück. Bei den Runden steht sie schon da, nur die Seite davor blendet aus. */}
+              <Stack.Screen name="round/map" options={{ animation: 'fade', animationDuration: SWITCH, gestureEnabled: false }} />
+              <Stack.Screen name="restaurant/map" options={{ animation: 'fade', animationDuration: SWITCH, gestureEnabled: false }} />
+              <Stack.Screen name="propose/map" options={{ gestureEnabled: false }} />
+              <Stack.Screen name="feast/rate" options={overPrevious} />
+              <Stack.Screen name="special/rate" options={overPrevious} />
+              <Stack.Screen name="feast/reveal" options={overPrevious} />
+            </Stack>
+          </ThemeProvider>
           <TestButton />
           <OverlayHost />
         </SafeAreaProvider>
