@@ -6,7 +6,7 @@ import { light, ThemeContext, useTheme } from '@/components/theme';
 import { totalScore } from '@/demo/data';
 import { Band, Cinema, Glass, Lot, Pure, ReceiptOnPhoto, Seal, Sticker } from './photo-designs';
 import { BigWords, Huge, Plate, PottTells, ReceiptOnCloth } from './plain-designs';
-import { cut, isLong, possibleStyle, shortText, type Story, type StoryDesign } from './story';
+import { cut, isLong, keepPair, possibleStyle, shortText, type Story, type StoryDesign } from './story';
 import { air, CardContext, CardPhoto, palettes, STORY_WIDTH, Type } from './story-parts';
 
 type StoryFormat = 'story' | 'feed';
@@ -36,7 +36,7 @@ function StoryCard({ format = 'story', children, ...card }: CardProps) {
       value={{
         story, height, plea: content === 'plea', detail: content === 'detail', restaurant: restaurant.name, place, score: totalScore(scores, weights), scores,
         // Auf der leeren Karte braucht der Hinweis den Platz, da bleiben Name und Text zusammen drei Zeilen.
-        text: children ? cut(card.text, isLong(restaurant.name) ? 30 : 60) : shortText({ ...card, design }, withPhoto, story),
+        text: children ? keepPair(cut(card.text, isLong(restaurant.name) ? 30 : 60)) : shortText({ ...card, design }, withPhoto, story),
         photo, color, palette, ink: palette.text, accent: palette.mark, line: `${palette.text}38`,
       }}
     >
@@ -57,10 +57,10 @@ function StoryCard({ format = 'story', children, ...card }: CardProps) {
 
 /** Die Karte zum Teilen in der gewünschten Breite. Schrift und Abstände wachsen mit. */
 export function ScaledStory({ width, ...card }: CardProps & { width: number }) {
-  const { scheme } = useTheme();
+  const { scheme, colors } = useTheme();
   const scale = width / STORY_WIDTH;
   // Der Rand im Dunkeln gehört nicht zum Bild: Ohne ihn verschwinden dunkle Karten im Hintergrund.
-  const edge = scheme === 'dark' ? '0 0 0 1px rgba(245,242,238,0.12)' : light.shadows.hero;
+  const edge = scheme === 'dark' ? `0 0 0 1px ${colors.glassLine}` : light.shadows.hero;
   return (
     <View style={{ width, height: heightOf(card.format ?? 'story', hasPhoto(card)) * scale }}>
       <View style={{ width: STORY_WIDTH, borderRadius: 20, boxShadow: edge, transform: [{ scale }], transformOrigin: '0 0' }}>

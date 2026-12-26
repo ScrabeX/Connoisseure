@@ -72,25 +72,30 @@ export function cut(text: string, room: number) {
   return `${whole.slice(0, end > 0 ? end : room).replace(/[,;:.!?]+$/, '')}\u00A0…`;
 }
 
+/** In der letzten Zeile steht kein Wort allein: Die letzten beiden bleiben zusammen, wenn sie in eine Zeile passen. */
+export const keepPair = (text: string, fits = (pair: string) => pair.length < 14) => text.replace(/[\S\u00A0]+ [\S\u00A0]+$/, (pair) => (fits(pair) ? pair.replace(' ', '\u00A0') : pair));
+
 /**
  * Der Text, wie er auf die Karte passt. Ein Kommentar darf 500 Zeichen haben, ganz steht er auf der Seite des Festmahls. Ohne Foto
  * ist die Karte im Feed niedriger, da nimmt ein langer Name dem Text Platz weg.
  */
 export function shortText({ text, design, restaurant }: Pick<Story, 'text' | 'design' | 'restaurant'>, withPhoto: boolean, story: boolean) {
   const [inStory, inFeed] = designsFor(withPhoto).find(({ id }) => id === design)?.room ?? [0, 0];
-  return cut(text, story ? inStory : !withPhoto && isLong(restaurant.name) ? inFeed * 0.75 : inFeed);
+  const short = cut(text, story ? inStory : !withPhoto && isLong(restaurant.name) ? inFeed * 0.75 : inFeed);
+  // Bei „Worte“ ist die Schrift so groß, dass zwei Wörter oft nicht in eine Zeile passen.
+  return design === 'words' ? short : keepPair(short);
 }
 
 /** Einzelne Sätze mit ihrem Satzzeichen. „z. B.“ und „4.5“ sind kein Satzende. */
 export const sentences = (text: string) => text.split(/(?<=[^\s.]{2}[.!?…]+)\s+/);
 
-// So breit ist ein Zeichen der Überschrift etwa, gemessen an der Schriftgröße.
-const LETTER = 0.52;
-const longestWord = (text: string) => Math.max(...text.split(/\s+/).map((word) => word.length));
+/** So breit ist ein Text in der Überschrift etwa, gemessen an der Schriftgröße. Große Buchstaben, m und w brauchen mehr Platz. */
+export const widthOf = (text: string) => 0.52 * text.length + 0.1 * text.replace(/[^A-ZÄÖÜmw]/g, '').length;
+const widestWord = (text: string) => Math.max(...text.split(/\s+/).map(widthOf));
 
-/** Schriftgröße für einen Namen. Umbrochen wird nur zwischen Wörtern: Sie sinkt, bis das längste in `width` passt. */
-export const nameSize = (name: string, max: number, width: number) => Math.min(max, width / longestWord(name) / LETTER, Math.max(16, (3.5 * width) / name.length));
+/** Schriftgröße für einen Namen. Umbrochen wird nur zwischen Wörtern: Sie sinkt, bis das breiteste in `width` passt. */
+export const nameSize = (name: string, max: number, width: number) => Math.min(max, width / widestWord(name), Math.max(16, (3.5 * width) / name.length));
 
 /** Schriftgröße, mit der ein Text die Fläche füllt: je länger, desto kleiner. */
 export const fillSize = (text: string, width: number, height: number, max: number) =>
-  Math.min(max, Math.sqrt((height * width * 0.86) / (0.5 * text.length)), width / longestWord(text) / LETTER);
+  Math.min(max, Math.sqrt((height * width * 0.86) / (0.5 * text.length)), width / widestWord(text));

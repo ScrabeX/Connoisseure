@@ -40,7 +40,7 @@ export function BigWords() {
         categories.map((name, i) => (
           <Row key={name} justify="space-between" style={{ height: story ? 58 : isLong(restaurant) ? 25 : 28, borderTopWidth: 1.5, borderColor: line }}>
             <Type face="Bricolage-Number" size={story ? 21 : 15} line={story ? 25 : 18}>{name}</Type>
-            <Digits size={story ? 36 : 25} height={story ? 36 : 20}>{formatScore(scores[i])}</Digits>
+            <Digits size={story ? 35.7 : 25.5} height={story ? 36 : 20}>{formatScore(scores[i])}</Digits>
           </Row>
         ))
       ) : (
@@ -62,7 +62,7 @@ export function Huge() {
   const { story, plea, detail, restaurant, scores, text, accent, palette } = useCard();
   const step = textStep(text, story ? 85 : 60);
   const lines = detail ? 2.3 : Math.ceil((text.length * (step ? 5.6 : 6.4)) / WIDTH);
-  const size = Math.min(story ? 232 : 124, ((story ? 346 : 179) - lines * (step ? 18 : 20) - (isLong(restaurant) ? 50 : 26)) / 0.91);
+  const size = Math.round(Math.min(story ? 232 : 124, ((story ? 346 : 179) - lines * (step ? 18 : 20) - (isLong(restaurant) ? 50 : 26)) / 0.91));
   return (
     <Page>
       {plea ? (
@@ -116,8 +116,8 @@ const plate = (
     <View style={{ position: 'absolute', left: 61, top: 21, width: 208, height: 208, borderRadius: 104, boxShadow: '0 10px 24px rgba(20,16,18,0.28)' }} />
     <Svg width={330} height={250} style={{ position: 'absolute' }}>
       {/* Gabel und Messer */}
-      <Path d="M31 64v34a9 9 0 0 0 6 8.5V188a5 5 0 0 0 10 0v-81.5a9 9 0 0 0 6-8.5V64a2 2 0 0 0-4 0v28h-3V64a2 2 0 0 0-4 0v28h-3V64a2 2 0 0 0-4 0z" fill="#FFFFFF" />
-      <Path d="M283 62c9 6 13 22 13 42v14h-7v70a5 5 0 0 1-10 0V66a4 4 0 0 1 4-4z" fill="#FFFFFF" />
+      <Path d="M31 64v34a9 9 0 0 0 6 8.5V188a5 5 0 0 0 10 0v-81.5a9 9 0 0 0 6-8.5V64a2 2 0 0 0-4 0v28h-2V64a2 2 0 0 0-4 0v28h-2V64a2 2 0 0 0-4 0v28h-2V64a2 2 0 0 0-4 0z" fill="#FFFFFF" />
+      <Path d="M292 62c-9 6-13 22-13 42v14h7v70a5 5 0 0 0 10 0V66a4 4 0 0 0-4-4z" fill="#FFFFFF" />
       <Circle cx={165} cy={125} r={104} fill="#FFFFFF" />
       <Circle cx={165} cy={125} r={103} fill="none" stroke="#E6E0DB" strokeWidth={2} />
       <Circle cx={165} cy={125} r={70} fill="#FDFBF8" stroke="#E6E0DB" strokeWidth={1.5} />

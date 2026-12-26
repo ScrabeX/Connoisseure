@@ -8,7 +8,7 @@ import { StarRow } from '@/components/stars';
 import { categories, type Scores } from '@/demo/data';
 import { foodPhoto } from '@/demo/photos';
 import { formatScore } from '@/lib/format';
-import { nameSize, type StoryColor } from './story';
+import { keepPair, nameSize, type StoryColor, widthOf } from './story';
 
 // Bausteine der Karten zum Teilen. Alle Maße gelten für eine 270 breite Karte, `ScaledStory` macht sie so groß, wie sie sein soll.
 
@@ -76,8 +76,7 @@ type Face = 'Bricolage-Title' | 'Bricolage-Number' | 'Bricolage-Poster' | 'Brico
 /** Schrift auf einer Karte. Sie gehört zum Bild, deshalb wächst sie nicht mit der Systemschrift. */
 export function Type({ face, size, line, color, style, ...props }: TextProps & { face: Face; size: number; line: number; color?: string; style?: TextStyle }) {
   const { ink } = useCard();
-  // Kein einzelnes Wort in der letzten Zeile, soweit das Handy das kann.
-  return <Text allowFontScaling={false} textBreakStrategy="balanced" lineBreakStrategyIOS="push-out" {...props} style={[{ fontFamily: face, fontSize: size, lineHeight: line, color: color ?? ink, includeFontPadding: false }, style]} />;
+  return <Text allowFontScaling={false} textBreakStrategy="simple" {...props} style={[{ fontFamily: face, fontSize: size, lineHeight: line, color: color ?? ink, includeFontPadding: false }, style]} />;
 }
 
 /** Das iPhone schneidet ab, was aus dem Rahmen eines Textes ragt. Diese Luft macht den Rahmen größer und verschiebt nichts. */
@@ -87,7 +86,7 @@ export const air = (x: number, y = 0): TextStyle => ({ paddingHorizontal: x, mar
 export function Digits({ size, height, color, face = 'Bricolage-Title', spacing = -0.03, children }: { size: number; height: number; color?: string; face?: Face; spacing?: number; children?: string }) {
   const { score, accent } = useCard();
   const line = size * 1.1;
-  return <Type face={face} size={size} line={line} color={color ?? accent} style={{ letterSpacing: spacing ? spacing * size : undefined, ...air(0.05 * size), marginVertical: (height - line) / 2 }}>{children ?? formatScore(score)}</Type>;
+  return <Type face={face} size={size} line={line} color={color ?? accent} style={{ letterSpacing: spacing ? tracking(size, 32, spacing, 0.0005) : undefined, ...air(0.05 * size), marginVertical: (height - line) / 2 }}>{children ?? formatScore(score)}</Type>;
 }
 
 /** Das Anführungszeichen, das beim Plädoyer steht, wo sonst die Note ist. Rechts ragt es wie die Ziffern etwas über. */
@@ -96,14 +95,14 @@ export function Quote({ size, height, color }: { size: number; height: number; c
   return <Type face="Bricolage-Title" size={size} line={size} color={color ?? accent} style={{ marginBottom: height - size, marginRight: -0.03 * size }}>“</Type>;
 }
 
-/** Im Design läuft Bricolage von selbst enger, je größer sie ist. Die App hat feste Schnitte, je für eine Größe (`cut`), den Rest macht der Buchstabenabstand (nachgemessen). */
-export const tracking = (size: number, cut: number, spacing: number) => (spacing + 0.00073 * (cut - size)) * size;
+/** Im Design läuft Bricolage von selbst enger, je größer sie ist. Die App hat feste Schnitte, je für eine Größe (`cut`), den Rest macht der Buchstabenabstand (nachgemessen, Ziffern brauchen weniger als Wörter). */
+export const tracking = (size: number, cut: number, spacing: number, step = 0.00073) => (spacing + step * (cut - size)) * size;
 
 export function Name({ max, width, children, style }: { max: number; width: number; children?: string; style?: TextStyle }) {
   const { restaurant } = useCard();
   const title = children ?? restaurant;
   const size = nameSize(title, max, width);
-  return <Type face="Bricolage-Title" size={size} line={size * 1.05} style={{ letterSpacing: tracking(size, 32, -0.012), ...style }}>{title}</Type>;
+  return <Type face="Bricolage-Title" size={size} line={size * 1.05} style={{ letterSpacing: tracking(size, 32, -0.012), ...style }}>{keepPair(title, (pair) => widthOf(pair) * size < width)}</Type>;
 }
 
 export function Place({ style }: { style?: TextStyle }) {
@@ -163,7 +162,7 @@ export function Bars() {
 export function ScoreLine({ index, style }: { index: number; style?: ViewStyle }) {
   const { scores } = useCard();
   return (
-    <Row justify="space-between" align="baseline" style={style}>
+    <Row justify="space-between" style={style}>
       <Type face="Inter-Medium" size={12} line={16}>{categories[index]}</Type>
       <Type face="Bricolage-Number" size={14} line={16} style={{ fontVariant: ['tabular-nums'] }}>{formatScore(scores[index])}</Type>
     </Row>
@@ -181,12 +180,15 @@ export function ScoreColumns({ style }: { style: ViewStyle }) {
   );
 }
 
+/** Für Flächen und Linien auf einem schrägen Zettel: Das iPhone glättet Kanten nur an dem, was selbst gedreht ist. Ohne diese unsichtbare Drehung bekommen sie Treppchen. */
+export const smooth: ViewStyle = { transform: [{ rotate: '0.01deg' }] };
+
 /** Hängt am unteren Rand der Karte. */
 export const atBottom = { position: 'absolute', left: 0, right: 0, bottom: 0 } as const;
 /** So viel bleibt in einer Story oben und unten frei, dort liegen die Knöpfe von Instagram. */
 export const FREE = 62;
 
-/** So hoch ist der weiche Auslauf unter dem Foto. */
+/** So hoch ist der weiche Auslauf unter dem Foto. Er reicht 1 weiter als das Foto, sonst zeigt das iPhone an dessen Kante eine helle Linie. */
 const FADE = 56;
 
 /**
@@ -215,14 +217,14 @@ export function CardPhoto({ blurred = false }: { blurred?: boolean }) {
       )}
       <Image source={blurred ? soft : source} style={[place, { top }]} />
       {end < height && (
-        <Svg width={width} height={FADE} style={{ position: 'absolute', left: 0, top: end - FADE }}>
+        <Svg width={width} height={FADE + 1} style={{ position: 'absolute', left: 0, top: end - FADE }}>
           <Defs>
-            <LinearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#FFFFFF" stopOpacity={0} /><Stop offset="1" stopColor="#FFFFFF" stopOpacity={1} /></LinearGradient>
-            <Mask id="lower" x={0} y={0} width={width} height={FADE} maskUnits="userSpaceOnUse"><Rect width={width} height={FADE} fill="url(#fade)" /></Mask>
+            <LinearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#FFFFFF" stopOpacity={0} /><Stop offset="0.98" stopColor="#FFFFFF" stopOpacity={1} /></LinearGradient>
+            <Mask id="lower" x={0} y={0} width={width} height={FADE + 1} maskUnits="userSpaceOnUse"><Rect width={width} height={FADE + 1} fill="url(#fade)" /></Mask>
           </Defs>
           <G mask="url(#lower)">
-            <SvgImage href={soft} x={left} y={FADE - tall} width={wide} height={tall} preserveAspectRatio="none" />
-            <Rect width={width} height={FADE} fill="#000000" fillOpacity={0.38} />
+            <SvgImage href={soft} x={left} y={FADE - tall} width={wide} height={tall + 1} preserveAspectRatio="none" />
+            <Rect width={width} height={FADE + 1} fill="#000000" fillOpacity={0.38} />
           </G>
         </Svg>
       )}
