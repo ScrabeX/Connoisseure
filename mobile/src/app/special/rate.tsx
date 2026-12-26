@@ -9,7 +9,8 @@ import { whereIs } from '@/demo/data';
 import { daysUntil } from '@/demo/dates';
 import { findRestaurant, saveSpecial, useDemo } from '@/demo/store';
 import { useDraft } from '@/rating/draft';
-import { CategoryStars, CommentField, PhotoPicker, ScoreBox, SubmitRating } from '@/rating/fields';
+import { CategoryStars, CommentField, ScoreBox, SubmitRating } from '@/rating/fields';
+import { PhotoPicker } from '@/rating/photo-picker';
 
 /** Sonderfestmahl bewerten oder, mit `id`, ein gesichertes bearbeiten. */
 export default function RateSpecialScreen() {
@@ -30,11 +31,11 @@ export default function RateSpecialScreen() {
   /** Erst teilen. Dahinter wartet schon die Seite des Festmahls. */
   const saveNew = () => {
     save();
-    router.dismissTo('/friends');
+    router.dismissTo('/feed');
     router.push(`/special/${facts.id}`);
     router.push(`/feast/share?feast=${facts.id}`);
-    // Liegt auf dem unteren Ende der Karte, damit Kreise und Knöpfe frei bleiben.
-    showToast('Sonderfestmahl gesichert.', { bottom: 222 });
+    // Liegt auf dem unteren Ende der Karte, damit Kacheln und Knöpfe frei bleiben.
+    showToast('Sonderfestmahl gesichert.', { bottom: 240 });
   };
 
   return (
@@ -59,12 +60,12 @@ export default function RateSpecialScreen() {
         )
       }
     >
+      <PhotoPicker photos={rating.photos} onChange={(photos) => change({ ...rating, photos })} />
       <ScoreBox scores={rating.scores} />
       {when.fields}
       {when.wheel}
       <CategoryStars scores={rating.scores} onChange={(scores) => change({ ...rating, scores })} />
       <CommentField value={rating.comment} onChange={(comment) => change({ ...rating, comment })} />
-      <PhotoPicker photos={rating.photos} onChange={(photos) => change({ ...rating, photos })} />
     </TallSheet>
   );
 }

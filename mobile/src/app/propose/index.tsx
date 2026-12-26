@@ -37,7 +37,7 @@ export default function ProposeScreen() {
       <Press
         accessibilityRole="search"
         onPress={() => router.push({ pathname: '/propose/search', params })}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 56, paddingHorizontal: 18, borderRadius: 28, borderWidth: 1, borderColor: colors.glassLine, backgroundColor: colors.surface, boxShadow: shadows.card }}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 56, paddingHorizontal: 18, borderRadius: 28, backgroundColor: colors.surface, boxShadow: shadows.card }}
       >
         <Icon name="search" size={22} color="muted" />
         <Text v="bodyL" color="muted">Restaurant suchen</Text>

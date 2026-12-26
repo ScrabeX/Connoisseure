@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 
 import type { TablePhoto } from '@/components/photo';
-import type { Story } from '@/feast/story-card';
-import { defaultWeights, feast, finishedRounds, FORMER, initialsOf, inventReview, lindenRound, ME, othersLots, person, restaurants, reviews, totalScore, type Feast, type Restaurant, type Review, type Round, type Scores } from './data';
+import { firstStyle, possibleStyle, type Story } from '@/feast/story';
+import { defaultWeights, feast, finishedRounds, firstReactions, FORMER, initialsOf, inventReview, lindenRound, ME, othersLots, person, restaurants, reviews, totalScore, type Feast, type Reactions, type Restaurant, type Review, type Round, type Scores } from './data';
 import { addDays, dayMonth, withoutWeekday, withTime } from './dates';
 import { formatCode, relativeTime } from '@/lib/format';
 import type { Topic } from '@/settings/topics';
@@ -115,8 +115,12 @@ export type Demo = {
   requests: string[];
   /** Wen man selbst gefragt hat. */
   asked: string[];
+  /** Mit ihnen sieht man im Feed nichts mehr voneinander. */
+  blocked: string[];
   /** Eigene Karten im Feed, neueste zuerst. */
   shared: Post[];
+  /** Likes und Kommentare, je Beitrag. */
+  reactions: Record<string, Reactions | undefined>;
   specials: SpecialFeast[];
   /** Angefangene Bewertungen, je Restaurant und bei Festmahlen auch je Gruppe. */
   drafts: Record<string, Rating | undefined>;
@@ -135,7 +139,8 @@ export const FEAST_DATE = new Date(2026, 11, 18, 19, 30);
 const DEADLINE = new Date(2026, 10, 15, 20, 0);
 
 export const photo = (index: number, by: string): TablePhoto => ({ photo: index, by: person(by) });
-export const eveningPhotos = [photo(0, 'Cerell'), photo(1, 'Lucas'), photo(3, 'Bea'), photo(2, 'Lucas'), photo(1, 'Bea')];
+/** Was die anderen beim laufenden Festmahl schon fotografiert haben. */
+export const eveningPhotos = [photo(5, 'Cerell'), photo(6, 'Bea'), photo(7, 'Lucas')];
 
 const HOUR = 60 * 60 * 1000;
 /** Der Moment so viele Stunden vor `date`. */
@@ -187,10 +192,12 @@ export const initialDemo: Demo = {
   friends: ['Bea', 'Lucas', 'Mo'],
   requests: ['Daniel'],
   asked: [],
+  blocked: [],
   shared: [],
+  reactions: firstReactions,
   specials: [],
   drafts: {},
-  unread: ['drawn', 'deadline', 'request'],
+  unread: ['drawn', 'plates', 'deadline', 'request'],
   nextDrawn: ME,
   testButton: true,
 };
@@ -218,7 +225,7 @@ export function findRestaurant(id: string, own = useDemo.getState().ownRestauran
 
 /** Ein ganz neues Konto: noch ohne Gruppe, Freunde und Merkliste. */
 export const startFresh = (profile: Demo['profile']) =>
-  setDemo({ signedIn: true, profile, groups: [], groupId: null, friends: [], requests: [], asked: [], saved: [], shared: [], specials: [], drafts: {}, unread: [], push: { ...initialDemo.push, groups: {} } });
+  setDemo({ signedIn: true, profile, groups: [], groupId: null, friends: [], requests: [], asked: [], blocked: [], saved: [], shared: [], reactions: {}, specials: [], drafts: {}, unread: [], push: { ...initialDemo.push, groups: {} } });
 /** Alles auf Anfang, nur der Test-Knopf bleibt, wie er ist. */
 export const signOut = () => setDemo(({ testButton }) => ({ ...initialDemo, testButton }));
 
@@ -341,31 +348,64 @@ export const acceptFriend = (name: string) => setDemo((state) => ({ friends: [na
 export const declineFriend = (name: string) => setDemo((state) => ({ requests: without(state.requests, name), unread: without(state.unread, 'request') }));
 export const endFriendship = (name: string) => setDemo((state) => ({ friends: without(state.friends, name) }));
 export const askFriend = (name: string) => setDemo((state) => ({ asked: [...without(state.asked, name), name] }));
+/** Beendet auch die Freundschaft. Freigeben macht einen nicht wieder zu Freunden. */
+export const blockPerson = (name: string) => setDemo(({ friends, blocked }) => ({ friends: without(friends, name), blocked: [...blocked, name] }));
+export const unblockPerson = (name: string) => setDemo(({ blocked }) => ({ blocked: without(blocked, name) }));
 
 /** Neue Karten kommen nach oben, geänderte bleiben, wo sie sind. */
 export const sharePost = (post: Post) =>
   setDemo(({ shared }) => ({ shared: shared.some(({ id }) => id === post.id) ? shared.map((other) => (other.id === post.id ? post : other)) : [post, ...shared] }));
-export const unsharePost = (id: string) => setDemo((state) => ({ shared: state.shared.filter((post) => post.id !== id) }));
+/** Nimmt eine Karte aus dem Feed der Freunde, samt Likes und Kommentaren. Ein Sonderfestmahl bleibt im eigenen Feed stehen. */
+export const unsharePost = (id: string) => {
+  const special = useDemo.getState().specials.find((other) => other.id === id);
+  if (special) saveSpecial({ ...special, forFriends: false });
+  setDemo(({ shared, reactions }) => ({ ...(!special && { shared: shared.filter((post) => post.id !== id) }), reactions: { ...reactions, [id]: undefined } }));
+};
 
-/** Sichert ein Sonderfestmahl. Im eigenen Feed steht es gleich, für Freunde erst mit `forFriends`. Ohne `design` im zuletzt benutzten. */
-export function saveSpecial(special: SpecialFeast, design?: Pick<Story, 'content' | 'look'>) {
-  const { shared } = useDemo.getState();
-  const last = shared.find((post) => post.story.content === 'rating')?.story.look ?? 'green';
-  const { content, look } = design ?? shared.find((post) => post.id === special.id)?.story ?? { content: 'rating', look: last };
+/**
+ * Sichert ein Sonderfestmahl. Im eigenen Feed steht es gleich, für Freunde erst mit `forFriends`. Ohne `card` bleibt die Karte, wie sie
+ * war, eine neue sieht aus wie die zuletzt geteilte Bewertung.
+ */
+export function saveSpecial(special: SpecialFeast, card?: Pick<Story, 'content' | 'design' | 'color' | 'photo'>) {
+  const { shared, specials } = useDemo.getState();
   const { scores, comment, photos } = special.rating;
+  const old = shared.find(({ id }) => id === special.id)?.story;
+  // Hat man sich gegen ein Foto entschieden, bleibt es dabei, auch wenn man später etwas ändert.
+  const hadPhotos = !!specials.find(({ id }) => id === special.id)?.rating.photos.length;
+  const keep = old && hadPhotos && (old.photo === undefined || photos.includes(old.photo));
+  const { photo } = card ?? (keep ? old : { photo: photos[0] });
+  const withPhoto = photo !== undefined;
+  const look = card ?? old ?? shared.find((post) => post.story.content === 'rating')?.story ?? firstStyle(withPhoto);
   setDemo((state) => ({ specials: [special, ...state.specials.filter(({ id }) => id !== special.id)] }));
   sharePost({
     id: special.id,
     by: ME,
     occasion: `Sonderfestmahl · ${relativeTime(special.date.toISOString())}`,
     hidden: !special.forFriends,
-    story: { content, look, restaurant: findRestaurant(special.restaurantId), scores, text: comment, photo: photos[0] },
+    story: { content: (card ?? old)?.content ?? 'rating', ...possibleStyle(look, withPhoto), restaurant: findRestaurant(special.restaurantId), scores, text: comment, photo },
   });
 }
 export const removeSpecial = (id: string) => {
   setDemo((state) => ({ specials: state.specials.filter((special) => special.id !== id) }));
   unsharePost(id);
 };
+
+/* ---------- Likes und Kommentare ---------- */
+
+const none: Reactions = { likes: [], comments: [] };
+/** Was am Beitrag hängt, ohne die Leute, die man blockiert hat. */
+export function reactionsTo({ reactions, blocked }: Demo, postId: string): Reactions {
+  const { likes, comments } = reactions[postId] ?? none;
+  return { likes: likes.filter((name) => !blocked.includes(name)), comments: comments.filter(({ by }) => !blocked.includes(by)) };
+}
+const react = (postId: string, change: (now: Reactions) => Partial<Reactions>) =>
+  setDemo(({ reactions }) => {
+    const now = reactions[postId] ?? none;
+    return { reactions: { ...reactions, [postId]: { ...now, ...change(now) } } };
+  });
+export const toggleLike = (postId: string) => react(postId, ({ likes }) => ({ likes: likes.includes(ME) ? without(likes, ME) : [ME, ...likes] }));
+export const addComment = (postId: string, text: string) => react(postId, ({ comments }) => ({ comments: [...comments, { id: Date.now(), by: ME, when: 'gerade eben', text }] }));
+export const removeComment = (postId: string, id: number) => react(postId, ({ comments }) => ({ comments: comments.filter((comment) => comment.id !== id) }));
 
 /* ---------- Ablauf einer Runde ---------- */
 
@@ -466,15 +506,15 @@ function endWhenAllRated() {
 }
 /** Andere bewerten und laden je ein Foto hoch. */
 export const othersRate = (names: string[]) => {
-  const { rated, photos } = getGroup();
-  updateGroup({ rated: [...rated, ...names], photos: [...names.map((name, i) => photo(photos.length + i, name)), ...photos] });
+  const { rated, photos, members } = getGroup();
+  // Ab fünf, damit die ersten eigenen Fotos andere Teller zeigen.
+  updateGroup({ rated: [...rated, ...names], photos: [...names.map((name) => photo(5 + members.indexOf(name), name)), ...photos] });
   return endWhenAllRated();
 };
 export const rateFeast = (myRating: Rating) => {
   // Während man selbst schreibt, sind drei andere schon fertig.
   if (getGroup().rated.length === 0) othersRate(getGroup().attending.filter((name) => name !== ME).slice(0, 3));
-  const { rated, photos } = getGroup();
-  updateGroup({ myRating, rated: [...rated, ME], photos: [...myRating.photos.map((index) => photo(index, ME)), ...photos] });
+  updateGroup({ myRating, rated: [...getGroup().rated, ME] });
   return endWhenAllRated();
 };
 
@@ -571,12 +611,20 @@ export const pauseRound = (pausedUntil: Date | null) => updateGroup({ pausedFrom
 export const resumeRound = () => updateGroup({ phase: getGroup().pausedFrom ?? 'collecting' });
 export const sitOut = () => updateGroup({ sittingOut: true });
 export const MAX_PHOTOS = 6;
-export const countOwn = (photos: TablePhoto[]) => photos.filter(({ by }) => by.name === ME).length;
-/** Ein eigenes Foto, beim laufenden Festmahl oder mit `id` zu einem früheren. Statt der Kamera kommt der nächste Platzhalter dazu. */
-export const addPhoto = (id = 'current') => {
+export const ownPhotos = (photos: TablePhoto[]) => photos.filter(({ by }) => by.name === ME).map((item) => item.photo);
+/** Statt der Kamera kommt im Prototyp der erste Platzhalter, den man noch nicht hat. */
+export function nextPhoto(own: number[]) {
+  let next = 0;
+  while (own.includes(next)) next++;
+  return next;
+}
+/** Die eigenen Fotos vom laufenden Festmahl, neueste zuerst. Alle am Tisch sehen sie gleich, nicht erst mit der Bewertung. */
+export const setOwnPhotos = (own: number[]) => updateGroup({ photos: [...own.map((index) => photo(index, ME)), ...getGroup().photos.filter(({ by }) => by.name !== ME)] });
+/** Noch ein eigenes Foto, beim laufenden Festmahl oder mit `id` zu einem früheren. */
+export const addPhoto = (index: number, id = 'current') => {
   const { photos, laterPhotos } = getGroup();
-  const later = laterPhotos[id] ?? [];
-  updateGroup(id === 'current' ? { photos: [photo(photos.length, ME), ...photos] } : { laterPhotos: { ...laterPhotos, [id]: [photo(later.length, ME), ...later] } });
+  if (id === 'current') return setOwnPhotos([index, ...ownPhotos(photos)]);
+  updateGroup({ laterPhotos: { ...laterPhotos, [id]: [photo(index, ME), ...(laterPhotos[id] ?? [])] } });
 };
 
 /** Verlässt die aktuelle Gruppe und landet in der nächsten. */

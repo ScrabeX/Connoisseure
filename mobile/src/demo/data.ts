@@ -30,6 +30,11 @@ export const byWhom = (name: string) => (name === ME ? 'von dir' : name === FORM
 export const possessive = (name: string) => (/[sßxz]$/.test(name) ? `${name}’` : `${name}s`);
 /** „Bea, Lucas und Peer“ */
 export const listNames = (names: string[]) => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} und ${names.at(-1)}`);
+/** „Gefällt Bea“, „Gefällt dir und Mo“, „Gefällt Bea und 3 weiteren“ */
+export function likedBy(names: string[]) {
+  const shown = names.map((name) => (name === ME ? 'dir' : name));
+  return `Gefällt ${shown.length > 2 ? `${shown[0]} und ${shown.length - 1} weiteren` : listNames(shown)}`;
+}
 /** „Bea und Lucas fehlen“, „Du fehlst“ */
 export const whoIsMissing = (names: string[]) => `${listNames(names.map(called))} ${names.length > 1 ? 'fehlen' : names[0] === ME ? 'fehlst' : 'fehlt'}`;
 /** „4 von 5 haben bewertet“, „Alle 5 haben bewertet“ */
@@ -121,7 +126,7 @@ export const feast = (restaurantId: string, by: string, round: number, no: numbe
 /** Die ersten Festmahle der laufenden Runde. */
 export const markthalle = feast('markthalle', 'Bea', 4, 1, '12. Nov.', 'Do', 4.3, 1, { text: 'Die Ravioli waren hauchdünn.', by: 'Sophie' });
 export const saigon = feast('saigon', 'Cerell', 4, 2, '29. Nov.', 'So', 3.9, 0, { text: 'Die Sommerrollen allein waren den Abend wert.', by: 'Lucas' });
-export const gino = feast('gino', 'Lucas', 3, 7, '8. Nov.', 'So', 4.1, 2, { text: 'Beste Trüffelpasta der Stadt, Service etwas langsam.', by: 'Peer' });
+export const gino = feast('gino', 'Lucas', 3, 7, '8. Nov.', 'So', 4.1, 3, { text: 'Beste Trüffelpasta der Stadt, Service etwas langsam.', by: 'Peer' });
 
 export type Round = {
   no: number;
@@ -141,12 +146,12 @@ export const fourthRound: Round = {
   longDates: '12. November bis 15. Januar 2027',
   feasts: [
     feast('jante', 'Bea', 4, 1, '12. Nov.', 'Do', 4.6, 3, { text: 'Kleine Karte, großes Kino.', by: 'Lucas' }),
-    feast('broyhan', ME, 4, 4, '11. Dez.', 'Fr', 4.4, 1, { text: 'Die Ente! Wie bei Oma, nur knuspriger.', by: 'Lucas' }),
+    feast('broyhan', ME, 4, 4, '11. Dez.', 'Fr', 4.4, 0, { text: 'Die Ente! Wie bei Oma, nur knuspriger.', by: 'Lucas' }),
     feast('ramen', 'Daniel', 4, 7, '15. Jan.', 'Fr', 4.2, 1, { text: 'Brühe zum Reinlegen.', by: 'Peer' }),
     feast('hanoi', 'Peer', 4, 5, '18. Dez.', 'Fr', 4.1, 0, { text: 'Die Pho hat die Kälte vertrieben.', by: 'Bea' }),
-    feast('weinloft', 'Sophie', 4, 6, '8. Jan.', 'Fr', 4.0, 3, { text: 'Kerzen, Käse, keine Eile.', by: 'Cerell' }),
+    feast('weinloft', 'Sophie', 4, 6, '8. Jan.', 'Fr', 4.0, 4, { text: 'Kerzen, Käse, keine Eile.', by: 'Cerell' }),
     feast('saigon', 'Cerell', 4, 2, '29. Nov.', 'So', 3.9, 0, { text: 'Die Sommerrollen allein waren den Abend wert.', by: 'Lucas' }),
-    feast('baron', 'Lucas', 4, 3, '4. Dez.', 'Fr', 2.9, 2, { text: 'Die Pommes haben den Abend gerettet.', by: 'Sophie' }),
+    feast('baron', 'Lucas', 4, 3, '4. Dez.', 'Fr', 2.9, 5, { text: 'Die Pommes haben den Abend gerettet.', by: 'Sophie' }),
   ],
   strictest: { name: 'Peer', score: 3.2 },
   photos: { name: 'Lucas', count: 12 },
@@ -279,4 +284,22 @@ export const othersLots: Record<string, { restaurantId: string; plea: string }> 
   Hanne: { restaurantId: 'krone', plea: 'Da haben wir uns verlobt.' },
   Rolf: { restaurantId: 'loewen', plea: 'Papa will Schnitzel.' },
   Nele: { restaurantId: 'pho', plea: 'Einmal ohne Schnitzel, bitte.' },
+};
+
+export type Comment = { id: number; by: string; /** „vor 1 Std.“ */ when: string; text: string };
+/** Was Freunde zu einem Beitrag im Feed sagen. Man selbst steht bei den Likes vorn, der neueste Kommentar hinten. */
+export type Reactions = { likes: string[]; comments: Comment[] };
+
+const talk = (...comments: [by: string, when: string, text: string][]): Comment[] => comments.map(([by, when, text], id) => ({ id, by, when, text }));
+
+/** Likes und Kommentare am Anfang, je Beitrag. */
+export const firstReactions: Record<string, Reactions> = {
+  'Mo-clichy': {
+    likes: ['Bea', 'Jana', 'Karl', 'Sophie'],
+    comments: talk(['Jana', 'vor 1 Std.', 'Und der Nachtisch?'], ['Mo', 'vor 1 Std.', 'Allein dafür würde ich wiederkommen.'], ['Bea', 'vor 20 Min.', 'Nur 3,6? Ich fand jeden Gang ein Gedicht.']),
+  },
+  'Bea-titus': { likes: ['Lucas', 'Mo'], comments: talk(['Lucas', 'gestern', 'Da muss ich auch mal hin.']) },
+  'Lucas-broyhan': { likes: ['Bea'], comments: [] },
+  'Mo-lotte': { likes: ['Bea', 'Karl'], comments: talk(['Bea', 'vor 5 Tagen', 'Wann fahren wir?'], [ME, 'vor 4 Tagen', 'Im März? Ich schau nach Zügen.'], ['Mo', 'vor 4 Tagen', 'Abgemacht, ich reserviere.']) },
+  'Bea-hiller': { likes: [ME, 'Lucas'], comments: [] },
 };

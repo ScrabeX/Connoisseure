@@ -24,6 +24,7 @@ const looks = {
   outline: { bg: 'surface', text: 'text', border: 'lineStrong' },
   fill: { bg: 'fill', text: 'text' },
   text: { bg: 'transparent', text: 'link' },
+  quiet: { bg: 'transparent', text: 'muted' },
   danger: { bg: 'danger', pressed: 'dangerPressed', text: 'onDanger' },
   dangerSoft: { bg: 'dangerSoft', text: 'danger' },
   ink: { bg: 'dark', text: 'onDark' },
@@ -31,6 +32,7 @@ const looks = {
   glassDark: { bg: 'darkButton', text: 'onDark' },
   textLight: { bg: 'transparent', text: 'onDark' },
   white: { bg: 'surface', text: 'text' },
+  onSoft: { bg: 'surface', text: 'onAccentSoft' },
 } satisfies Record<string, Look>;
 
 const sizes = {
@@ -83,7 +85,7 @@ export function Button({ label, icon, variant = 'primary', size = 56, busy = fal
 }
 
 const roundLooks = ({ colors, shadows }: Theme) => ({
-  glass: { backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.glassLine, boxShadow: shadows.card },
+  glass: { backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.glassLine, boxShadow: shadows.button },
   surface: { backgroundColor: colors.surface, boxShadow: shadows.raised },
   fill: { backgroundColor: colors.fill },
   plain: {},

@@ -22,6 +22,7 @@ export type Message = {
 /** Was seit der letzten Anmeldung passiert ist, passend zum Anfang des Prototyps. Neueste zuerst. */
 const messages: Message[] = [
   { id: 'drawn', today: true, icon: ['shuffle', 'accent'], title: 'Jana ist ausgelost', text: 'Von Jana kommt das nächste Festmahl: Trattoria Linden.', source: 'Mittagstisch Linden · vor 5 Min.', groupId: 'ml' },
+  { id: 'plates', today: true, icon: ['camera', 'accent'], title: 'Zwei Teller sind schon da', text: 'Hanne und Rolf haben ihr Essen fotografiert. Deins fehlt noch.', source: 'Familie Sommer · vor 30 Min.', groupId: 'fs' },
   { id: 'deadline', today: true, icon: ['clock', 'warning'], title: 'Topf schließt in 2 Tagen', text: 'Dein Vorschlag fehlt noch. Frist: So., 20:00.', source: 'Die Connoisseure · vor 2 Std.', groupId: 'dc' },
   { id: 'request', today: true, by: 'Daniel', title: 'Daniel möchte mit dir befreundet sein', source: 'Freunde · vor 3 Std.', href: '/my-friends' },
   { id: 'nudge', by: 'Bea', title: 'Bea hat dich angestupst', text: 'Du hast noch keinen Vorschlag im Topf.', source: 'Die Connoisseure · gestern', groupId: 'dc' },

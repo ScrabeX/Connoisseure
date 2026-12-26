@@ -6,7 +6,7 @@ import { removeSpecial } from '@/demo/store';
 export function DeleteSpecialDialog({ id }: { id: string }) {
   const router = useRouter();
   const remove = () => {
-    router.dismissTo('/friends');
+    router.dismissTo('/feed');
     removeSpecial(id);
     showToast('Sonderfestmahl gelöscht.', { icon: 'trash' });
   };

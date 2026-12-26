@@ -135,12 +135,14 @@ const darkColors: Record<Color, string> = {
   glass: 'rgba(40,33,36,0.90)',
   tabBar: 'rgba(40,33,36,0.96)',
   credit: 'rgba(30,25,27,0.72)',
-  glassLine: 'rgba(245,242,238,0.07)',
+  glassLine: 'rgba(245,242,238,0.12)',
   transparent: 'transparent',
 };
 
 const lightShadows = {
   card: '0 1px 2px rgba(35,26,29,0.08)',
+  /** Runde Knöpfe aus Glas und die Kapsel im Umschalter. Im Dunkeln brauchen sie keine zweite Kante. */
+  button: '0 1px 2px rgba(35,26,29,0.08)',
   hero: '0 1px 0 rgba(35,26,29,0.04), 0 18px 40px -20px rgba(35,26,29,0.28)',
   raised: '0 12px 32px -8px rgba(35,26,29,0.30)',
   glass: '0 1px 2px rgba(35,26,29,0.06), 0 10px 28px -6px rgba(35,26,29,0.22)',
@@ -154,6 +156,7 @@ const lightShadows = {
 const edge = 'inset 0 0 0 1px rgba(245,242,238,0.07)';
 const darkShadows: Record<keyof typeof lightShadows, string> = {
   card: edge,
+  button: '0 0 rgba(0,0,0,0)',
   hero: edge,
   raised: `${edge}, 0 12px 32px -8px rgba(0,0,0,0.55)`,
   glass: '0 10px 28px -6px rgba(0,0,0,0.55)',
