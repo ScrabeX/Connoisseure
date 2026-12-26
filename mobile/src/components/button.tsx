@@ -85,7 +85,7 @@ export function Button({ label, icon, variant = 'primary', size = 56, busy = fal
 }
 
 const roundLooks = ({ colors, shadows }: Theme) => ({
-  glass: { backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.glassLine, boxShadow: shadows.card },
+  glass: { backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.glassLine, boxShadow: shadows.button },
   surface: { backgroundColor: colors.surface, boxShadow: shadows.raised },
   fill: { backgroundColor: colors.fill },
   plain: {},
