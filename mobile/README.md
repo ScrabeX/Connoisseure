@@ -98,6 +98,7 @@ Oben bleibt nirgends eine Leiste stehen: Der Kopf einer Seite und der Titel eine
 
 - Welche Designs und Farben es gibt und wie viel Text darauf passt, steht in feast/story.ts. Ein neues Design braucht dort eine Zeile, dazu seine Zeichnung und eine kleine Vorschau in design-tile.tsx.
 - Alle Maße gelten für eine 270 breite Karte. `ScaledStory` macht sie so groß, wie sie sein soll.
+- Ein Text bekommt nie einen Kasten, der niedriger ist als seine Zeile: Der Browser zeigt trotzdem alles, das iPhone schneidet ihn ab. Für große Ziffern gibt es `Digits`, für Schatten und schräge Schrift `air` (story-parts.tsx).
 - Das Foto füllt immer die ganze Karte, ein Design ändert nur den unteren Teil. Ohne Foto ist die Karte im Feed ein Drittel niedriger.
 - Die Fotos vom Essen sind freie Bilder von Flickr (Lizenz CC BY 2.0). Wer sie gemacht hat, steht in `assets/demo/food/CREDITS.md`.
 

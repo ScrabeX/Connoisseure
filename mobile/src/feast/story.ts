@@ -89,7 +89,7 @@ const LETTER = 0.52;
 const longestWord = (text: string) => Math.max(...text.split(/\s+/).map((word) => word.length));
 
 /** Schriftgröße für einen Namen. Umbrochen wird nur zwischen Wörtern: Sie sinkt, bis das längste in `width` passt. */
-export const nameSize = (name: string, max: number, width: number) => Math.min(max, width / longestWord(name) / LETTER, Math.max(16, (3.6 * width) / name.length));
+export const nameSize = (name: string, max: number, width: number) => Math.min(max, width / longestWord(name) / LETTER, Math.max(16, (3.5 * width) / name.length));
 
 /** Schriftgröße, mit der ein Text die Fläche füllt: je länger, desto kleiner. */
 export const fillSize = (text: string, width: number, height: number, max: number) =>

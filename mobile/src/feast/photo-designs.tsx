@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Platform, View, type TextLayoutEvent } from 'react-native';
+import { Platform, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop, Text as SvgText, TextPath } from 'react-native-svg';
 
 import { Col, Row } from '@/components/layout';
@@ -9,11 +9,10 @@ import { formatScore } from '@/lib/format';
 import { Receipt } from './receipt';
 import type { StoryColor } from './story';
 import {
-  atBottom, Bars, CardPhoto, CardStars, Digits, INK, Label, Name, On, OnPaper, Place, PLEA, PleaLabel, Quote, RATING, ScoreColumns, ScoreLine, textStep, Type, useCard, Words,
+  air, atBottom, Bars, CardPhoto, CardStars, Digits, FREE, INK, Label, Name, On, OnPaper, Place, PLEA, PleaLabel, Quote, RATING, ScoreColumns, ScoreLine, textStep, Type, useCard, Words,
 } from './story-parts';
 
 // Acht Designs für Karten mit Foto. Sie liegen unten auf dem Foto, das selbst nie anders aussieht.
-// In der Story bleibt ganz unten Platz für „Connoisseure“ und die Knöpfe von Instagram.
 
 /** Das Bild läuft unten in eine Farbe aus. */
 export function Pure() {
@@ -21,7 +20,7 @@ export function Pure() {
   const fade = [['00', 0], ['24', 20], ['70', 42], ['C4', 64], ['ED', 84], ['FF', 130]].map(([alpha, at]) => `${ground}${alpha} ${at}px`).join(', ');
   return (
     <On ink={text} accent={mark}>
-      <Col gap={6} style={{ ...atBottom, paddingTop: 84, paddingHorizontal: 18, paddingBottom: story ? 85 : 20, backgroundImage: `linear-gradient(${fade})` }}>
+      <Col gap={6} style={{ ...atBottom, paddingTop: 84, paddingHorizontal: 18, paddingBottom: story ? FREE : 20, backgroundImage: `linear-gradient(${fade})` }}>
         <PleaLabel />
         <Name max={26} width={234} />
         <Place style={{ marginTop: -4, opacity: 1 }} />
@@ -43,7 +42,7 @@ export const paneOf = (color: StoryColor) => (color === 'dark' ? 'rgba(24,19,21,
 export function Glass() {
   const { story, plea, color, palette } = useCard();
   const smoked = color === 'dark';
-  const under = story ? 78 : 24;
+  const under = story ? FREE - 7 : 24;
   // „Mein Plädoyer“ in der Farbe, aber etwas näher an der Schrift, damit man es auf dem Glas gut liest.
   const label = { copper: '#883F29', green: '#203D31', dark: '#F6C4B0' }[color as string];
   return (
@@ -52,7 +51,7 @@ export function Glass() {
         <View style={{ borderRadius: 20, overflow: 'hidden' }}>
           <View style={{ position: 'absolute', left: -12, bottom: -under }}><CardPhoto blurred /></View>
           <Col gap={7} style={{ paddingTop: 14, paddingHorizontal: 16, paddingBottom: 15, borderRadius: 20, backgroundColor: paneOf(color), boxShadow: `inset 0 0 0 1px rgba(255,255,255,${smoked ? 0.2 : 0.55})` }}>
-            <Row gap={12} align="flex-start" justify="space-between">
+            <Row gap={8} align="flex-start" justify="space-between">
               <Col gap={3} style={{ flexShrink: 1 }}>
                 <PleaLabel color={label} />
                 <Name max={22} width={plea ? 172 : 144} />
@@ -80,7 +79,7 @@ export function Lot() {
   const line = [22, 20, 17][step];
   return (
     <OnPaper>
-      <View style={{ position: 'absolute', left: 15, width: PAPER, bottom: story ? 78 : 24, transform: [{ rotate: '-1.6deg' }] }}>
+      <View style={{ position: 'absolute', left: 15, width: PAPER, bottom: story ? FREE - 7 : 24, transform: [{ rotate: '-1.6deg' }] }}>
         <View style={{ position: 'absolute', left: 6, right: 6, top: FOLD + 6, bottom: 0, borderRadius: 12, boxShadow: '0 1px 2px rgba(20,16,18,0.3), 0 12px 24px rgba(20,16,18,0.42)' }} />
         <View style={{ position: 'absolute', left: 0, right: 0, top: FOLD, bottom: 0, borderBottomLeftRadius: 12, borderBottomRightRadius: 12, backgroundColor: '#FFFFFF' }} />
         {/* Der obere Teil mit der umgeknickten Ecke. Er liegt zwei Punkte über dem Rest, sonst sieht man beim schrägen Zettel die Naht. */}
@@ -132,7 +131,7 @@ export const barsOf = (color: StoryColor) => (color === 'copper' ? '#843B24' : c
 export function Cinema() {
   const { story, plea, detail, color, place, text, scores } = useCard();
   const bars = barsOf(color);
-  const glow = { textShadowColor: 'rgba(0,0,0,0.9)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 };
+  const glow = { textShadowColor: 'rgba(0,0,0,0.9)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4, ...air(6, 6) };
   const [size, line] = [[15, 21], [13.5, 18], [12.5, 17]][textStep(text)];
   const under = [plea && PLEA, place].filter(Boolean).join(' · ');
   return (
@@ -149,7 +148,7 @@ export function Cinema() {
             <Type face="Inter-SemiBold" size={size} line={line} color="#FFE7AE" style={{ textAlign: 'center', ...glow }}>{text}</Type>
           )}
         </View>
-        <Col gap={4} align="center" style={{ paddingTop: 12, paddingHorizontal: 16, paddingBottom: story ? 85 : 20, backgroundColor: bars }}>
+        <Col gap={4} align="center" style={{ paddingTop: 12, paddingHorizontal: 16, paddingBottom: story ? FREE : 20, backgroundColor: bars }}>
           <Name max={21} width={238} style={{ textAlign: 'center' }} />
           {under !== '' && <Type face="Inter-Medium" size={12} line={16} style={{ opacity: 0.7 }}>{under}</Type>}
           {!plea && <Row gap={8}><Score size={17} height={20} /><CardStars size={13} /></Row>}
@@ -166,7 +165,7 @@ export function Band() {
     <On ink={text} accent={mark} line={`${text}38`}>
       <Col
         gap={6}
-        style={{ ...atBottom, paddingTop: 18, paddingHorizontal: 18, paddingBottom: story ? 85 : 20, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: ground, boxShadow: '0 -10px 30px -10px rgba(20,16,18,0.45)' }}
+        style={{ ...atBottom, paddingTop: 18, paddingHorizontal: 18, paddingBottom: story ? FREE : 20, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: ground, boxShadow: '0 -10px 30px -10px rgba(20,16,18,0.45)' }}
       >
         {!plea && (
           <View style={{ position: 'absolute', right: 11, top: -35, width: 74, height: 74, borderRadius: 37, borderWidth: 5, borderColor: ground, alignItems: 'center', justifyContent: 'center', backgroundColor: mark }}>
@@ -197,7 +196,7 @@ export function Seal() {
   const [ring, spacing] = plea ? [`${PLEA.toUpperCase()} · `, 2.05] : [`${RATING.toUpperCase()} · `, 1.09];
   return (
     <On ink="#FFFFFF" accent={bright} line="rgba(255,255,255,0.28)">
-      <Col gap={5} style={{ ...atBottom, paddingHorizontal: 18, paddingBottom: story ? 85 : 20, backgroundImage: 'linear-gradient(rgba(20,16,18,0) 16px, rgba(20,16,18,0.74) 96px, rgba(20,16,18,0.9))' }}>
+      <Col gap={5} style={{ ...atBottom, paddingHorizontal: 18, paddingBottom: story ? FREE : 20, backgroundImage: 'linear-gradient(rgba(20,16,18,0) 16px, rgba(20,16,18,0.74) 96px, rgba(20,16,18,0.9))' }}>
         <View
           style={{
             width: 108, height: 108, alignItems: 'center', justifyContent: 'center', marginTop: story ? 0 : -20, marginBottom: story ? 3 : 1, marginLeft: story ? -8 : -6,
@@ -230,10 +229,10 @@ const chips = [[INK, '#FFFFFF'], ['#143628', '#CFE2D6'], ['#5A2614', '#F2C4AF'],
 
 /** Aufgeklebt wie in einer Instagram-Story. */
 export function Sticker() {
-  const { story, plea, detail, place, scores, palette: { strong, onStrong } } = useCard();
+  const { story, plea, detail, place, scores, text, palette: { strong, onStrong } } = useCard();
   return (
     <On ink="#FFFFFF">
-      <Col align="flex-start" style={{ ...atBottom, paddingHorizontal: 16, paddingBottom: story ? 85 : 20 }}>
+      <Col align="flex-start" style={{ ...atBottom, paddingHorizontal: 16, paddingBottom: story ? FREE : 20 }}>
         {plea && (
           <View style={{ zIndex: 1, marginBottom: -4, marginLeft: 8, paddingVertical: 5, paddingHorizontal: 10, borderRadius: 8, backgroundColor: strong, transform: [{ rotate: '-3deg' }] }}><Label color={onStrong}>{PLEA}</Label></View>
         )}
@@ -256,7 +255,7 @@ export function Sticker() {
               ))}
             </Row>
           ) : (
-            <Strips />
+            <Strips key={text} />
           )}
         </View>
       </Col>
@@ -267,16 +266,17 @@ export function Sticker() {
 /** Jede Zeile auf ihrem eigenen dunklen Streifen. Wo der Text umbricht, meldet erst das Handy, so lange bleibt er unsichtbar. */
 function Strips() {
   const { text } = useCard();
-  const [lines, setLines] = useState<TextLayoutEvent['nativeEvent']['lines']>();
+  const [lines, setLines] = useState<string[]>();
   const [size, line, pad] = [[14, 24, 8], [13, 22, 8], [12, 19, 7]][textStep(text)];
+  const type = { face: 'Inter-SemiBold', size, line } as const;
   // Der Browser meldet keine Zeilen, dafür kann er die Streifen selbst.
-  const inBrowser = Platform.OS === 'web';
+  if (Platform.OS === 'web') {
+    return <Type {...type}><Type {...type} style={web({ paddingTop: 3, paddingBottom: 3, paddingLeft: pad, paddingRight: pad, borderRadius: 6, backgroundColor: INK, boxDecorationBreak: 'clone', WebkitBoxDecorationBreak: 'clone' })}>„{text}“</Type></Type>;
+  }
+  if (!lines) return <Type {...type} style={{ marginHorizontal: pad, opacity: 0 }} onTextLayout={({ nativeEvent }) => setLines(nativeEvent.lines.map((row) => row.text.trim()).filter(Boolean))}>„{text}“</Type>;
   return (
-    <View style={{ marginHorizontal: inBrowser ? 0 : pad, opacity: lines || inBrowser ? 1 : 0 }}>
-      {lines?.map(({ x, y, width, height }, i) => <View key={i} style={{ position: 'absolute', left: x - pad, top: y + 0.5, width: width + 2 * pad, height: height - 1, borderRadius: 6, backgroundColor: INK }} />)}
-      <Type face="Inter-SemiBold" size={size} line={line} onTextLayout={({ nativeEvent }) => setLines(nativeEvent.lines)}>
-        <Type face="Inter-SemiBold" size={size} line={line} style={web({ paddingTop: 3, paddingBottom: 3, paddingLeft: pad, paddingRight: pad, borderRadius: 6, backgroundColor: INK, boxDecorationBreak: 'clone', WebkitBoxDecorationBreak: 'clone' })}>„{text}“</Type>
-      </Type>
-    </View>
+    <Col gap={1} align="flex-start">
+      {lines.map((row, i) => <View key={i} style={{ paddingHorizontal: pad, borderRadius: 6, backgroundColor: INK }}><Type {...type} line={line - 1} numberOfLines={1}>{row}</Type></View>)}
+    </Col>
   );
 }

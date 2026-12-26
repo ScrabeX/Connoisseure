@@ -80,27 +80,30 @@ export function Type({ face, size, line, color, style, ...props }: TextProps & {
   return <Text allowFontScaling={false} textBreakStrategy="balanced" lineBreakStrategyIOS="push-out" {...props} style={[{ fontFamily: face, fontSize: size, lineHeight: line, color: color ?? ink, includeFontPadding: false }, style]} />;
 }
 
-/** Große Ziffern, enger als ihre eigene Zeile. Die Schrift ragt dann über den Kasten hinaus, statt abgeschnitten zu werden. */
+/** Das iPhone schneidet ab, was aus dem Rahmen eines Textes ragt. Diese Luft macht den Rahmen größer und verschiebt nichts. */
+export const air = (x: number, y = 0): TextStyle => ({ paddingHorizontal: x, marginHorizontal: -x, paddingVertical: y, marginVertical: -y });
+
+/** Große Ziffern, enger als ihre eigene Zeile. Ränder machen sie `height` hoch, in einem Kasten mit fester Höhe schneidet das iPhone sie unten ab. */
 export function Digits({ size, height, color, face = 'Bricolage-Title', spacing = -0.03, children }: { size: number; height: number; color?: string; face?: Face; spacing?: number; children?: string }) {
   const { score, accent } = useCard();
-  return (
-    <View style={{ height, justifyContent: 'center' }}>
-      <Type face={face} size={size} line={size * 1.1} color={color ?? accent} style={{ letterSpacing: spacing * size }}>{children ?? formatScore(score)}</Type>
-    </View>
-  );
+  const line = size * 1.1;
+  return <Type face={face} size={size} line={line} color={color ?? accent} style={{ letterSpacing: spacing ? spacing * size : undefined, ...air(0.05 * size), marginVertical: (height - line) / 2 }}>{children ?? formatScore(score)}</Type>;
 }
 
-/** Das Anführungszeichen, das beim Plädoyer steht, wo sonst die Note ist. */
+/** Das Anführungszeichen, das beim Plädoyer steht, wo sonst die Note ist. Rechts ragt es wie die Ziffern etwas über. */
 export function Quote({ size, height, color }: { size: number; height: number; color?: string }) {
   const { accent } = useCard();
-  return <View style={{ height }}><Type face="Bricolage-Title" size={size} line={size} color={color ?? accent}>“</Type></View>;
+  return <Type face="Bricolage-Title" size={size} line={size} color={color ?? accent} style={{ marginBottom: height - size, marginRight: -0.03 * size }}>“</Type>;
 }
+
+/** Im Design läuft Bricolage von selbst enger, je größer sie ist. Die App hat feste Schnitte, je für eine Größe (`cut`), den Rest macht der Buchstabenabstand (nachgemessen). */
+export const tracking = (size: number, cut: number, spacing: number) => (spacing + 0.00073 * (cut - size)) * size;
 
 export function Name({ max, width, children, style }: { max: number; width: number; children?: string; style?: TextStyle }) {
   const { restaurant } = useCard();
   const title = children ?? restaurant;
   const size = nameSize(title, max, width);
-  return <Type face="Bricolage-Title" size={size} line={size * 1.05} style={{ letterSpacing: -0.012 * size, ...style }}>{title}</Type>;
+  return <Type face="Bricolage-Title" size={size} line={size * 1.05} style={{ letterSpacing: tracking(size, 32, -0.012), ...style }}>{title}</Type>;
 }
 
 export function Place({ style }: { style?: TextStyle }) {
@@ -134,7 +137,7 @@ export function Words({ step, line, style }: { step?: number; line?: number; sty
   const { text, detail } = useCard();
   if (detail) return null;
   const [size, height] = textSizes[step ?? textStep(text)];
-  return <Type face="Fraunces-Italic" size={size} line={line ?? height} style={style}>„{text}“</Type>;
+  return <Type face="Fraunces-Italic" size={size} line={line ?? height} style={{ ...air(3), ...style }}>„{text}“</Type>;
 }
 
 /** Die vier Kategorien als Balken. */
@@ -180,6 +183,8 @@ export function ScoreColumns({ style }: { style: ViewStyle }) {
 
 /** Hängt am unteren Rand der Karte. */
 export const atBottom = { position: 'absolute', left: 0, right: 0, bottom: 0 } as const;
+/** So viel bleibt in einer Story oben und unten frei, dort liegen die Knöpfe von Instagram. */
+export const FREE = 62;
 
 /** So hoch ist der weiche Auslauf unter dem Foto. */
 const FADE = 56;
