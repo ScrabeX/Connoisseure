@@ -16,7 +16,7 @@ export function MissingPhoto({ others, onTake }: { others: TablePhoto[]; onTake:
     <Col align="center" style={[StyleSheet.absoluteFill, { paddingTop: 20, backgroundColor: colors.fill }]}>
       <CameraRing />
       <Text v="titleS" center {...growth} style={{ paddingTop: 9 }}>Hier fehlt dein Foto</Text>
-      <Text v="bodyS" color="muted" center textBreakStrategy="balanced" {...growth} style={{ paddingTop: 1, paddingHorizontal: 24 }}>Damit bekommt deine Karte im Feed viel mehr Platz.</Text>
+      <Text v="bodyS" color="muted" center {...growth} style={{ paddingTop: 1, paddingHorizontal: 24 }}>Damit bekommt deine Karte im&nbsp;Feed viel mehr Platz.</Text>
       {others.length > 0 && (
         <>
           <Text v="caption" color="muted" {...growth} style={{ paddingTop: 12, paddingBottom: 7 }}>Oder eins vom selben Abend:</Text>
