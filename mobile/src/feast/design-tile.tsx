@@ -63,6 +63,9 @@ const onPhoto: Partial<Record<StoryDesign, (color: StoryColor) => ReactNode>> = 
   ),
 };
 
+/** Die Tischdecke in klein: Ein Streifen ist 5 breit statt 18. */
+const cloth = (color: StoryColor) => <G scale={5 / 18}><Checks color={color} height={(TILE.height * 18) / 5} /></G>;
+
 /** Was es ohne Foto aus der ganzen Karte macht. Bei „Riesig“ kommt die Note dazu, bei „Pott“ er selbst. */
 const plain: Partial<Record<StoryDesign, (color: StoryColor) => ReactNode>> = {
   words: (color) => {
@@ -72,7 +75,7 @@ const plain: Partial<Record<StoryDesign, (color: StoryColor) => ReactNode>> = {
   huge: (color) => lines(palettes[color].text, [6, 50, 22]),
   plate: (color) => (
     <>
-      <G scale={5 / 18}><Checks color={color} /></G>
+      {cloth(color)}
       <Circle cx={23} cy={24} r={16} fill="#FFFFFF" />
       <Circle cx={23} cy={24} r={10.5} fill="none" stroke="#E6E0DB" />
       <Rect x={6} y={45} width={34} height={11} rx={2.5} fill="#FFFFFF" />
@@ -80,7 +83,7 @@ const plain: Partial<Record<StoryDesign, (color: StoryColor) => ReactNode>> = {
     </>
   ),
   pott: () => <><Path d="M8 7h30a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H20l-5 5v-5H8a4 4 0 0 1-4-4v-8a4 4 0 0 1 4-4z" fill="#FFFFFF" />{lines(INK, [9, 13, 27], [9, 18, 18])}</>,
-  receipt: (color) => <><G scale={5 / 18}><Checks color={color} /></G>{receipt(17, '#FFFEFB')}{lines(INK, [15, 24, 16], [12, 32, 22], [12, 38, 22], [12, 44, 22], [12, 52, 10])}</>,
+  receipt: (color) => <>{cloth(color)}{receipt(17, '#FFFEFB')}{lines(INK, [15, 24, 16], [12, 32, 22], [12, 38, 22], [12, 44, 22], [12, 52, 10])}</>,
 };
 
 /** Vorschau eines Designs: die eigene Karte in klein, der untere Teil nur angedeutet. */
@@ -94,7 +97,7 @@ export function DesignTile({ design, color, photo, score }: StoryStyle & { photo
       {withPhoto && <Photo index={photo} />}
       {withPhoto && dim && <View style={{ position: 'absolute', left: 0, right: 0, top: 22, bottom: 0, backgroundImage: `linear-gradient(${dim}00, ${dim}D6 18px)` }} />}
       <Svg width={TILE.width} height={TILE.height} style={{ position: 'absolute' }}>{(withPhoto ? onPhoto : plain)[design]?.(color)}</Svg>
-      {design === 'huge' && <Text allowFontScaling={false} numberOfLines={1} style={{ position: 'absolute', left: 2, top: 0, fontFamily: 'Bricolage-Huge', fontSize: 43, lineHeight: 50, letterSpacing: -0.5, color: mark }}>{formatScore(score)}</Text>}
+      {design === 'huge' && <Text allowFontScaling={false} style={{ position: 'absolute', left: 2, top: 0, width: 60, fontFamily: 'Bricolage-Huge', fontSize: 42, lineHeight: 50, color: mark }}>{formatScore(score)}</Text>}
       {design === 'pott' && <View style={{ position: 'absolute', left: 6, top: 26 }}><ThemeContext value={light}><Pott mood="content" size={34} /></ThemeContext></View>}
       <View style={[StyleSheet.absoluteFill, { borderRadius: TILE.borderRadius, borderWidth: 1, borderColor: 'rgba(35,26,29,0.08)' }]} />
     </View>

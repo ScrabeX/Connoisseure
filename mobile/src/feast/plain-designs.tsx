@@ -9,7 +9,7 @@ import { formatScore } from '@/lib/format';
 import { moodFor } from '@/rating/fields';
 import { Receipt } from './receipt';
 import { fillSize, isLong, sentences, type StoryColor } from './story';
-import { CardStars, Digits, INK, Name, OnPaper, Place, PleaLabel, Quote, ScoreColumns, ScoreLine, STORY_WIDTH, textStep, Type, useCard, Words } from './story-parts';
+import { air, CardStars, Digits, FREE, INK, Name, OnPaper, Place, PleaLabel, Quote, ScoreColumns, ScoreLine, STORY_WIDTH, textStep, tracking, Type, useCard, Words } from './story-parts';
 
 // Fünf Designs für Karten ohne Foto. Worte, Note, leerer Teller, Pott oder Kassenbon tragen sie allein.
 // Im Feed sind sie nur zwei Drittel so hoch wie eine Karte mit Foto.
@@ -19,14 +19,14 @@ const WIDTH = STORY_WIDTH - 36;
 
 function Page({ children }: { children: ReactNode }) {
   const { story } = useCard();
-  return <Col flex={1} style={{ paddingTop: story ? 62 : 18, paddingHorizontal: 18, paddingBottom: story ? 85 : 22 }}>{children}</Col>;
+  return <Col flex={1} style={{ paddingTop: story ? FREE : 18, paddingHorizontal: 18, paddingBottom: story ? FREE : 22 }}>{children}</Col>;
 }
 
 const Space = () => <View style={{ flex: 1 }} />;
 
 /** Große schmale Schrift, die eine Fläche füllt. */
 function Poster({ size, color, children }: { size: number; color?: string; children: ReactNode }) {
-  return <Type face="Bricolage-Poster" size={size} line={size * 1.02} color={color} style={{ letterSpacing: -0.022 * size }}>{children}</Type>;
+  return <Type face="Bricolage-Poster" size={size} line={size * 1.02} color={color} style={{ letterSpacing: tracking(size, 44, -0.022), ...air(0.05 * size, 0.05 * size) }}>{children}</Type>;
 }
 
 /** Der Text ist die Karte. Jeder zweite Satz bekommt die zweite Farbe. */
@@ -40,11 +40,11 @@ export function BigWords() {
         categories.map((name, i) => (
           <Row key={name} justify="space-between" style={{ height: story ? 58 : isLong(restaurant) ? 25 : 28, borderTopWidth: 1.5, borderColor: line }}>
             <Type face="Bricolage-Number" size={story ? 21 : 15} line={story ? 25 : 18}>{name}</Type>
-            <Digits size={story ? 36 : 25} height={story ? 36 : 25}>{formatScore(scores[i])}</Digits>
+            <Digits size={story ? 36 : 25} height={story ? 36 : 20}>{formatScore(scores[i])}</Digits>
           </Row>
         ))
       ) : (
-        <Poster size={fillSize(`„${text}“`, WIDTH, story ? 236 : plea ? 96 : 100, story ? 46 : 32)}>
+        <Poster size={fillSize(`„${text}“`, WIDTH, story ? 259 : plea ? 96 : 100, story ? 46 : 32)}>
           {/* Das Haarspatium hält Punkt und Anführungszeichen auseinander. */}
           {all.map((sentence, i) => <Text key={i} style={i % 2 ? { color: accent } : undefined}>{i ? ' ' : '„'}{sentence}{i === all.length - 1 && '\u200A“'}</Text>)}
         </Poster>
@@ -62,7 +62,7 @@ export function Huge() {
   const { story, plea, detail, restaurant, scores, text, accent, palette } = useCard();
   const step = textStep(text, story ? 85 : 60);
   const lines = detail ? 2.3 : Math.ceil((text.length * (step ? 5.6 : 6.4)) / WIDTH);
-  const size = Math.min(story ? 238 : 124, ((story ? 323 : 179) - lines * (step ? 18 : 20) - (isLong(restaurant) ? 50 : 26)) / 0.91);
+  const size = Math.min(story ? 232 : 124, ((story ? 346 : 179) - lines * (step ? 18 : 20) - (isLong(restaurant) ? 50 : 26)) / 0.91);
   return (
     <Page>
       {plea ? (
@@ -71,7 +71,8 @@ export function Huge() {
           <Poster size={fillSize(restaurant, WIDTH, story ? 200 : 84, story ? 68 : 44)} color={accent}>{restaurant}</Poster>
         </>
       ) : (
-        <View style={{ marginLeft: -0.03 * size }}><Digits face="Bricolage-Huge" size={size} height={size * 0.74} spacing={-0.012} /></View>
+        // Rechts mehr Platz, als sie braucht: Bricht das Handy „4,4“ um, fehlt die zweite Ziffer.
+        <View style={{ marginLeft: -0.03 * size, marginRight: -16 }}><Digits face="Bricolage-Huge" size={size} height={size * 0.74} spacing={0} /></View>
       )}
       <Space />
       {!plea && <Name max={24} width={WIDTH} />}
@@ -94,17 +95,20 @@ const cloths: Partial<Record<StoryColor, { stripes: string; ink: string }>> = {
 };
 const stripes = Array.from({ length: 14 }, (_, i) => i * 36);
 
-/** Karierte Tischdecke: Streifen in zwei Richtungen, wo sie sich kreuzen, wird es dunkler. */
-export function Checks({ color }: { color: StoryColor }) {
+/** Karierte Tischdecke: Streifen in zwei Richtungen, die unten links beginnen. Wo sie sich kreuzen, wird es dunkler. */
+export function Checks({ color, height }: { color: StoryColor; height: number }) {
   return (
     <>
-      <Rect width={STORY_WIDTH} height={480} fill="#FFF9F4" />
-      {[stripes.map((x) => `M${x} 0h18v480h-18z`), stripes.map((y) => `M0 ${y}h${STORY_WIDTH}v18H0z`)].map((d, i) => <Path key={i} d={d.join('')} fill={cloths[color]?.stripes} />)}
+      <Rect width={STORY_WIDTH} height={height} fill="#FFF9F4" />
+      {[stripes.map((x) => `M${x} 0h18v${height}h-18z`), stripes.map((y) => `M0 ${height - y}h${STORY_WIDTH}v-18H0z`)].map((d, i) => <Path key={i} d={d.join('')} fill={cloths[color]?.stripes} />)}
     </>
   );
 }
 
-const Cloth = () => <Svg width={STORY_WIDTH} height={480} style={{ position: 'absolute' }}><Checks color={useCard().color} /></Svg>;
+function Cloth() {
+  const { color, height } = useCard();
+  return <Svg width={STORY_WIDTH} height={height} style={{ position: 'absolute' }}><Checks color={color} height={height} /></Svg>;
+}
 
 const crumbs = [[118, 168, 2.2], [126, 176, 1.4], [212, 92, 1.8], [219, 101, 1.2], [206, 172, 1.5], [240, 140, 1.6], [92, 138, 1.3]];
 const plate = (
@@ -129,18 +133,18 @@ export function Plate() {
   return (
     <>
       <Cloth />
-      <View style={{ position: 'absolute', left: story ? -30 : -112, top: story ? 44 : -7, width: 330, height: 250, alignItems: 'center', justifyContent: 'center', transform: [{ scale: story ? 1 : 0.84 }] }}>
+      <View style={{ position: 'absolute', left: story ? -30 : -112, top: story ? 56 : -7, width: 330, height: 250, alignItems: 'center', justifyContent: 'center', transform: [{ scale: story ? 1 : 0.84 }] }}>
         {plate}
         {plea ? <Quote size={130} height={74} color={ink} /> : <Col gap={5} align="center"><Digits size={62} height={50} color={ink} /><CardStars size={15} color={ink} /></Col>}
       </View>
       <OnPaper>
-        <View style={story ? { position: 'absolute', left: 14, right: 14, bottom: 78 } : { height: 240, marginLeft: 106, marginRight: 14, justifyContent: 'center' }}>
-          <Col gap={4} style={{ marginTop: story ? 0 : -8, paddingTop: 12, paddingHorizontal: 14, paddingBottom: 13, borderRadius: 12, backgroundColor: '#FFFFFF', boxShadow: '0 8px 18px -6px rgba(20,16,18,0.45)', transform: [{ rotate: story ? '-1.2deg' : '1.4deg' }] }}>
+        <View style={story ? { position: 'absolute', left: 14, right: 14, bottom: FREE - 7 } : { height: 240, marginLeft: 106, marginRight: 14, justifyContent: 'center' }}>
+          <Col gap={4} style={{ paddingTop: 12, paddingHorizontal: 14, paddingBottom: 13, borderRadius: 12, backgroundColor: '#FFFFFF', boxShadow: '0 8px 18px -6px rgba(20,16,18,0.45)', transform: story ? [{ rotate: '-1.2deg' }] : [{ translateY: '-4%' }, { rotate: '1.4deg' }] }}>
             <PleaLabel />
             <Name max={story ? 22 : 19} width={story ? 212 : 122} />
             <Place style={{ marginTop: -2 }} />
             <Words step={textStep(text, story ? 85 : 0)} />
-            {detail && (story ? <ScoreColumns style={row} /> : <Col>{categories.map((name, i) => <ScoreLine key={name} index={i} style={row} />)}</Col>)}
+            {detail && <View style={{ paddingTop: 2 }}>{story ? <ScoreColumns style={row} /> : categories.map((name, i) => <ScoreLine key={name} index={i} style={row} />)}</View>}
           </Col>
         </View>
       </OnPaper>
@@ -171,7 +175,7 @@ export function PottTells() {
           {detail && categories.map((name, i) => <ScoreLine key={name} index={i} style={{ gap: 8, paddingVertical: 3 }} />)}
         </OnPaper>
       </View>
-      <View style={{ position: 'absolute', left: story ? 37 : 6, bottom: story ? 60 : 8 }}><Pott mood={plea ? 'phoning' : moodFor(score)} size={size} /></View>
+      <View style={{ position: 'absolute', left: story ? 37 : 6, bottom: story ? 44 : 8 }}><Pott mood={plea ? 'phoning' : moodFor(score)} size={size} /></View>
     </Page>
   );
 }

@@ -59,7 +59,7 @@ export function Receipt({ width, paper: [middle, edge], name, type: [size, line]
           {rule}
           {!plea && (
             <Row justify="space-between">
-              <Col gap={2}><Type {...mono} face="DMMono-Medium" line={14}>GESAMT</Type><CardStars size={13} /></Col>
+              <Col gap={2}><Type {...mono} face="DMMono-Medium" line={18} style={{ marginVertical: -2 }}>GESAMT</Type><CardStars size={13} /></Col>
               <Digits size={total} height={34} />
             </Row>
           )}

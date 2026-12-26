@@ -7,7 +7,7 @@ import { totalScore } from '@/demo/data';
 import { Band, Cinema, Glass, Lot, Pure, ReceiptOnPhoto, Seal, Sticker } from './photo-designs';
 import { BigWords, Huge, Plate, PottTells, ReceiptOnCloth } from './plain-designs';
 import { cut, isLong, possibleStyle, shortText, type Story, type StoryDesign } from './story';
-import { CardContext, CardPhoto, INK, palettes, STORY_WIDTH, Type } from './story-parts';
+import { air, CardContext, CardPhoto, palettes, STORY_WIDTH, Type } from './story-parts';
 
 type StoryFormat = 'story' | 'feed';
 type CardProps = Story & { format?: StoryFormat; /** Füllt die Fläche des Fotos, solange es noch keins gibt. */ children?: ReactNode };
@@ -31,7 +31,6 @@ function StoryCard({ format = 'story', children, ...card }: CardProps) {
   const height = heightOf(format, withPhoto);
   const place = story ? undefined : [restaurant.city, restaurant.area].filter(Boolean).join(' · ');
   const Design = (withPhoto ? onPhoto : plain)[design];
-  const onPaper = design === 'receipt' || design === 'plate';
   return (
     <CardContext
       value={{
@@ -41,22 +40,16 @@ function StoryCard({ format = 'story', children, ...card }: CardProps) {
         photo, color, palette, ink: palette.text, accent: palette.mark, line: `${palette.text}38`,
       }}
     >
-      <View style={{ height, borderRadius: 20, overflow: 'hidden', backgroundColor: palette.ground }}>
+      {/* Hinter einem Foto liegt keine Farbe, sonst schimmert sie als feine Linie am Rand durch. */}
+      <View style={{ height, borderRadius: 20, overflow: 'hidden', backgroundColor: photo === undefined ? palette.ground : undefined }}>
         {children || (withPhoto && <CardPhoto />)}
         {/* Das Foto bleibt stehen, nur was darauf liegt, wechselt weich. */}
         <LayoutAnimationConfig skipEntering skipExiting>
           <Animated.View key={design + color} entering={FadeIn.duration(220)} exiting={FadeOut.duration(220)} pointerEvents="none" style={StyleSheet.absoluteFill}>
             {Design && <Design />}
-            {story && (
-              <View style={{ position: 'absolute', left: 0, right: 0, bottom: 28, alignItems: 'center' }}>
-                <View style={{ paddingVertical: 2, paddingHorizontal: 8, borderRadius: 6, backgroundColor: design === 'plate' ? '#FFFFFF' : undefined }}>
-                  <Type face="Inter-Medium" size={11} line={14} color={onPaper ? INK : !withPhoto || design === 'band' ? palette.text : '#FFFFFF'} style={{ opacity: design === 'plate' ? 1 : 0.65 }}>Connoisseure</Type>
-                </View>
-              </View>
-            )}
           </Animated.View>
         </LayoutAnimationConfig>
-        {photoBy && <Type face="Inter-Medium" size={12} line={16} color="#FFFFFF" style={{ position: 'absolute', right: 16, top: story ? 64 : design === 'cinema' ? 34 : 14, textShadowColor: 'rgba(20,16,18,0.8)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6 }}>Foto: {photoBy}</Type>}
+        {photoBy && <Type face="Inter-Medium" size={12} line={16} color="#FFFFFF" style={{ position: 'absolute', right: 16, top: story ? 64 : design === 'cinema' ? 34 : 14, textShadowColor: 'rgba(20,16,18,0.8)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6, ...air(8, 8) }}>Foto: {photoBy}</Type>}
       </View>
     </CardContext>
   );
